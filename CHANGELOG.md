@@ -2,6 +2,13 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
+## [1.0.1] - 2026-12-01
+
+Un enlace nuevo, sin cambios en el instrumento.
+
+### Añadido
+- «Sobre el proyecto» → «Autor» enlaza la ficha de Torno en ivanchesa.com (https://ivanchesa.com/proyectos/torno/), para que quien llega aquí vea cómo está hecho (revisión de SEO de ivanchesa.com, 01-12).
+
 ## [1.0.0] - 2026-11-09
 
 La primera versión: todas las funciones del instrumento que lo inspira (TAPE) y mejoras propias.
@@ -46,4 +53,5 @@ La primera versión: todas las funciones del instrumento que lo inspira (TAPE) y
 - Flujo de producción: una etiqueta `v*` publica en producción el build del CI de `main`, con prueba en seco.
 - README de portfolio, este registro de cambios y la ficha técnica con el primer toque por red.
 
+[1.0.1]: https://github.com/IvanChesa/torno/releases/tag/v1.0.1
 [1.0.0]: https://github.com/IvanChesa/torno/releases/tag/v1.0.0
