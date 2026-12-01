@@ -20,6 +20,8 @@ export interface SiteConfig {
     readonly role: string;
     readonly url: string;
     readonly contactUrl: string;
+    /** La ficha de Torno en la web del autor: cómo está hecho, contado para quien contrata. */
+    readonly projectUrl: string;
   };
   /** Páginas legales de ivanchesa.com, que también cubren este subdominio. */
   readonly legal: readonly { readonly label: string; readonly url: string }[];
@@ -55,6 +57,7 @@ export const SITE_CONFIG: SiteConfig = {
     role: SITE_CONTENT.authorRole,
     url: 'https://ivanchesa.com',
     contactUrl: 'https://ivanchesa.com/contacto/',
+    projectUrl: 'https://ivanchesa.com/proyectos/torno/',
   },
   legal: [
     { label: SITE_CONTENT.legal.notice, url: 'https://ivanchesa.com/aviso-legal/' },

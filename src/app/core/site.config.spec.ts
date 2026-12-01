@@ -18,6 +18,7 @@ describe('SITE_CONFIG', () => {
     expect(SITE_CONFIG.baseUrl).toBe('https://torno.ivanchesa.com');
     expect(SITE_CONFIG.author.url).toBe('https://ivanchesa.com');
     expect(SITE_CONFIG.author.contactUrl).toBe('https://ivanchesa.com/contacto/');
+    expect(SITE_CONFIG.author.projectUrl).toBe('https://ivanchesa.com/proyectos/torno/');
     expect(SITE_CONFIG.author.role).toBe('desarrollador de software');
     expect(SITE_CONFIG.legal.map((link) => link.label)).toEqual([
       'Aviso legal',
