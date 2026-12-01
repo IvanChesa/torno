@@ -79,6 +79,7 @@ export const ABOUT_CONTENT = {
     text: (name: string, role: string) =>
       `${name}, ${role}. Torno es una pieza de su portafolio: el diseño, el audio, el 3D y la web.`,
     web: 'Su web',
+    project: 'La ficha de Torno en su web',
     contact: 'Contacto',
     code: 'El código, en GitHub',
   },

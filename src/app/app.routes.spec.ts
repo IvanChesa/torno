@@ -45,6 +45,20 @@ describe('rutas y SEO', () => {
     expect(canonical()).toBe('https://torno.ivanchesa.com/sobre-el-proyecto');
   });
 
+  it('/sobre-el-proyecto: «Autor» enlaza la ficha de Torno en la web del autor, en la misma pestaña', async () => {
+    await harness.navigateByUrl('/sobre-el-proyecto');
+    const enlaces = [...(harness.routeNativeElement?.querySelectorAll('#autor ~ .prose a') ?? [])];
+    const ficha = enlaces.find((a) => a.getAttribute('href') === SITE_CONFIG.author.projectUrl);
+    expect(ficha?.textContent?.trim()).toBe('La ficha de Torno en su web');
+    expect(ficha?.hasAttribute('target')).toBe(false);
+    expect(enlaces.map((a) => a.getAttribute('href'))).toEqual([
+      SITE_CONFIG.author.url,
+      SITE_CONFIG.author.projectUrl,
+      SITE_CONFIG.author.contactUrl,
+      SITE_CONFIG.repoUrl,
+    ]);
+  });
+
   it.each(['/404', '/una-ruta-que-no-existe'])(
     '%s: página de error con noindex y sin canonical',
     async (url) => {

@@ -517,3 +517,5 @@ Lo que quedaba del paso 9 y el 10 se hizo el mismo 09-11 fuera de esta sesión (
 - **Paso 10:** la ficha de Torno en ivanchesa.com enlaza a `https://torno.ivanchesa.com` («Publicado», «Abrir la aplicación» y «Abrir»; fases 15 y 16 de ivanchesa.com).
 
 **Torno 1.0.0 está lanzado y la lista del lanzamiento, completa.** Solo queda la difusión, de Iván.
+
+- 01-12-2026 · Enlace a la ficha (rama `enlace-ficha`) · Hecho: «Sobre el proyecto» → «Autor» enlaza la ficha del proyecto en ivanchesa.com, tras la revisión de SEO de ivanchesa.com del 01-12; `npm run check` en verde. Publicado como v1.0.1, por orden de Iván («revísalo y publícalo automáticamente»).

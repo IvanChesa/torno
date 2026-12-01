@@ -73,6 +73,9 @@ import { ThreadsDiagram } from './threads-diagram';
             <a [href]="site.author.url">{{ text.author.web }}</a>
           </li>
           <li>
+            <a [href]="site.author.projectUrl">{{ text.author.project }}</a>
+          </li>
+          <li>
             <a [href]="site.author.contactUrl">{{ text.author.contact }}</a>
           </li>
           <li>
