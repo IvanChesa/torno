@@ -129,8 +129,13 @@ const GLAZE_BREAK = [2.2, 1.15, 1.6] as const;
 
 /** Radio de la cubierta plana: la cubre hasta el filete de latón, que tapa la junta con el cuerpo. */
 const DECK_RADIUS = INLAY.inner + 1.5;
-/** Hondo del suelo de dentro del cuerpo bajo la cubierta (se ve en la vista despiezada). */
+/** Grosor de la cubierta, que apoya en una repisa del cuerpo (se ve en la vista despiezada). */
 const DECK_THICKNESS = 3;
+/**
+ * El hueco de dentro del cuerpo, oscuro: lo que se ve al despiezar, cuando sube la cubierta. Sin él,
+ * la cubierta subía sobre un cuerpo macizo del mismo barro y el despiece no se leía (fase 10).
+ */
+const HOLLOW = { radius: DECK_RADIUS - 5, floor: PLINTH.height + 6 } as const;
 
 /** Coloca un objeto en un punto polar de la cubierta (mm), girado hacia fuera, a una altura (mm). */
 function place(object: Object3D, radius: number, angle: number, height = DECK_HEIGHT): void {
@@ -324,8 +329,9 @@ function body(materials: InstrumentMaterials, { roundSegments }: ModelOptions): 
     [R, top - chamfer, 0.5],
     [R - chamfer, top, 0.5],
     [DECK_RADIUS, top],
+    // La repisa en la que apoya la cubierta; dentro, el hueco (en `plinth`).
     [DECK_RADIUS, top - DECK_THICKNESS],
-    [0, top - DECK_THICKNESS],
+    [HOLLOW.radius, top - DECK_THICKNESS],
   ];
   const points = profilePoints(profile, { segments: 8 });
   const geometry = lathe(points, roundSegments);
@@ -336,14 +342,23 @@ function body(materials: InstrumentMaterials, { roundSegments }: ModelOptions): 
   return mesh(geometry, materials.body, 'cuerpo');
 }
 
-/** El zócalo oscuro sobre el que flota el cuerpo (en lugar de las patas). */
+/**
+ * El zócalo oscuro sobre el que flota el cuerpo (en lugar de las patas) y, de la misma goma, el
+ * hueco de dentro: su pared y su suelo, que solo se ven al despiezar. Una sola pieza.
+ */
 function plinth(materials: InstrumentMaterials, { roundSegments }: ModelOptions): Mesh {
-  const profile: ProfilePoint[] = [
+  const foot = profilePoints([
     [PLINTH.radius - 6, 0],
     [PLINTH.radius, 0, 1.2],
     [PLINTH.radius, PLINTH.height + 1],
-  ];
-  return mesh(lathe(profilePoints(profile), roundSegments), materials.rubber, 'zócalo');
+  ]);
+  const inside = profilePoints([
+    [HOLLOW.radius, DECK_HEIGHT - DECK_THICKNESS],
+    [HOLLOW.radius, HOLLOW.floor],
+    [0, HOLLOW.floor],
+  ]);
+  const parts = [lathe(foot, roundSegments), lathe(inside, roundSegments)];
+  return mesh(merge(parts, 'zócalo'), materials.rubber, 'zócalo');
 }
 
 /**
