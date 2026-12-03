@@ -2,6 +2,8 @@
 
 Todo recurso de terceros, archivo a archivo. Torno no usa imágenes, texturas, modelos 3D ni audio de terceros: el instrumento, sus texturas y sus sonidos se generan con código propio.
 
+El modelo «Torno» de la fase 10 sigue igual de propio: procedural en Three.js (`src/app/scene/model/instrument.ts`, con las medidas en `src/app/instrument/layout.ts`), sin GLB, sin Blender y sin texturas descargadas. El favicon nuevo es un SVG dibujado a mano (`public/favicon.svg`). No hay recursos nuevos de terceros.
+
 | Recurso | Archivo o paquete | Autor | Licencia | URL |
 |---|---|---|---|---|
 | Angular (lo que llega al navegador: `core`, `common`, `platform-browser`, `router`) | `@angular/*` 22.2 | Google LLC | MIT | https://github.com/angular/angular |

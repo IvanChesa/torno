@@ -623,6 +623,10 @@ Reglas:
 4. Más colecciones de sonidos y edición de patrones.
 5. PWA / funcionamiento sin conexión.
 6. Ficha del proyecto en ivanchesa.com (en su propio repo).
+7. Alto contraste de Windows (`forced-colors`): un borde transparente en los botones sin borde, que el modo pinta y devuelve su contorno (fase 10).
+8. El diagrama de las capas sin depender del color: un número en cada anillo (el barro y el esmalte se confunden con protanopía; fase 10).
+9. El espejo de la pantalla en el móvil: la masa más oscura del primer pantallazo, compite con el aparato (fase 10).
+10. En el plato HTML, un foco distinto del anillo de la capa elegida (hoy, los dos crema; fase 10).
 
 ---
 
