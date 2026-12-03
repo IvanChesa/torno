@@ -91,8 +91,10 @@ export function shotPoints(
   const arm = shapes.find((shape) => shape.id === 'arm')?.points ?? [];
   return {
     completo: [...outline],
-    // El aparato sin su sombra: el encuadre completo del móvil, que lo apura hasta los bordes.
-    aparato: silhouette(model),
+    // El completo del móvil, que apura el aparato hasta los bordes: sin la sombra de detrás, que el
+    // aparato tapa, pero con la de delante, para que se desvanezca dentro del lienzo y el borde no la
+    // corte en recto (revisión de la fase 10, #1: sobre el fondo claro se veía).
+    aparato: [...silhouette(model), ...shadowRing().filter((point) => point.z > 0)],
     capas: [...around(LAYER_CONTROLS), ...model.pilots.map((pilot) => pilot.position.clone())],
     controles: [...around(['play', 'record', 'undo', 'disc', 'arm']), ...arm],
   };

@@ -128,8 +128,9 @@ describe('los controles en la pantalla', () => {
   it('a 320 px (el ancho mínimo de WCAG 1.4.10), solo se apartan unas pocas zonas, poco', () => {
     // Separadas 40,6 mm en horizontal, la capa 1 y el volumen quedan a unos 40 px: sus zonas de 44 px
     // se pisaban unos 4 px (revisión de la fase 6, #13). Cada una se aparta la mitad, sin destapar su
-    // pieza. Con el modelo de la fase 10 (más bajo: el encuadre lo acerca un poco menos), también la
-    // capa 2 y el reposo, menos de medio píxel.
+    // pieza. Con el modelo de la fase 10 (más bajo: el encuadre lo acerca un poco menos) y la sombra
+    // de delante dentro del encuadre (un 2,5 % más pequeño), también la capa 2 y el reposo, menos de
+    // 1,5 px.
     const list = boxes('completo', 320, 320);
     const moved = list.filter((box) => box.zoneX !== box.x || box.zoneY !== box.y);
     expect(moved.map((box) => box.id).sort()).toEqual(['layer-0', 'layer-1', 'standby', 'volume']);
@@ -141,6 +142,20 @@ describe('los controles en la pantalla', () => {
       expect([box.zoneX, box.zoneY], box.id).toEqual([box.x, box.y]);
     }
   });
+
+  for (const width of [320, 360, 390]) {
+    it(`en el móvil (${width}×${width}), la sombra de contacto se desvanece dentro del lienzo`, () => {
+      // Revisión de la fase 10, #1: el borde de abajo la cortaba en recto con alfa 0,1, y sobre el
+      // fondo claro se veía. La de detrás también cae dentro: el aparato la tapa.
+      const camera = new PerspectiveCamera(FOV, 1, 0.01, 10);
+      shotPlacement(camera, 'completo', shots);
+      camera.updateMatrixWorld();
+      for (const point of shadowRing()) {
+        const { x, y } = point.clone().project(camera);
+        expect(Math.max(Math.abs(x), Math.abs(y)), `${point.x}, ${point.z}`).toBeLessThanOrEqual(1);
+      }
+    });
+  }
 
   it('en el escritorio, ninguna zona se pisa tampoco', () => {
     expect(overlaps(boxes('completo', 900, 720))).toEqual([]);

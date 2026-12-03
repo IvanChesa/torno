@@ -38,8 +38,8 @@ export const SQUARE_ASPECT = 1.1;
 
 /**
  * El margen alrededor de lo encuadrado (fracción de media pantalla). En el completo del móvil, el
- * aparato llega casi al borde (sin su sombra, que se desvanece justo ahí): con el margen de siempre,
- * en 360 px las zonas de 44 px de la capa 1 y del volumen se pisaban.
+ * aparato y la sombra de delante llegan casi al borde: con el margen de siempre, en 360 px las zonas
+ * de 44 px de la capa 1 y del volumen se pisaban.
  */
 export const SHOT_MARGIN = { wide: 0.08, square: 0.02 } as const;
 
@@ -140,7 +140,7 @@ export function fit(
 
 /**
  * Un encuadre de «Tocar» con la proporción de `camera`: en el lienzo cuadrado del móvil, desde más
- * arriba y, el completo, apurando el aparato sin su sombra.
+ * arriba y, el completo, apurando el aparato y la sombra de delante (la de detrás la tapa él).
  */
 export function shotPlacement(
   camera: PerspectiveCamera,
