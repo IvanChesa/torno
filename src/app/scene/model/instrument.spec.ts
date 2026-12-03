@@ -14,6 +14,7 @@ import {
   BODY,
   CONTROLS,
   DECK_HEIGHT,
+  DISC,
   initialState,
   instrumentPose,
   LAYER_CONTROLS,
@@ -152,7 +153,7 @@ describe('el aparato', () => {
     for (let i = 0; i < position.count; i++) {
       const p = new Vector3().fromBufferAttribute(position, i);
       const r = Math.hypot(p.x, p.z);
-      if (r < 0.145 || p.y < 0.015 || p.y > (DECK_HEIGHT - BODY.edgeRadius) * MM) continue;
+      if (r < 0.145 || p.y < 0.015 || p.y > (DECK_HEIGHT - BODY.chamfer - 1) * MM) continue;
       const n = new Vector3().fromBufferAttribute(normal, i);
       expect((n.x * p.x + n.z * p.z) / r).toBeGreaterThan(0.85);
       checked++;
@@ -161,17 +162,24 @@ describe('el aparato', () => {
   });
 
   it('la cerámica va en mosaico sin estirarse: u da vueltas enteras y v sigue al perfil en mm', () => {
-    const uv = named(model, 'cuerpo').geometry.getAttribute('uv');
+    const geometry = named(model, 'cuerpo').geometry;
+    const uv = geometry.getAttribute('uv');
+    const position = geometry.getAttribute('position');
     let maxU = 0;
-    let maxV = 0;
-    for (let i = 0; i < uv.count; i++) {
-      maxU = Math.max(maxU, uv.getX(i));
-      maxV = Math.max(maxV, uv.getY(i));
-    }
-    // Vueltas enteras alrededor (sin junta) y, a lo alto, lo que mide el perfil entre el mosaico.
+    for (let i = 0; i < uv.count; i++) maxU = Math.max(maxU, uv.getX(i));
+    // Vueltas enteras alrededor (sin junta).
     expect(maxU).toBe(Math.round((2 * Math.PI * BODY.radius) / CERAMIC_TILE_MM));
-    expect(maxV * CERAMIC_TILE_MM).toBeGreaterThan(BODY.height);
-    expect(maxV * CERAMIC_TILE_MM).toBeLessThan(BODY.height + BODY.radius - BODY.baseRadius + 10);
+    // A lo largo del perfil (la primera columna de vértices), v crece lo que mide cada tramo.
+    const p = new Vector3();
+    const q = new Vector3();
+    let length = 0;
+    for (let j = 1; j < position.count && uv.getX(j) === 0; j++) {
+      length += p
+        .fromBufferAttribute(position, j)
+        .distanceTo(q.fromBufferAttribute(position, j - 1));
+      expect((uv.getY(j) - uv.getY(0)) * CERAMIC_TILE_MM).toBeCloseTo(length / MM, 3);
+    }
+    expect(length / MM).toBeGreaterThan(BODY.height);
   });
 
   it('cada pieza de un material con colores por vértice los tiene (si no, saldría negra)', () => {
@@ -182,19 +190,29 @@ describe('el aparato', () => {
     }
   });
 
-  it('el esmalte se oscurece hacia el borde', () => {
+  it('el esmalte se oscurece hacia el borde y se quiebra a tostado en el canto', () => {
     const glaze = named(model, 'esmalte').geometry;
     const position = glaze.getAttribute('position');
     const color = glaze.getAttribute('color');
+    const top = DECK_HEIGHT + DISC.gap + DISC.thickness;
     let center = 0;
-    let edge = 1;
+    let pooled = 0;
+    let broken = 0;
     for (let i = 0; i < position.count; i++) {
       const r = Math.hypot(position.getX(i), position.getZ(i)) / MM;
-      if (r < 1) center = Math.max(center, color.getX(i));
-      if (r > 74) edge = Math.min(edge, color.getX(i));
+      const y = position.getY(i) / MM;
+      if (r < 1) center = Math.max(center, color.getX(i), color.getY(i), color.getZ(i));
+      // En la cara de arriba, cerca del canto: más oscuro (en los tres canales).
+      if (Math.abs(y - top) < 1e-3 && r > 0.9 * DISC.radius) {
+        pooled = Math.max(pooled, color.getX(i), color.getY(i), color.getZ(i));
+      }
+      // En el canto: el rojo sube más que el verde (tostado, no oliva).
+      if (r > DISC.radius - 0.01 && y < top - 2)
+        broken = Math.max(broken, color.getX(i) / color.getY(i));
     }
     expect(center).toBe(1);
-    expect(edge).toBeLessThan(0.85);
+    expect(pooled).toBeLessThan(0.9);
+    expect(broken).toBeGreaterThan(1.5);
   });
 
   it('cada control del catálogo tiene su pieza, y hay pantalla, cubierta impresa y rótulos', () => {

@@ -20,9 +20,9 @@ import { rad } from '../model/geometry';
 import { PALETTE } from './palette';
 import { canvas, canvasTexture, MONO } from './textures';
 
-/** Radio de la parte plana de la cubierta (hasta el bisel del canto): lo que cubre la textura. */
-export const PRINT_RADIUS = BODY.radius - BODY.edgeRadius;
-/** Radio interior: el borde del hueco oscuro del disco. */
+/** Radio de lo impreso en la cubierta (hasta el filete de latón): lo que cubre la textura. */
+export const PRINT_RADIUS = BODY.radius - BODY.rim;
+/** Radio interior: 4 mm por fuera del bisel de latón del disco. */
 export const PRINT_INNER_RADIUS = DISC_OUTER_RADIUS + 4;
 
 export type PrintMark =

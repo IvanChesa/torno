@@ -14,45 +14,55 @@
 import type { ControlId } from './catalog';
 
 /**
- * El cuerpo: una pieza torneada que se abre desde la base y sube recta hasta el canto, como un
- * plato grueso.
+ * El cuerpo (fase 10): una pieza de barro torneada, baja, con la panza recogida sobre un zócalo
+ * oscuro y el canto de arriba en chaflán. Alrededor de la cubierta, una franja de barro y un filete
+ * de latón embutido.
  */
 export const BODY = {
-  /** Radio del cuerpo (el de la pared recta de arriba): Ø 300 mm. */
+  /** Radio del cuerpo (el de la pared de arriba): Ø 300 mm. */
   radius: 150,
-  /** Radio de la base. */
-  baseRadius: 141,
-  /** Alto del cuerpo, sin las patas. */
-  height: 40,
-  /** Alto de la parte de abajo, la que se abre desde la base hasta `radius`. */
-  flare: 18,
-  /** Radio del bisel del canto de arriba: la cubierta plana llega hasta `radius − edgeRadius`. */
-  edgeRadius: 10,
-  /** Radio del bisel de la base. */
-  footRadius: 4,
+  /** Radio de abajo: la panza se recoge hasta él, sobre el zócalo. */
+  baseRadius: 134,
+  /** Alto del barro, sin el zócalo. */
+  height: 34,
+  /**
+   * El borde de la cubierta: el chaflán, una franja de barro y el filete de latón. Lo impreso y las
+   * piezas llegan hasta `radius − rim`.
+   */
+  rim: 10,
+  /** El chaflán del canto de arriba, a 45°. */
+  chamfer: 2.5,
 } as const;
 
-/** Tres patas de goma, a 120° entre sí. */
-export const FEET = { radius: 12, height: 6, distance: 118, angles: [0, 120, -120] } as const;
+/** El zócalo: un anillo oscuro metido hacia dentro, para que el cuerpo flote sobre su sombra. */
+export const PLINTH = { radius: 122, height: 6 } as const;
 
 /** Altura de la cubierta sobre la mesa. */
-export const DECK_HEIGHT = FEET.height + BODY.height;
+export const DECK_HEIGHT = PLINTH.height + BODY.height;
 
-/** El disco: cerámica vidriada con un anillo de latón, un poco levantado sobre la cubierta. */
+/** El filete de latón embutido en la cubierta, cerca del canto (radios en mm). */
+export const INLAY = { inner: 141.5, outer: 143.5 } as const;
+
+/**
+ * El disco: cerámica vidriada, un poco levantada sobre la cubierta, dentro de un bisel de latón
+ * fijo a ella.
+ */
 export const DISC = {
   radius: 75,
-  /** Ancho del anillo de latón que lo rodea. */
+  /** Lo que hay entre el disco y la cubierta: el hueco y el bisel de latón. */
   ringWidth: 6,
-  thickness: 12,
+  /** Ancho del bisel de latón (la parte de fuera de `ringWidth`): entre él y el disco, 1 mm. */
+  bezelWidth: 5,
+  thickness: 5,
   /** Hueco entre la cubierta y el disco. */
-  gap: 2,
-  /** El cubo de latón del centro. */
-  hubRadius: 11,
+  gap: 1,
+  /** El eje de latón del centro. */
+  hubRadius: 9,
   /** La marca crema que da una vuelta por compás. */
   markRadius: 62,
 } as const;
 
-/** Radio exterior del disco con su anillo. */
+/** Radio exterior del disco con su bisel. */
 export const DISC_OUTER_RADIUS = DISC.radius + DISC.ringWidth;
 
 /**
@@ -109,8 +119,11 @@ const LAYER_RADIUS = 121;
 export const LAYER_DIAL_SIZE = 30;
 export const MAIN_DIAL_SIZE = 40;
 
-/** Las teclas de transporte (de cerámica crema), rectangulares, vueltas hacia el disco. */
-export const KEY = { width: 32, depth: 26, height: 8 } as const;
+/**
+ * Las teclas de transporte (de cerámica crema), rectangulares, vueltas hacia el disco, cada una en
+ * su cama oscura.
+ */
+export const KEY = { width: 32, depth: 26, height: 6 } as const;
 /** El botón de reposo. */
 export const STANDBY_SIZE = 14;
 /** La rueda de volumen: su eje va en tangente y su canto asoma hacia arriba. */

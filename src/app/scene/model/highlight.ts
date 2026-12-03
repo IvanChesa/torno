@@ -1,7 +1,7 @@
 /**
  * El anillo de luz del control enfocado o bajo el puntero (PLAN §4.7: el foco y el *hover* del
  * elemento HTML se ven también en 3D). Es un aro fino en la cubierta, alrededor de la huella de la
- * pieza, en el color del foco de la página (`--color-focus`): crema sobre el barro.
+ * pieza, en el color del foco del aparato (`--instrument-focus`): crema sobre el barro.
  */
 import { Mesh, MeshBasicMaterial, TorusGeometry, type BufferGeometry } from 'three';
 import {

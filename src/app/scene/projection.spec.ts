@@ -118,12 +118,14 @@ describe('los controles en la pantalla', () => {
     });
   }
 
-  it('a 320 px (el ancho mínimo de WCAG 1.4.10), solo se apartan la capa 1 y el volumen', () => {
-    // Separadas 40,6 mm en horizontal, sus piezas quedan a unos 40 px: sus zonas de 44 px se pisaban
-    // unos 4 px (revisión de la fase 6, #13). Cada una se aparta la mitad, sin destapar su pieza.
+  it('a 320 px (el ancho mínimo de WCAG 1.4.10), solo se apartan unas pocas zonas, poco', () => {
+    // Separadas 40,6 mm en horizontal, la capa 1 y el volumen quedan a unos 40 px: sus zonas de 44 px
+    // se pisaban unos 4 px (revisión de la fase 6, #13). Cada una se aparta la mitad, sin destapar su
+    // pieza. Con el modelo de la fase 10 (más bajo: el encuadre lo acerca un poco menos), también la
+    // capa 2 y el reposo, menos de medio píxel.
     const list = boxes('completo', 320, 320);
     const moved = list.filter((box) => box.zoneX !== box.x || box.zoneY !== box.y);
-    expect(moved.map((box) => box.id).sort()).toEqual(['layer-0', 'volume']);
+    expect(moved.map((box) => box.id).sort()).toEqual(['layer-0', 'layer-1', 'standby', 'volume']);
     for (const box of moved) {
       expect(Math.hypot(box.zoneX - box.x, box.zoneY - box.y), box.id).toBeLessThan(4);
     }
