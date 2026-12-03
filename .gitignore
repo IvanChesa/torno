@@ -81,3 +81,6 @@ AGENTS.md
 
 # Referencias visuales de Windows (VISUAL=1 en local): las buenas son las de Linux, del CI
 /e2e/visual.spec.ts-snapshots/*-win32.png
+
+# Carpeta de trabajo de la skill taste-skill (inspect.mjs, draw.mjs): no va al repo
+/.taste-skill/
