@@ -39,6 +39,7 @@ export const PAIRS = [
   ['--instrument-glaze', '--color-screen', 3, 'Anillo del esmalte en el diagrama de las capas'],
   ['--instrument-key', '--color-screen', 3, 'Anillo de la crema en el diagrama de las capas'],
   ['--color-ink-faint', '--color-bg', 3, 'Filo de las muestras de color'],
+  ['--color-ink-faint', '--color-bg', 3, 'Pulgar de la barra de desplazamiento'],
   [
     '--instrument-brass',
     '--instrument-plate',

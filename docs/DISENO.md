@@ -31,10 +31,10 @@ Proporciones: **fondo 70–90 %** de la pantalla, tinta para el texto, **acento 
 |---|---|---|---|
 | `--color-bg` | `#ecebe8` | Yeso | El suelo de todas las páginas. También `theme-color`. |
 | `--color-surface` | `#e0ded7` | Superficie | Paneles (la prueba técnica, la guía, el plato HTML…). Un escalón de tono sobre el fondo. |
-| `--color-surface-2` | `#d3d0c6` | Superficie elevada | Botón secundario, `kbd`, barra de desplazamiento. |
+| `--color-surface-2` | `#d3d0c6` | Superficie elevada | Botón secundario, `kbd`. |
 | `--color-ink` | `#241e1a` | Tinta de barro | Todo el texto corrido y los títulos. Anillo de foco (`--color-focus`). |
 | `--color-ink-muted` | `#554c44` | Tinta suave | Texto secundario (notas, pie, estados). Teñida de barro, no gris. |
-| `--color-ink-faint` | `#8a8279` | Tinta tenue | **Solo texto grande** (≥ 24 px) sobre el fondo, el nombre del pie, y el filo de las muestras de color. |
+| `--color-ink-faint` | `#8a8279` | Tinta tenue | **Solo texto grande** (≥ 24 px) sobre el fondo, el nombre del pie, el filo de las muestras de color y el pulgar de la barra de desplazamiento (3,17:1 frente al carril; con `--color-surface-2` se quedaba en 1,3:1). |
 | `--color-accent` | `#4d5a20` | Oliva del esmalte | Relleno del botón principal y de la selección de texto. |
 | `--color-accent-hover` | `#3e491a` | Oliva hondo | El botón principal con el puntero encima. |
 | `--color-on-accent` | `#f6f5ef` | — | Texto sobre el oliva. |
@@ -89,6 +89,7 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--instrument-glaze` #626838 | `--color-screen` #0c1a0f | ✅ 3,04:1 | 3,00:1 | Anillo del esmalte en el diagrama de las capas |
 | `--instrument-key` #e7ddc8 | `--color-screen` #0c1a0f | ✅ 13,31:1 | 3,00:1 | Anillo de la crema en el diagrama de las capas |
 | `--color-ink-faint` #8a8279 | `--color-bg` #ecebe8 | ✅ 3,17:1 | 3,00:1 | Filo de las muestras de color |
+| `--color-ink-faint` #8a8279 | `--color-bg` #ecebe8 | ✅ 3,17:1 | 3,00:1 | Pulgar de la barra de desplazamiento |
 | `--instrument-brass` #c4a269 | `--instrument-plate` #864230 | ✅ 3,07:1 | 3,00:1 | Diales y anillo del disco sobre el cuerpo (WCAG 1.4.11) |
 | `--instrument-key` #e7ddc8 | `--instrument-plate` #864230 | ✅ 5,49:1 | 3,00:1 | Teclas sobre el cuerpo (WCAG 1.4.11) |
 | `--instrument-ink` #252712 | `--instrument-key` #e7ddc8 | ✅ 11,31:1 | 7,00:1 | Iconos y rótulos de las teclas |
@@ -236,7 +237,7 @@ Todos en `src/styles/base.css` (compartidos) o en el componente que los usa.
 | **Tecla** (`kbd`) | Geist Mono sobre `--color-surface-2`, `--radius-s` | — |
 | **Cabecera** | Marca «Torno» (Fraunces `SOFT` 100, `--weight-brand`) y dos enlaces, todos con 44 px de zona pulsable. Sin barra ni fondo propio. | — |
 | **Pie** | El nombre vuelve en grande (`--text-colossal` en `--color-ink-faint`, decorativo, `aria-hidden`), autor, nota de privacidad y enlaces legales | — |
-**Superficies del navegador**, tematizadas también: selección (`--color-accent` con `--color-on-accent`), cursor de texto (`caret-color` de oliva), barra de desplazamiento (`scrollbar-color`), `color-scheme: light` para los controles nativos y `theme-color` igual al fondo.
+**Superficies del navegador**, tematizadas también: selección (`--color-accent` con `--color-on-accent`), cursor de texto (`caret-color` de oliva), barra de desplazamiento (`scrollbar-color`: pulgar `--color-ink-faint` sobre el fondo, 3:1), `color-scheme: light` para los controles nativos y `theme-color` igual al fondo.
 
 ---
 
