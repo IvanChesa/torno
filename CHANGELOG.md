@@ -2,6 +2,22 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
+## [1.1.0] - 2026-12-03
+
+Un tono claro y un modelo 3D nuevo, sin cambios en cómo se toca.
+
+### Cambiado
+- Tono claro «Yeso» en toda la web: fondo de piedra clara, tinta de barro y la acción en el oliva del esmalte del disco. El aparato es lo único cálido de la página. Contraste AA medido en 39 combinaciones (docs/DISENO.md §2.1).
+- Modelo 3D nuevo, «Torno»: más bajo y recogido sobre un zócalo, con el canto en chaflán, un filete de latón, el disco fino en su bisel, diales de latón torneado y moleteado, teclas de gres en su cama y un hueco oscuro por dentro que se ve al despiezar. Los controles, sus zonas y sus atajos no cambian.
+- Luz de día en la escena: un foco ancho y suave, el esmalte y las teclas con el grano de la cerámica y una sombra de contacto más ligera.
+- La pantalla del aparato, el espejo y el diagrama de las capas siguen oscuros, con sus propios colores.
+- Pósteres, imagen para compartir (y su texto alternativo) y favicon, nuevos; los pósteres, con su fondo pintado (más ligeros que con transparencia).
+- La ficha técnica: el peso de la primera visita, medido otra vez (579 kB · 1,39 MB).
+
+### Arreglado
+- La barra de desplazamiento: el pulgar, con 3:1 frente al carril.
+- Encuadrar cuesta lo mismo que antes con el modelo nuevo (la silueta se queda en unos 8000 puntos).
+
 ## [1.0.1] - 2026-12-01
 
 Un enlace nuevo, sin cambios en el instrumento.
