@@ -23,6 +23,6 @@ export const PALETTE = {
   recess: '#17110b',
   /** La tinta de los rótulos de las teclas y de la cubierta (`--instrument-ink`). */
   ink: '#252712',
-  /** El anillo de luz del control enfocado o bajo el puntero (`--instrument-focus`, fase 6). */
+  /** El anillo de luz del control enfocado o bajo el puntero (`--instrument-focus`; fases 6 y 10). */
   focus: '#f1ece0',
 } as const;

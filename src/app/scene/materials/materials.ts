@@ -78,7 +78,8 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
     }),
     glaze: new MeshPhysicalMaterial({
       name: 'esmalte',
-      color: PALETTE.glaze,
+      color: grained(PALETTE.glaze),
+      map: ceramic.color,
       vertexColors: true,
       metalness: 0,
       roughness: 0.3,
@@ -88,12 +89,13 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       // en el resto. La base apenas brilla. Desde el encuadre del móvil (64°), con la capa entera
       // (1) el centro del disco aún salía casi blanco; a 0,45 seguía lavado en el «Completo» del
       // móvil (revisión del bloque C, #2). A 0,25, con la base a 0,06 y el entorno a 0,5, se lee
-      // oliva desde arriba y conserva el brillo del vidriado de frente. Con la luz de día de la
-      // fase 10 (el entorno de la escena a 0,65), la capa baja a 0,2 para leerse igual.
+      // oliva desde arriba y conserva el brillo del vidriado de frente. En la fase 10 el esmalte
+      // lleva el grano de la cerámica (no parece plástico) y, con el foco nuevo sobre el fondo
+      // claro, la capa baja a 0,12 y la base a 0,03: desde arriba se lee oliva y no gris.
       // (`envMapIntensity` no cuenta aquí: con el entorno de la escena, three usa el suyo.)
-      specularIntensity: 0.06,
-      clearcoat: 0.2,
-      clearcoatRoughness: 0.06,
+      specularIntensity: 0.03,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.1,
       envMapIntensity: 0.5,
     }),
     brass: new MeshPhysicalMaterial({
@@ -106,7 +108,8 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
     }),
     knurl: new MeshPhysicalMaterial({
       name: 'latón moleteado',
-      color: PALETTE.brass,
+      // Las estrías guardan la pátina: algo más oscuro que el latón liso.
+      color: new Color(PALETTE.brass).multiplyScalar(0.82),
       metalness: 1,
       roughness: PALETTE.brassRoughness + 0.06,
       normalMap: knurl,
@@ -117,9 +120,11 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       metalness: 1,
       roughness: PALETTE.brassRoughness,
     }),
+    // Las teclas, de gres crema con el mismo grano que el barro (fase 10).
     key: new MeshPhysicalMaterial({
       name: 'tecla',
-      color: PALETTE.key,
+      color: grained(PALETTE.key),
+      map: ceramic.color,
       metalness: 0,
       roughness: 0.45,
       clearcoat: 0.5,
