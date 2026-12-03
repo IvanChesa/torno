@@ -1,7 +1,8 @@
 // Las imágenes de la web, renderizadas con el propio motor (PLAN fase 7, tarea 5): el lienzo del
 // escenario 3D en `?captura=1` (todo fijo) del build servido como en Cloudflare Pages.
 // - Los pósteres del escenario: el del escritorio (5:4) y el del móvil (1:1), del mismo tamaño que
-//   su lienzo, para que el fundido al primer fotograma no mueva nada.
+//   su lienzo, para que el fundido al primer fotograma no mueva nada. Llevan transparencia (el
+//   lienzo es transparente): valen sobre cualquier fondo, también la sombra de contacto (fase 10).
 // - Los renders de las secciones: los diales de «Qué es» (encuadre «Capas») y el aparato despiezado
 //   de «Los detalles».
 // - La imagen Open Graph (D18), 1200×630: el aparato con su nombre al lado, en JPEG (la que leen
@@ -65,7 +66,6 @@ async function renderStage(browser, base, { viewport, mobile, params = {} }) {
     isMobile: mobile,
     hasTouch: mobile,
     reducedMotion: 'reduce',
-    colorScheme: 'dark',
   });
   await page.goto(`${base}/?${new URLSearchParams({ captura: '1', ...params })}`);
   await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -73,7 +73,15 @@ async function renderStage(browser, base, { viewport, mobile, params = {} }) {
   await stage.waitFor({ timeout: 60_000 });
   await stage.scrollIntoViewIfNeeded();
   await page.addStyleTag({ content: '.mirror { visibility: hidden; }' });
-  const png = await stage.locator('canvas').screenshot({ type: 'png', animations: 'disabled' });
+  // Sin el fondo de la página detrás del lienzo: el póster sale con su transparencia.
+  await stage.locator('canvas').evaluate((canvas) => {
+    for (let node = canvas.parentElement; node; node = node.parentElement) {
+      node.style.setProperty('background', 'transparent', 'important');
+    }
+  });
+  const png = await stage
+    .locator('canvas')
+    .screenshot({ type: 'png', animations: 'disabled', omitBackground: true });
   await page.close();
   return png;
 }

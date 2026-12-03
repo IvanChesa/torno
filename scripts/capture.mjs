@@ -135,7 +135,8 @@ async function contactSheet(browser, cells, columns, file) {
   });
   await page.setContent(`<!doctype html>
     <style>
-      body { margin: 0; padding: 24px; background: #252712; color: #f1ece0;
+      /* El fondo y la tinta de la web (--color-bg y --color-ink de tokens.css). */
+      body { margin: 0; padding: 24px; background: #ecebe8; color: #241e1a;
         font: 500 20px ui-monospace, Consolas, monospace; }
       main { display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 24px 16px; }
       figure { margin: 0; display: grid; gap: 8px; }
@@ -369,7 +370,7 @@ try {
       locale: 'es-ES',
       timezoneId: 'Europe/Madrid',
       reducedMotion: 'reduce',
-      colorScheme: 'dark',
+      colorScheme: 'light',
     });
     if (onlyArg === 'escenario') {
       await captureStage(browser, context, server.url, viewport.name);

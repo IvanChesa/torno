@@ -8,7 +8,9 @@
 // - Con `--paginas`, además, la portada y «Sobre el proyecto» enteras, sin foco (JPEG).
 //
 // Uso: node scripts/capture-tone.mjs --salida=docs/informes/img/fase-10/antes [--anchos=1440,375]
-//      [--paginas] [--prefijo=a-]   (después de `npm run build`)
+//      [--paginas] [--prefijo=a-] [--solo=inicio,instrumento]   (después de `npm run build`)
+//      `--solo` elige capturas con el foco (inicio, instrumento, plato, sobre-el-proyecto,
+//      creditos, 404); vacío (`--solo=`), ninguna.
 /* global document, window -- dentro de page.evaluate(), en la página */
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -45,6 +47,9 @@ if (!out) {
 const widths = (arg('anchos') ?? '1440,375,320').split(',').map(Number);
 const prefix = arg('prefijo') ?? '';
 const fullPages = process.argv.includes('--paginas');
+const only = arg('solo')?.split(',').filter(Boolean);
+/** Si toca esta captura con el foco (todas, sin `--solo`). */
+const wanted = (name) => !only || only.includes(name);
 const outDir = path.join(ROOT, out);
 await mkdir(outDir, { recursive: true });
 
@@ -85,46 +90,64 @@ async function save(target, file, options = {}) {
 
 /** Las capturas con el foco puesto, en un ancho. */
 async function shoot(page, base, width) {
+  if (wanted('inicio') || wanted('instrumento')) {
+    await page.goto(`${base}/?captura=1`);
+    await settle(page);
+  }
   // La portada: la primera pantalla, con el foco en «Tocar».
-  await page.goto(`${base}/?captura=1`);
-  await settle(page);
-  await tabTo(page, '.hero__actions .button:not(.button--secondary)');
-  await page.waitForTimeout(200);
-  await save(page, `inicio-${width}.png`);
+  if (wanted('inicio')) {
+    await tabTo(page, '.hero__actions .button:not(.button--secondary)');
+    await page.waitForTimeout(200);
+    await save(page, `inicio-${width}.png`);
+  }
 
   // El instrumento 3D, con el foco en el dial principal (su anillo de luz en el aparato).
-  await tabTo(page, '[data-control="main"]');
-  await page.locator('#instrumento').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(400);
-  await save(page.locator('#instrumento'), `instrumento-${width}.png`);
+  if (wanted('instrumento')) {
+    await tabTo(page, '[data-control="main"]');
+    await page.locator('#instrumento').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await save(page.locator('#instrumento'), `instrumento-${width}.png`);
+  }
 
   // El plato HTML (sin WebGL), con el foco en el dial principal.
-  await page.goto(`${base}/?captura=1&sin3d=1`);
-  await settle(page);
-  await tabTo(page, '[data-control="main"]');
-  await page.locator('#instrumento').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(200);
-  await save(page.locator('#instrumento'), `plato-${width}.png`);
+  if (wanted('plato')) {
+    await page.goto(`${base}/?captura=1&sin3d=1`);
+    await settle(page);
+    await tabTo(page, '[data-control="main"]');
+    await page.locator('#instrumento').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    await save(page.locator('#instrumento'), `plato-${width}.png`);
+  }
 
+  if (wanted('sobre-el-proyecto') || wanted('creditos')) {
+    await page.goto(`${base}/sobre-el-proyecto?captura=1`);
+    await settle(page);
+  }
   // «Sobre el proyecto»: la primera pantalla, con el foco en el enlace de la cabecera.
-  await page.goto(`${base}/sobre-el-proyecto?captura=1`);
-  await settle(page);
-  await tabTo(page, '.site-header nav a');
-  await page.waitForTimeout(200);
-  await save(page, `sobre-el-proyecto-${width}.png`);
+  if (wanted('sobre-el-proyecto')) {
+    await tabTo(page, '.site-header nav a');
+    await page.waitForTimeout(200);
+    await save(page, `sobre-el-proyecto-${width}.png`);
+  }
 
   // Los créditos: la sección a la vista, con el foco en su primer enlace.
-  await tabTo(page, '.credits a');
-  await page.locator('#creditos').evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
-  await page.waitForTimeout(200);
-  await save(page, `creditos-${width}.png`);
+  if (wanted('creditos')) {
+    await tabTo(page, '.credits a');
+    await page
+      .locator('#creditos')
+      .evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
+    await page.waitForTimeout(200);
+    await save(page, `creditos-${width}.png`);
+  }
 
   // La 404, con el foco en el enlace que vuelve a la portada.
-  await page.goto(`${base}/404?captura=1`);
-  await settle(page);
-  await tabTo(page, 'main a');
-  await page.waitForTimeout(200);
-  await save(page, `404-${width}.png`);
+  if (wanted('404')) {
+    await page.goto(`${base}/404?captura=1`);
+    await settle(page);
+    await tabTo(page, 'main a');
+    await page.waitForTimeout(200);
+    await save(page, `404-${width}.png`);
+  }
 
   if (fullPages) {
     for (const [name, route] of [
