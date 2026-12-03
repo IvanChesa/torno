@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-10-tono-claro`
 - **Fecha:** 2026-12-03
-- **Estado:** listo para revisión
+- **Estado:** revisada y corregida; lista para fusionar cuando Iván dé el OK (sin push, sin fusión y sin etiqueta)
 
 ## 0. Plan de la fase
 
@@ -36,7 +36,7 @@
 - **La regresión visual cambia entera:** las 14 referencias de Linux solo las regenera el CI, y la rama no se sube. Quedan borradas, con la instrucción para el primer CI.
 - **La ficha de Torno en ivanchesa.com** (`../ivan-chesa.es`, `tokens-torno.css`) usa la paleta oscura. No se toca (regla permanente): queda como pendiente para la sesión de estrategia.
 
-**Skills:** se apuntan en «Skills usadas» con su versión y con lo que cambió gracias a cada una: `taste-skill`, `impeccable`, `web-design-guidelines`, `threejs-lighting`, `threejs-materials`, `threejs-performance`, `60fps-animation`, `accessible-animation`, `webapp-testing`, `frontend-design`, `modern-web-guidance`, `design:design-critique`, `design:accessibility-review`, `dataviz` (el diagrama de las capas codifica las cuatro capas con color) y `ui-ux-pro-max` (leída y ejecutada desde `../ivan-chesa.es/.claude/skills/`, sin copiarla).
+**Skills:** se apuntan en «Skills usadas» con su versión y con lo que cambió gracias a cada una: `taste-skill`, `impeccable`, `web-design-guidelines`, `threejs-lighting`, `threejs-materials`, `threejs-performance`, `60fps-animation`, `accessible-animation`, `webapp-testing`, `frontend-design`, `modern-web-guidance`, `design:design-critique`, `design:accessibility-review`, `dataviz` (el diagrama de las capas codifica las cuatro capas con color) y `ui-ux-pro-max`, que pedía el encargo: «Léela y usa sus scripts desde esa ruta, sin copiarla al repo» (`../ivan-chesa.es/.claude/skills/`; se ejecutó con `python -B -I`, sin escribir nada allí).
 
 ### Ampliación del encargo (03-12): un modelo 3D nuevo
 
@@ -62,11 +62,11 @@ El aparato estrena modelo, **«Torno»** (elegido frente al concepto B «Losa»)
 - teclas de gres, cada una en su cama;
 - materiales con grano.
 
-Nada funcional cambia: los mismos controles en las mismas posiciones, los mismos atajos y las mismas URL. Están en verde el contraste AA (medido en 38 combinaciones), `npm run check` y los e2e (con axe). Lighthouse sale igual que en `main`, pero en local el LCP de `/` pasa de 2,5 s en las dos ramas, por un retraso que no es de esta (§6). Lo que cuesta el modelo (§6):
+Nada funcional cambia: los mismos controles en las mismas posiciones, los mismos atajos y las mismas URL. Están en verde el contraste AA (medido en 39 combinaciones), `npm run check` y los e2e (con axe). Lighthouse sale igual que en `main`, pero en local el LCP de `/` pasa de 2,5 s en las dos ramas, por un retraso que no es de esta (§6). Lo que cuesta el modelo (§6):
 - el doble de triángulos, con las mismas texturas y programas, y 10 llamadas de dibujo más;
 - hasta 3,3 MB más de VRAM;
 - 15–20 ms más de generación en frío, dentro de los 150 ms;
-- 11 kB más en la primera visita;
+- 12 kB más en la primera visita;
 - los FPS, iguales.
 
 ## 2. Criterios de aceptación
@@ -78,13 +78,13 @@ Nada funcional cambia: los mismos controles en las mismas posiciones, los mismos
 | Dos o tres direcciones claras, prototipadas, y una elegida con su porqué | ✅ | Tres (A, B y C) en tokens y escena, con capturas a 1440 y 375 en `img/fase-10/direcciones/`. La tabla medida y los cuatro criterios, en DISENO §2.3 |
 | Ni la paleta de TAPE (marfil con cobalto) ni sus tipografías | ✅ | Fondo de piedra casi neutra y acento oliva. Las tipografías son las de siempre (Fraunces y Geist Mono, DISENO §3): ni una nueva ni descargada |
 | El tono, en todas partes: tokens, páginas y componentes, escena 3D, instrumento HTML, foco, error y aviso, imagen para compartir y su texto, `theme-color`, favicon y capturas del README | ✅ | Tokens: `9dcfb1e`. Escena: `9776f1f` y `c869034`. Favicon: `d7c3ab5`. Pósteres, `og.jpg` y su texto: `e0e045e` y `046c033`. README y GIF: `e03a33a`. Barra de desplazamiento: `cc7d240`. Las capturas de todos los estados, en `img/fase-10/` |
-| Nada funcional cambia (audio, controles, atajos, URL) | ✅ | Ni una línea de `audio/`. En `instrument/`, solo las medidas del cuerpo, del disco y del filete (`layout.ts`); las posiciones de los controles no cambian (`projection.spec.ts`). `npm run e2e`: 194 en verde y 5 saltados a propósito (cada uno va solo en uno de los dos proyectos del escenario), §6 |
-| Contraste AA medido | ✅ | 38 combinaciones en DISENO §2.1, todas AA (`node scripts/contrast.mjs`; `scripts/contrast.spec.ts`, 40 tests) |
+| Nada funcional cambia (audio, controles, atajos, URL) | ✅ | Ni una línea de `audio/`. En `instrument/`, solo las medidas de `layout.ts`: el cuerpo, el zócalo, el disco, el filete y el alto de las teclas. Los controles siguen en las mismas posiciones en planta (`projection.spec.ts`). Cambian las alturas: la cubierta baja 6 mm (`DECK_HEIGHT`, de 46 a 40), las teclas pierden 2 mm (`KEY.height`, de 8 a 6) y el disco pasa de 12 a 5 mm. Con eso, a 320 px se apartan cuatro zonas de 44 px en lugar de dos, menos de 3 px. `npm run e2e`: 194 en verde y 5 saltados a propósito (cada uno va solo en uno de los dos proyectos del escenario). Después de la revisión, los 194 otra vez en verde, por partes por la carga de la máquina, §6 |
+| Contraste AA medido | ✅ | 39 combinaciones en DISENO §2.1, todas AA (`node scripts/contrast.mjs`; `scripts/contrast.spec.ts`, 41 tests). La 39.ª, de la revisión (#2): la banda de tinta del foco del brazo sobre el panel |
 | Capturas del antes y del después, a 1440, 375 y 320, con el foco puesto | ✅ | `img/fase-10/antes/` y `img/fase-10/despues/`, 24 cada una: portada, instrumento 3D, plato HTML, «Sobre el proyecto», créditos y 404, y las dos páginas enteras |
 | DISENO.md al día: la dirección, su tabla y por qué se deja la «Barro» | ✅ | DISENO §1, §2, §2.1–§2.3, §6, §7, §7.1 y §7.2 |
 | Dos conceptos de modelo, con capturas a 1440 y 375; uno elegido y justificado, y los dos guardados | ✅ | `img/fase-10/modelos/` (A «Torno» y B «Losa», con un detalle de cada uno); el porqué, en DISENO §7.2 |
 | Diseño original, sin la distribución del aparato de TAPE | ✅ | La distribución es la de Torno desde la fase 5 (redonda, el disco en el centro y las capas en arco), y lo nuevo es la forma de cada pieza. No se abrió nada de TAPE |
-| Las mismas funciones y controles: elementos HTML enfocables sobre cada pieza, picking, arrastre del disco y atajos | ✅ | `projection.spec.ts`: zonas de 44 px sin pisarse a 320 px y en el escritorio. Los e2e del escenario (proyectos `escena-dev` y `escena-estatico`): 51 en verde (26 en `escena-dev` y 25 en `escena-estatico`) y 5 saltados a propósito, §6 |
+| Las mismas funciones y controles: elementos HTML enfocables sobre cada pieza, picking, arrastre del disco y atajos | ✅ | `projection.spec.ts`: zonas de 44 px sin pisarse a 320 px y en el escritorio. Los e2e del escenario (proyectos `escena-dev` y `escena-estatico`): 51 en verde (26 en `escena-dev` y 25 en `escena-estatico`) y 5 saltados a propósito, también después de la revisión, con el encuadre nuevo del móvil, §6 |
 | Procedural (o GLB sin Draco ni meshopt) y los recursos nuevos en FUENTES | ✅ | Procedural, sin recursos de terceros; lo dice `docs/FUENTES.md` |
 | Los presupuestos, medidos frente a `main` (triángulos, texturas, peso inicial y FPS en el móvil) | ✅ · ⏳ | §6. Los FPS en teléfonos de verdad quedan para las pruebas de Iván (`docs/PRUEBAS-MOVIL.md`, prueba 15) |
 | `npm run check` | ✅ | §6 |
@@ -102,7 +102,7 @@ Nada funcional cambia: los mismos controles en las mismas posiciones, los mismos
 | 10.c Tres direcciones claras | hecha | `e87b9e8`; se elige B |
 | 10.d La dirección, en todas partes | hecha | Los commits, en §2 |
 | 10.e El después | hecha | `8df194e`, `fb5df42` y `55b041d` |
-| 10.f Cierre | hecha | check, e2e, Lighthouse, la revisión, el DIARIO y la versión |
+| 10.f Cierre | hecha | check, e2e, Lighthouse, la revisión y su respuesta (abajo), la línea del DIARIO y la versión propuesta |
 | 10.g Dos conceptos de modelo | hecha | `dee00b2` |
 | 10.h El modelo elegido | hecha | `de071c3`, `c869034` y `920bd46` (el hueco de dentro, que se ve al despiezar) |
 | 10.i Las cifras frente a `main` | hecha | §6; al medir salió `64b2a5d` (la silueta del encuadre) |
@@ -110,14 +110,14 @@ Nada funcional cambia: los mismos controles en las mismas posiciones, los mismos
 ## 4. Desviaciones del plan y motivo
 
 - **El encargo creció a mitad de fase**, con el modelo nuevo: se añadieron 10.g–10.i, en la misma rama.
-- **Los pósteres, primero con transparencia** (`11a037f`), para valer sobre cualquier fondo. Al medir, la primera visita a `/` subía de 567,6 a 600,7 kB: el alfa pesa. Desde `046c033` llevan pintado el fondo sobre el que se ven, y la primera visita queda en 579,0 kB (11,4 kB más que en `main`).
+- **Los pósteres, primero con transparencia** (`11a037f`), para valer sobre cualquier fondo. Al medir, la primera visita a `/` subía de 567,6 a 600,7 kB: el alfa pesa. Desde `046c033` llevan pintado el fondo sobre el que se ven, y la primera visita queda en 579,2 kB (11,6 kB más que en `main`).
 - **La ficha técnica cambia una cifra.** El peso de la primera visita era de la fase 8 (565 kB · 1,37 MB) y esta fase lo cambia: se midió otra vez (579 kB · 1,39 MB) y la fila enlaza ahora a este informe. El resto no cambia: el audio es el mismo y el escritorio sigue a 144 fps en los tres niveles.
 - **Tres arreglos que salieron de comprobar**, fuera del plan:
   - la barra de desplazamiento (`cc7d240`): con el tono claro, el pulgar quedaba a 1,3:1 del carril, y ahora va a 3,17:1 (`modern-web-guidance`);
   - la silueta del encuadre (`64b2a5d`), que salió de medir (§6);
   - los rótulos del plato HTML (`64c8cb3`): axe suspendía «Capa 1» por contraste (2,22:1, la tinta sobre el barro) en cuatro e2e, aunque el rótulo queda fuera del plato. axe toma el fondo de la caja cuadrada del plato, no de su círculo. Los rótulos llevan ahora el fondo del panel, que es el mismo de detrás y no se ve (D-10.9).
 - **Las 14 referencias visuales de Linux se borran** (`994f3e6`): solo las escribe el CI y la rama no se sube. La instrucción para el primer CI está en PENDIENTES.
-- **Las capturas del escenario 3D, los pósteres y el GIF** son de antes de `64b2a5d`. Ese cambio mueve el encuadre un 0,07 % como mucho en el escritorio (medio píxel en el lienzo de 778 px) y un 0,12 % en el móvil: no se rehicieron.
+- **Las capturas y los pósteres, rehechos con la revisión** (#1 y #3), con la sombra nueva del móvil, el encuadre de `64b2a5d` y la ficha nueva: el escenario 3D, el plato HTML, las páginas enteras y el después. El GIF del README no se rehízo: es del escritorio, y `64b2a5d` movió el encuadre un 0,07 % como mucho (medio píxel en el lienzo de 778 px).
 - **`threejs-assets` no existe en este proyecto** (`.claude/skills/`): no se usó, y tampoco hacía falta, porque no hay GLB.
 - **Las medidas de tiempo, con la máquina compartida:** otras sesiones, Docker y un juego abierto. Por eso la generación se compara alternando `main` y la rama en las mismas condiciones, y no con la tabla de la fase 8. Una tanda medida mientras corrían los tests dio 200–440 ms en frío y se descartó.
 
@@ -131,22 +131,23 @@ Nada funcional cambia: los mismos controles en las mismas posiciones, los mismos
 - **D-10.6 · El concepto A «Torno»** (redondo y torneado) frente al B «Losa»: es la idea de la dirección y del nombre, la forma que más se aleja de una caja de bucles y la misma que el plato HTML, el favicon y los diagramas (DISENO §7.2).
 - **D-10.7 · El hueco del cuerpo va en la malla del zócalo**, con el mismo material oscuro: se ve al despiezar sin una llamada de dibujo más.
 - **D-10.8 · La silueta del encuadre se queda en unos 8000 puntos**, elegidos con una secuencia de Weyl (§6). *Alternativa:* la envolvente convexa, exacta, pero de 10 a 30 ms más en la generación.
+- **D-10.11 · En el móvil, el completo encuadra también la sombra de delante** (revisión, #1). Sobre el fondo claro, el borde del lienzo cuadrado la cortaba en recto. Con ella, el aparato queda un 2,5 % más pequeño, y las zonas de 44 px siguen sin pisarse. *Alternativas:* una sombra más corta en el móvil, que cambiaría según el ancho, o una máscara en el borde del lienzo, que también borraría el canto del aparato.
 - **D-10.9 · La tinta oscura no va sobre el plato HTML.** Con el tono claro no daría 4,5:1, y los rótulos van fuera, sobre el panel. Medido entre 768 y 1920 px de ancho, el rótulo más cercano queda a 4,3 px del plato. axe mide el fondo con la caja cuadrada del plato y no con su círculo, así que los rótulos llevan el fondo del panel: no se ve, porque es el mismo de detrás, y axe lee el fondo real.
 - **D-10.10 · El favicon, sin fondo:** el aparato visto desde arriba (el barro, el filete y el disco de esmalte con su bisel y su eje). Se lee en pestañas claras y oscuras.
 
 ## 6. Salida de los checks
 
 ```
-npm run check
+npm run check   (tras la respuesta a la revisión)
 lint: typecheck (4 tsconfig) · ng lint «All files pass linting.» · prettier «All matched files use Prettier code style!»
-test: Vitest en Node, 45 archivos y 592 tests en verde · ng test, 13 archivos y 91 tests en verde
+test: Vitest en Node, 45 archivos y 596 tests en verde · ng test, 13 archivos y 91 tests en verde
 build: 3 rutas prerenderizadas
 check-bundles (todo ✔, sin avisos):
   JS inicial de /                 320,2 kB  (aviso > 330 kB)
   Desbloqueo de audio en el inicial 1,9 kB  (error > 2 kB)
-  Chunk 3D (three + escena)       663,2 kB  (aviso > 800 kB)
+  Chunk 3D (three + escena)       663,3 kB  (aviso > 800 kB)
   Fuentes                         144,1 kB  (error > 150 kB)
-  Primera visita a /              579,0 kB  (error > 650 kB)
+  Primera visita a /              579,2 kB  (error > 650 kB)
   Primera visita a /sobre-el-proyecto 499,1 kB · a /404 469,8 kB
   Bundle inicial sin motor de audio, síntesis, worklet ni 3D.
 ```
@@ -170,6 +171,29 @@ Antes de esta pasada, otras dos:
        la fase no toca el audio. Intermitente, por la carga de la máquina.
 ```
 
+**Después de la respuesta a la revisión**, con el código del último commit. La máquina, compartida con otras sesiones (Docker, una máquina virtual y varias sesiones de Claude), iba del 87 al 100 % de CPU sin nada de esta rama en marcha. Ninguna tanda entera salió limpia: fallaban por tiempo las pruebas que miden el audio o recorren la página. Así que se repitió por partes, y los 194 están en verde con el código final:
+
+```
+4.ª (8 workers): 129 ✔ y 14 ✘ (8,8 min), todos por tiempo: el audio (la anatomía, el diagnóstico,
+     el .torno, el micrófono denegado y la pista `ended`), la guía en plena hidratación y el panel
+     de diagnóstico. Los 56 del escenario no corrieron (dependen de dev y estatico).
+5.ª (3 workers): 140 ✔ y 3 ✘ (10,1 min); 12 de los 14 de la 4.ª, ya en verde. Fallan:
+     [dev] anatomy.spec.ts:15 y :44: «pico de salida > 0,05», recibido 0 (nada en la salida durante
+     los 600 ms de la medida);
+     [estatico] a11y.spec.ts:47, /?sin3d=1 en el móvil: agota los 30 s del test mientras recorre la
+     página (page.waitForTimeout), sin ninguna violación de axe.
+6.ª (--last-failed, 2 workers; cortada a los 580 s, porque rehace dev y estatico enteros): el axe de
+     /?sin3d=1 en el móvil, ✔ (8,7 s). En dev, la anatomía otra vez ✘, y dos que en la 5.ª habían
+     pasado: diagnostics.spec.ts:26 e instrument.spec.ts:134 (el primer sonido antes de 100 ms).
+7.ª (esas cuatro de dev, 1 worker): 4 ✔ (1,7 min; de 2,2 a 7,2 s cada una).
+8.ª (escena-dev y escena-estatico con --no-deps, 2 workers): 51 ✔ y 5 saltados (11,0 min):
+     26 en escena-dev y 25 en escena-estatico, como antes de la revisión.
+```
+
+Lo que falló, falla por la carga: las mismas pruebas pasan solas, y la revisión no toca el audio, los archivos, la guía ni el micrófono. Lo que sí toca está cubierto:
+- **el encuadre del móvil**, por la 8.ª: las zonas de 44 px a 320 y 360 px, la pantalla completa y el arrastre con el dedo;
+- **el foco del brazo**, que es solo CSS, por la comprobación con el tabulador (respuesta, #2) y por el axe del plato HTML, en verde en la 5.ª y en la 6.ª.
+
 ### El modelo frente a `main`
 
 Medido el 03-12 en el PC de desarrollo (RTX 3060, D3D11) con los mismos scripts. `main` es `9c2de4b`, servido desde su propio build en un *worktree*.
@@ -181,14 +205,14 @@ Medido el 03-12 en el PC de desarrollo (RTX 3060, D3D11) con los mismos scripts.
 | Texturas · programas | 13 · 10 | 13 · 10 | ídem |
 | VRAM estimada (alta · media · baja) | 56,2 · 35,4 · 31,2 MB | 59,5 · 37,8 · 32,8 MB | ídem; presupuesto ≤ 96 MB (alto) y ≤ 48 MB (bajo) |
 | Generación en frío (alta · media · baja), mediana de 5 | 103,7 · 104,4 · 74,6 ms | 118,2 · 121,8 · 94,7 ms | alternando `main` y la rama, cada carga en un navegador nuevo; presupuesto ≤ 150 ms. La peor de la rama, 145 ms (alta) |
-| Tarea más larga (alta · media · baja), mediana de 5 | 78 · 69 · 75 ms | 75 · 88 · 0 ms | ídem; la peor de la rama, 133 ms; presupuesto < 200 ms |
+| Tarea más larga (alta · media · baja), mediana de 5 | 78 · 69 · 75 ms | 75 · 88 ms · ninguna ≥ 50 ms | ídem; la peor de la rama, 133 ms; presupuesto < 200 ms. En baja, la mayoría de las cargas no tuvo ninguna tarea larga (≥ 50 ms): la mediana sale 0 y la peor, 93 ms |
 | FPS en el escritorio (alta · media · baja) | 144 · 143,4 · 143,8 | 144 · 143,4 · 143,6 | `?diagnostico=1`, «Medir 5 s», lienzo de 778 × 622: la frecuencia de la pantalla |
 | FPS en el móvil emulado (390 × 844, DPR 3, CPU ×4) | 141,1 | 140,7–141,6 | Con la GPU del escritorio: no mide una GPU de móvil (⏳ prueba 15) |
-| Chunk 3D (three y la escena) | 659,3 kB | 663,2 kB | `check-bundles`; aviso > 800 kB |
+| Chunk 3D (three y la escena) | 659,3 kB | 663,3 kB | `check-bundles`; aviso > 800 kB |
 | JS inicial de `/` | 320,2 kB | 320,2 kB | ídem; aviso > 330 kB |
-| Primera visita a `/`, sin el 3D | 567,6 kB | 579,0 kB | ídem; error > 650 kB |
-| Con el 3D | 1378,6 kB | 1393,7 kB | `npm run capturas -- --medir`; ≤ 1,5 MB |
-| Pósteres (escritorio · móvil · capas · despiezado) y `og.jpg` | 40,7 · 29,2 · 32,7 · 38,7 · 61,5 kB | 51,4 · 36,2 · 38,3 · 49,2 · 68,7 kB | `public/img/` |
+| Primera visita a `/`, sin el 3D | 567,6 kB | 579,2 kB | ídem; error > 650 kB |
+| Con el 3D | 1378,6 kB | 1393,7 kB | `npm run capturas -- --medir`; ≤ 1,5 MB. Medido antes de rehacer los pósteres en la revisión, que suma 0,2 kB al del escritorio |
+| Pósteres (escritorio · móvil · capas · despiezado) y `og.jpg` | 40,7 · 29,2 · 32,7 · 38,7 · 61,5 kB | 51,6 · 35,4 · 38,3 · 49,0 · 68,7 kB | `public/img/` |
 | Letra de la pantalla en el lienzo (a 1440 · 1024 · 390 px) | 9 · 7,1 · 4,6 px | 9,1 · 7,2 · 4,5 px | `screenFontPx` |
 
 **Lo que se arregló al medir (`64b2a5d`).** El modelo nuevo tiene tres veces más vértices: el latón de la cubierta (filete, bisel del disco y biseles de los pilotos) suma 47 904 por sí solo. La silueta con la que se encuadra tomaba uno de cada cinco: 23 420 puntos en alta, frente a 7787 en `main`. Encuadrar los proyecta todos ocho veces, así que cada cambio de encuadre costaba el triple, y el último tramo de la generación también subía. Medido en Node, en frío y en alta:
@@ -266,7 +290,7 @@ Una versión menor (SemVer): cambia cómo se ve, no cómo se usa. Nada se rompe:
 Un tono claro y un modelo 3D nuevo, sin cambios en cómo se toca.
 
 ### Cambiado
-- Tono claro «Yeso» en toda la web: fondo de piedra clara, tinta de barro y la acción en el oliva del esmalte del disco. El aparato es lo único cálido de la página. Contraste AA medido en 38 combinaciones (docs/DISENO.md §2.1).
+- Tono claro «Yeso» en toda la web: fondo de piedra clara, tinta de barro y la acción en el oliva del esmalte del disco. El aparato es lo único cálido de la página. Contraste AA medido en 39 combinaciones (docs/DISENO.md §2.1).
 - Modelo 3D nuevo, «Torno»: más bajo y recogido sobre un zócalo, con el canto en chaflán, un filete de latón, el disco fino en su bisel, diales de latón torneado y moleteado, teclas de gres en su cama y un hueco oscuro por dentro que se ve al despiezar. Los controles, sus zonas y sus atajos no cambian.
 - Luz de día en la escena: un foco ancho y suave, el esmalte y las teclas con el grano de la cerámica y una sombra de contacto más ligera.
 - La pantalla del aparato, el espejo y el diagrama de las capas siguen oscuros, con sus propios colores.
@@ -311,11 +335,11 @@ Para comparar con `main`, otro *worktree* con su build. Las cifras:
 | Skill | Versión | Para qué y qué cambió gracias a ella |
 |---|---|---|
 | `taste-skill` (tasteskill v2, `design-taste-frontend`) | sin número; copia local del 24-10 | El inspector a 1440 y 390 px sobre las tres direcciones: marcó en A y en C el texto corrido como «gris suave sobre su fondo», y en B no. Fue uno de los cuatro criterios para elegir B (DISENO §2.3) |
-| `impeccable` | 4.12.1 (motor 0.1.33, ya en la máquina; sin descargas, sin `font-fetch`) | El análisis estático del diff (0 hallazgos) y El análisis estático del diff (0 hallazgos) y la pasada por URL del build, a 1280 × 800 y 390 × 844, en la portada y «Sobre el proyecto». Salen 7 avisos y 4 consejos, **los mismos 11 que en `main`**, ninguno nuevo:<br>· `side-tab`: los segmentos unidos de la barra del escenario;<br>· `line-length`: tres párrafos de «Sobre el proyecto» a 1280;<br>· `straggler`: viudas.<br>No cambió nada: no son del tono y la fase no toca la maquetación |
+| `impeccable` | 4.12.1 (motor 0.1.33, ya en la máquina; sin descargas, sin `font-fetch`) | El análisis estático del diff (0 hallazgos) y la pasada por URL del build, a 1280 × 800 y 390 × 844, en la portada y «Sobre el proyecto». Salen 7 avisos y 4 consejos, **los mismos 11 que en `main`**, ninguno nuevo:<br>· `side-tab`: los segmentos unidos de la barra del escenario;<br>· `line-length`: tres párrafos de «Sobre el proyecto» a 1280;<br>· `straggler`: viudas.<br>No cambió nada: no son del tono y la fase no toca la maquetación |
 | `web-design-guidelines` | 1.1.0 | Repaso del diff contra las *Web Interface Guidelines*: sin hallazgos nuevos |
 | `frontend-design` | 1.1.1 (plugin) | Su lista de lo que hace un generador por defecto: el fondo crema con display de serifa y acento terracota es el primero. B lo evita (el acento sale del esmalte y la terracota se queda en el aparato); A y C, con el acento en barro, se le acercaban |
 | `modern-web-guidance` | 1.0.3 (guías del 26-11, copia en la caché de npm, sin red) | Guías «color», «component-specific-light-dark-theme» y «browser-ui-theming». Cambió: el pulgar de la barra de desplazamiento (`cc7d240`, de 1,3:1 a 3,17:1). No hace falta `color-scheme: dark` en la pantalla: no tiene controles nativos ni barras. El alto contraste (`forced-colors`) va al backlog |
-| `design:accessibility-review` | 1.2.0 (plugin `design`) | Auditoría WCAG 2.1 AA de lo que cambia: contraste (38 pares), foco visible en la web, en el 3D y en el plato, textos alternativos (los del despiece y de las capas siguen valiendo con el modelo nuevo) y no ocultar el foco. Sin hallazgos nuevos; los de antes, en el backlog |
+| `design:accessibility-review` | 1.2.0 (plugin `design`) | Auditoría WCAG 2.1 AA de lo que cambia: contraste (los 38 pares de entonces; el 39.º salió de la revisión), foco visible en la web, en el 3D y en el plato, textos alternativos (los del despiece y de las capas siguen valiendo con el modelo nuevo) y no ocultar el foco. Sin hallazgos nuevos; los de antes, en el backlog |
 | `design:design-critique` | 1.2.0 (plugin `design`) | Crítica del después: el aparato es lo primero que se ve y se recorta solo sobre el fondo, y la acción, oliva, lleva el color del disco. Lo que más compite en el móvil es el espejo oscuro de la pantalla (de antes, al backlog) |
 | `dataviz` | la de Claude Code 2.1.334 | `validate_palette.js` con los cuatro anillos sobre la pantalla: 3:1 frente al fondo en los cuatro. El barro y el esmalte se confunden con protanopía (ΔE 1,3), pero el color no es la única pista (orden, forma de onda y «Escuchar»). Sus colores no cambian en esta fase: al backlog |
 | `ui-ux-pro-max` | sin número (catálogo `schemaVersion` 1); la copia de `../ivan-chesa.es`, ejecutada con `python -B -I` sin escribir allí | Búsquedas «color» (paletas genéricas de producto que no encajan, descartadas como pide la propia skill) y «ux» (foco visible de 2 px y 3:1, contraste del texto): la rama las cumple. No cambió nada |
@@ -333,3 +357,21 @@ Para comparar con `main`, otro *worktree* con su build. Las cifras:
 ---
 
 ## Respuesta a la revisión
+
+`docs/revisiones/fase-10.md`: CAMBIOS NECESARIOS, sin Bloqueantes (1 Importante, 6 Menores y 4 Sugerencias). Corregidos el Importante y los 6 Menores, y aplicadas 2 Sugerencias; las otras 2, al backlog con su motivo.
+
+| # | Severidad | Respuesta |
+|---|---|---|
+| 1 | Importante | **Corregido** (`32334e6`, D-10.11). El completo del lienzo cuadrado encuadra también la sombra de delante (`shots.ts`); la de detrás la tapa el aparato. El aparato queda un 2,5 % más pequeño y las zonas de 44 px siguen sin pisarse a 320, 360 y 390 px: a 320 se apartan las mismas cuatro, menos de 3 px. Test nuevo en `projection.spec.ts`: la sombra entera, dentro del lienzo a 320, 360 y 390 px (sin el arreglo, falla). En el póster del móvil, las últimas filas dan ahora 235 (el fondo); antes, 211. Rehechos los pósteres, las capturas del escenario y las del después, y los comentarios de `views.ts` |
+| 2 | Menor | **Corregido** (`598f764`). El foco de las ranuras del plato HTML (el brazo y la rueda) va entre dos bandas de la tinta del aparato, como en el 3D (técnica C40). El par nuevo de la tabla, tinta sobre el panel: 11,32:1. Comprobado con el tabulador a 320, 375 y 1440 px: el anillo se ve sobre el barro y sobre el panel |
+| 3 | Menor | **Corregido.** El README, con las cifras de la fase 10 y su enlace: primera visita, JS inicial y chunk 3D, y generación. Las capturas de página entera, rehechas con la ficha nueva (579 kB · 1,39 MB) |
+| 4 | Menor | **Corregido.** 10.f se da por hecha con esta respuesta y la línea del DIARIO |
+| 5 | Menor | **Corregido:** la fila de `impeccable`, sin la repetición |
+| 6 | Menor | **Corregido** en §2 y en DISENO §7.2: «las mismas posiciones en planta», con lo que sí cambia (la cubierta, las teclas y el disco, más bajos) y las cuatro zonas que se apartan a 320 px |
+| 7 | Menor | **No es una desviación:** el encargo la pedía («Léela y usa sus scripts desde esa ruta, sin copiarla al repo»). Ahora se cita en el §0. No se escribió nada en `../ivan-chesa.es` |
+| 8 | Sugerencia | **Al backlog** (§9 del plan, 12). Las PNG ya están en la historia de la rama, que se fusiona con `--no-ff`: pasarlas ahora a JPEG sumaría peso en lugar de quitarlo. Las próximas, en JPEG o WebP |
+| 9 | Sugerencia | **Al backlog** (§9 del plan, 11), a la espera de la prueba 15 en móviles: si sale justa, los tramos de los perfiles y de los biseles se escalan con la calidad |
+| 10 | Sugerencia | **Aplicada** (`2200bb0`): la hoja de contactos lee el fondo y la tinta de `tokens.css` |
+| 11 | Sugerencia | **Aplicada:** «ninguna ≥ 50 ms», con la nota de por qué la mediana sale 0 |
+
+Después de los cambios, en §6: `npm run check` en verde (596 tests en Node y 91 en Angular) y los 194 e2e en verde, por partes, porque con la máquina cargada ninguna tanda entera salió limpia.

@@ -80,9 +80,9 @@ Solo cifras medidas, cada una con su informe (donde está cómo se midió).
 | Toma alineada tras calibrar | a **2 muestras** (0,04 ms) de su sitio, con el micrófono sintético | [fase 2](docs/informes/fase-2.md) |
 | Exactitud | cola y tomas exactas a la muestra, deriva 0 en 10 min (tests del núcleo) | [fase 1](docs/informes/fase-1.md) · [fase 8](docs/informes/fase-8.md) §6 |
 | Lighthouse móvil (`/`, mediana de tres en el CI) | **99** rendimiento · **100** accesibilidad · **100** buenas prácticas; LCP 1,8 s, CLS 0,001 | [fase 8](docs/informes/fase-8.md) |
-| Primera visita a la portada, en bruto | **565 kB** sin el 3D · **1,37 MB** con él | [fase 8](docs/informes/fase-8.md) §6 |
-| JS inicial de `/` · chunk 3D | 318,5 kB · 658,4 kB | [fase 8](docs/informes/fase-8.md) §6 |
-| 3D en el escritorio (RTX 3060) | 144 fps en los tres niveles; generación del aparato en 81–113 ms; 0 fps en reposo | [fase 8](docs/informes/fase-8.md) §6 |
+| Primera visita a la portada, en bruto | **579 kB** sin el 3D · **1,39 MB** con él | [fase 10](docs/informes/fase-10.md) §6 |
+| JS inicial de `/` · chunk 3D | 320,2 kB · 663,3 kB | [fase 10](docs/informes/fase-10.md) §6 |
+| 3D en el escritorio (RTX 3060) | 144 fps en los tres niveles; generación del aparato en 95–122 ms de mediana según el nivel (la peor carga, 145 ms); 0 fps en reposo | [fase 10](docs/informes/fase-10.md) §6 |
 | Accesibilidad | axe: **0 violaciones** en las tres rutas, el móvil, a 320 px y con el zum al 200 % | [fase 8](docs/informes/fase-8.md) |
 | Privacidad | 0 cookies · 0 peticiones a terceros · 0 peticiones al grabar, guardar o exportar (e2e) | [fase 8](docs/informes/fase-8.md) §6 |
 

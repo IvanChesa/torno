@@ -98,6 +98,7 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--instrument-focus` #f1ece0 | `--instrument-body` #aa5c40 | ✅ 4,13:1 | 3,00:1 | Foco y anillo de luz sobre el barro del 3D |
 | `--instrument-ink` #252712 | `--color-bg` #ecebe8 | ✅ 12,79:1 | 3,00:1 | Halo del foco del 3D sobre el fondo de la página |
 | `--instrument-focus` #f1ece0 | `--instrument-ink` #252712 | ✅ 12,93:1 | 3,00:1 | Las dos bandas del foco del 3D, entre sí |
+| `--instrument-ink` #252712 | `--color-surface` #e0ded7 | ✅ 11,32:1 | 3,00:1 | Banda del foco del brazo del plato HTML sobre el panel |
 
 Una combinación nueva se añade a `PAIRS` en `scripts/contrast.mjs` antes de usarla.
 
@@ -275,7 +276,7 @@ La maqueta 2D que se toca hasta que llega el 3D (y que sigue siendo la alternati
 
 - **Cuerpo:** `--instrument-plate` `#864230`, un barro más oscuro que el del 3D (`--instrument-body`). Sobre el terracota claro, el latón no llegaba a 3:1: con este tono, sí (tabla de §2.1). Los rótulos van fuera del plato, sobre el panel.
 - **Diales de latón** con una aguja (`--instrument-ink`) que gira de −135° a 135° con el valor; la capa elegida lleva un anillo crema alrededor (`--instrument-focus`: forma, no solo color).
-- **Foco:** sobre el plato, el anillo crema del aparato (`--instrument-focus-ring`), no el de la página, que es de tinta oscura (fase 10).
+- **Foco:** sobre el plato, el anillo crema del aparato (`--instrument-focus-ring`), no el de la página, que es de tinta oscura (fase 10). La ranura del brazo llega al borde del plato: su anillo va entre dos bandas de la tinta del aparato, como en el 3D (técnica C40), y se ve también donde asoma sobre el panel.
 - **Pilotos:** fósforo si la capa tiene sonido, aviso si hay un sonido en cola, rojo de grabación si se graba; vacíos (solo el aro) si la capa está vacía. El estado también está en la pantalla y en el nombre accesible.
 - **Teclas** de cerámica crema con su icono (el nombre va en el rótulo de fuera y en `aria-label`); hundidas (`aria-pressed`) mientras reproduce o graba.
 - **Disco:** esmalte oliva con anillo y cubo de latón, y una marca crema delante (como en el 3D) que da una vuelta por compás (solo con el transporte en marcha y sin movimiento reducido).
@@ -305,7 +306,7 @@ Se elige A: es la idea de la dirección y del nombre (un torno es redondo), es l
 - **El brazo**, más fino, con un collar moleteado en el eje.
 - **Por dentro**, un hueco oscuro: al despiezar, la cubierta sube y se ve que es otra pieza.
 
-Las posiciones de los controles, sus zonas y el encuadre no cambian; las zonas de toque se miden igual (`projection.spec.ts`). Coste frente a `main` en el informe de la fase 10.
+Los controles siguen en las mismas posiciones en planta, y sus zonas de toque se miden igual (`projection.spec.ts`). Lo que cambia es la altura: la cubierta baja 6 mm (`DECK_HEIGHT`, de 46 a 40), las teclas pierden 2 mm (`KEY.height`, de 8 a 6) y el disco pasa de 12 a 5 mm de grueso. Por eso los encuadres acercan el aparato un poco menos, y en el completo del móvil entra también la sombra de delante (un 2,5 % más pequeño): a 320 px se apartan cuatro zonas en lugar de dos, menos de 3 px. Coste frente a `main` en el informe de la fase 10.
 
 ## 8. Comprobaciones
 
