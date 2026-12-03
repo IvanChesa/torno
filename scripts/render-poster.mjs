@@ -1,8 +1,10 @@
 // Las imágenes de la web, renderizadas con el propio motor (PLAN fase 7, tarea 5): el lienzo del
 // escenario 3D en `?captura=1` (todo fijo) del build servido como en Cloudflare Pages.
 // - Los pósteres del escenario: el del escritorio (5:4) y el del móvil (1:1), del mismo tamaño que
-//   su lienzo, para que el fundido al primer fotograma no mueva nada. Llevan transparencia (el
-//   lienzo es transparente): valen sobre cualquier fondo, también la sombra de contacto (fase 10).
+//   su lienzo, para que el fundido al primer fotograma no mueva nada.
+// - Cada imagen lleva pintado el fondo sobre el que se ve (`ground`, leído de tokens.css): el de la
+//   página o el de su panel. El lienzo se captura transparente y el fondo se pone al pasarla a
+//   WebP: con el alfa dentro, el póster del escritorio pesaba un 50 % más (fase 10).
 // - Los renders de las secciones: los diales de «Qué es» (encuadre «Capas») y el aparato despiezado
 //   de «Los detalles».
 // - La imagen Open Graph (D18), 1200×630: el aparato con su nombre al lado, en JPEG (la que leen
@@ -30,6 +32,7 @@ const POSTERS = [
     height: 960,
     viewport: { width: 1440, height: 1100 },
     mobile: false,
+    ground: '--color-bg',
   },
   {
     file: 'public/img/escenario-movil.webp',
@@ -37,6 +40,7 @@ const POSTERS = [
     height: 800,
     viewport: { width: 400, height: 860 },
     mobile: true,
+    ground: '--color-bg',
   },
   {
     file: 'public/img/capas.webp',
@@ -44,6 +48,8 @@ const POSTERS = [
     height: 800,
     viewport: { width: 1440, height: 1100 },
     mobile: false,
+    // Sobre el panel de «Qué es» (features/product/intro.ts).
+    ground: '--color-surface',
     params: { encuadre: 'capas' },
   },
   {
@@ -52,6 +58,8 @@ const POSTERS = [
     height: 960,
     viewport: { width: 1440, height: 1100 },
     mobile: false,
+    // Con el fondo de la página: sobre el campo de «Los detalles», un marco (product/details.ts).
+    ground: '--color-bg',
     params: { encuadre: 'despiezado' },
   },
 ];
@@ -86,12 +94,23 @@ async function renderStage(browser, base, { viewport, mobile, params = {} }) {
   return png;
 }
 
-/** Una imagen llevada a un tamaño y pasada a WebP, en una página en blanco (sin la CSP de Torno). */
-async function toWebp(browser, png, width, height) {
+/** El valor de un color de tokens.css (`#rrggbb`). */
+async function token(name) {
+  const tokens = await readFile(path.join(ROOT, 'src/styles/tokens.css'), 'utf8');
+  const match = new RegExp(`${name}: *(#[0-9a-f]{6});`, 'i').exec(tokens);
+  if (!match) throw new Error(`No está ${name} en tokens.css`);
+  return match[1];
+}
+
+/**
+ * Una imagen llevada a un tamaño, sobre el color `ground`, y pasada a WebP, en una página en
+ * blanco (sin la CSP de Torno).
+ */
+async function toWebp(browser, png, width, height, ground) {
   const page = await browser.newPage();
   await page.setContent('<!doctype html><title>póster</title>');
   const webp = await page.evaluate(
-    async ({ src, width, height, quality }) => {
+    async ({ src, width, height, quality, ground }) => {
       const image = new Image();
       image.src = src;
       await image.decode();
@@ -99,6 +118,8 @@ async function toWebp(browser, png, width, height) {
       canvas.width = width;
       canvas.height = height;
       const context = canvas.getContext('2d');
+      context.fillStyle = ground;
+      context.fillRect(0, 0, width, height);
       context.imageSmoothingQuality = 'high';
       context.drawImage(image, 0, 0, width, height);
       return canvas.toDataURL('image/webp', quality).split(',')[1];
@@ -108,6 +129,7 @@ async function toWebp(browser, png, width, height) {
       width,
       height,
       quality: WEBP_QUALITY,
+      ground,
     },
   );
   await page.close();
@@ -174,7 +196,8 @@ try {
   for (const poster of POSTERS) {
     const png = await renderStage(browser, server.url, poster);
     if (poster.file === 'public/img/escenario.webp') desktop = png;
-    await save(poster.file, await toWebp(browser, png, poster.width, poster.height));
+    const ground = await token(poster.ground);
+    await save(poster.file, await toWebp(browser, png, poster.width, poster.height, ground));
   }
   await save(SHARE.file, await renderShare(browser, desktop));
 } finally {
