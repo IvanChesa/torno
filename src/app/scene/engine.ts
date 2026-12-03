@@ -314,10 +314,13 @@ export class SceneEngine {
     // Una luz principal cálida para los brillos del latón y del esmalte (DISENO.md §7), desde
     // arriba, algo a la izquierda y detrás: la cubierta queda en su color y los cantos de delante,
     // en penumbra. Sin sombras en tiempo real: la de contacto va pintada.
-    const key = new DirectionalLight(0xfffaf3, 1.3);
+    // Con la web clara (fase 10), luz de día: la principal pasa de 1,3 a 1,4 y el entorno, de 0,55 a
+    // 0,65, para que el barro no se vea apagado junto al fondo claro (con 0,7 el centro del disco
+    // volvía a lavarse; la capa del esmalte baja a 0,2 por lo mismo).
+    const key = new DirectionalLight(0xfffaf3, 1.4);
     key.position.set(-0.4, 1, -0.25);
     this.#scene.add(key);
-    this.#scene.environmentIntensity = 0.55;
+    this.#scene.environmentIntensity = 0.65;
     // La luz del techo de la habitación, inclinada hacia el fondo: vista desde arriba, el esmalte
     // del disco la reflejaba entera y se lavaba (nota de la sesión de plan, 30-10).
     this.#scene.environmentRotation.set(rad(-25), 0, 0);

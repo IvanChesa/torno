@@ -88,9 +88,11 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       // en el resto. La base apenas brilla. Desde el encuadre del móvil (64°), con la capa entera
       // (1) el centro del disco aún salía casi blanco; a 0,45 seguía lavado en el «Completo» del
       // móvil (revisión del bloque C, #2). A 0,25, con la base a 0,06 y el entorno a 0,5, se lee
-      // oliva desde arriba y conserva el brillo del vidriado de frente.
+      // oliva desde arriba y conserva el brillo del vidriado de frente. Con la luz de día de la
+      // fase 10 (el entorno de la escena a 0,65), la capa baja a 0,2 para leerse igual.
+      // (`envMapIntensity` no cuenta aquí: con el entorno de la escena, three usa el suyo.)
       specularIntensity: 0.06,
-      clearcoat: 0.25,
+      clearcoat: 0.2,
       clearcoatRoughness: 0.06,
       envMapIntensity: 0.5,
     }),
