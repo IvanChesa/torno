@@ -519,3 +519,25 @@ Lo que quedaba del paso 9 y el 10 se hizo el mismo 09-11 fuera de esta sesión (
 **Torno 1.0.0 está lanzado y la lista del lanzamiento, completa.** Solo queda la difusión, de Iván.
 
 - 01-12-2026 · Enlace a la ficha (rama `enlace-ficha`) · Hecho: «Sobre el proyecto» → «Autor» enlaza la ficha del proyecto en ivanchesa.com, tras la revisión de SEO de ivanchesa.com del 01-12; `npm run check` en verde. Publicado como v1.0.1, por orden de Iván («revísalo y publícalo automáticamente»).
+
+### Fase 10, tono claro y modelo nuevo · 2026-12-03 · parada: sin fusionar, a la espera del OK de Iván
+
+Encargo de la sesión de estrategia, de parte de Iván: «cambia todo el tono visual a uno más claro» y, a mitad de fase, «dile que haga un nuevo modelo». Rama `fase-10-tono-claro`, solo en local: sin fusionar, sin push y sin etiqueta. Informe: `docs/informes/fase-10.md`. Al fusionar, su fila en «Fases».
+
+**Hecho.**
+- **El tono claro «Yeso»**, elegido entre tres prototipos (A «Hoja de olivo», B «Yeso» y C «Cierzo»): fondo de piedra clara casi neutro, tinta de barro casi negra, la acción en el oliva del esmalte y el aparato como lo único cálido. En todas partes: tokens, páginas, escena 3D (un foco suave en lugar de la luz direccional), instrumento HTML, foco, error y aviso, pósteres, `og.jpg` y su texto, `theme-color`, favicon, y capturas y GIF del README. La pantalla del aparato sigue oscura (D-10.2).
+- **El modelo nuevo «Torno»**, elegido frente a «Losa»: procedural, más bajo y sobre un zócalo, con chaflán, filete y biseles de latón, diales torneados y moleteados, teclas de gres en su cama y materiales con grano. Los controles siguen en las mismas posiciones en planta.
+- **El antes y el después** a 1440, 375 y 320 px con el foco puesto, DISENO al día (§2.1–§2.3 y §7.2) y la versión 1.1.0 con su entrada del CHANGELOG, propuestas (informe, §10).
+
+**Métricas:** 39 pares de contraste AA medidos · 596 tests en Node + 91 en Angular · los 194 e2e en verde (5 saltados a propósito); después de la revisión, por partes, por la carga de la máquina · JS inicial de `/` 320,2 kB · chunk 3D 663,3 kB (659,3 en `main`) · primera visita 579,2 kB sin el 3D y 1,39 MB con él (567,6 kB y 1,38 MB en `main`) · triángulos 111 132 · 81 304 · 54 564 por nivel (49 158 · 36 498 · 25 454 en `main`) · 61 llamadas de dibujo (51) · VRAM 59,5 MB en alto (56,2) · generación en frío, 95–122 ms de mediana (75–104 en `main`; presupuesto, 150) · 144 fps en el escritorio · Lighthouse, como en `main`: en local, el LCP de `/` pasa de 2,5 s en las dos ramas (2,62 s frente a 2,61 s, con Chrome 159).
+
+**Desviaciones** (informe, §4): el encargo creció con el modelo; los pósteres llevan pintado su fondo (con alfa, la primera visita pasaba de 600 kB); la ficha técnica cambia la cifra de la primera visita; tres arreglos que salieron al comprobar (la barra de desplazamiento, la silueta del encuadre y los rótulos del plato HTML), y las 14 referencias visuales de Linux, borradas para que las regenere el CI.
+
+**Revisión del subagente** (`docs/revisiones/fase-10.md`): CAMBIOS NECESARIOS, sin Bloqueantes. Corregidos el Importante (en el móvil, el borde del lienzo cortaba en recto la sombra de contacto) y los 6 Menores; de las 4 Sugerencias, 2 aplicadas y 2 al backlog (informe, «Respuesta a la revisión»).
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 10»):
+- **El OK** al tono, al modelo y a la versión 1.1.0. Con él: fusionar con `--no-ff`, la fila de «Fases», el push (el primer CI escribe las referencias visuales de Linux, que hay que mirar y commitear) y la etiqueta `v1.1.0`.
+- **El texto alternativo nuevo** de la imagen para compartir (`reviewed: false`).
+- **La prueba 15 en tu móvil**: los FPS del modelo nuevo, con el doble de triángulos.
+- **El LCP de `/` en el primer CI**: en local pasa de 2,5 s también en `main`.
+- Para la sesión de estrategia: **la ficha de Torno en ivanchesa.com** sigue con la paleta oscura.
