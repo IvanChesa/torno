@@ -59,8 +59,9 @@
    */
   --instrument-focus: #f1ece0;
   /*
-   * El cuerpo del instrumento HTML (fase 2): un barro más oscuro que el del 3D, para que los rótulos
-   * de tinta tengan 4,5:1 y el latón de los diales 3:1 sobre él.
+   * El cuerpo del instrumento HTML (fase 2): un barro más oscuro que el del 3D, para que el latón de
+   * los diales tenga 3:1 sobre él y el foco crema, 6:1. Los rótulos van fuera del plato, sobre el
+   * panel (con el tono claro, la tinta oscura no llegaría a 4,5:1 encima: fase 10).
    */
   --instrument-plate: #864230;
 
