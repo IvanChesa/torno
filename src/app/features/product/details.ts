@@ -92,10 +92,14 @@ import { DETAILS_CONTENT } from './details.content';
       align-items: start;
     }
 
-    /* La muestra es decorativa: el nombre del material dice lo mismo (WCAG 1.4.1). */
+    /*
+     * La muestra es decorativa: el nombre del material dice lo mismo (WCAG 1.4.1). Lleva un filo
+     * porque la crema, el latón y el fósforo apenas se distinguen del fondo claro (fase 10).
+     */
     .swatch {
       inline-size: 2.25rem;
       aspect-ratio: 1;
+      border: 1px solid var(--color-ink-faint);
       border-radius: 50%;
     }
 

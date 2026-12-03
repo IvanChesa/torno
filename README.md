@@ -8,7 +8,7 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 - **Caso de estudio:** la página [`/sobre-el-proyecto`](https://torno.ivanchesa.com/sobre-el-proyecto) cuenta la arquitectura del audio, las decisiones y las mediciones.
 
 <p align="center">
-  <img src="docs/img/torno.gif" width="560" alt="El instrumento 3D sonando: el disco de terracota gira al compás mientras la cámara pasa por los encuadres de las capas, los controles y el aparato completo.">
+  <img src="docs/img/torno.gif" width="560" alt="El instrumento 3D sonando sobre un fondo claro: el disco de esmalte oliva gira al compás en el cuerpo de barro mientras la cámara pasa por los encuadres de las capas, los controles y el aparato completo.">
 </p>
 
 ## Qué hace
@@ -28,9 +28,9 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 
 | El aparato en 3D (escritorio) | En el móvil | Sin WebGL: el plato HTML |
 |---|---|---|
-| <img src="docs/informes/img/fase-8/instrumento3d-completo-escritorio.jpg" width="300" alt="El aparato redondo de terracota visto en tres cuartos, con el disco verde en el centro, los diales dorados a la izquierda y las teclas delante, bajo la lectura de la pantalla."> | <img src="docs/informes/img/fase-8/instrumento3d-completo-movil.jpg" width="160" alt="El mismo aparato en un móvil en vertical, de borde a borde, con la barra de encuadres debajo."> | <img src="docs/informes/img/fase-8/instrumento-reposo-escritorio.png" width="300" alt="La versión HTML del instrumento: un plato redondo con los mismos controles en 2D y la pantalla encima."> |
+| <img src="docs/informes/img/fase-10/instrumento3d-completo-escritorio.jpg" width="300" alt="El aparato redondo de barro visto en tres cuartos sobre un fondo claro, con el disco de esmalte oliva en su bisel de latón, los diales de latón a la izquierda y las teclas crema delante, bajo la lectura de la pantalla."> | <img src="docs/informes/img/fase-10/instrumento3d-completo-movil.jpg" width="160" alt="El mismo aparato en un móvil en vertical, de borde a borde, con la barra de encuadres debajo."> | <img src="docs/informes/img/fase-10/instrumento-reposo-escritorio.png" width="300" alt="La versión HTML del instrumento: un plato redondo de barro con los mismos controles en 2D y la pantalla encima."> |
 
-Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`](docs/informes/img/): las vistas del aparato ([fase 8](docs/informes/img/fase-8/escenario-vistas-escritorio.jpg)), los encuadres ([fase 8](docs/informes/img/fase-8/instrumento3d-encuadres-escritorio.jpg)) y la web entera ([portada](docs/informes/img/fase-8/inicio-escritorio.png), [caso de estudio](docs/informes/img/fase-8/sobre-el-proyecto-escritorio.png)).
+Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`](docs/informes/img/): las vistas del aparato ([fase 10](docs/informes/img/fase-10/escenario-vistas-escritorio.jpg)), los encuadres ([fase 10](docs/informes/img/fase-10/instrumento3d-encuadres-escritorio.jpg)), la web entera ([portada](docs/informes/img/fase-10/inicio-escritorio.png), [caso de estudio](docs/informes/img/fase-10/sobre-el-proyecto-escritorio.png)) y el antes y el después del tono claro y del modelo nuevo ([fase 10](docs/informes/img/fase-10/)).
 
 ## Stack
 
@@ -80,9 +80,9 @@ Solo cifras medidas, cada una con su informe (donde está cómo se midió).
 | Toma alineada tras calibrar | a **2 muestras** (0,04 ms) de su sitio, con el micrófono sintético | [fase 2](docs/informes/fase-2.md) |
 | Exactitud | cola y tomas exactas a la muestra, deriva 0 en 10 min (tests del núcleo) | [fase 1](docs/informes/fase-1.md) · [fase 8](docs/informes/fase-8.md) §6 |
 | Lighthouse móvil (`/`, mediana de tres en el CI) | **99** rendimiento · **100** accesibilidad · **100** buenas prácticas; LCP 1,8 s, CLS 0,001 | [fase 8](docs/informes/fase-8.md) |
-| Primera visita a la portada, en bruto | **565 kB** sin el 3D · **1,37 MB** con él | [fase 8](docs/informes/fase-8.md) §6 |
-| JS inicial de `/` · chunk 3D | 318,5 kB · 658,4 kB | [fase 8](docs/informes/fase-8.md) §6 |
-| 3D en el escritorio (RTX 3060) | 144 fps en los tres niveles; generación del aparato en 81–113 ms; 0 fps en reposo | [fase 8](docs/informes/fase-8.md) §6 |
+| Primera visita a la portada, en bruto | **579 kB** sin el 3D · **1,39 MB** con él | [fase 10](docs/informes/fase-10.md) §6 |
+| JS inicial de `/` · chunk 3D | 320,2 kB · 663,3 kB | [fase 10](docs/informes/fase-10.md) §6 |
+| 3D en el escritorio (RTX 3060) | 144 fps en los tres niveles; generación del aparato en 95–122 ms de mediana según el nivel (la peor carga, 145 ms); 0 fps en reposo | [fase 10](docs/informes/fase-10.md) §6 |
 | Accesibilidad | axe: **0 violaciones** en las tres rutas, el móvil, a 320 px y con el zum al 200 % | [fase 8](docs/informes/fase-8.md) |
 | Privacidad | 0 cookies · 0 peticiones a terceros · 0 peticiones al grabar, guardar o exportar (e2e) | [fase 8](docs/informes/fase-8.md) §6 |
 

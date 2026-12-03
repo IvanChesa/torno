@@ -16,7 +16,11 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scrollbar-color: var(--color-surface-2) var(--color-bg);
+  /*
+   * El pulgar, con 3:1 frente al carril (WCAG 1.4.11). Con el tono claro, el de --color-surface-2
+   * se quedaba en 1,3:1 y casi no se veía (fase 10).
+   */
+  scrollbar-color: var(--color-ink-faint) var(--color-bg);
 }
 
 body {

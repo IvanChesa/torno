@@ -10,7 +10,6 @@
  */
 import {
   BufferGeometry,
-  DirectionalLight,
   Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
@@ -24,6 +23,7 @@ import {
   Raycaster,
   Scene,
   Sphere,
+  SpotLight,
   Vector3,
   WebGLRenderer,
   type Material,
@@ -314,10 +314,12 @@ export class SceneEngine {
     // Una luz principal cálida para los brillos del latón y del esmalte (DISENO.md §7), desde
     // arriba, algo a la izquierda y detrás: la cubierta queda en su color y los cantos de delante,
     // en penumbra. Sin sombras en tiempo real: la de contacto va pintada.
-    const key = new DirectionalLight(0xfffaf3, 1.3);
-    key.position.set(-0.4, 1, -0.25);
-    this.#scene.add(key);
-    this.#scene.environmentIntensity = 0.55;
+    // Con la web clara y el modelo nuevo (fase 10), la principal es un foco ancho y suave en lugar
+    // de una luz direccional: cae un poco de un lado a otro de la cubierta, como la de una ventana,
+    // y el barro deja de verse plano junto al fondo claro. El entorno se queda en 0,5: más alto, el
+    // esmalte del disco volvía a lavarse visto desde arriba (con 0,7, el centro salía casi blanco).
+    this.#scene.add(...studioLights());
+    this.#scene.environmentIntensity = 0.5;
     // La luz del techo de la habitación, inclinada hacia el fondo: vista desde arriba, el esmalte
     // del disco la reflejaba entera y se lavaba (nota de la sesión de plan, 30-10).
     this.#scene.environmentRotation.set(rad(-25), 0, 0);
@@ -786,7 +788,7 @@ export class SceneEngine {
     // Una escena con lo que entra en la clave de los programas: el entorno nuevo y las mismas luces.
     const target = new Scene();
     target.environment = environment;
-    target.add(new DirectionalLight());
+    target.add(...studioLights());
     for (const mesh of firsts) {
       if (this.#disposed) return;
       await this.#renderer.compileAsync(mesh, this.#camera, target);
@@ -1077,6 +1079,18 @@ export class SceneEngine {
     bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, samples);
     return bytes;
   }
+}
+
+/**
+ * La luz principal: un foco cálido y suave arriba, a la izquierda y detrás, a un metro y pico, que
+ * cae un poco de un lado a otro de la cubierta, como la de una ventana (fase 10). Las mismas luces
+ * sirven para compilar los programas antes de enseñar el aparato.
+ */
+function studioLights(): Object3D[] {
+  const key = new SpotLight(0xfff6ea, 2.6, 0, rad(34), 0.9, 2);
+  key.position.set(-0.62, 1.0, -0.36);
+  key.target.position.set(0.06, 0, 0.1);
+  return [key, key.target];
 }
 
 /** La sombra de contacto: un plano en la mesa con un degradado, pintado una vez. */

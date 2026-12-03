@@ -21,7 +21,7 @@ const radiusOf = (p: Point) => Math.hypot(p.x, p.z);
 const angleOf = (p: Point) => (Math.atan2(p.x, p.z) * 180) / Math.PI;
 
 /** La cubierta plana termina donde empieza el bisel del canto. */
-const DECK_RADIUS = BODY.radius - BODY.edgeRadius;
+const DECK_RADIUS = BODY.radius - BODY.rim;
 /** Hueco mínimo entre dos piezas, en mm. */
 const GAP = 6;
 

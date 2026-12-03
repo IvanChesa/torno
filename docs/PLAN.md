@@ -623,6 +623,12 @@ Reglas:
 4. Más colecciones de sonidos y edición de patrones.
 5. PWA / funcionamiento sin conexión.
 6. Ficha del proyecto en ivanchesa.com (en su propio repo).
+7. Alto contraste de Windows (`forced-colors`): un borde transparente en los botones sin borde, que el modo pinta y devuelve su contorno (fase 10).
+8. El diagrama de las capas sin depender del color: un número en cada anillo (el barro y el esmalte se confunden con protanopía; fase 10).
+9. El espejo de la pantalla en el móvil: la masa más oscura del primer pantallazo, compite con el aparato (fase 10).
+10. En el plato HTML, un foco distinto del anillo de la capa elegida (hoy, los dos crema; fase 10).
+11. Los tramos de los perfiles y de los biseles del modelo, escalados con la calidad, como ya se hace con los radiales, si la prueba 15 en móviles sale justa: el nivel bajo pasó de 25 454 a 54 564 triángulos (revisión de la fase 10, #9).
+12. Las capturas de página entera y las de las opciones descartadas, en JPEG o WebP: las de la fase 10 pesan 43 MB (revisión de la fase 10, #8).
 
 ---
 

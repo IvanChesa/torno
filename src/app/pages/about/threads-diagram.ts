@@ -67,8 +67,10 @@ import { ABOUT_CONTENT } from './about.content';
       background: var(--color-surface);
     }
 
+    /* El hilo de audio es la pantalla del aparato: oscura en cualquier tono de la web (fase 10). */
     .box--audio {
       background: var(--color-screen);
+      color: var(--color-on-screen);
     }
 
     .title {
@@ -101,6 +103,10 @@ import { ABOUT_CONTENT } from './about.content';
 
     .arrow {
       color: var(--color-ink);
+    }
+
+    .box--audio .io {
+      color: var(--color-on-screen-muted);
     }
 
     /* Los dos workers, debajo: el de síntesis da al hilo principal; el de exportación sale de él. */

@@ -126,7 +126,7 @@ import { ControlDirective } from '../instrument-common/control.directive';
       border: 0;
       border-radius: 50%;
       background: var(--instrument-key);
-      color: var(--color-bg);
+      color: var(--instrument-ink);
       cursor: pointer;
       touch-action: none;
     }
@@ -141,8 +141,17 @@ import { ControlDirective } from '../instrument-common/control.directive';
     }
 
     [trnControl]:focus-visible {
-      outline: var(--focus-ring);
+      outline: var(--instrument-focus-ring);
       outline-offset: var(--focus-offset);
+    }
+
+    /*
+     * La ranura del brazo llega al borde del plato, y su foco asoma sobre el panel, donde el crema no
+     * se ve: va entre dos bandas de la tinta del aparato, como en el 3D (técnica C40; revisión de la
+     * fase 10, #2). La de dentro llena el hueco hasta el anillo; la de fuera, 2 px.
+     */
+    .track:focus-visible {
+      box-shadow: 0 0 0 calc(var(--focus-offset) + 4px) var(--instrument-ink);
     }
   `,
 })

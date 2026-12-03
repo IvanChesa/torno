@@ -142,6 +142,8 @@ export function labelTexture(icon: LabelIcon): CanvasTexture {
 /**
  * La sombra de contacto: un degradado radial bajo el cuerpo, pintado una vez. Densa bajo la base y
  * desvanecida del todo en el borde del plano (alfa 0), para que el lienzo no la corte en recto.
+ * Sobre la web clara (fase 10) se ve entera: más ligera fuera de la base (0,36 y 0,1, antes 0,42 y
+ * 0,18), para que sea la sombra de un objeto a la luz del día y no una mancha gris alrededor.
  * `baseFraction` y `bodyFraction` son los radios de la base y del cuerpo divididos entre la mitad
  * del lado del plano.
  */
@@ -150,10 +152,10 @@ export function contactShadowTexture(baseFraction: number, bodyFraction: number)
   const { element, context } = canvas(size, size);
   const c = size / 2;
   const gradient = context.createRadialGradient(c, c, 0, c, c, c);
-  gradient.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
-  gradient.addColorStop(baseFraction * 0.95, 'rgba(0, 0, 0, 0.55)');
-  gradient.addColorStop(baseFraction, 'rgba(0, 0, 0, 0.42)');
-  gradient.addColorStop(bodyFraction, 'rgba(0, 0, 0, 0.18)');
+  gradient.addColorStop(0, 'rgba(0, 0, 0, 0.6)');
+  gradient.addColorStop(baseFraction * 0.95, 'rgba(0, 0, 0, 0.52)');
+  gradient.addColorStop(baseFraction, 'rgba(0, 0, 0, 0.36)');
+  gradient.addColorStop(bodyFraction, 'rgba(0, 0, 0, 0.1)');
   gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
   context.fillStyle = gradient;
   context.fillRect(0, 0, size, size);
