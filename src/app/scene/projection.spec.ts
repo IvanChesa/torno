@@ -1,11 +1,18 @@
 // Los controles en la pantalla (PLAN §4.7 y fase 6): cada pieza proyectada con los encuadres de
 // «Tocar», en el lienzo del escritorio (5:4) y en el del móvil (1:1). Lo que se comprueba aquí, en
 // Node, es la geometría: las zonas de 44 px del móvil no se pisan y todo cae dentro del lienzo.
-import { PerspectiveCamera, Raycaster } from 'three';
+import { PerspectiveCamera, Raycaster, Vector3, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONTROLS, type ControlId } from '../instrument';
 import { shadowRing, shotPoints, silhouette } from './camera/shots';
-import { FOV, orbitPlacement, orbitSphere, place, shotPlacement } from './camera/views';
+import {
+  FOV,
+  orbitPlacement,
+  orbitSphere,
+  place,
+  SHOT_MARGIN,
+  shotPlacement,
+} from './camera/views';
 import { createMaterials } from './materials/materials';
 import { buildInstrument } from './model/instrument';
 import type { ControlBox, Shot } from './options';
@@ -152,6 +159,30 @@ describe('los controles en la pantalla', () => {
     const standby = (list: ControlBox[]) => list.find((box) => box.id === 'standby')!.visible;
     expect(standby(look(0, 40))).toBe(true);
     expect(standby(look(150, 10))).toBe(false);
+  });
+
+  it('la silueta, de unos 8000 puntos, encuadra el aparato entero (fase 10)', () => {
+    // Encuadrar proyecta cada punto ocho veces: con el modelo de la fase 10, uno de cada cinco
+    // vértices eran 23 400 puntos en alta y 12 000 en baja.
+    const meshes: Mesh[] = [];
+    model.root.traverse((object) => {
+      if ((object as Mesh).isMesh) meshes.push(object as Mesh);
+    });
+    expect(silhouette(model).length).toBeLessThanOrEqual(8000 + meshes.length);
+    // Con la cámara puesta con la silueta, todos los vértices caben en el lienzo con su margen.
+    const camera = new PerspectiveCamera(FOV, 1.25, 0.01, 10);
+    shotPlacement(camera, 'completo', shots);
+    camera.updateMatrixWorld();
+    const point = new Vector3();
+    let extent = 0;
+    for (const mesh of meshes) {
+      const position = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < position.count; i++) {
+        point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).project(camera);
+        extent = Math.max(extent, Math.abs(point.x), Math.abs(point.y));
+      }
+    }
+    expect(extent).toBeLessThan(1 - SHOT_MARGIN.wide + 0.005);
   });
 });
 

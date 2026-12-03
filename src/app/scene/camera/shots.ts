@@ -16,8 +16,19 @@ import { corners, type ControlShape } from '../projection';
 export const SHADOW_RADIUS = BODY.radius + 8;
 /** Puntos del borde de la sombra que entran en la silueta del encuadre. */
 const SHADOW_RING_POINTS = 48;
-/** Cada cuántos vértices se toma uno para la silueta del encuadre. */
+/** Cada cuántos vértices se toma uno para la silueta del encuadre, como poco. */
 const SILHOUETTE_STEP = 5;
+/**
+ * Los puntos de la silueta, como mucho. Encuadrar los proyecta todos ocho veces (`fit`): con el
+ * modelo de la fase 10, un vértice de cada cinco eran 23 400 puntos y encuadrar costaba el triple.
+ * Con 8000, el encuadre cambia menos de un 0,13 % y nada se sale del margen.
+ */
+const SILHOUETTE_POINTS = 8000;
+/**
+ * Los vértices se eligen con una secuencia de Weyl (la parte decimal de k veces la razón áurea):
+ * se reparten por toda la malla sin alinearse con el orden en que el torno los genera.
+ */
+const GOLDEN = (Math.sqrt(5) - 1) / 2;
 /** Lo que se separan los encuadres de cerca de las piezas que encuadran, en mm. */
 const SHOT_MARGIN_MM = 12;
 /**
@@ -40,16 +51,25 @@ export function shadowRing(): Vector3[] {
 
 /** Unos cuantos vértices de todo el aparato, en coordenadas de la escena: su silueta. */
 export function silhouette(model: InstrumentModel): Vector3[] {
-  const points: Vector3[] = [];
+  const meshes: Mesh[] = [];
   model.root.updateMatrixWorld(true);
   model.root.traverse((object) => {
-    const mesh = object as Mesh;
-    if (!mesh.isMesh) return;
+    if ((object as Mesh).isMesh) meshes.push(object as Mesh);
+  });
+  const vertices = meshes.reduce(
+    (sum, mesh) => sum + mesh.geometry.getAttribute('position').count,
+    0,
+  );
+  const step = Math.max(SILHOUETTE_STEP, vertices / SILHOUETTE_POINTS);
+  const points: Vector3[] = [];
+  for (const mesh of meshes) {
     const position = mesh.geometry.getAttribute('position');
-    for (let i = 0; i < position.count; i += SILHOUETTE_STEP) {
+    const samples = Math.ceil(position.count / step);
+    for (let k = 0; k < samples; k++) {
+      const i = Math.floor(((k * GOLDEN) % 1) * position.count);
       points.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
     }
-  });
+  }
   return points;
 }
 
