@@ -53,6 +53,12 @@ export const PAIRS = [
   ['--instrument-focus', '--instrument-body', 3, 'Foco y anillo de luz sobre el barro del 3D'],
   ['--instrument-ink', '--color-bg', 3, 'Halo del foco del 3D sobre el fondo de la página'],
   ['--instrument-focus', '--instrument-ink', 3, 'Las dos bandas del foco del 3D, entre sí'],
+  [
+    '--instrument-ink',
+    '--color-surface',
+    3,
+    'Banda del foco del brazo del plato HTML sobre el panel',
+  ],
 ];
 
 /**
