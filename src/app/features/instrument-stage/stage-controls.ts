@@ -142,9 +142,14 @@ interface ZoneItem {
       cursor: grab;
     }
 
+    /*
+     * El foco, encima del 3D: crema entre dos bandas de la tinta del aparato. Sobre el barro se ve
+     * el crema; donde la zona asoma por encima del fondo de la página, la tinta (técnica C40).
+     */
     .zone:focus-visible {
-      outline: var(--focus-ring);
+      outline: var(--instrument-focus-ring);
       outline-offset: 2px;
+      box-shadow: 0 0 0 6px var(--instrument-ink);
     }
   `,
 })

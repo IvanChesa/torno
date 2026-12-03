@@ -126,7 +126,7 @@ import { ControlDirective } from '../instrument-common/control.directive';
       border: 0;
       border-radius: 50%;
       background: var(--instrument-key);
-      color: var(--color-bg);
+      color: var(--instrument-ink);
       cursor: pointer;
       touch-action: none;
     }
@@ -141,7 +141,7 @@ import { ControlDirective } from '../instrument-common/control.directive';
     }
 
     [trnControl]:focus-visible {
-      outline: var(--focus-ring);
+      outline: var(--instrument-focus-ring);
       outline-offset: var(--focus-offset);
     }
   `,

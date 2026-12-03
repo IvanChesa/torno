@@ -118,7 +118,7 @@
   inline-size: 3px;
   block-size: 34%;
   border-radius: 2px;
-  background: var(--color-bg);
+  background: var(--instrument-ink);
 }
 
 .knob--main {
@@ -130,7 +130,7 @@
   box-shadow:
     inset 0 -3px 0 rgb(0 0 0 / 0.22),
     0 0 0 3px var(--instrument-plate),
-    0 0 0 5px var(--color-ink);
+    0 0 0 5px var(--instrument-focus);
 }
 
 .layer.is-muted .knob {
@@ -149,7 +149,7 @@
 }
 
 .pilot.is-pending {
-  background: var(--color-warning);
+  background: var(--instrument-led-pending);
 }
 
 .pilot.is-recording {
@@ -189,7 +189,7 @@
   border: 0;
   border-radius: var(--radius-s);
   background: var(--instrument-key);
-  color: var(--color-bg);
+  color: var(--instrument-ink);
   cursor: pointer;
 }
 
@@ -201,7 +201,7 @@
 
 .key--record svg {
   fill: var(--instrument-led-rec);
-  stroke: var(--color-bg);
+  stroke: var(--instrument-ink);
   stroke-width: 1.5;
 }
 
@@ -242,8 +242,9 @@
   background: var(--instrument-key);
 }
 
+/* El foco, crema sobre el barro del plato (el de la página, oscuro, no se vería sobre él). */
 [trnControl]:focus-visible {
-  outline: var(--focus-ring);
+  outline: var(--instrument-focus-ring);
   outline-offset: var(--focus-offset);
 }
 

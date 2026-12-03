@@ -15,14 +15,14 @@ export const PALETTE = {
   key: '#e7ddc8',
   screen: '#0c1a0f',
   phosphor: '#79f481',
-  /** Un sonido en cola (`--color-warning`). */
+  /** Un sonido en cola (`--instrument-led-pending`). */
   warning: '#eec469',
   ledRecord: '#f6623d',
   rubber: '#1d1d19',
   /** Los huecos: la ranura de la rueda, el hueco bajo el disco y la raya de los diales. */
   recess: '#17110b',
-  /** La tinta de los rótulos de las teclas (`--color-bg`). */
+  /** La tinta de los rótulos de las teclas y de la cubierta (`--instrument-ink`). */
   ink: '#252712',
-  /** El anillo de luz del control enfocado o bajo el puntero (`--color-focus`, fase 6). */
+  /** El anillo de luz del control enfocado o bajo el puntero (`--instrument-focus`, fase 6). */
   focus: '#f1ece0',
 } as const;

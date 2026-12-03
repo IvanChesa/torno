@@ -113,8 +113,13 @@ function ringPath(wave: readonly number[], radius: number): string {
       overflow: visible;
     }
 
+    /*
+     * El disco del diagrama, oscuro como la pantalla del aparato: sobre él, los cuatro anillos (barro,
+     * latón, esmalte y crema) pasan 3:1 (WCAG 1.4.11). Sobre el fondo claro, el latón y la crema no
+     * se verían (fase 10).
+     */
     .plate {
-      fill: var(--color-surface);
+      fill: var(--color-screen);
     }
 
     .track {
@@ -140,7 +145,7 @@ function ringPath(wave: readonly number[], radius: number): string {
     }
 
     .head {
-      stroke: var(--color-ink);
+      stroke: var(--color-on-screen);
       stroke-width: 1.5;
       transform-origin: 0 0;
     }
@@ -179,9 +184,11 @@ function ringPath(wave: readonly number[], radius: number): string {
       align-items: center;
     }
 
+    /* Con su filo: la crema y el latón apenas se distinguen del fondo claro. */
     .swatch {
       inline-size: 1.25rem;
       aspect-ratio: 1;
+      border: 1px solid var(--color-ink-faint);
       border-radius: 50%;
     }
 

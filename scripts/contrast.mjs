@@ -31,7 +31,14 @@ export const PAIRS = [
   ['--color-warning', '--color-bg', 4.5, 'Avisos'],
   ['--color-warning', '--color-surface', 4.5, 'Avisos en paneles'],
   ['--color-phosphor', '--color-screen', 7, 'Pantalla del aparato'],
-  ['--color-ink', '--instrument-plate', 4.5, 'Rótulos del instrumento HTML'],
+  ['--color-on-screen', '--color-screen', 7, 'Texto sobre la pantalla (diagrama de los hilos)'],
+  ['--color-on-screen-muted', '--color-screen', 4.5, 'Texto secundario sobre la pantalla'],
+  ['--color-on-screen', '--color-screen', 3, 'Cabezal del diagrama de las capas'],
+  ['--instrument-body', '--color-screen', 3, 'Anillo del barro en el diagrama de las capas'],
+  ['--instrument-brass', '--color-screen', 3, 'Anillo del latón en el diagrama de las capas'],
+  ['--instrument-glaze', '--color-screen', 3, 'Anillo del esmalte en el diagrama de las capas'],
+  ['--instrument-key', '--color-screen', 3, 'Anillo de la crema en el diagrama de las capas'],
+  ['--color-ink-faint', '--color-bg', 3, 'Filo de las muestras de color'],
   [
     '--instrument-brass',
     '--instrument-plate',
@@ -39,9 +46,12 @@ export const PAIRS = [
     'Diales y anillo del disco sobre el cuerpo (WCAG 1.4.11)',
   ],
   ['--instrument-key', '--instrument-plate', 3, 'Teclas sobre el cuerpo (WCAG 1.4.11)'],
-  ['--color-bg', '--instrument-key', 7, 'Iconos y rótulos de las teclas'],
-  ['--color-bg', '--instrument-brass', 3, 'Aguja de los diales'],
-  ['--color-focus', '--instrument-plate', 3, 'Anillo de foco sobre el instrumento'],
+  ['--instrument-ink', '--instrument-key', 7, 'Iconos y rótulos de las teclas'],
+  ['--instrument-ink', '--instrument-brass', 3, 'Aguja de los diales'],
+  ['--instrument-focus', '--instrument-plate', 3, 'Foco y capa elegida sobre el plato HTML'],
+  ['--instrument-focus', '--instrument-body', 3, 'Foco y anillo de luz sobre el barro del 3D'],
+  ['--instrument-ink', '--color-bg', 3, 'Halo del foco del 3D sobre el fondo de la página'],
+  ['--instrument-focus', '--instrument-ink', 3, 'Las dos bandas del foco del 3D, entre sí'],
 ];
 
 /**

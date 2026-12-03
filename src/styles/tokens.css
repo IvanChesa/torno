@@ -1,33 +1,43 @@
 /*
- * Tokens de diseño de la dirección B «Barro» (docs/DISENO.md). Es la única fuente de colores,
+ * Tokens de diseño de la dirección «Yeso» (fase 10, docs/DISENO.md): la web clara, como la placa de
+ * escayola del taller del alfarero, donde se deja el barro. Es la única fuente de colores,
  * tipografía, espacio, forma y movimiento: los componentes solo usan estas variables.
  * Los contrastes de cada combinación los comprueba scripts/contrast.spec.ts.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* --- Color: la web --- */
-  /* Fondo verde oliva oscuro (los olivares del Bajo Cinca) y dos escalones de superficie. */
-  --color-bg: #252712;
-  --color-surface: #2f3119;
-  --color-surface-2: #3a3d23;
-  /* Tinta crema de hueso (croma bajo: no es amarillo) y su versión secundaria. */
-  --color-ink: #f1ece0;
-  --color-ink-muted: #c5c2ac;
-  /* Solo para texto grande (≥ 24 px) sobre el fondo: 3,3:1, el mínimo de la WCAG para ese tamaño. */
-  --color-ink-faint: #78765b;
-  /* Acento terracota: la acción principal y poco más (< 5 % de la pantalla). */
-  --color-accent: #e48762;
-  --color-accent-hover: #f19c75;
-  --color-on-accent: #252712;
-  /* Terracota más clara para texto sobre el fondo (enlaces activos, cifras destacadas). */
-  --color-accent-text: #eea580;
-  --color-focus: #f1ece0;
-  --color-error: #f58c81;
-  --color-warning: #eec469;
+  /*
+   * Fondo de escayola: un gris claro apenas cálido (croma del 10 %: ni crema ni marfil) y dos
+   * escalones de superficie, más oscuros, para los paneles. El aparato es lo único cálido.
+   */
+  --color-bg: #ecebe8;
+  --color-surface: #e0ded7;
+  --color-surface-2: #d3d0c6;
+  /* Tinta de barro casi negro y su versión secundaria. */
+  --color-ink: #241e1a;
+  --color-ink-muted: #554c44;
+  /* Solo para texto grande (≥ 24 px) y para bordes de controles sobre el fondo (3:1, WCAG). */
+  --color-ink-faint: #8a8279;
+  /*
+   * Acento oliva, el del esmalte del disco: la acción principal y poco más (< 5 % de la pantalla).
+   * No es terracota a propósito: así el barro es solo del aparato.
+   */
+  --color-accent: #4d5a20;
+  --color-accent-hover: #3e491a;
+  --color-on-accent: #f6f5ef;
+  /* El mismo oliva para texto sobre el fondo (enlaces activos, cifras destacadas). */
+  --color-accent-text: #4d5a20;
+  --color-focus: #241e1a;
+  --color-error: #a3271d;
+  --color-warning: #765300;
   /* La pantalla del aparato: verde fósforo sobre casi negro. */
   --color-screen: #0c1a0f;
   --color-phosphor: #79f481;
+  /* El texto corriente sobre la pantalla (el diagrama de los hilos) y su versión secundaria. */
+  --color-on-screen: #f1ece0;
+  --color-on-screen-muted: #c5c2ac;
 
   /* --- Color: el instrumento (sRGB; valores de partida de los materiales, docs/DISENO.md §7) --- */
   --instrument-body: #aa5c40;
@@ -35,6 +45,19 @@
   --instrument-key: #e7ddc8;
   --instrument-glaze: #626838;
   --instrument-led-rec: #f6623d;
+  /* El piloto de un sonido en cola: ámbar encendido (en la web, el aviso es --color-warning). */
+  --instrument-led-pending: #eec469;
+  /*
+   * La tinta del aparato: las agujas de los diales, los iconos y rótulos de las teclas y lo impreso
+   * en la cubierta. Es suya y no cambia con el fondo de la página (fase 10).
+   */
+  --instrument-ink: #252712;
+  /*
+   * El foco sobre el aparato: un anillo crema sobre el barro (el plato HTML y el anillo de luz del
+   * 3D). Sobre el lienzo 3D va con un halo de --instrument-ink, para que se vea también encima del
+   * fondo de la página (dos colores, técnica C40 de la WCAG).
+   */
+  --instrument-focus: #f1ece0;
   /*
    * El cuerpo del instrumento HTML (fase 2): un barro más oscuro que el del 3D, para que los rótulos
    * de tinta tengan 4,5:1 y el latón de los diales 3:1 sobre él.
@@ -100,6 +123,8 @@
   --radius-s: 0.5rem;
   --focus-ring: 2px solid var(--color-focus);
   --focus-offset: 3px;
+  /* El foco de los controles del aparato (el plato HTML y las zonas del 3D). */
+  --instrument-focus-ring: 2px solid var(--instrument-focus);
   --target-min: 2.75rem;
   /*
    * El espejo de la pantalla encima del 3D: cuatro líneas de --text-xs (1,5 de interlínea) con sus

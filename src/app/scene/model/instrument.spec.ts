@@ -215,9 +215,9 @@ describe('el aparato', () => {
     expect(PALETTE.ledRecord).toBe(token('instrument-led-rec'));
     expect(PALETTE.screen).toBe(token('color-screen'));
     expect(PALETTE.phosphor).toBe(token('color-phosphor'));
-    expect(PALETTE.warning).toBe(token('color-warning'));
-    expect(PALETTE.ink).toBe(token('color-bg'));
-    expect(PALETTE.focus).toBe(token('color-focus'));
+    expect(PALETTE.warning).toBe(token('instrument-led-pending'));
+    expect(PALETTE.ink).toBe(token('instrument-ink'));
+    expect(PALETTE.focus).toBe(token('instrument-focus'));
   });
 
   it('a más calidad, más segmentos: el alto tiene más triángulos que el bajo, con las mismas piezas', () => {

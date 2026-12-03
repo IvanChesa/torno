@@ -51,7 +51,7 @@ export const SITE_CONFIG: SiteConfig = {
   baseUrl: 'https://torno.ivanchesa.com',
   lang: 'es',
   locale: 'es-ES',
-  themeColor: '#252712',
+  themeColor: '#ecebe8',
   author: {
     name: 'Iván Chesa Lapena',
     role: SITE_CONTENT.authorRole,
