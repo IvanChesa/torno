@@ -1,7 +1,7 @@
 /**
  * La ficha técnica (PLAN fase 7): solo cifras **medidas**, cada una con cómo se midió y el informe
  * donde está el detalle (docs/ESTILO.md §5). Todas se han medido en el PC de desarrollo. Revisados
- * por Iván (05-11).
+ * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez.
  */
 export interface SpecRow {
   readonly name: string;
@@ -68,10 +68,11 @@ const ROWS: readonly SpecRow[] = [
     phase: 7,
   },
   {
+    // Medida otra vez en la fase 10, con el modelo nuevo y sus pósteres (antes, 565 kB · 1,37 MB).
     name: 'Peso de la primera visita',
-    value: '565\u00a0kB · 1,37\u00a0MB',
+    value: '579\u00a0kB · 1,39\u00a0MB',
     how: 'Todo lo que se descarga para ver la portada, en bruto: sin el 3D y con él. El 3D se genera con código, sin modelos ni texturas que descargar.',
-    phase: 8,
+    phase: 10,
   },
 ];
 
