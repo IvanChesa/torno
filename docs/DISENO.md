@@ -101,7 +101,7 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 
 Una combinación nueva se añade a `PAIRS` en `scripts/contrast.mjs` antes de usarla.
 
-La tinta oscura sobre el plato del instrumento HTML (`--instrument-plate`) ya no está en la tabla: con el tono claro no llegaría a 4,5:1, y los rótulos van siempre fuera del plato, sobre el panel. Se midió en el build entre 768 y 1920 px de ancho: el rótulo más cercano queda a 4,3 px del plato (informe de la fase 10).
+La tinta oscura sobre el plato del instrumento HTML (`--instrument-plate`) ya no está en la tabla: con el tono claro no llegaría a 4,5:1, y los rótulos van siempre fuera del plato, sobre el panel. Se midió en el build entre 768 y 1920 px de ancho: el rótulo más cercano queda a 4,3 px del plato (informe de la fase 10). Los rótulos llevan el fondo del panel, que no se ve: axe mide el fondo con la caja cuadrada del plato y no con su círculo, y sin él leería la tinta sobre el barro.
 
 ### 2.2 Por qué se deja la «Barro» oscura (fase 10)
 

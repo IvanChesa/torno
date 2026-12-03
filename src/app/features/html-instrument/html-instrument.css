@@ -45,8 +45,13 @@
   text-transform: uppercase;
 }
 
-/* Los rótulos, fuera del plato: cada uno sale de su punto hacia fuera. */
+/*
+ * Los rótulos, fuera del plato: cada uno sale de su punto hacia fuera. Llevan el fondo del panel
+ * (InstrumentShell), que no se ve porque es el mismo de detrás: axe mide el fondo con la caja cuadrada
+ * del plato, no con su círculo, y sin él leería la tinta sobre el barro (fase 10).
+ */
 .plate-label {
+  background: var(--color-surface);
   position: absolute;
   inset-inline-start: calc(6.5rem + (50% - 6.5rem) + var(--x) * (50% - 6.5rem));
   inset-block-start: calc(2.5rem + (50% - 2.5rem) + var(--z) * (50% - 2.5rem));
