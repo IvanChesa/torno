@@ -122,7 +122,16 @@ async function openStage(page, base, params) {
  * Hoja de contactos: las imágenes en una rejilla, con su nombre encima, pintada por el propio
  * navegador (sin dependencias para componer imágenes).
  */
+/** El valor de un color de tokens.css (`#rrggbb`), como en render-poster.mjs. */
+async function token(name) {
+  const tokens = await readFile(path.join(ROOT, 'src/styles/tokens.css'), 'utf8');
+  const match = new RegExp(`${name}: *(#[0-9a-f]{6});`, 'i').exec(tokens);
+  if (!match) throw new Error(`No está ${name} en tokens.css`);
+  return match[1];
+}
+
 async function contactSheet(browser, cells, columns, file) {
+  const [ground, ink] = await Promise.all([token('--color-bg'), token('--color-ink')]);
   const images = await Promise.all(
     cells.map(async ({ file: image, label }) => ({
       label,
@@ -136,7 +145,7 @@ async function contactSheet(browser, cells, columns, file) {
   await page.setContent(`<!doctype html>
     <style>
       /* El fondo y la tinta de la web (--color-bg y --color-ink de tokens.css). */
-      body { margin: 0; padding: 24px; background: #ecebe8; color: #241e1a;
+      body { margin: 0; padding: 24px; background: ${ground}; color: ${ink};
         font: 500 20px ui-monospace, Consolas, monospace; }
       main { display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 24px 16px; }
       figure { margin: 0; display: grid; gap: 8px; }
