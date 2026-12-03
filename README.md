@@ -8,7 +8,7 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 - **Caso de estudio:** la página [`/sobre-el-proyecto`](https://torno.ivanchesa.com/sobre-el-proyecto) cuenta la arquitectura del audio, las decisiones y las mediciones.
 
 <p align="center">
-  <img src="docs/img/torno.gif" width="560" alt="El instrumento 3D sonando: el disco de terracota gira al compás mientras la cámara pasa por los encuadres de las capas, los controles y el aparato completo.">
+  <img src="docs/img/torno.gif" width="560" alt="El instrumento 3D sonando sobre un fondo claro: el disco de esmalte oliva gira al compás en el cuerpo de barro mientras la cámara pasa por los encuadres de las capas, los controles y el aparato completo.">
 </p>
 
 ## Qué hace
@@ -28,9 +28,9 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 
 | El aparato en 3D (escritorio) | En el móvil | Sin WebGL: el plato HTML |
 |---|---|---|
-| <img src="docs/informes/img/fase-8/instrumento3d-completo-escritorio.jpg" width="300" alt="El aparato redondo de terracota visto en tres cuartos, con el disco verde en el centro, los diales dorados a la izquierda y las teclas delante, bajo la lectura de la pantalla."> | <img src="docs/informes/img/fase-8/instrumento3d-completo-movil.jpg" width="160" alt="El mismo aparato en un móvil en vertical, de borde a borde, con la barra de encuadres debajo."> | <img src="docs/informes/img/fase-8/instrumento-reposo-escritorio.png" width="300" alt="La versión HTML del instrumento: un plato redondo con los mismos controles en 2D y la pantalla encima."> |
+| <img src="docs/informes/img/fase-10/instrumento3d-completo-escritorio.jpg" width="300" alt="El aparato redondo de barro visto en tres cuartos sobre un fondo claro, con el disco de esmalte oliva en su bisel de latón, los diales de latón a la izquierda y las teclas crema delante, bajo la lectura de la pantalla."> | <img src="docs/informes/img/fase-10/instrumento3d-completo-movil.jpg" width="160" alt="El mismo aparato en un móvil en vertical, de borde a borde, con la barra de encuadres debajo."> | <img src="docs/informes/img/fase-10/instrumento-reposo-escritorio.png" width="300" alt="La versión HTML del instrumento: un plato redondo de barro con los mismos controles en 2D y la pantalla encima."> |
 
-Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`](docs/informes/img/): las vistas del aparato ([fase 8](docs/informes/img/fase-8/escenario-vistas-escritorio.jpg)), los encuadres ([fase 8](docs/informes/img/fase-8/instrumento3d-encuadres-escritorio.jpg)) y la web entera ([portada](docs/informes/img/fase-8/inicio-escritorio.png), [caso de estudio](docs/informes/img/fase-8/sobre-el-proyecto-escritorio.png)).
+Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`](docs/informes/img/): las vistas del aparato ([fase 10](docs/informes/img/fase-10/escenario-vistas-escritorio.jpg)), los encuadres ([fase 10](docs/informes/img/fase-10/instrumento3d-encuadres-escritorio.jpg)), la web entera ([portada](docs/informes/img/fase-10/inicio-escritorio.png), [caso de estudio](docs/informes/img/fase-10/sobre-el-proyecto-escritorio.png)) y el antes y el después del tono claro y del modelo nuevo ([fase 10](docs/informes/img/fase-10/)).
 
 ## Stack
 
