@@ -2,7 +2,7 @@
 
 **Un instrumento de bucles de cuatro capas, en 3D, que se toca en el navegador.** Cuatro capas que se repiten sobre el mismo compás: una batería, un bajo, unos acordes, una textura o lo que grabes con el micrófono. Se toca girando diales, pulsando teclas, agarrando un disco para arrastrar el tiempo y bajando un brazo que filtra el sonido. Todo el audio es propio (Web Audio API y AudioWorklet, sin librerías) y nunca sale del dispositivo.
 
-Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador de software.
+Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador full stack.
 
 - **En producción:** [torno.ivanchesa.com](https://torno.ivanchesa.com). La vista previa de `main`, sin indexar, sigue en [staging.torno.pages.dev](https://staging.torno.pages.dev).
 - **Caso de estudio:** la página [`/sobre-el-proyecto`](https://torno.ivanchesa.com/sobre-el-proyecto) cuenta la arquitectura del audio, las decisiones y las mediciones.
