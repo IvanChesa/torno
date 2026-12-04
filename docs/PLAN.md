@@ -12,7 +12,7 @@
 
 Se inspira en **TAPE** (`ethanplusai/tape`, tape.ethanplus.ai) y tiene **todas sus funcionalidades** y **mejoras propias**. No se copia nada de él (ni código, ni textos, ni diseño, ni nombres de sonidos): se escribe desde cero.
 
-**Objetivo:** pieza de portfolio de Iván Chesa Lapena (desarrollador de software, ivanchesa.com). Tiene que demostrar Angular moderno, **audio en tiempo real de calidad profesional** (AudioWorklet, DSP propio), 3D web, interacción accesible y rendimiento. Complementa a tierra-luna-sol: allí manda el rigor científico; aquí, el audio, la interacción y el diseño de producto. **El SEO es secundario.**
+**Objetivo:** pieza de portfolio de Iván Chesa Lapena (desarrollador full stack, ivanchesa.com). Tiene que demostrar Angular moderno, **audio en tiempo real de calidad profesional** (AudioWorklet, DSP propio), 3D web, interacción accesible y rendimiento. Complementa a tierra-luna-sol: allí manda el rigor científico; aquí, el audio, la interacción y el diseño de producto. **El SEO es secundario.**
 
 **Dónde vive:** **Cloudflare Pages** (plan gratuito, proyecto `torno`, la misma cuenta que tierra-luna-sol; decisión de Iván del 27-10, D19). En producción, **`torno.ivanchesa.com`** (decisión de Iván del 31-10: su web pasa a ivanchesa.com y el .es se deja caducar), conectado al lanzar como dominio personalizado de Pages; el staging es la vista previa `staging.torno.pages.dev`. Proyecto y repositorio independientes.
 
