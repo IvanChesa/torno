@@ -544,3 +544,8 @@ Encargo de la sesión de estrategia, de parte de Iván: «cambia todo el tono vi
 - Para la sesión de estrategia: **la ficha de Torno en ivanchesa.com** sigue con la paleta oscura.
 
 - 03-12-2026 · Publicada por la sesión de estrategia con el OK de Iván («Cuando acabe la sesión de diseño aplica los cambios»): las 14 referencias visuales de Linux del CI de la rama (`364ed07`), la versión 1.1.0 con su entrada del CHANGELOG (`92f489a`), la fusión con `--no-ff` (`e2d9778`) y la etiqueta `v1.1.0`. Siguen para Iván: el texto alternativo de la imagen para compartir, la prueba 15 en su móvil y el LCP de `/` en el CI.
+- 04-12-2026 · El rol del autor (rama `fix/rol-full-stack`, fusión `b142e36`) · Hecho:
+  - El pie de todas las páginas y «Sobre el proyecto» → «Autor» dicen «desarrollador full stack», el rol que usa ivanchesa.com desde su fase 36. También el README y `PLAN.md:15`.
+  - El CI regeneró las dos referencias visuales de la 404, las únicas que enseñan el pie.
+  - `CLAUDE.md:4` no cambia hasta que lo pida Iván.
+  - Publicado como v1.1.1 por la sesión de estrategia, por decisión de Iván («Sí, iguálalo»).
