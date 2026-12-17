@@ -1,4 +1,9 @@
-:host {
+/*
+ * El armazón de la web (app.ts): la cabecera, el pie y el contenedor de la página («Marfil», fase
+ * 11). Va con los estilos globales y no en el componente: los estilos de un componente viajan en su
+ * JS, y el del armazón está en el JS inicial de todas las páginas (PLAN §5, aviso > 330 kB).
+ */
+trn-root {
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-block-size: 100dvh;

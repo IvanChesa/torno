@@ -259,7 +259,6 @@ export function focusPageHeading(document: Document): void {
       </div>
     </footer>
   `,
-  styleUrl: './app.css',
 })
 export class App {
   protected readonly site = SITE_CONFIG;
