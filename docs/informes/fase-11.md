@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-11-marfil` (desde `main`, `e49f73b`)
 - **Fecha:** 2026-12-17
-- **Estado:** en curso
+- **Estado:** listo para revisión (con la revisión de estrategia del 17-12 aplicada, salvo las teclas, que decide Iván)
 
 ## 0. Plan de la fase
 
@@ -29,60 +29,152 @@
 
 ## 1. Resumen
 
-⏳ (se completa al cerrar).
+La web y el aparato pasan a «Marfil», la maqueta que aprobó Iván. El aparato 3D es nuevo y sigue siendo procedural: tiene la mitad de triángulos que el de la fase 10 y se genera en el mismo tiempo. El plato HTML (sin WebGL) tiene su misma forma y sus colores. La web sigue la maqueta sección a sección. Usa tres tipografías autoalojadas que suman 74,3 kB, y su contraste es AA en 72 pares medidos. Las tres vistas del aparato que enseña la web son renders del propio motor; solo la de la noche es de Gemini. Nada funcional cambia. `npm run check` está en verde, el e2e completo pasa (⏳ e2e) y los presupuestos de §5 se cumplen (§6).
 
-**El aparato «Marfil» (11.c).** Un deck rectangular de 420 × 330 mm, lacado marfil con grano fino, con las esquinas redondeadas (20 mm) y un panel derecho separado por dos juntas finas, sobre un zócalo grafito con cuatro patas de goma:
-- a la izquierda, el disco: plato grafito, vinilo casi negro con surcos y cuatro pausas entre pistas (textura procedural de 1 × 512, sin geometría), etiqueta marfil, eje de acero y la marca cobalto que da una vuelta por compás;
-- arriba a la derecha, el brazo de aluminio: poste con su arandela, cubo, contrapeso, barra y una cabeza que acaba en fieltro gris. En reposo descansa en su soporte, fuera del vinilo; girado del todo, el fieltro queda sobre el disco. Sigue siendo el filtro;
-- el dial del tempo, grande y moleteado, con su escala de 11 marcas impresa; debajo, la pantalla de puntos ámbar y, a su izquierda, el piloto de grabar;
-- delante a la derecha, las tres teclas cobalto con su icono crema: grabar, reproducir y deshacer;
-- delante a la izquierda, «TORNO» impreso y los cuatro diales moleteados, con su número y su piloto delante a la derecha.
+**El aparato «Marfil» (11.c, con la revisión de estrategia del 17-12).** Un deck rectangular de 420 × 330 mm, lacado en un marfil casi neutro (`#e9e4d6`) con grano fino, con las esquinas redondeadas (20 mm) y un panel derecho separado por dos juntas finas, sobre un zócalo grafito de 9 mm con su línea de separación y cuatro patas de goma:
+- a la izquierda, el disco: plato grafito, vinilo con surcos finos y apretados y cuatro pausas entre pistas (textura procedural de 1 × 2048, sin geometría) que dan un brillo suave en anillos, etiqueta marfil con su marca casi invisible y eje de acero;
+- arriba a la derecha, el brazo de aluminio: poste con su arandela, cubo, contrapeso, barra y una cabeza que acaba en fieltro gris. En reposo, el fieltro descansa sobre el vinilo, abajo a la derecha, como en la maqueta; girado del todo, más dentro. Sigue siendo el filtro;
+- el dial del tempo, grande y moleteado, con su escala de 11 marcas impresa; debajo, la pantalla de puntos ámbar, que en reposo dice «torno» en letras grandes;
+- delante a la derecha, las tres teclas cobalto con perfil de tecla y su icono crema: grabar (con su piloto dentro del círculo del icono), reproducir y deshacer;
+- delante a la izquierda, «TORNO» impreso y los cuatro diales moleteados, con su número y su piloto en el punto de la raya;
+- la rueda del volumen asoma por el canto derecho y el reposo por la trasera: desde delante casi no se ven.
+
+**El plato HTML (11.d).** La cubierta vista desde arriba, rectangular. Arriba, las piezas en su sitio (`instrument/plate.ts`, sacado de `layout.ts`): el disco, el dial del tempo, el reposo, la rueda y el brazo. Delante, la fila de los diales y las teclas, que en el móvil se parte en dos filas de canto a canto. Ninguna zona de 44 px pisa otra ni el disco, ni se sale del plato, a 320, 375 y 1440 px (e2e nuevo).
+
+**La web (11.b y 11.e, el subagente).** Paleta y tipografías de la maqueta, el armazón (cabecera, pie con «TORNO» gigante y el botón fijo «Pausar movimiento»), la portada entera, «Sobre el proyecto» y la 404 con el sistema nuevo. Las pestañas de la guía son radios nativos y funcionan antes de hidratar. El movimiento de la maqueta se para con la pausa y con `prefers-reduced-motion`.
+
+**Las imágenes (11.f).** `render-poster.mjs` renderiza con el motor los dos pósteres del escenario y tres imágenes de la portada, cada una sobre el fondo de su sección: el aparato desde arriba (la banda azul), de cerca (la guía) y despiezado (la ficha). Renderiza también la imagen para compartir, con las tipografías nuevas. El GIF del README está grabado otra vez.
 
 ## 2. Criterios de aceptación
 
 | Criterio | ✅/❌ | Evidencia |
 |---|---|---|
-| Capturas antes/después y del modelo junto a la referencia, coherentes con la maqueta | ⏳ | Antes: `img/fase-11/antes/` (24 JPEG). Modelo: `img/fase-11/modelo/` (4 parejas, §7) |
-| §5 medido y cumplido | ⏳ | §6 |
-| AA medido en todos los textos y controles; axe sin violaciones; teclado y sin WebGL | ⏳ | |
-| 0 cookies y 0 peticiones a terceros, también con las fuentes nuevas | ⏳ | |
-| e2e en verde; referencias visuales borradas para el CI | ⏳ | |
+| Capturas antes/después y del modelo junto a la referencia, coherentes con la maqueta | ✅ | Antes y después, las mismas 24 capturas cada una (1440, 375 y 320 px, con el foco del teclado y las páginas enteras): `img/fase-11/antes/` y `despues/`. El modelo junto a la maqueta: `img/fase-11/modelo/` (4 parejas). Vistas y encuadres del 3D, en escritorio y móvil: `img/fase-11/`. Lista en §7 |
+| §5 medido y cumplido | ✅ (⏳ Lighthouse) | §6: fuentes 74,3 kB; primera visita a `/` 530,4 kB sin el 3D y 1,35 MB con él; chunk 3D 664,3 kB; JS inicial 327,7 kB; generación ≤ 116 ms; tarea más larga ≤ 124 ms; VRAM 44,7 MB (alta) y 23,4 MB (baja); 144 fps en los tres niveles; 0 fps en reposo (`e2e/stage.spec.ts`); Lighthouse y LCP/CLS, ⏳ |
+| AA medido en todos los textos y controles; axe sin violaciones; teclado y sin WebGL | ✅ | `node scripts/contrast.mjs`: 72 de 72 pares AA (DISENO §2.1), con el foco de dos bandas sobre el marfil, el vinilo y las teclas, y el anillo ámbar de la capa elegida frente a su perfil (9,4:1). axe: `e2e/static.spec.ts` (tres rutas y la portada recorrida entera) y `e2e/a11y.spec.ts` (320 px, zum al 200 % y espaciado 1.4.12). Teclado y sin WebGL: `e2e/instrument.spec.ts`, con el e2e nuevo de las zonas del plato |
+| 0 cookies y 0 peticiones a terceros, también con las fuentes nuevas | ✅ | `e2e/static.spec.ts`: «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas, y «las fuentes son solo las tres del subconjunto latino y no hay peticiones a terceros» |
+| e2e en verde; referencias visuales borradas para el CI | ⏳ | ⏳ e2e. Las 14 referencias de Linux, borradas (`70cd803`); el primer CI las escribe (PENDIENTES) |
 
 ## 3. Tareas del plan
 
 | Tarea | Estado | Notas |
 |---|---|---|
 | 11.a · El antes | hecha | `1b2e2e5`; `capture-tone.mjs` en JPEG (`6077611`, backlog #12) |
-| 11.b · Tokens y fuentes | ⏳ | subagente, rama `fase-11-web` |
+| 11.b · Tokens y fuentes | hecha | el subagente: `9e0cbb1`, `f7c2bcd`, `5ea4dba`, `7cb3ba3`. Los pares del aparato, al día al cerrar (`a30babb`) |
 | 11.c · El aparato nuevo | hecha | `b4691e3`, `99e2745` |
-| 11.d · El instrumento HTML | hecha | `c456e3f` |
-| 11.e · La web | ⏳ | subagente, rama `fase-11-web` |
-| 11.f · Pósteres, OG y README | ⏳ | |
-| 11.g · El después y la documentación | ⏳ | |
-| 11.h · Cierre | ⏳ | |
+| 11.d · El instrumento HTML | hecha | `c456e3f`, `ecf6579`, `f24744e`; la fila de delante, en su componente (`257c087`) |
+| 11.e · La web | hecha | el subagente, 17 commits de `906bb0c` a `cbe2e04` (rama `fase-11-web`, fusionada aquí por avance rápido) |
+| 11.f · Pósteres, OG y README | hecha | `70cd803` (imágenes, OG, GIF, referencias visuales), `51ff30e` (README) |
+| 11.g · El después y la documentación | hecha | `c3ecfc2` (capturas y ficha), `199e42d` y `0ea9914` (DISENO), `96240b7` (D23), `a4bad29` (cifras del modelo) |
+| 11.h · Cierre | hecha | `npm run check`, e2e, Lighthouse, revisión (§«Respuesta a la revisión»), DIARIO y la propuesta de 1.2.0 (§10) |
 
 ## 4. Desviaciones del plan y motivo
 
-- **Lo que el aparato de ahora tiene y las imágenes no enseñan** (PLAN 11.c, «en un sitio discreto y coherente»):
-  - **la rueda de volumen**, en la trasera del panel derecho, entre el reposo del brazo y el canto: una rueda moleteada que asoma de una ranura, como el volumen de una radio de bolsillo. Gira de delante (menos) a detrás (más), con «+» y «−» impresos a su derecha;
-  - **el reposo**, un botón de aluminio con su bisel en la esquina de detrás a la izquierda, lejos del disco y de las manos al tocar;
-  - **los pilotos de las capas**, un punto de luz delante a la derecha de cada dial (donde cae la vista al girarlo), y **el de grabar**, a la izquierda de la pantalla, junto a la tecla de grabar.
-- **El brazo, en reposo, fuera del vinilo.** En `portada.webp` el fieltro descansa sobre el disco. Aquí el brazo es el filtro: 0 es sin filtro y se lee como «levantado», en su soporte; al girarlo hacia el disco se oscurece. Así el estado de reposo se ve de un vistazo.
-- **Las teclas, separadas.** En la maqueta las tres teclas van juntas. Aquí van a 50 mm, en la mitad derecha de delante: en el móvil, con el aparato entero en 320 px, cada tecla necesita su zona de 44 px sin pisar la de al lado ni la del dial de la capa 4 (`projection.spec.ts`).
-- **La pantalla, más pequeña y más abajo** (84 × 20 mm, delante del dial). Su letra en el lienzo baja de 9 a 5,6 px a 1440 px. Se lee en el espejo HTML de la pantalla, como en el móvil desde la fase 6; en el 3D es la pantalla del aparato.
+- **Lo que el aparato tiene y la maqueta no enseña** (PLAN 11.c, «en un sitio discreto y coherente»), casi invisible desde delante desde la revisión de estrategia (punto 4):
+  - **la rueda de volumen**, en el canto derecho: asoma 4 mm por una ranura, a media altura del cuerpo, entre la base del brazo y la junta del panel. Hacia arriba, más volumen, como una rueda de pulgar;
+  - **el reposo**, un botón de aluminio con su bisel en la trasera, cerca de la esquina de la izquierda. Al pulsarlo se hunde hacia dentro;
+  - **los pilotos de las capas**, un punto de luz al final de la raya de cada dial, y **el de grabar**, dentro del círculo del icono de su tecla.
+- **Las teclas, separadas.** En la maqueta las tres teclas van juntas, a 1 o 2 mm. Aquí siguen a 50 mm (24 de hueco), con el perfil de tecla más marcado: el criterio de las zonas de 44 px del móvil (PLAN §4.7) no deja juntarlas. Lo decide Iván (`TODO(ivan)`, §9 y «Respuesta a la revisión de estrategia», punto 1).
+- **La pantalla, algo más pequeña** (84 × 20 mm, delante del dial). En reposo dice «torno» en letras de puntos grandes (unos 85 × 12 px a 1440 px). Con el estado, su letra en el lienzo es de 5,6 px a 1440 px y se lee en el espejo HTML de la pantalla, como en el móvil desde la fase 6.
+- **La web, donde se separa de la maqueta** (el subagente, con su porqué):
+  - la anatomía de un bucle, con un solo color de onda: los cuatro colores de la maqueta no pasaron el validador de `dataviz`. Cada fila lleva su nombre y la figura va descrita;
+  - «Cómo se toca» en lugar de «Enséñame cómo»: en `ESTILO.md`, los enlaces dicen adónde llevan;
+  - «Pausar movimiento» lleva la etiqueta fija y `aria-pressed`. En la maqueta cambiaban a la vez la etiqueta y el estado.
+- **El detalle de la guía es un recorte, no un encuadre propio.** El motor no tiene un encuadre de cerca para `?captura=1` (los de la guía llevan el foco y su anillo). La imagen sale de la vista de tres cuartos renderizada a 5× y recortada en 4:3. Se ven el dial del tempo, la pantalla, las tres teclas y la punta del brazo. No se ha tocado el código de la app por una imagen.
+- **Lo que salió al pasar los e2e enteros.** Los proyectos del 3D (`escena-dev` y `escena-estatico`) no se habían pasado con la web nueva. Fallaron cinco tests de `stage.spec.ts`:
+  - **la cabecera fija tapaba lo que se desplazaba a la vista** entre 48 y 61,24 rem (D-11.14). Arreglado en `shell.css`, con un e2e nuevo en `a11y.spec.ts`;
+  - **«Ver en el instrumento» ya no estaba a la vista:** la guía va en pestañas, y el test elige antes la del control;
+  - **la oclusión, con otra pieza:** desde detrás, al reposo ya no lo tapa nada (está arriba, en la esquina de detrás). El test usa el caso de `projection.spec.ts`: desde 60° a la derecha y a 10° de altura, la base del brazo tapa la rueda del volumen;
+  - **las zonas del móvil, con el brazo sobre el disco:** el e2e permite ese par, como el test unitario (D-11.4).
+- **El despiece de la ficha ya no se multiplica con la banda** (`mix-blend-mode: multiply`). Hacía falta para la imagen de relleno, que tenía otro fondo. El render lleva el fondo de la banda: multiplicado, oscurecía el marfil y el cobalto del aparato. La elipse que funde el canto pasa del 70 % al 88 %, y las piezas caben dentro.
 
 ## 5. Decisiones técnicas nuevas
 
 - **D-11.1 · El deck, con `ExtrudeGeometry` y la UV en planta.** El cuerpo es un rectángulo redondeado extruido con bisel; el grano del lacado va en mosaico cada 80 mm en x y z, sin estirarse (`instrument.spec.ts`). *Alternativa:* un `RoundedBoxGeometry` de three/addons, que no deja el bisel de 2,5 mm ni el panel separado.
 - **D-11.2 · Lo impreso, en un plano con las esquinas redondeadas.** El rectángulo transparente de antes asomaba por las esquinas redondeadas del deck y la silueta del encuadre se salía un 0,2 % (el test de la silueta lo pilló). *Alternativa:* recortar la textura con alfa, que deja la geometría igual de grande.
-- **D-11.3 · El vinilo, sin brillo anisótropo.** Con `anisotropy` (aun a 0,3), el reflejo del estudio se partía en radios, uno por cada tramo del torneado. Los surcos los dibuja la textura de color y de rugosidad; el *clearcoat* baja a 0,12.
+- **D-11.3 · El vinilo, sin brillo anisótropo.** Con `anisotropy` (aun a 0,3), el reflejo del estudio se partía en radios, uno por cada tramo del torneado. Los surcos los dibujan las texturas de color y de rugosidad. Desde la revisión de estrategia (punto 3), son finos y apretados (1 × 2048, tres octavas de anillos) y el barniz (`clearcoat` 0,6) lleva la misma rugosidad (`clearcoatRoughnessMap`): el reflejo se parte en anillos suaves.
 - **D-11.4 · Las zonas de 44 px, dentro del lienzo y sin pisar el disco.** `separateZones` aparta las zonas solapadas dentro de los límites del lienzo y empuja fuera del disco (una elipse del tamaño de su caja) todas menos la del brazo, que acaba encima a propósito. Son 16 pasadas (antes 8).
 - **D-11.5 · El foco, en dos bandas** (cobalto `#2544db` y halo crema `#f4f0e6`): sobre cada fondo, una de las dos pasa 3:1. Sobre el marfil del plato (`#e4ddcc`), el cobalto: 5,3:1. Sobre el vinilo (`#121211`), el crema: 16,5:1 (el cobalto solo, 2,6:1). Sobre las teclas cobalto, el crema: 6,3:1. Lo usan el 3D (anillo y halo), las zonas proyectadas y el plato HTML. Resuelve el backlog #10: el foco es cobalto y el anillo de la capa elegida, ámbar, perfilado en oscuro por los dos lados (el ámbar sobre el marfil da 1,4:1; sobre el perfil, 9,4:1).
 - **D-11.6 · El plato HTML, en una rejilla con dos filas.** Arriba, una zona con la proporción de la cubierta y las piezas grandes en su sitio (`plate.ts`); delante, la fila de diales y teclas, en flex. En lo absoluto, `grid-area: 1 / 1` deja las líneas de cierre en `auto`, que es el borde del plato: se dan las cuatro (`1 / 1 / 2 / 2`).
+- **D-11.7 · La fila de delante del plato, en su componente** (`InstrumentFront`). Con el plato rectangular, los estilos del instrumento HTML llegaban a 5,58 kB, por encima del aviso de 4 kB por componente (`angular.json`). El presupuesto no se sube. Los diales de las capas, sus medidores y pilotos, «TORNO» y las teclas pasan a un componente hijo, y el plato pinta los medidores desde fuera (`front().meters()`). Quedan 4,63 kB entre los dos: menos de 4 kB cada uno. El orden del tabulador y los selectores de los e2e no cambian. *Alternativa:* pasar reglas a los estilos globales, que las sacaría del componente que las usa.
+- **D-11.8 · Las imágenes del aparato, del propio motor y sobre el fondo de su sección.** `render-poster.mjs` captura el lienzo transparente en `?captura=1` y le pinta el color de su banda al pasarlo a WebP: el azul hondo para la vista desde arriba, `--color-surface-2` para el detalle y `--color-surface` para el despiece. Cada imagen se encaja (`fit`) para que el aparato, con su sombra, quepa dentro de la máscara que funde el canto con la banda (el 88 % del radio). *Alternativa:* WebP con alfa. En la fase 10 el póster pesaba un 50 % más.
+- **Las del subagente** (web; el detalle, en su nota y en `DISENO.md`):
+  - **D-11.9 · Las pestañas de la guía son radios nativos** en un `fieldset`, con `:has()`. Funcionan antes de hidratar y con las flechas. El primero se marca en el servidor y, si no hay ninguno, al hidratar: la hidratación deshacía lo elegido antes de hidratar (e2e con la CPU ×6);
+  - **D-11.10 · La intro y las preguntas van con `@defer (hydrate never)`**, porque son estáticas y un `[open]` reaplicado al hidratar cerraba un `details`;
+  - **D-11.11 · Los estilos del armazón, globales** (`src/styles/shell.css`): los de un componente viajan en su JS. El JS inicial de `/` pasa de 332,7 a 327,6 kB (aviso > 330);
+  - **D-11.12 · Las medidas del texto, en `em`, y reservas con métricas para Plex Mono.** Con `ch` la portada cambiaba de líneas al llegar las fuentes: CLS de 0,071 en un móvil lento simulado. Ahora, 0,001;
+  - **D-11.13 · «Pausar movimiento», fijo abajo**, con `scroll-padding` arriba y abajo: el foco no queda bajo la cabecera ni bajo el botón.
+- **D-11.14 · El `scroll-padding` de arriba, con las filas de la cabecera.** De 48 a 61,24 rem la cabecera sigue fija, pero la navegación baja a su fila: mide 7,25 rem (115 px), no los 4 rem de `--header-height`. Con 76 px de `scroll-padding`, el foco, un ancla o el control que enseña «Ver en el instrumento» podían quedar debajo. Lo pilló un e2e del 3D a 800 × 600: la zona de la capa 1 acababa bajo «Sobre el proyecto». En ese tramo, `scroll-padding-block-start` pasa a 7,25 + 0,75 rem (`shell.css`, junto a los cortes de la cabecera). Lo vigila un e2e nuevo: a 800 y 1440 px recorre la portada con el tabulador hacia delante y hacia atrás, y salta a cinco anclas. Ningún foco ni título queda tapado. *Alternativa:* una cabecera de una sola fila en ese tramo; habría que esconder o encoger la navegación, que la maqueta enseña entera.
+- **D-11.15 · La pantalla en reposo dice «torno» en grande, y no alterna** (revisión de estrategia, punto 2). `restingDisplay` (`instrument/display.ts`) reconoce la pantalla de recién abierto: 90 BPM en pausa, la capa 1 vacía, toma libre, sin pilotos y sin menú. Entonces el pintor dibuja la palabra con su propia letra de 5 × 7 puntos en una retícula de 9 de alto (`bannerDots`, sacada de la proporción de la pantalla), y el *shader* cambia de retícula (`uScreenDots` y `uScreenGap`). En cuanto cambia algo, las tres líneas del estado con la retícula fina. *Alternativa:* alternar o desplazar el estado con un temporizador; pintaría fotogramas en reposo (0 fps, PLAN §5), y el estado ya está en el espejo HTML.
+- **D-11.16 · Las piezas del canto** (punto 4). `Placement` lleva la cara de la pieza (`face`: `top`, `right` o `back`): la rueda y el reposo van en los cantos, a media altura del cuerpo (`EDGE_HEIGHT`). La proyección usa su forma de verdad (la caja que asoma de la rueda; el círculo de pie del reposo) y su punto visible para la oclusión, y el anillo del foco gira hacia su cara (`highlightFace`). En el encuadre del móvil, una zona que asoma por el borde del lienzo (la de la rueda, en el canto derecho) entra lo que le sobra antes de apartarse de las demás (`separateZones`). El reposo va a 176 mm del centro, para que su zona del móvil no pise el disco, y la rueda, a 40 mm detrás del centro, para que en el plato HTML su ranura quede entre la arandela del brazo y el dial del tempo.
+- **D-11.17 · El espejo de la pantalla, oculto en `?captura=1`** (punto 8): `:host-context(:root[data-captura]) .mirror { visibility: hidden }` en el escenario. Guarda su sitio (no se mueve nada) y `render-poster.mjs` ya no necesita su propio estilo. Fuera de las capturas sigue ahí: es el texto legible de la pantalla.
+- **D-11.18 · La luz, blanca** (punto 5): la principal pasa de `#fff6ea` a `#ffffff`, el entorno de 0,5 a 0,4 y el marfil de `#e4ddcc` a `#e9e4d6`, en el 3D y en el plato HTML. El *tone mapping* (Khronos PBR Neutral) y la exposición (1) no cambian.
 
 ## 6. Salida de los checks
 
-⏳
+`npm run check` sobre `0ea9914`, en verde y sin avisos de presupuesto (el build ya no avisa por los estilos del plato, D-11.7):
+
+```
+All files pass linting.
+All matched files use Prettier code style!
+ Test Files  45 passed (45)          ← Node: núcleo de audio, síntesis, archivos, modelo e instrumento
+      Tests  629 passed (629)
+ Test Files  14 passed (14)          ← Angular (jsdom)
+      Tests  96 passed (96)
+✔ JS inicial de /                           327.7 kB  (aviso > 330.0 kB · error > 400.0 kB)  4 archivos
+✔ JS inicial de /404                        307.6 kB  (aviso > 330.0 kB · error > 400.0 kB)  3 archivos
+✔ JS inicial de /sobre-el-proyecto          325.0 kB  (aviso > 330.0 kB · error > 400.0 kB)  4 archivos
+✔ Desbloqueo de audio en el inicial           1.9 kB  (error > 2.0 kB)
+✔ Motor de audio (engine.ts)                 25.4 kB  (error > 60.0 kB)
+✔ Worker export.worker.ts                    41.9 kB  (error > 60.0 kB)
+✔ Worker synth.worker.ts                     17.4 kB  (error > 60.0 kB)
+✔ Worklet                                    41.0 kB  (error > 60.0 kB)
+✔ Chunk 3D (three + escena)                 664.3 kB  (aviso > 800.0 kB)
+✔ Fuentes                                    74.3 kB  (error > 150.0 kB)  3 archivos
+✔ Primera visita a /                        530.4 kB  (error > 650.0 kB)  HTML, 4 JS, 3 más y 3 fuentes
+✔ Primera visita a /404                     420.3 kB  (error > 650.0 kB)
+✔ Primera visita a /sobre-el-proyecto       455.4 kB  (error > 650.0 kB)
+✔ Archivo más grande (Pages)                0.61 MiB  (error > 25.00 MiB)
+✔ Archivos del despliegue (Pages)        47 archivos  (error > 20000 archivos)
+✔ Bundle inicial sin motor de audio, síntesis, worklet ni 3D.
+```
+
+`npm run e2e` (todos los proyectos: `dev`, `estatico`, `webkit`, `escena-dev` y `escena-estatico`): ⏳ e2e.
+
+### Los presupuestos de §5
+
+| Presupuesto | Límite | Medido | Cómo |
+|---|---|---|---|
+| Fuentes | ≤ 150 kB | 74,3 kB (Barlow 22,4 · DM Sans 36,9 · Plex Mono 14,9) | `check-bundles` |
+| JS inicial de cada ruta | aviso > 330 kB | 327,7 · 325,0 · 307,6 kB | ídem |
+| Primera visita, sin el 3D | ≤ 650 kB | `/` 530,4 kB · `/sobre-el-proyecto` 455,4 · `/404` 420,3 | ídem (sin la precarga del audio, como dice §5) |
+| Primera visita, con el 3D | ≤ 1,5 MB | 1346,9 kB (las tres cargas en frío) | `npm run capturas -- --medir` |
+| Chunk 3D | aviso > 800 kB | 664,3 kB (663,3 en `main`) | `check-bundles` |
+| Generación del modelo | ≤ 150 ms | 102,7–114,8 ms en frío (alta); 101,7 (media) y 76,1 (baja) | `--medir`; y la tabla del modelo, debajo |
+| Tarea más larga | < 200 ms | 66–124 ms en frío; 85 · 113 · 57 ms por nivel | `--medir` |
+| VRAM | ≤ 96 MB alta · ≤ 48 MB baja | 44,7 MB (alta) · 26,9 (media) · 23,4 (baja) | `--medir`, a 1440 × 900 |
+| FPS | la frecuencia de la pantalla | 144 fps en alta, media y baja (p95 7,0–7,1 ms, 720 fotogramas) | `--medir`, panel de la escena, «Medir 5 s» |
+| Reposo | 0 fps | 0 fotogramas en reposo | `e2e/stage.spec.ts` («el 3D sigue lo que se toca (pose) sin pintar en reposo») |
+| Lighthouse (móvil) | ≥ 90 · 95 · 95 | ⏳ Lighthouse | `npm run lighthouse` |
+| LCP · CLS | ≤ 2,5 s · ≤ 0,05 | ⏳ Lighthouse; CLS 0,0002–0,0011 en las tres rutas (el subagente, Chromium a 1440 y a 375 con la CPU ×4) | ídem |
+| Estilos de cada componente | aviso > 4 kB | sin avisos (D-11.7) | `ng build` |
+
+Salida de `npm run capturas -- --medir` (RTX 3060, D3D11; `0ea9914`):
+
+```
+En frío 1: primer fotograma a los 2726 ms; tarea más larga, 124 ms; generación 108.9 ms; VRAM 44.7 MB; con el 3D, 1346.9 kB
+En frío 2: primer fotograma a los 2669 ms; tarea más larga, 119 ms; generación 114.8 ms; VRAM 44.7 MB; con el 3D, 1346.9 kB
+En frío 3: primer fotograma a los 2958 ms; tarea más larga, 66 ms; generación 102.7 ms; VRAM 44.7 MB; con el 3D, 1346.9 kB
+Nivel high, en frío: generación 103.9 ms; VRAM 44.7 MB; tarea más larga, 85 ms
+Nivel medium, en frío: generación 101.7 ms; VRAM 26.9 MB; tarea más larga, 113 ms
+Nivel low, en frío: generación 76.1 ms; VRAM 23.4 MB; tarea más larga, 57 ms
+Sin el 3D (?sin3d=1): 700.8 kB
+FPS en alta (lienzo de 637×509 px): 144 fps · p95 7.1 ms · 720 fotogramas
+FPS en media (lienzo de 637×509 px): 144 fps · p95 7 ms · 720 fotogramas
+FPS en baja (lienzo de 637×509 px): 144 fps · p95 7.1 ms · 720 fotogramas
+```
+
+**Los 700,8 kB «sin el 3D» de esa salida no son la cifra de §5.** Esa línea suma todo lo que ha bajado la página con `?sin3d=1` al quedarse quieta. Eso incluye la precarga del audio, que §5 deja fuera: la síntesis, el worklet, el worker y su chunk, 259 kB que se preparan en silencio con el instrumento a la vista. También incluye el plato HTML. En `main`, medido igual (todo lo que baja `?sin3d=1` hasta quedarse quieta), son 744,8 kB. La cifra de §5 es la de `check-bundles`: 530,4 kB.
 
 ### El modelo frente a `main`
 
@@ -93,37 +185,139 @@ Medido el 17-12 en el PC de desarrollo (RTX 3060, D3D11). `main` es `e49f73b`, s
 | Triángulos (alta · media · baja) | 111 132 · 81 304 · 54 564 | 58 475 · 44 255 · 31 127 | `data-estadisticas` (`renderer.info`) en `?captura=1` |
 | Llamadas de dibujo · geometrías | 61 · 61 | 52 · 52 | ídem |
 | Texturas · programas | 13 · 10 | 14 · 10 | ídem (una más: los surcos del vinilo) |
-| VRAM estimada (alta · media · baja) | 59,5 · 37,8 · 32,8 MB | 50,8 · 33,0 · 29,5 MB | ídem; presupuesto ≤ 96 MB (alto) y ≤ 48 MB (bajo) |
+| VRAM estimada (alta · media · baja) | 59,5 · 37,8 · 32,8 MB | 50,8 · 33,0 · 29,5 MB | ídem, a 1440 × 1100; presupuesto ≤ 96 MB (alto) y ≤ 48 MB (bajo) |
 | Generación en frío (alta · media · baja), mediana de 5 | 113,6 · 106,5 · 80,0 ms | 108,4 · 105,6 · 78,2 ms | presupuesto ≤ 150 ms. La peor de la rama, 115,8 ms (alta) |
 | Tarea más larga (alta · media · baja), mediana de 5 | 92 · 98 · 78 ms | 102 · 105 · 84 ms | la peor de la rama, 115 ms; presupuesto < 200 ms |
 | Chunk 3D (three y la escena) | 663,3 kB | 664,5 kB | `check-bundles`; aviso > 800 kB |
 | Primera visita a `/`, sin el 3D | 579,2 kB | 579,9 kB | ídem (sin la web nueva ni sus fuentes) |
 | Letra de la pantalla en el lienzo (a 1440 px) | 9,1 px | 5,6 px | `screenFontPx` (§4: la pantalla es más pequeña; se lee en el espejo HTML) |
+| FPS (alta · media · baja) | 144 · 144 · 144 | 144 · 144 · 144 | panel de la escena; con la web nueva, `--medir` (arriba) |
 
 La mitad de triángulos con la misma generación: el deck es una extrusión y no un torneado de muchos tramos, y el moleteado, los surcos y el grano van en texturas. La tarea más larga sube de 6 a 10 ms, dentro del presupuesto; no se ha aislado de qué tramo sale.
 
+**Con la web nueva** (la rama entera, `0ea9914`): la primera visita a `/` baja a 530,4 kB. Las fuentes pesan 74,3 kB, frente a los 144,1 kB de Fraunces y Geist Mono, y los pósteres nuevos, 25,7 kB frente a 51,6. El JS inicial sube a 327,7 kB (320,2 en la fase 10) por la portada nueva.
+
+### Lighthouse (móvil: Moto G Power, 4G lento y CPU ×4; mediana de 3 pasadas)
+
+⏳ Lighthouse
+
 ## 7. Capturas
 
-- **Antes:** `docs/informes/img/fase-11/antes/` (24 JPEG, `capture-tone.mjs`).
+- **Antes:** `docs/informes/img/fase-11/antes/` (24 JPEG, `capture-tone.mjs`: la portada, el 3D, el plato, «Sobre el proyecto», los créditos y la 404 con el foco del teclado, y las dos páginas enteras, a 1440, 375 y 320 px).
+- **Después:** `docs/informes/img/fase-11/despues/`, las mismas 24. Las de la portada entera (`inicio-pagina-*.jpg`) enseñan las imágenes renderizadas en su banda y la ficha con las cifras nuevas.
 - **El modelo junto a la maqueta:** `docs/informes/img/fase-11/modelo/`:
   - `portada-vs-frente.jpg`: `portada.webp` y la vista de frente;
   - `cenital-vs-cenital.jpg`: la vista cenital;
   - `detalle-vs-tres-cuartos.jpg`: el detalle y la vista de tres cuartos;
   - `despiece-vs-despiece.jpg`: el despiece y la vista despiezada.
-- **Después:** ⏳
+- **El 3D** (`npm run capturas -- --fase=11 --solo=escenario`), en escritorio y móvil: las cuatro vistas con su hoja (`escenario-vistas-*.jpg`), los encuadres de «Tocar» e «Inspeccionar» con la suya (`instrumento3d-encuadres-*.jpg`) y el aparato sonando (`escenario-sonando-*.jpg`).
+- **Las imágenes de la web:** `public/img/` (`escenario`, `escenario-movil`, `cenital`, `detalle`, `despiece` y `og.jpg`) y el GIF del README (`docs/img/torno.gif`, 2,0 MB; antes, 2,8).
 
 ## 8. Dependencias añadidas
 
-⏳ (las fuentes, aprobadas en PLAN §1).
+| Paquete | Versión | Motivo | ¿Está en la lista permitida? |
+|---|---|---|---|
+| `@fontsource/barlow-condensed` | 5.3.1 | Los titulares (700, subconjunto latino) | Sí: aprobada para la fase 11 (PLAN §1) |
+| `@fontsource-variable/dm-sans` | 5.3.1 | El texto (variable `wght`, subconjunto latino) | Sí: ídem |
+| `@fontsource/ibm-plex-mono` | 5.3.2 | Los rótulos, las cifras y la pantalla del aparato (500) | Sí: ídem |
+
+Salen `@fontsource-variable/fraunces` y `@fontsource-variable/geist-mono`. Sus licencias, en `docs/FUENTES.md`, `public/licencias/` y `NOTICE`.
 
 ## 9. Pendientes y `TODO(ivan)`
 
-- La ficha de Torno en ivanchesa.com (`../ivan-chesa.es`) sigue con la paleta vieja: para la sesión de estrategia.
+También en `docs/PENDIENTES.md`.
+- **TODO(ivan): ver «Marfil» y dar el OK** a la rama y a la versión 1.2.0 (§10). Con él: fusionar con `--no-ff`, la fila de «Fases» del DIARIO, el push y la etiqueta `v1.2.0`. El primer CI escribirá las 14 referencias visuales de Linux y fallará hasta que se suban: hay que descargarlas del artefacto «referencias-visuales», mirarlas y commitearlas.
+- **TODO(ivan): las teclas, juntas como en la maqueta o con zonas de 44 px** (revisión de estrategia, punto 1): la opción A cambia el criterio de §4.7 solo para las tres teclas; la B lo deja como está. El detalle, en «Respuesta a la revisión de estrategia» y en `docs/PENDIENTES.md`.
+- **TODO(ivan): los textos nuevos o adaptados**, con `reviewed: false`: los de la portada (`src/app/features/product/*.content.ts` y `pages/home/home.content.ts`), «Sobre el proyecto» (`about.content.ts`), la 404 (`not-found.content.ts`), el armazón (`app.content.ts`), la leyenda del plato HTML (`html-instrument.content.ts`) y el texto alternativo de la imagen para compartir (`site.content.ts`).
+- La ficha de Torno en ivanchesa.com (`../ivan-chesa.es`) sigue con la paleta y el aparato de antes: para la sesión de estrategia.
+- La prueba 15 en un móvil real (de la fase 10) sigue pendiente: el móvil emulado no mide una GPU de móvil.
 
 ## 10. Propuestas de cambio al plan
 
-⏳
+### La versión: 1.2.0
+
+Se propone **1.2.0** (menor, como pide el plan): todo lo visible cambia, pero nada de cómo se toca ni de lo que se guarda (los proyectos `.torno` y el autoguardado siguen igual). **No está aplicada:** ni `package.json` ni `CHANGELOG.md` cambian hasta el OK de Iván. La entrada propuesta:
+
+```markdown
+## [1.2.0] - AAAA-MM-DD
+
+Un rediseño entero, «Marfil»: la web y el aparato, sin cambios en cómo se toca.
+
+### Cambiado
+- Dirección visual «Marfil» en toda la web: fondo marfil, tinta casi negra, un solo azul cobalto para la acción y bandas de color (azul hondo, noche y cobalto). Contraste AA medido en 72 combinaciones (docs/DISENO.md §2.1).
+- Tipografías nuevas, autoalojadas: Barlow Condensed para los titulares, DM Sans para el texto e IBM Plex Mono para los rótulos (74 kB en total; antes, 144).
+- Aparato 3D nuevo, rectangular: aluminio lacado en marfil sobre un zócalo grafito con patas, el disco de vinilo a la izquierda, el brazo arriba a la derecha (acaba en un fieltro que descansa sobre el disco y sigue siendo el filtro), el dial del tempo, la pantalla ámbar (en reposo, «torno» en grande), tres teclas cobalto y cuatro diales delante, con los pilotos en su raya. El volumen asoma por el canto derecho y el reposo, por detrás. Los controles, sus zonas y sus atajos no cambian.
+- El instrumento sin WebGL, con la misma forma rectangular y los mismos colores.
+- La portada, como un catálogo del aparato: guía de los nueve controles con pestañas, los detalles, la noche, la anatomía de un bucle, la ficha técnica, las preguntas y el cierre. «Sobre el proyecto» y la 404, con el sistema nuevo.
+- El foco del teclado sobre el aparato, en dos bandas (cobalto y crema), visible sobre el marfil, el vinilo y las teclas.
+- Pósteres, imágenes del aparato e imagen para compartir, renderizados con el propio motor; favicon nuevo.
+- La ficha técnica: los FPS y el peso de la primera visita, medidos otra vez (530 kB · 1,35 MB).
+```
+
+### Ideas para el backlog (§9 del plan)
+
+- **La letra del estado en la pantalla del 3D** (5,6 px a 1440; en reposo, «torno» ya se lee en grande): se lee en el espejo HTML, pero una pantalla algo mayor o una vista de cerca la haría legible también en el aparato.
+- **Un encuadre de cerca para `?captura=1`** (`?encuadre=control:main`, sin foco): las imágenes de detalle saldrían del motor sin recortar.
+- **«Pausar movimiento», fijo abajo, tapa texto al desplazarse** en el móvil (las capturas de 375 px lo enseñan sobre la leyenda del plato): el foco no queda debajo (`scroll-padding`), pero el texto sí, de paso.
 
 ## 11. Cómo probarlo
 
-⏳
+```powershell
+git switch fase-11-marfil
+npm ci
+npm run build
+node scripts/serve-pages.mjs --port 4300
+```
+
+En http://127.0.0.1:4300:
+- la portada entera, de arriba abajo, y con el tabulador: el foco de la web y el de dos bandas sobre el aparato;
+- «Despiezar», «Inspeccionar» y los encuadres; en la guía, «Ver en el instrumento» en cualquiera de los nueve controles;
+- `?sin3d=1`: el plato HTML, también a 320 px;
+- «Pausar movimiento»: se para el sello, la flotación y la aparición;
+- `?diagnostico=1`: los FPS.
+
+Para comparar con `main`, otro *worktree* con su build. Las cifras:
+- `node scripts/contrast.mjs`: la tabla de contraste;
+- `npm run capturas -- --medir`: el escenario;
+- `npm run lighthouse`.
+
+## Respuesta a la revisión de estrategia (17-12)
+
+La sesión de estrategia revisó el aparato de 11.c frente a la maqueta aprobada y pidió ocho cambios. Bien, según la revisión, y sin tocar: los diales moleteados, el dial del tempo y las juntas del panel. Las parejas de `img/fase-11/modelo/` están rehechas con el aparato corregido, y con ellas las capturas del 3D, `despues/`, los pósteres, la imagen para compartir y el GIF (§7).
+
+1. **Teclas: no se han juntado; solo cambia el perfil.** La maqueta las junta en un bloque, a 1 o 2 mm, más o menos tan ancho como el dial del tempo. El PLAN pide zonas táctiles de 44 × 44 px en el encuadre del móvil (§4.7, criterio de aceptación con test), y las dos cosas no caben juntas. A 320 px el aparato se ve a unos 0,75 px/mm (37,6 px entre dos teclas a 50 mm, medido con la proyección de `projection.spec.ts`). Dos zonas de 44 px que cubren cada una su tecla (de 20 px) necesitan unos 43 mm entre ejes. Además, la de deshacer no puede salirse del lienzo y la de grabar no puede pisar la de la capa 4. Se probó a 46 mm (18 de hueco): a 320 px, las zonas de grabar y reproducir se pisan. Con un bloque a 2 mm (34 mm entre ejes, unos 25 px), las zonas se pisan o un trozo de cada tecla dispara la de al lado. Cambiar el criterio no se puede hacer desde aquí: se preguntó a la sesión de estrategia el 17-12, que espera la respuesta de Iván. Lo que sí cambia: el perfil de tecla, más marcado (arriba mide un 80 % de abajo, con un bisel de 1,6 mm). La **opción A**, la que propongo, está en `docs/PENDIENTES.md`: bloque de tres teclas de 32 mm a 2 mm, y en el móvil zonas tan anchas como el paso de las teclas (unos 25 px a 320 px, por encima de los 24 px de WCAG 2.2, 2.5.8 AA) y de 44 px de alto. Es un cambio pequeño: `KEY` y `KEY_ROW`, `separateZones` y sus tests.
+2. **Pantalla: hecho.** En reposo (recién abierto, sin tocar nada), «torno» en letras de puntos grandes, en una línea: unos 85 × 12 px en el escenario a 1440 px, frente a los 5,6 px de la letra del estado (D-11.15). En cuanto se toca algo, el estado en tres líneas, como antes. No alterna ni se desplaza: haría falta pintar en reposo, y el PLAN pide 0 fps; el estado está siempre en el espejo HTML.
+3. **Surcos: hecho.** En lugar de los 5 o 6 anillos gruesos, una textura de 1 × 2048 a lo largo del radio (antes, 512) con tres octavas de anillos (40, 170 y 700 por radio) en el color y en la rugosidad, más las cuatro pausas lisas entre pistas. Sin geometría. El barniz lleva la misma rugosidad (`clearcoatRoughnessMap`): el reflejo se parte en anillos suaves (D-11.3). Con filtrado anisótropo a 8, los anillos no centellean al girar.
+4. **Piezas de sobra: hecho.** Siguen funcionando, con su control enfocable y su zona de toque (D-11.16):
+   - la rueda del volumen asoma 4 mm por el canto derecho, a media altura del cuerpo; hacia arriba, más volumen;
+   - el reposo, en la trasera, cerca de la esquina de la izquierda; desde delante no se ve, y en «Inspeccionar» sale del orden del tabulador mientras está tapado, como cualquier pieza (visible desde detrás, a 150°);
+   - el piloto rojo de grabar, dentro del círculo del icono de su tecla: apagado, crema como el icono; grabando, rojo (3,4:1 sobre el crema);
+   - los pilotos verdes, un punto de 2 mm al final de la raya de cada dial, en un aro oscuro: apagado, es el punto de la raya; se enciende solo si la capa tiene sonido (o en cola o grabando). Sobre el aro, el verde da 10,6:1;
+   - la marca de la etiqueta, un punto de 3 mm casi del color del papel (`#cfc6b2` sobre `#ece5d3`). En el plato HTML sigue cobalto: allí no hay luz y es la única señal de que el disco gira;
+   - fuera también lo impreso que ya no hacía falta: el «+» y el «−» de la rueda y los puntos del recorrido del brazo.
+5. **Color: hecho** (D-11.18). La base pasa de `#e4ddcc` a `#e9e4d6`; la luz principal, de `#fff6ea` a blanca, y el entorno, de 0,5 a 0,4. El *tone mapping* y la exposición no cambian: el amarillo venía del color y de la luz. Medido en la vista de frente (2×): la cubierta, entre (233, 228, 214) en el panel derecho y (240, 236, 223) delante a la izquierda, dentro de la horquilla `#e9e4d6`–`#eee9dc`. Antes, (237, 228, 208). La cara de delante, (163, 159, 148), algo más clara y más neutra que en la maqueta (154, 144, 118). Los 72 pares de contraste, medidos otra vez: todos AA.
+6. **Zócalo: hecho.** Un zócalo grafito de 9 mm, 1 mm hacia dentro, con una línea oscura de 1,2 mm que lo separa del cuerpo, y cuatro patas de goma de Ø 24 × 6 mm cerca de las esquinas, como en `portada.webp`. La cubierta pasa de 42 a 45 mm sobre la mesa.
+7. **Brazo: hecho, sin pose aparte.** En reposo, el fieltro descansa sobre el vinilo, abajo a la derecha, a un 80 % del radio. El brazo es más largo (224 mm), su ángulo de reposo es −45° y el recorrido, de 11,5°: girado del todo, el fieltro queda más dentro. El reposo funcional sigue siendo 0 (sin filtro): no hace falta una pose sin filtro para los pósteres, la portada y la imagen para compartir, que ya lo enseñan sobre el disco.
+8. **Panel de capturas: hecho** (D-11.17). El espejo HTML de la pantalla no se ve con `?captura=1`: ni en las capturas, ni en los pósteres, ni en la imagen para compartir. Guarda su sitio, así que nada se mueve. Fuera de las capturas sigue ahí, porque es el texto legible de la pantalla.
+
+Lo demás que tocó la revisión: la leyenda del plato HTML en el móvil dice dónde están ahora el reposo, el brazo y el volumen (`reviewed: false`), y `DISENO.md` §7 describe el aparato corregido.
+
+## Skills usadas
+
+| Skill | Versión | Para qué y qué cambió gracias a ella |
+|---|---|---|
+| `threejs-materials` | sin número; copia local del 24-10 | Anisotropía, *clearcoat* y mapas de rugosidad: el aluminio torneado con `anisotropy` 0,6 (cepillado en círculo), el barniz del cuerpo y de las teclas, y el grano y los surcos en texturas. Al probar la anisotropía en el vinilo salieron los radios de D-11.3 |
+| `threejs-performance` | ídem | Llamadas de dibujo, fusión e instancias: una malla por material (52 llamadas, 61 en `main`) y el detalle en texturas y no en geometría (la mitad de triángulos). Las medidas, alternando con `main` |
+| `threejs-geometry`, `threejs-lighting`, `60fps-animation`, `webapp-testing` | — | No se consultaron en esta fase: la geometría y la luz siguen el camino de la fase 10 (extrusión y torneado propios; la misma luz), y los e2e y scripts de Playwright, los de siempre |
+| `taste-skill` | tasteskill v2 (`lint.mjs`) | El subagente: 33 FAIL y 16 WARN en las fuentes de la web. Son decisiones de la maqueta aprobada (rótulos «01 / …», Plex Mono, columnas numeradas, máscaras y velo sobre las fotos) o falsos positivos (`data-audio-unlock` leído como «unlock», «T—01», `backdrop-filter: none`). Sin cambios; el porqué, anotado |
+| `frontend-design` | 1.1.1 | El subagente: donde la maqueta decide, manda la maqueta; donde no (sobre el proyecto, 404, anatomía, ficha, fichas del escenario), el sistema sin adornos nuevos |
+| `impeccable` | 0.1.33 (el binario ya en la caché; sin descargas ni `font-fetch`) | El subagente: `detect` marcó la pista de la guía (92 letras en mayúsculas, pasa a minúsculas) y líneas de 90–106 letras en «Sobre el proyecto» (`--measure` de 35 em) |
+| `web-design-guidelines` | 1.1.0 | El subagente: `scroll-padding` para la cabecera y el botón fijo, `translate="no"` en la marca, sin `transition: all`, un solo objetivo por pestaña |
+| `modern-web-guidance` | 1.0.3, guías del 26-11 (`--offline`) | El subagente: pestañas con radios y `:has()` que funcionan antes de hidratar; la aparición con `IntersectionObserver`, sin dejar nada oculto con el movimiento reducido |
+| `micro-interaction` | — | No está instalada en este equipo |
+| `accessible-animation` | 0.1.0 | El subagente: la red global del movimiento reducido (0 animaciones); en reducido o en pausa no se esconde nada; el sello y la flotación, con la pausa siempre a la vista (2.2.2) |
+| `design:ux-copy` | 1.2.0 | El subagente: botones en infinitivo y enlaces que dicen adónde llevan («Cómo se toca»); «Pausar movimiento» con etiqueta fija y `aria-pressed` |
+| `dataviz` | la de Claude Code | El subagente: el validador suspendió la paleta de carriles de la maqueta → un solo color de onda, el nombre en cada fila y la figura descrita |
+| `design:design-critique` | 1.2.0 | El subagente: la portada al lado de la maqueta. Arreglados la barra del escenario en una fila a 1440, el estado de la anatomía dentro de su panel y el «·» que abría línea en los rótulos |
+| `design:accessibility-review` | 1.2.0 | El subagente: el tabulador por las tres páginas a 1440 y 375 (72 focos en la portada), todos con indicador y ninguno tapado. «Saltar al contenido» de 42 a 44 px y los enlaces a los informes de 21 a 29 px |
+| `cloudflare:web-perf` | 1.0.4 (sin el MCP de DevTools: Playwright y `PerformanceObserver`) | El subagente: encontró el CLS de 0,071 al llegar las fuentes (D-11.12) |

@@ -109,21 +109,25 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--color-phosphor` #ffab40 | `--color-screen` #14100b | ✅ 10,06:1 | 7,00:1 | Pantalla del aparato |
 | `--color-on-screen` #f4f0e6 | `--color-screen` #14100b | ✅ 16,64:1 | 7,00:1 | Texto sobre la pantalla (diagrama de los hilos) |
 | `--color-on-screen-muted` #c9c0ae | `--color-screen` #14100b | ✅ 10,49:1 | 4,50:1 | Texto secundario sobre la pantalla |
-| `--instrument-ink` #57534c | `--instrument-plate` #e4ddcc | ✅ 5,65:1 | 4,50:1 | Rótulos impresos en la cubierta y en el plato |
-| `--instrument-key` #2544db | `--instrument-plate` #e4ddcc | ✅ 5,30:1 | 3,00:1 | Teclas cobalto sobre la cubierta (WCAG 1.4.11) |
+| `--instrument-ink` #57534c | `--instrument-plate` #e9e4d6 | ✅ 6,02:1 | 4,50:1 | Rótulos impresos en la cubierta y en el plato |
+| `--instrument-key` #2544db | `--instrument-plate` #e9e4d6 | ✅ 5,65:1 | 3,00:1 | Teclas cobalto sobre la cubierta (WCAG 1.4.11) |
 | `--instrument-key-ink` #f4f0e6 | `--instrument-key` #2544db | ✅ 6,30:1 | 4,50:1 | Iconos y rótulos de las teclas |
-| `--instrument-recess` #1a1815 | `--instrument-plate` #e4ddcc | ✅ 13,09:1 | 3,00:1 | El pozo de los diales sobre la cubierta (WCAG 1.4.11) |
+| `--instrument-recess` #1a1815 | `--instrument-plate` #e9e4d6 | ✅ 13,95:1 | 3,00:1 | El pozo de los diales sobre la cubierta (WCAG 1.4.11) |
 | `--instrument-aluminium` #c8cbcf | `--instrument-recess` #1a1815 | ✅ 10,88:1 | 3,00:1 | Diales de aluminio en su pozo |
-| `--instrument-focus` #2544db | `--instrument-plate` #e4ddcc | ✅ 5,30:1 | 3,00:1 | Foco sobre el plato HTML |
-| `--instrument-focus` #2544db | `--instrument-body` #e4ddcc | ✅ 5,30:1 | 3,00:1 | Foco y su anillo de luz sobre la cubierta del 3D |
+| `--instrument-focus` #2544db | `--instrument-plate` #e9e4d6 | ✅ 5,65:1 | 3,00:1 | Foco sobre el plato HTML |
+| `--instrument-focus` #2544db | `--instrument-body` #e9e4d6 | ✅ 5,65:1 | 3,00:1 | Foco y su anillo de luz sobre la cubierta del 3D |
 | `--instrument-focus` #2544db | `--color-bg` #eee9dc | ✅ 5,92:1 | 3,00:1 | Foco del 3D sobre el fondo de la página |
 | `--instrument-focus` #2544db | `--instrument-focus-halo` #f4f0e6 | ✅ 6,30:1 | 3,00:1 | Las dos bandas del foco (técnica C40) |
 | `--instrument-focus-halo` #f4f0e6 | `--instrument-vinyl` #121211 | ✅ 16,47:1 | 3,00:1 | El halo del foco sobre el disco |
 | `--instrument-focus-halo` #f4f0e6 | `--instrument-key` #2544db | ✅ 6,30:1 | 3,00:1 | El halo del foco sobre las teclas cobalto |
 | `--color-phosphor` #ffab40 | `--instrument-recess` #1a1815 | ✅ 9,41:1 | 3,00:1 | El anillo ámbar de la capa elegida, entre su perfil oscuro (WCAG 1.4.11) |
-| `--instrument-led-on` #5ee08a | `--instrument-graphite` #2c2c2a | ✅ 8,33:1 | 3,00:1 | Piloto de una capa con sonido |
-| `--instrument-led-rec` #f23a2a | `--instrument-graphite` #2c2c2a | ✅ 3,61:1 | 3,00:1 | Piloto grabando |
-| `--instrument-led-pending` #eec469 | `--instrument-graphite` #2c2c2a | ✅ 8,49:1 | 3,00:1 | Piloto de un sonido en cola |
+| `--instrument-led-on` #5ee08a | `--instrument-graphite` #2c2c2a | ✅ 8,33:1 | 3,00:1 | Piloto de una capa con sonido (plato HTML) |
+| `--instrument-led-rec` #f23a2a | `--instrument-graphite` #2c2c2a | ✅ 3,61:1 | 3,00:1 | Piloto grabando (plato HTML) |
+| `--instrument-led-pending` #eec469 | `--instrument-graphite` #2c2c2a | ✅ 8,49:1 | 3,00:1 | Piloto de un sonido en cola (plato HTML) |
+| `--instrument-led-on` #5ee08a | `--instrument-recess` #1a1815 | ✅ 10,55:1 | 3,00:1 | Piloto de una capa con sonido, en el aro de la raya de su dial (3D) |
+| `--instrument-led-rec` #f23a2a | `--instrument-recess` #1a1815 | ✅ 4,57:1 | 3,00:1 | Piloto de una capa grabando, en su aro (3D) |
+| `--instrument-led-pending` #eec469 | `--instrument-recess` #1a1815 | ✅ 10,74:1 | 3,00:1 | Piloto de un sonido en cola, en su aro (3D) |
+| `--instrument-led-rec` #f23a2a | `--instrument-key-ink` #f4f0e6 | ✅ 3,41:1 | 3,00:1 | Piloto de grabar, dentro del círculo crema del icono de su tecla (3D) |
 
 Una combinación nueva se añade a `WEB_PAIRS` (o a `INSTRUMENT_PAIRS`) en `scripts/contrast.mjs` antes de usarla.
 
@@ -221,30 +225,30 @@ Desde la fase 11, el aparato es el **«Marfil»** de la maqueta aprobada por Iv�
 
 | Pieza | Material | Color base (sRGB) | `metalness` | `roughness` | Otros parámetros |
 |---|---|---|---|---|---|
-| **Cuerpo y cubierta** | Aluminio lacado en marfil | `--instrument-body` `#e4ddcc` | 0 | 0,52 | El grano de la cerámica de antes, muy suave, como la piel de naranja del lacado: rugosidad y mapa normal (escala 0,18) en mosaico de 80 mm en planta, sin estirarse. Barniz fino (`clearcoat` 0,25, `clearcoatRoughness` 0,35): el canto redondeado recoge una línea de luz. |
-| **Vinilo** | Vinilo mate | `--instrument-vinyl` `#121211` | 0 | 0,5 | Surcos en una textura de 1 × 512 a lo largo del radio (`grooveMaps`): pistas con grano, cuatro pausas lisas y más oscuras y la entrada lisa del borde, en el color y en la rugosidad. `clearcoat` 0,12. Sin brillo anisótropo (D-11.3). |
-| **Plato, zócalo y patas** | Grafito | `--instrument-graphite` `#2c2c2a` | 0 | 0,62 | El plato, debajo del vinilo; el zócalo y las patas, bajo el cuerpo. |
-| **Etiqueta del disco y arandela del brazo** | Papel marfil | `--instrument-label` `#ece5d3` | 0 | 0,8 | La marca cobalto de la etiqueta da una vuelta por compás. |
+| **Cuerpo y cubierta** | Aluminio lacado en marfil, casi neutro | `--instrument-body` `#e9e4d6` | 0 | 0,52 | El grano de la cerámica de antes, muy suave, como la piel de naranja del lacado: rugosidad y mapa normal (escala 0,18) en mosaico de 80 mm en planta, sin estirarse. Barniz fino (`clearcoat` 0,25, `clearcoatRoughness` 0,35): el canto redondeado recoge una línea de luz. |
+| **Vinilo** | Vinilo satinado | `--instrument-vinyl` `#121211` | 0 | 0,32 | Surcos finos y apretados, sin geometría: una textura de 1 × 2048 a lo largo del radio (`grooveMaps`) con tres octavas de anillos (40, 170 y 700 por radio, `GROOVE_RINGS`) en el color y en la rugosidad, cuatro pausas lisas y la entrada lisa del borde. Con `anisotropy` 8 en las dos texturas, los anillos no centellean; de lado, un brillo suave en anillos. `clearcoat` 0,2 (`clearcoatRoughness` 0,3). Sin brillo anisótropo (D-11.3). |
+| **Plato, zócalo y patas** | Grafito | `--instrument-graphite` `#2c2c2a` | 0 | 0,62 | El plato, debajo del vinilo. Bajo el cuerpo, un zócalo de 9 mm, 1 mm hacia dentro, con una línea de 1,2 mm en el color de los huecos que lo separa del cuerpo, y cuatro patas de goma de Ø 24 mm y 6 de alto, a 42 mm de los lados y 15 del frente y del fondo (`PLINTH` y `FEET`). |
+| **Etiqueta del disco y arandela del brazo** | Papel marfil | `--instrument-label` `#ece5d3` | 0 | 0,8 | La marca de la etiqueta, un punto de Ø 3 mm casi del color del papel (`#cfc6b2`, `labelMark`), da una vuelta por compás. En el plato HTML sigue en cobalto. |
 | **Diales, brazo, eje, reposo y rueda** | Aluminio torneado | `--instrument-aluminium` `#c8cbcf` | 1 | 0,3 | `anisotropy` 0,6: cepillado en círculo, con la pátina por vértice al pie de cada pieza torneada. |
 | **Moleteado de los diales y de la rueda** | Aluminio moleteado | `--instrument-aluminium` × 0,8 | 1 | 0,38 | Mapa normal de estrías en V. Más oscuro que el liso: las estrías recogen sombra. |
 | **Teclas** | Plástico cobalto con barniz | `--instrument-key` `#2544db` | 0 | 0,38 | `clearcoat` 0,45; icono en `--instrument-key-ink` `#f4f0e6`. Se hunden 2 mm mientras reproducen o graban. |
 | **Fieltro del brazo** | Fieltro | `#6b6965` | 0 | 1 | El brazo acaba en un fieltro gris, no en una aguja. |
-| **Lo impreso** | Tinta | `--instrument-ink` `#57534c` | 0 | 0,6 | «TORNO», los números de las capas, la escala de 11 marcas del tempo, `+` y `−` de la rueda y los puntos del recorrido del brazo (fuera del vinilo), en un plano con las esquinas redondeadas (D-11.2). La raya de los diales, del mismo color. |
-| **Pantalla** | Vidrio sobre puntos | fondo `--color-screen` `#14100b`, puntos `--color-phosphor` `#ffab40` | 0 | 0,05 | Textura de canvas emisiva con una retícula de puntos encima (en el *shader*, cuatro texeles por punto, suavizada con `fwidth`). `clearcoat` 1. |
-| **Pilotos** | Emisivos | `--instrument-led-on` `#5ee08a` (con sonido), `--instrument-led-pending` `#eec469` (en cola), `--instrument-led-rec` `#f23a2a` (grabando) | 0 | 0,3 | Apagado, un tono apagado de su color, no negro. El de grabar, a la izquierda de la pantalla. |
+| **Lo impreso** | Tinta | `--instrument-ink` `#57534c` | 0 | 0,6 | «TORNO», los números de las capas y la escala de 11 marcas del tempo, en un plano con las esquinas redondeadas (D-11.2). |
+| **Pantalla** | Vidrio sobre puntos | fondo `--color-screen` `#14100b`, puntos `--color-phosphor` `#ffab40` | 0 | 0,05 | Textura de canvas emisiva con una retícula de puntos encima (en el *shader*, suavizada con `fwidth`). En reposo (lo de arriba, sin tocar nada: `restingDisplay`), «torno» en letras de puntos grandes, en una línea, con su propia letra de 5 × 7 y una retícula de 9 puntos de alto; los puntos apagados se intuyen (10 %). En cuanto se toca algo, el estado en tres líneas, con la retícula fina (cuatro texeles por punto). `clearcoat` 1. |
+| **Pilotos** | Emisivos | `--instrument-led-on` `#5ee08a` (con sonido), `--instrument-led-pending` `#eec469` (en cola), `--instrument-led-rec` `#f23a2a` (grabando) | 0 | 0,3 | El de cada capa, un punto de Ø 2 mm al final de la raya de su dial, en un aro oscuro de Ø 2,9 (`DIAL_PILOT`): apagado, es el punto de la raya; encendido, 10,6:1 sobre el aro el verde. El de grabar, dentro del círculo del icono de su tecla: apagado, crema como el icono; grabando, rojo (3,4:1 sobre el crema). Todo en `scripts/contrast.mjs`. |
 | **Capa elegida** | Anillo de luz | `#ffab40`, el ámbar de la pantalla | 0 | 0,4 | Sobre el pozo oscuro del dial. |
-| **Huecos** | Mate oscuro | `--instrument-recess` `#1a1815` | 0 | 0,9 | Las dos juntas del panel, el marco de la pantalla, las camas de las teclas, la ranura de la rueda, los pozos de los diales y los aros de los pilotos. |
+| **Huecos** | Mate oscuro | `--instrument-recess` `#1a1815` | 0 | 0,9 | Las dos juntas del panel, el marco de la pantalla, las camas de las teclas, la ranura de la rueda en el canto derecho, la sombra del reposo en la trasera, los pozos de los diales, la raya de los diales, los aros de los pilotos y la línea del zócalo. |
 | **Foco** | Anillo y halo | `--instrument-focus` `#2544db` y `--instrument-focus-halo` `#f4f0e6` | — | — | Dos bandas: sobre cada fondo, una pasa 3:1 (D-11.5). |
 
-Luz y color, los de la fase 10: `RoomEnvironment` + PMREM (intensidad 0,5, girado 25° hacia el fondo) y un **foco** cálido, ancho y de borde muy suave como luz principal, arriba, a la izquierda y detrás. Sin sombras en tiempo real: la de contacto va pintada, ahora como un rectángulo redondeado con el borde difuminado (`contactShadowTexture`). Salida en sRGB con *tone mapping* **Khronos PBR Neutral**.
+Luz y color: `RoomEnvironment` + PMREM (intensidad 0,4, girado 25° hacia el fondo) y un **foco** blanco (`#ffffff`, 2,6), ancho y de borde muy suave como luz principal, arriba, a la izquierda y detrás. El foco cálido de la fase 10 (`#fff6ea`) y el entorno a 0,5 amarilleaban el marfil (revisión de estrategia del 17-12, punto 5): la cubierta se ve ahora entre `#e9e4d6` y `#eee9dc`, como pide la maqueta. Sin sombras en tiempo real: la de contacto va pintada, ahora como un rectángulo redondeado con el borde difuminado (`contactShadowTexture`). Salida en sRGB con *tone mapping* **Khronos PBR Neutral**.
 
-**Medidas** (`instrument/layout.ts`): deck de 420 × 330 mm con las esquinas de 20 mm, la cubierta a 42 mm de la mesa (30 de cuerpo sobre zócalo y patas) y un bisel de 2,5 mm. El panel derecho empieza a 60 mm del centro; la junta a lo ancho, a 20 mm detrás. El disco, de Ø 244 mm, a (−70, −18). Lo que las imágenes no enseñan (la rueda, el reposo y los pilotos) va donde dice el informe de la fase 11 (§4).
+**Medidas** (`instrument/layout.ts`): deck de 420 × 330 mm con las esquinas de 20 mm, la cubierta a 45 mm de la mesa (30 de cuerpo sobre 9 de zócalo y 6 de patas) y un bisel de 2,5 mm. El panel derecho empieza a 60 mm del centro; la junta a lo ancho, a 20 mm detrás. El disco, de Ø 244 mm, a (−70, −18). En reposo, el fieltro del brazo descansa sobre el vinilo, abajo a la derecha (a un 80 % del radio). Lo que la maqueta no enseña casi no se ve desde delante (revisión de estrategia del 17-12, punto 4): la rueda de volumen asoma 4 mm por una ranura del canto derecho, a media altura del cuerpo (hacia arriba, más volumen), y el reposo, 2,5 mm por la trasera, cerca de la esquina de la izquierda. Las tres teclas siguen a 50 mm entre ejes, y no juntas como en la maqueta, por las zonas de 44 px del móvil (`docs/PENDIENTES.md`).
 
 ### 7.1 El instrumento HTML (fases 2 y 5.b; rectangular desde la 11)
 
 La alternativa sin WebGL (`?sin3d=1`), y lo que se toca hasta que llega el 3D. Es la cubierta del aparato vista desde arriba, con sus colores:
 
-- **Plato:** `--instrument-plate` `#e4ddcc` con las esquinas de 20 mm del aparato, sobre su zócalo grafito. Arriba, una zona con la proporción de la cubierta (`instrument/plate.ts`, sacado de `layout.ts`): el disco a la izquierda; a la derecha, el dial del tempo; detrás, el reposo, la rueda (una ranura a lo hondo, más volumen hacia el fondo) y el brazo (una ranura del reposo hacia el disco, con su arandela). Delante, la fila de los cuatro diales y las tres teclas, en flex: en el móvil no cabe en los 420 mm y se parte en dos filas de canto a canto.
+- **Plato:** `--instrument-plate` `#e9e4d6` con las esquinas de 20 mm del aparato, sobre su zócalo grafito. Arriba, una zona con la proporción de la cubierta (`instrument/plate.ts`, sacado de `layout.ts`): el disco a la izquierda; a la derecha, el dial del tempo; detrás, el reposo a la izquierda y el brazo a la derecha (una ranura del reposo hacia el disco, con su arandela); en el canto derecho, entre el brazo y el dial, la rueda (una ranura a lo hondo, más volumen hacia el fondo). Delante, la fila de los cuatro diales y las tres teclas, en flex: en el móvil no cabe en los 420 mm y se parte en dos filas de canto a canto.
 - **Diales** de aluminio moleteado en su pozo oscuro (el pozo les da el contraste sobre el marfil), con la raya de −135° a 135°. El medidor de cada capa, a su izquierda; el piloto, delante a la derecha. La capa elegida lleva un anillo ámbar perfilado en oscuro por los dos lados (el ámbar solo, sobre el marfil, se queda en 1,4:1).
 - **Teclas** cobalto con su icono crema (el nombre, en el rótulo de debajo y en `aria-label`); hundidas (`aria-pressed`) mientras reproduce o graba.
 - **Disco:** vinilo con surcos (gradientes), etiqueta marfil y la marca cobalto, que da una vuelta por compás (solo con el transporte en marcha y sin movimiento reducido).
