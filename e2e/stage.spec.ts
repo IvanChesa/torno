@@ -133,10 +133,14 @@ test.describe('escenario 3D', () => {
   }) => {
     await instrumentAudio(page);
     await openStage(page);
-    await page.getByRole('button', { name: 'Ver en el instrumento: tempo' }).click();
+    // Desde la fase 11, la guía va en pestañas: cada botón se ve con su control elegido.
+    const guide = page.locator('#guia');
+    await guide.getByRole('radio', { name: 'Tempo' }).check();
+    await guide.getByRole('button', { name: 'Ver en el instrumento: tempo' }).click();
     await expect(stage(page)).toHaveAttribute('data-camara', 'cerca-main');
     await expect(page.locator('.stage3d [data-control="main"]')).toBeFocused();
-    await page.getByRole('button', { name: 'Ver en el instrumento: mezclar las capas' }).click();
+    await guide.getByRole('radio', { name: 'Mezclar las capas' }).check();
+    await guide.getByRole('button', { name: 'Ver en el instrumento: mezclar las capas' }).click();
     await expect(stage(page)).toHaveAttribute('data-camara', 'capas');
     await expect(page.locator('.stage3d [data-control="layer-0"]')).toBeFocused();
     expect(await audioCalls(page)).toEqual([]);
@@ -442,6 +446,36 @@ async function drag(page: Page, target: Locator, dx: number, dy: number): Promis
   await page.mouse.up();
 }
 
+/**
+ * Un punto de la zona de un control a `r` de su centro (en fracción de su media caja) que no tape
+ * otra zona: la del brazo pisa la del disco a propósito (fase 11). Prueba alrededor, de 30 en 30°,
+ * desde la izquierda; devuelve también el ángulo (en pantalla, hacia abajo es positivo).
+ */
+async function freePoint(
+  page: Page,
+  id: string,
+  r: number,
+): Promise<{ x: number; y: number; angle: number }> {
+  const target = zone(page, id);
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  const at = (angle: number) => ({
+    x: box.x + box.width / 2 + Math.cos(angle) * r * (box.width / 2),
+    y: box.y + box.height / 2 + Math.sin(angle) * r * (box.height / 2),
+  });
+  for (let degrees = 180; degrees < 540; degrees += 30) {
+    const angle = (degrees * Math.PI) / 180;
+    const point = at(angle);
+    const hit = await page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest('[data-control]')?.getAttribute('data-control'),
+      point,
+    );
+    if (hit === id) return { ...point, angle };
+  }
+  throw new Error(`Ningún punto libre en la zona de ${id}`);
+}
+
 /** Mantiene pulsado un control con el ratón (más que los 500 ms de «mantener»). */
 async function hold(page: Page, target: Locator): Promise<void> {
   await target.scrollIntoViewIfNeeded();
@@ -534,13 +568,19 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     // El disco, con la capa 1 elegida (la de ALFAR): mantener y girar la congela; soltar, la suelta.
     await zone(page, 'layer-0').click();
     const disc = zone(page, 'disc');
-    await disc.scrollIntoViewIfNeeded();
+    // Desde un punto del disco que no tape el brazo, un cuarto de vuelta en el sentido del reloj.
+    const start = await freePoint(page, 'disc', 0.7);
     const box = (await disc.boundingBox())!;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
-    await page.mouse.move(cx + box.width * 0.35, cy);
+    const end = start.angle + Math.PI / 2;
+    await page.mouse.move(start.x, start.y);
     await page.mouse.down();
-    await page.mouse.move(cx, cy + box.height * 0.35, { steps: 10 });
+    await page.mouse.move(
+      cx + Math.cos(end) * 0.35 * box.width,
+      cy + Math.sin(end) * 0.35 * box.height,
+      { steps: 10 },
+    );
     await expect(disc).toHaveAttribute('aria-valuetext', /Congelado/);
     await page.mouse.up();
     await expect(disc).not.toHaveAttribute('aria-valuetext', /Congelado/);
@@ -667,7 +707,7 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await expect.poll(shown).toBe('');
   });
 
-  test('los encuadres cambian la cámara; «Inspeccionar» gira y oculta lo que tapa la bandeja', async ({
+  test('los encuadres cambian la cámara; «Inspeccionar» gira y oculta lo que tapa otra pieza', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -697,18 +737,19 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await expect(stage(page)).toHaveAttribute('data-camara', 'inspeccionar');
     const orbit = page.getByRole('slider', { name: 'Girar el aparato' });
     await orbit.focus();
-    // Desde el frente (Inicio: 0° y 40°), a 150° y 10° de altura.
+    // Desde el frente (Inicio: 0° y 40°), a 60° a la derecha y 10° de altura.
     await orbit.press('Home');
-    for (let i = 0; i < 15; i++) await orbit.press('ArrowRight');
+    for (let i = 0; i < 6; i++) await orbit.press('ArrowRight');
     for (let i = 0; i < 6; i++) await orbit.press('ArrowDown');
-    await expect(orbit).toHaveAttribute('aria-valuenow', '150');
+    await expect(orbit).toHaveAttribute('aria-valuenow', '60');
     await expect(orbit).toHaveAttribute('aria-valuetext', /10° de altura/);
     await expect(orbit).toHaveAttribute('aria-valuetext', /a la derecha/);
-    // Desde detrás, la bandeja tapa el reposo: su control se oculta (y deja de recibir el foco).
-    await expect(zone(page, 'standby')).toBeHidden();
+    // Desde la derecha y bajo, la base del brazo tapa la rueda (como en projection.spec.ts): su
+    // control se oculta (y deja de recibir el foco).
+    await expect(zone(page, 'volume')).toBeHidden();
     await orbit.press('Home');
     await expect(orbit).toHaveAttribute('aria-valuetext', /De frente/);
-    await expect(zone(page, 'standby')).toBeVisible();
+    await expect(zone(page, 'volume')).toBeVisible();
     await page.getByRole('button', { name: 'Completo', exact: true }).click();
     await expect(stage(page)).toHaveAttribute('data-camara', 'completo');
   });
@@ -855,10 +896,13 @@ test.describe('el instrumento 3D en el móvil', () => {
         expect(zone.width, zone.id).toBeGreaterThanOrEqual(43.9);
         expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
       }
+      // El brazo acaba sobre el vinilo (fase 11): su zona pisa la del disco a propósito y queda
+      // encima (projection.spec.ts).
       const pairs: string[] = [];
       for (let i = 0; i < zones.length; i++) {
         for (let j = i + 1; j < zones.length; j++) {
-          if (overlap(zones[i]!, zones[j]!)) pairs.push(`${zones[i]!.id}–${zones[j]!.id}`);
+          const pair = `${zones[i]!.id}–${zones[j]!.id}`;
+          if (pair !== 'disc–arm' && overlap(zones[i]!, zones[j]!)) pairs.push(pair);
         }
       }
       expect(pairs).toEqual([]);

@@ -15,7 +15,7 @@ import {
 import { isCaptureMode } from '../../core/capture-mode';
 import { isDiagnosticsMode } from '../../core/diagnostics-mode';
 import { MotionPreference } from '../../core/motion';
-import { InstrumentMotion, instrumentPose, samePose } from '../../instrument';
+import { InstrumentMotion, instrumentPose, samePose, type ControlId } from '../../instrument';
 import {
   createSceneEngine,
   ORBIT_LIMITS,
@@ -55,6 +55,11 @@ const FRONT: Orbit = { azimuth: 0, elevation: 40 };
 const CAPTURE_ORBIT: Orbit = { azimuth: 35, elevation: 28 };
 /** Tras girar, otra mirada a qué controles tapa otra pieza (el motor la hace 10 veces por segundo). */
 const SETTLE_MS = 120;
+/**
+ * Lo que espera «Ver en el instrumento» a que su control asome mientras la cámara viaja (650 ms) o
+ * el aparato se monta (900 ms): sale de otro encuadre, en el que la pieza puede quedar fuera.
+ */
+const SPOTLIGHT_FOCUS_MS = 1200;
 /**
  * Lo que se espera a que vuelva un contexto perdido antes de pasar al plato HTML (PLAN fase 8,
  * tarea 2). Cuando la GPU se reinicia, el navegador lo devuelve en uno o dos segundos.
@@ -488,6 +493,9 @@ export class InstrumentStage {
   private drag: { x: number; y: number; touch: boolean } | null = null;
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private contextTimer: ReturnType<typeof setTimeout> | undefined;
+  /** El control que pidió «Ver en el instrumento», hasta que recibe el foco (o se deja de esperar). */
+  private spotlightFocus: ControlId | null = null;
+  private spotlightTimer: ReturnType<typeof setTimeout> | undefined;
   /** El navegador ya ha devuelto el contexto perdido (el motor aún rehace lo suyo). */
   private contextBack = false;
 
@@ -614,9 +622,12 @@ export class InstrumentStage {
           request.shot ? { kind: 'shot', shot: request.shot } : { kind: 'control', id: request.id },
           true,
         );
+        // El foco, en cuanto el control asome: la cámara sale de otro encuadre, en el que puede
+        // quedar fuera (de cerca del tempo a las capas), y cada fotograma del viaje lo recoloca.
+        this.spotlightFocus = request.id;
+        clearTimeout(this.spotlightTimer);
+        this.spotlightTimer = setTimeout(() => (this.spotlightFocus = null), SPOTLIGHT_FOCUS_MS);
         this.placeControls(engine);
-        const box = this.box()?.nativeElement;
-        if (box) focusControl(box, request.id);
       });
     });
     // «Despiezar» desde la sección de los detalles: como el botón de la barra, pero solo despieza
@@ -643,6 +654,7 @@ export class InstrumentStage {
       this.store.showWaveforms(false);
       clearTimeout(this.settleTimer);
       clearTimeout(this.contextTimer);
+      clearTimeout(this.spotlightTimer);
       observer?.disconnect();
       this.engine()?.dispose();
     });
@@ -813,9 +825,19 @@ export class InstrumentStage {
    */
   private placeControls(engine: SceneEngine): void {
     this.controls()?.place(engine.project());
+    this.focusSpotlight();
     if (engine.camera.kind !== 'orbit') return;
     clearTimeout(this.settleTimer);
     this.settleTimer = setTimeout(() => this.controls()?.place(engine.project()), SETTLE_MS);
+  }
+
+  /** El foco al control de «Ver en el instrumento», si lo espera y ya está a la vista. */
+  private focusSpotlight(): void {
+    const id = this.spotlightFocus;
+    const box = this.box()?.nativeElement;
+    if (!id || !box || !focusControl(box, id)) return;
+    this.spotlightFocus = null;
+    clearTimeout(this.spotlightTimer);
   }
 
   protected onHighlight(id: Parameters<SceneEngine['setHighlight']>[0]): void {
