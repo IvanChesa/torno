@@ -1,7 +1,12 @@
 /**
  * La ficha técnica (PLAN fase 7): solo cifras **medidas**, cada una con cómo se midió y el informe
  * donde está el detalle (docs/ESTILO.md §5). Todas se han medido en el PC de desarrollo. Revisados
- * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez.
+ * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez. En la fase 11
+ * («Marfil») llegan el titular, el enlace al repositorio y la imagen despiezada (pendientes de
+ * revisar); las cifras son las de siempre.
+ *
+ * TODO(fase 11): el peso de la primera visita y los FPS se vuelven a medir con el modelo y las
+ * fuentes nuevas (las mide la sesión del aparato).
  */
 export interface SpecRow {
   readonly name: string;
@@ -77,11 +82,24 @@ const ROWS: readonly SpecRow[] = [
 ];
 
 export const SPEC_SHEET_CONTENT = {
-  reviewed: true,
+  reviewed: false,
+  /** El rótulo del titular: el nombre de la sección. */
   title: 'Ficha técnica',
+  /** El titular, una frase por renglón; la última, en cobalto. */
+  headline: ['Conoce', 'tu torno.'],
   intro:
     'Cifras medidas, no objetivos: cada una con cómo se midió y el informe donde está el detalle.',
-  headers: { name: 'Qué', value: 'Medido', how: 'Cómo' },
+  code: 'El código y los informes, en GitHub',
+  /*
+   * TODO(fase 11.f): la imagen es la de la maqueta (Gemini), de relleno, hasta el render del motor
+   * con el mismo nombre y tamaño. El texto alternativo ya describe el aparato nuevo.
+   */
+  image: {
+    src: '/img/despiece.webp',
+    width: 1120,
+    height: 895,
+    alt: 'Torno despiezado en capas, de abajo arriba: la base grafito, la placa interior oscura, la tapa marfil, el disco, el brazo, los diales y las teclas, separados en el aire.',
+  },
   rows: ROWS,
   /** El enlace a cada informe, en el repositorio. */
   report: (phase: number) => `Informe de la fase ${phase}`,

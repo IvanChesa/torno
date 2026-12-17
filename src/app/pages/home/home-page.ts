@@ -33,14 +33,17 @@ import {
 } from '../../features/product/guide-target';
 import { LoopAnatomy } from '../../features/product/loop-anatomy';
 import { LOOP_ANATOMY_CONTENT } from '../../features/product/loop-anatomy.content';
+import { Night } from '../../features/product/night';
 import { ProductIntro } from '../../features/product/intro';
+import { Showcase } from '../../features/product/showcase';
 import { SpecSheet } from '../../features/product/spec-sheet';
 import { HOME_CONTENT } from './home.content';
 
 /**
- * La portada (PLAN fase 7): el titular junto al instrumento y, debajo, la web de producto: «Qué
- * es», la guía de los 9 controles, los materiales con la vista despiezada, la anatomía de un bucle,
- * la ficha técnica, las preguntas frecuentes y el cierre.
+ * La portada (PLAN fase 7; «Marfil», fase 11): el titular junto al instrumento y, debajo, la web de
+ * producto de la maqueta: la franja de rasgos, la idea, la banda azul, la guía de los 9 controles,
+ * los detalles con la vista despiezada, la noche, la anatomía de un bucle, la ficha técnica, las
+ * preguntas y el cierre.
  *
  * El instrumento es el aparato en 3D (PLAN §4.6 y fase 6), en `@defer`: llega con el primer gesto en
  * la página (mover el ratón, tocar, desplazar o una tecla) o cuando la página lleva unos segundos
@@ -56,6 +59,9 @@ import { HOME_CONTENT } from './home.content';
  * si un toque sobre el escenario llegó antes que el JS, el instrumento pide otro («Toca para activar
  * el sonido»). Es una escucha de la página, no un control: los controles están dentro.
  *
+ * En el móvil, el titular va antes que el aparato (la maqueta los invierte): el aparato se toca, y
+ * el orden de lectura y del tabulador tiene que ser el que se ve (WCAG 2.4.3).
+ *
  * Con `?diagnostico=1`, debajo del instrumento va el panel de diagnóstico del audio (las pruebas en
  * los móviles, PLAN fase 4). Solo se sabe en el navegador; también va en `@defer`.
  */
@@ -70,21 +76,38 @@ import { HOME_CONTENT } from './home.content';
     HtmlInstrument,
     InstrumentStage,
     LoopAnatomy,
+    Night,
     ProductIntro,
+    Showcase,
     SpecSheet,
     StagePlaceholder,
   ],
   host: { '(click)': 'onClick($event)' },
   template: `
-    <section class="hero" aria-labelledby="titulo">
+    <section class="hero wrap" aria-labelledby="titulo">
       <div class="hero__text">
-        <!-- La marca no se traduce (un traductor automático la cambiaría por «Lathe»). -->
-        <h1 id="titulo" translate="no">{{ text.title }}</h1>
+        <p class="label">{{ text.eyebrow }}</p>
+        <h1 id="titulo" class="hero__title">
+          <!-- La marca, para los lectores de pantalla; no se traduce (sería «Lathe»). -->
+          <span class="visually-hidden" translate="no">{{ text.brand }}: </span>
+          @for (line of text.title; track $index; let last = $last) {
+            @if (last) {
+              <b class="line">{{ line }}</b>
+            } @else {
+              <span class="line">{{ line }} </span>
+            }
+          }
+        </h1>
         <p class="hero__lead">{{ text.lead }}</p>
         <p class="hero__actions">
           <a class="button" [href]="anchor" data-audio-unlock (click)="play()">{{ text.play }}</a>
-          <a class="button button--secondary" href="#guia">{{ text.guide }}</a>
+          <a class="button button--ghost" href="#guia">{{ text.guide }}</a>
         </p>
+        <ul class="hero__notes label" role="list">
+          @for (note of text.notes; track note) {
+            <li>{{ note }}</li>
+          }
+        </ul>
         <p class="hero__note">
           {{ text.note.before }} <kbd>{{ text.note.play }}</kbd> {{ text.note.middle }}
           <kbd>{{ text.note.help }}</kbd> {{ text.note.after }}
@@ -138,52 +161,94 @@ import { HOME_CONTENT } from './home.content';
       </div>
     </section>
 
-    <section class="block" aria-labelledby="que-es">
-      @defer (hydrate on viewport) {
+    <div class="strip">
+      <ul class="strip__list wrap label" role="list">
+        @for (item of text.strip; track item) {
+          <li>
+            <svg class="strip__mark" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" />
+            </svg>
+            {{ item }}
+          </li>
+        }
+      </ul>
+    </div>
+
+    <!--
+      Las secciones sin nada que hacer en el navegador (la idea y las preguntas) se quedan con el
+      HTML del servidor: no se hidratan (ni descargan su JS). En las preguntas, además, hidratar
+      volvía a abrir la primera y a cerrar las que se hubieran abierto antes. Si la portada se pinta
+      en el navegador (al llegar desde otra página), llegan sin prisa (on idle).
+    -->
+    <section id="idea" class="band" aria-labelledby="idea-titulo">
+      @defer (hydrate never) {
         <trn-product-intro />
       }
     </section>
 
-    <section class="block" id="guia" aria-labelledby="guia-titulo">
+    <section id="lados" class="band band--deep" aria-labelledby="lados-titulo">
+      @defer (hydrate on viewport) {
+        <trn-showcase />
+      }
+    </section>
+
+    <section id="guia" class="guide-band" aria-labelledby="guia-titulo">
       @defer (hydrate on viewport) {
         <trn-guide />
       }
     </section>
 
-    <section class="field" aria-labelledby="detalles">
+    <section id="detalles" class="band band--tone" aria-labelledby="detalles-titulo">
       @defer (hydrate on viewport) {
-        <trn-details class="block" [explodable]="!htmlOnly() && !noWebgl()" />
+        <trn-details [explodable]="!htmlOnly() && !noWebgl()" />
+      }
+    </section>
+
+    <section class="night" aria-labelledby="noche-titulo">
+      @defer (hydrate on viewport) {
+        <trn-night />
       }
     </section>
 
     <!--
       La anatomía (su JS y las formas de onda), al acercarse: no entra en el peso de la primera
-      visita. Mientras, su título y su entradilla, ya en el HTML prerenderizado.
+      visita. Mientras, su titular y su entradilla, ya en el HTML prerenderizado, y el sitio del
+      panel.
     -->
-    <section class="block" aria-labelledby="anatomia">
+    <section class="band" aria-labelledby="anatomia">
       @defer (on viewport) {
         <trn-loop-anatomy />
       } @placeholder {
-        <div class="placeholder">
-          <h2 id="anatomia">{{ anatomy.title }}</h2>
-          <p>{{ anatomy.intro }}</p>
+        <div class="anatomy-placeholder wrap">
+          <div>
+            <h2 id="anatomia" class="display">
+              <span class="kicker"
+                ><span aria-hidden="true">04 / </span>{{ anatomy.kicker
+                }}<span class="visually-hidden">: </span></span
+              >
+              <span class="line">{{ anatomy.title[0] }} </span
+              ><b class="line">{{ anatomy.title[1] }}</b>
+            </h2>
+            <p>{{ anatomy.intro }}</p>
+          </div>
+          <div class="anatomy-placeholder__panel"></div>
         </div>
       }
     </section>
 
-    <section class="block" id="ficha-tecnica" aria-labelledby="ficha">
+    <section id="ficha-tecnica" class="band band--surface" aria-labelledby="ficha">
       @defer (hydrate on viewport) {
         <trn-spec-sheet />
       }
     </section>
 
-    <section class="block" aria-labelledby="preguntas">
-      @defer (hydrate on viewport) {
+    <section id="preguntas" class="band" aria-labelledby="preguntas-titulo">
+      @defer (hydrate never) {
         <trn-faq />
       }
     </section>
 
-    <section class="block" aria-labelledby="cierre">
+    <section class="band band--accent" aria-labelledby="cierre">
       @defer (hydrate on viewport) {
         <trn-closing (playRequest)="play()" />
       }
@@ -191,59 +256,99 @@ import { HOME_CONTENT } from './home.content';
   `,
   styles: `
     :host {
-      display: grid;
-      gap: var(--section-gap);
-      padding-block: var(--space-6) var(--section-gap);
+      display: block;
     }
 
-    .hero,
-    .block {
-      inline-size: min(var(--max-width), 100% - 2 * var(--page-margin));
-      margin-inline: auto;
-      scroll-margin-block-start: var(--space-6);
+    /* Las bandas a todo el ancho, con su tono (la maqueta); el contenido, en su .wrap. */
+    .band {
+      padding-block: var(--section-pad);
     }
 
-    /* El marcador de la anatomía: lo que ocupa (la figura, de 34 rem como mucho), sin saltos. */
-    .placeholder {
-      display: grid;
-      align-content: center;
-      gap: var(--space-5);
-      min-block-size: min(34rem, 100vw);
-      max-inline-size: var(--measure);
-      margin-inline-start: auto;
+    .band--tone {
+      background: var(--color-surface-2);
     }
 
-    /* Un campo de color entero: el escalón de tono de la superficie, de borde a borde. */
-    .field {
-      padding-block: var(--space-9);
+    .band--surface {
       background: var(--color-surface);
     }
 
-    /* El titular a la izquierda y el instrumento a la derecha, en la primera pantalla. */
+    /* La banda azul: todo crema sobre el azul hondo, y el foco también (3:1, contrast.mjs). */
+    .band--deep {
+      --color-focus: var(--color-focus-on-dark);
+      overflow: hidden;
+      background: var(--color-deep);
+      color: var(--color-on-deep);
+    }
+
+    .band--accent {
+      --color-focus: var(--color-focus-on-dark);
+      background: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+
+    .guide-band {
+      border-block: 1px solid var(--color-line);
+      background: var(--color-surface-soft);
+    }
+
+    .night {
+      --color-focus: var(--color-focus-on-dark);
+      background: var(--color-night);
+      color: var(--color-on-night);
+    }
+
+    /* --- La portada: el titular a la izquierda y el aparato a la derecha (5/7, la maqueta) --- */
     .hero {
       display: grid;
-      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-      gap: var(--space-7);
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--space-6);
       align-items: center;
+      padding-block: var(--space-7) var(--space-6);
     }
 
     .hero__text {
       display: grid;
-      gap: var(--space-5);
+      justify-items: start;
+    }
+
+    .hero__title {
+      margin-block: var(--space-5) var(--space-6);
+      font-size: var(--text-hero);
     }
 
     .hero__lead {
-      font-size: var(--text-l);
+      max-inline-size: 26ch;
+      font-size: var(--text-lead);
       line-height: var(--leading-lead);
     }
 
     .hero__actions {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-3);
+      align-items: center;
+      gap: var(--space-2);
+      margin-block: var(--space-6);
+    }
+
+    .hero__notes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-3);
+      padding: 0;
+      color: var(--color-ink-muted);
+      list-style: none;
+    }
+
+    /* Un punto entre rótulos, mudo para los lectores de pantalla (el texto alternativo vacío). */
+    .hero__notes li + li::before {
+      content: '·';
+      content: '·' / '';
+      margin-inline-end: var(--space-3);
     }
 
     .hero__note {
+      max-inline-size: 40ch;
+      margin-block-start: var(--space-3);
       color: var(--color-ink-muted);
       font-size: var(--text-s);
     }
@@ -256,14 +361,15 @@ import { HOME_CONTENT } from './home.content';
 
     /*
      * La caja del instrumento es un contenedor: si su columna no da para la barra del 3D en una fila
-     * (657 px; entre 1024 y unos 1100 px de ancho, o con zum), la barra va en tres filas, como en el
-     * móvil, y el marcador reserva lo mismo (revisión de la fase 8, #1).
+     * (entre 860 y unos 1200 px de ancho, o con zum), la barra va en tres filas, como en el móvil, y
+     * el marcador reserva lo mismo (revisión de la fase 8, #1). El umbral es el ancho de la barra de
+     * fichas de «Marfil», medido (StageToolbar).
      */
     .stage {
       container: instrumento / inline-size;
     }
 
-    @container instrumento (max-width: 43.99rem) {
+    @container instrumento (max-width: 39.99rem) {
       trn-stage-placeholder,
       trn-instrument-stage {
         --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
@@ -290,10 +396,63 @@ import { HOME_CONTENT } from './home.content';
       margin-block-end: var(--space-4);
     }
 
-    @media (max-width: 63.99rem) {
-      .hero {
+    /* --- La franja: cuatro rótulos entre dos líneas --- */
+    .strip {
+      border-block: 1px solid var(--color-line);
+    }
+
+    .strip__list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-4) var(--space-6);
+      padding-block: var(--space-5);
+      list-style: none;
+    }
+
+    .strip__list li {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .strip__mark {
+      flex: none;
+      inline-size: 1rem;
+      block-size: 1rem;
+      fill: none;
+      stroke: var(--color-accent-text);
+      stroke-width: 1.75;
+      stroke-linecap: round;
+    }
+
+    /* --- El marcador de la anatomía: su titular, su texto y el sitio del panel, sin saltos --- */
+    .anatomy-placeholder {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: var(--space-8);
+      align-items: center;
+    }
+
+    .anatomy-placeholder p {
+      max-inline-size: 44ch;
+      margin-block-start: var(--space-6);
+      font-size: var(--text-m);
+    }
+
+    .anatomy-placeholder__panel {
+      min-block-size: 28rem;
+      background: var(--color-panel);
+    }
+
+    @media (max-width: 53.74rem) {
+      .hero,
+      .anatomy-placeholder {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-6);
+      }
+
+      .hero {
+        gap: var(--space-7);
       }
     }
   `,

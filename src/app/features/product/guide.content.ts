@@ -13,6 +13,8 @@ export interface GuideKey {
 
 export interface GuideEntry {
   readonly title: string;
+  /** Dónde está en el aparato (el rótulo del panel, fase 11). */
+  readonly place: string;
   readonly text: string;
   readonly keys: readonly GuideKey[];
   /** El control que señala «Ver en el instrumento». */
@@ -23,11 +25,33 @@ export interface GuideEntry {
 
 /**
  * «Conoce tu instrumento» (PLAN fase 7): la guía de los 9 controles. Los gestos y las teclas son
- * los del modelo del instrumento (`instrument/`). Revisados por Iván (05-11).
+ * los del modelo del instrumento (`instrument/`). Revisados por Iván (05-11). En la fase 11
+ * («Marfil») llegan el titular, la leyenda, la pista y el sitio de cada control (`place`), y el
+ * tempo ya no dice «el grande de detrás» (el aparato nuevo cambia las piezas de sitio): pendientes de
+ * revisar.
  */
 export const GUIDE_CONTENT = {
-  reviewed: true,
+  reviewed: false,
+  /** El rótulo del titular: el nombre de la sección. */
   title: 'Conoce tu instrumento',
+  /** El titular, una frase por renglón; la última, en cobalto. */
+  headline: ['Pulsa', 'y suena.'],
+  /** La leyenda de las pestañas. */
+  pick: 'Elige un control. Mira qué hace.',
+  hint: 'Con el ratón, el dedo o el teclado: las flechas giran, Intro pulsa y Mayús + Intro mantiene.',
+  /** El rótulo de cada panel: dónde está el control en el aparato. */
+  where: (index: number, place: string) =>
+    `T—01 / ${String(index + 1).padStart(2, '0')} · ${place}`,
+  /*
+   * TODO(fase 11.f): la imagen es la de la maqueta (Gemini), de relleno, hasta el render del motor
+   * con el mismo nombre y tamaño.
+   */
+  image: {
+    src: '/img/detalle.webp',
+    width: 1152,
+    height: 864,
+    alt: 'De cerca: el dial grande del tempo, moleteado, la pantalla de puntos ámbar y las tres teclas cobalto de grabar, reproducir y deshacer.',
+  },
   intro:
     'Nueve cosas y ya lo tocas. «Ver en el instrumento» te lleva a cada control: la cámara viaja hasta él y lo señala, sin que suene nada.',
   show: 'Ver en el instrumento',
@@ -36,6 +60,7 @@ export const GUIDE_CONTENT = {
   entries: [
     {
       title: 'Reproducir y pausar',
+      place: 'La tecla de reproducir',
       text: 'Pulsa la tecla de reproducir para que suenen las capas y otra vez para pausar. Mantenla pulsada para parar y volver al principio. La primera vez, la capa 1 arranca con una batería.',
       keys: [
         { keys: ['Espacio'], text: 'reproduce o pausa' },
@@ -45,6 +70,7 @@ export const GUIDE_CONTENT = {
     },
     {
       title: 'Grabar',
+      place: 'La tecla de grabar',
       text: 'Pulsa la tecla de grabar para grabar con el micrófono en la capa elegida, y otra vez para cerrar la toma. Si la capa ya suena, lo que grabes se suma. Deshacer quita la última toma; mantenlo pulsado para rehacer.',
       keys: [
         { keys: ['R'], text: 'graba' },
@@ -54,6 +80,7 @@ export const GUIDE_CONTENT = {
     },
     {
       title: 'Mezclar las capas',
+      place: 'Los cuatro diales',
       text: 'Cada capa tiene su dial: gíralo para subir o bajar su nivel, púlsalo para elegirla y mantenlo pulsado para silenciarla. El piloto de al lado dice si tiene sonido.',
       keys: [
         { keys: ['1–4'], text: 'eligen la capa' },
@@ -64,7 +91,8 @@ export const GUIDE_CONTENT = {
     },
     {
       title: 'Tempo',
-      text: 'Gira el dial principal, el grande de detrás: de 40 a 240\u00a0BPM. Velocidad y tono cambian juntos, como en un tocadiscos.',
+      place: 'El dial principal',
+      text: 'Gira el dial principal, el grande: de 40 a 240\u00a0BPM. Velocidad y tono cambian juntos, como en un tocadiscos.',
       keys: [
         { keys: ['↑', '↓'], text: 'de uno en uno' },
         { keys: ['Mayús'], text: 'con la flecha, de diez en diez' },
@@ -73,18 +101,21 @@ export const GUIDE_CONTENT = {
     },
     {
       title: 'El disco',
+      place: 'El disco',
       text: 'Mantén el disco para congelar la capa elegida y arrástralo hacia delante o hacia atrás: una vuelta es un compás. Al soltarlo, la capa vuelve a su sitio en el tiempo.',
       keys: [{ keys: ['Espacio'], text: 'en el disco, mantenerlo' }],
       control: 'disc',
     },
     {
       title: 'El brazo',
+      place: 'El brazo',
       text: 'Desliza el brazo para filtrar la capa elegida: hacia el disco, más apagada. En el otro extremo, sin filtro.',
       keys: [{ keys: ['←', '→'], text: 'en el brazo, moverlo' }],
       control: 'arm',
     },
     {
       title: 'Ajustes del bucle',
+      place: 'El dial principal · Bucle',
       text: 'Pulsa el dial principal y entra en BUCLE: la duración de la toma (libre o de 1, 2 o 4\u00a0compases), la cuenta previa, el metrónomo, el reverso y el panorama de la capa, y marcar el tempo con pulsaciones.',
       keys: [
         { keys: ['Intro'], text: 'en el dial, entra' },
@@ -94,12 +125,14 @@ export const GUIDE_CONTENT = {
     },
     {
       title: 'Sonidos',
+      place: 'El dial principal · Sonido',
       text: 'En SONIDO hay doce bucles propios: tres baterías, tres bajos, tres acordes y tres texturas. Recorrer la lista no cambia nada; el que eliges entra al empezar el compás siguiente.',
       keys: [{ keys: ['Intro'], text: 'en el dial, elige' }],
       control: 'main',
     },
     {
       title: 'Sesión',
+      place: 'El dial principal · Sesión',
       text: 'En SESIÓN guardas y abres tu proyecto (un archivo .torno), exportas la mezcla en WAV o una pista por capa, borras una capa o empiezas de cero. Todo se queda en tu equipo.',
       keys: [{ keys: ['Intro'], text: 'en el dial, entra' }],
       control: 'main',

@@ -3,226 +3,414 @@ import { loadAudioEngine } from '../../audio/engine';
 import { LOOP_ANATOMY_CONTENT } from './loop-anatomy.content';
 import { LOOP_ANATOMY_WAVES } from './loop-anatomy.data';
 
-/** El radio de cada anillo (de fuera a dentro), lo que se abre la forma de onda y sus tramos. */
-const RING_RADII = [96, 72, 48, 24] as const;
-const WAVE_DEPTH = 9;
-const RING_COLORS = [
-  '--instrument-body',
-  '--instrument-brass',
-  '--instrument-glaze',
-  '--instrument-key',
-] as const;
+/** La caja de cada onda (unidades del `viewBox`): 4 por tramo de los 96 y 40 de alto. */
+const WAVE_STEP = 4;
+const WAVE_HEIGHT = 40;
+/** Los pulsos del bucle (2 compases de 4): las líneas del fondo de cada onda. */
+const BEATS = 8;
 
-/** La forma de onda de un sonido alrededor de su anillo: un trazo radial por tramo. */
-function ringPath(wave: readonly number[], radius: number): string {
+/** La forma de onda de un sonido: un trazo vertical por tramo, centrado y tan alto como su pico. */
+function wavePath(wave: readonly number[]): string {
+  const middle = WAVE_HEIGHT / 2;
   return wave
     .map((peak, i) => {
-      const angle = (2 * Math.PI * i) / wave.length - Math.PI / 2;
-      const half = 0.8 + peak * WAVE_DEPTH;
-      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-      const inner = radius - half;
-      const outer = radius + half;
-      return `M${(cos * inner).toFixed(2)} ${(sin * inner).toFixed(2)}L${(cos * outer).toFixed(2)} ${(sin * outer).toFixed(2)}`;
+      const x = (i + 0.5) * WAVE_STEP;
+      const half = 0.6 + peak * (middle - 1.5);
+      return `M${x.toFixed(1)} ${(middle - half).toFixed(2)}V${(middle + half).toFixed(2)}`;
     })
     .join('');
 }
 
+/** Las líneas de los pulsos (la del cambio de compás, aparte), a lo ancho de una onda. */
+function beatLines(width: number): { readonly x: number; readonly bar: boolean }[] {
+  return Array.from({ length: BEATS - 1 }, (_, i) => ({
+    x: ((i + 1) * width) / BEATS,
+    bar: i + 1 === BEATS / 2,
+  }));
+}
+
 /**
- * «Anatomía de un bucle» (PLAN fase 7): las cuatro capas como anillos de un mismo disco, con la
- * forma de onda real de cada sonido de la portada alrededor (calculada con la misma síntesis:
- * `scripts/loop-anatomy.mjs`). «Escuchar» suena una vuelta de su bucle, o de los cuatro a la vez,
- * **solo tras pulsar** y sin tocar la sesión del instrumento (`AudioEngine.preview`): el botón
- * lleva `data-audio-unlock`, así que el contexto se crea en el propio gesto.
+ * «Anatomía de un bucle» (PLAN fase 7; «Marfil», fase 11): las cuatro capas como filas de un mismo
+ * panel (pequeños múltiplos sobre un solo eje de tiempo: los dos compases del bucle), con la forma
+ * de onda real de cada sonido de la portada (calculada con la misma síntesis:
+ * `scripts/loop-anatomy.mjs`). Cada fila lleva su nombre: la identidad no va en el color, y las
+ * ondas son de un solo tono (skill dataviz: los cuatro colores de la maqueta no pasaban su
+ * validador). «Escuchar» suena una vuelta de su bucle, o de los cuatro a la vez, **solo tras
+ * pulsar** y sin tocar la sesión del instrumento (`AudioEngine.preview`): el botón lleva
+ * `data-audio-unlock`, así que el contexto se crea en el propio gesto.
  *
- * Mientras suena, el cabezal da una vuelta (CSS, `transform`): con movimiento reducido o «Pausar
- * movimiento», quieto (`base.css`). Lo que suena lo dice la región viva.
+ * Mientras suena, el cabezal recorre el bucle (CSS, `translate`) y las capas que no suenan se
+ * apagan; con movimiento reducido o «Pausar movimiento», el cabezal se queda quieto (`base.css`).
+ * Lo que suena lo dice la región viva.
  */
 @Component({
   selector: 'trn-loop-anatomy',
   template: `
-    <figure>
-      <svg viewBox="-112 -112 224 224" role="img" [attr.aria-label]="text.figure">
-        <circle r="110" class="plate" />
-        @for (ring of rings; track ring.id) {
-          <g class="ring" [class.is-quiet]="quiet(ring.id)" [style.color]="ring.color">
-            <circle [attr.r]="ring.radius" class="track" />
-            <path [attr.d]="ring.path" />
-          </g>
-        }
-        <line
-          class="head"
-          [class.is-turning]="turning()"
-          [style.animation-delay.ms]="delay()"
-          x1="0"
-          y1="0"
-          x2="0"
-          y2="-108"
-        />
-        <circle r="8" class="hub" />
-      </svg>
-    </figure>
-    <div class="text">
-      <h2 id="anatomia">{{ text.title }}</h2>
-      <p>{{ text.intro }}</p>
-      <ul class="layers" role="list">
-        @for (layer of text.layers; track layer.id; let i = $index) {
-          <li>
-            <span class="swatch" [style.background]="'var(' + colors[i] + ')'"></span>
-            <p>
-              <strong>{{ layer.role }} · {{ layer.name }}</strong>
-              <span>{{ layer.text }}</span>
-            </p>
-            <button
-              type="button"
-              class="button button--secondary"
-              data-audio-unlock
-              [attr.aria-label]="
-                isPlaying([layer.id]) ? text.stop : text.listenLabel(layer.role, layer.name)
-              "
-              (click)="listen([layer.id])"
-            >
-              {{ isPlaying([layer.id]) ? text.stop : text.listen }}
-            </button>
-          </li>
-        }
-      </ul>
-      <p>
-        <button type="button" class="button" data-audio-unlock (click)="listen(all)">
-          {{ isPlaying(all) ? text.stop : text.listenAll }}
-        </button>
-      </p>
+    <div class="anatomy wrap">
+      <div class="anatomy__text">
+        <h2 id="anatomia" class="display" data-aparece>
+          <span class="kicker"
+            ><span aria-hidden="true">04 / </span>{{ text.kicker
+            }}<span class="visually-hidden">: </span></span
+          >
+          <span class="line">{{ text.title[0] }} </span><b class="line">{{ text.title[1] }}</b>
+        </h2>
+        <p data-aparece>{{ text.intro }}</p>
+        <p data-aparece>{{ text.more }}</p>
+        <p data-aparece>
+          <a class="text-link" href="#guia">{{ text.controls }}</a>
+        </p>
+      </div>
+
+      <div class="panel" data-aparece>
+        <p class="panel__head label">
+          <span>{{ text.panel.title }}</span
+          ><span>{{ text.panel.meta }}</span>
+        </p>
+        <figure class="panel__figure">
+          <figcaption class="visually-hidden">{{ text.figure }}</figcaption>
+          <div class="beats label" aria-hidden="true">
+            @for (beat of text.panel.beats; track beat) {
+              <span>{{ beat }}</span>
+            }
+          </div>
+          <div class="lanes">
+            <ul class="lanes__list" role="list">
+              @for (lane of lanes; track lane.id; let i = $index) {
+                <li class="lane" [class.is-quiet]="quiet(lane.id)">
+                  <p class="lane__name">
+                    <span class="lane__number" aria-hidden="true">{{ lane.number }}</span>
+                    <span
+                      >{{ lane.role }} <span class="lane__sound">{{ lane.name }}</span></span
+                    >
+                    <span class="visually-hidden">: {{ lane.text }}</span>
+                  </p>
+                  <svg
+                    class="lane__wave"
+                    [attr.viewBox]="viewBox"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    @for (line of beatLines; track line.x) {
+                      <line
+                        class="lane__beat"
+                        [class.is-bar]="line.bar"
+                        [attr.x1]="line.x"
+                        [attr.x2]="line.x"
+                        y1="0"
+                        [attr.y2]="waveHeight"
+                      />
+                    }
+                    <path class="lane__peaks" [attr.d]="lane.path" />
+                  </svg>
+                  <button
+                    type="button"
+                    class="lane__listen"
+                    data-audio-unlock
+                    [attr.aria-label]="
+                      isPlaying([lane.id]) ? text.stop : text.listenLabel(lane.role, lane.name)
+                    "
+                    (click)="listen([lane.id])"
+                  >
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      @if (isPlaying([lane.id])) {
+                        <rect x="5.5" y="5.5" width="9" height="9" rx="1" />
+                      } @else {
+                        <path d="M7 4.8v10.4L15.2 10z" />
+                      }
+                    </svg>
+                  </button>
+                </li>
+              }
+            </ul>
+            <!-- El cabezal: recorre los dos compases mientras suena (solo transform). -->
+            <div class="track" aria-hidden="true">
+              <span
+                class="playhead"
+                [class.is-turning]="turning()"
+                [style.animation-delay.ms]="delay()"
+              ></span>
+            </div>
+          </div>
+        </figure>
+        <div class="sum">
+          <span class="label sum__label">{{ text.panel.together }}</span>
+          <strong class="sum__loop">{{ text.panel.loop }}</strong>
+          <button type="button" class="sum__listen" data-audio-unlock (click)="listen(all)">
+            {{ isPlaying(all) ? text.stop : text.listenAll }}
+          </button>
+        </div>
+        <p class="panel__foot label">{{ text.panel.foot }}</p>
+      </div>
       <p class="status" aria-live="polite">{{ status() }}</p>
     </div>
   `,
   styles: `
     :host {
+      display: block;
+    }
+
+    .anatomy {
+      --lane-name: 7rem;
+      --lane-action: var(--target-min);
+      --lane-gap: var(--space-3);
       display: grid;
-      grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
-      gap: var(--space-8);
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: clamp(1.75rem, 5vw, 5rem);
       align-items: center;
     }
 
-    figure {
+    .anatomy__text {
+      display: grid;
+      gap: var(--space-4);
+    }
+
+    .anatomy__text h2 {
+      margin-block-end: var(--space-2);
+    }
+
+    .anatomy__text p {
+      max-inline-size: 44ch;
+      font-size: var(--text-m);
+    }
+
+    /* El panel oscuro: crema sobre casi negro, y el foco crema (3:1, contrast.mjs). */
+    .panel {
+      --color-focus: var(--color-focus-on-dark);
+      padding: 1.375rem 1.5rem 1.125rem;
+      background: var(--color-panel);
+      color: var(--color-on-panel);
+    }
+
+    .panel__head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-1) var(--space-4);
+      color: var(--color-on-panel-muted);
+    }
+
+    .panel__figure {
       margin: 0;
     }
 
-    svg {
-      inline-size: 100%;
-      max-inline-size: 34rem;
-      margin-inline: auto;
-      overflow: visible;
-    }
-
-    /*
-     * El disco del diagrama, oscuro como la pantalla del aparato: sobre él, los cuatro anillos (barro,
-     * latón, esmalte y crema) pasan 3:1 (WCAG 1.4.11). Sobre el fondo claro, el latón y la crema no
-     * se verían (fase 10).
-     */
-    .plate {
-      fill: var(--color-screen);
-    }
-
-    .track {
-      fill: none;
-      stroke: currentColor;
-      stroke-opacity: 0.25;
-      stroke-width: 1;
-    }
-
-    .ring path {
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.6;
-      stroke-linecap: round;
-    }
-
-    .ring {
-      transition: opacity var(--duration) var(--ease-out);
-    }
-
-    .ring.is-quiet {
-      opacity: 0.3;
-    }
-
-    .head {
-      stroke: var(--color-on-screen);
-      stroke-width: 1.5;
-      transform-origin: 0 0;
-    }
-
-    /* Una vuelta del cabezal: un bucle de 2 compases a 90 BPM (8 pulsos, 5,33 s). */
-    .head.is-turning {
-      animation: turn calc(8 * 60s / 90) linear both;
-    }
-
-    @keyframes turn {
-      to {
-        transform: rotate(1turn);
-      }
-    }
-
-    .hub {
-      fill: var(--instrument-brass);
-    }
-
-    .text {
+    /* Los ocho pulsos, sobre la columna de las ondas. */
+    .beats {
       display: grid;
-      gap: var(--space-5);
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      margin-block: var(--space-4) var(--space-1);
+      margin-inline: calc(var(--lane-name) + var(--lane-gap))
+        calc(var(--lane-action) + var(--lane-gap));
+      color: var(--color-on-panel-muted);
     }
 
-    .layers {
-      display: grid;
-      gap: var(--space-3);
+    .lanes {
+      position: relative;
+    }
+
+    .lanes__list {
+      margin: 0;
       padding: 0;
       list-style: none;
     }
 
-    .layers li {
+    .lane {
       display: grid;
-      grid-template-columns: 1.25rem minmax(0, 1fr) auto;
-      gap: var(--space-4);
+      grid-template-columns: var(--lane-name) minmax(0, 1fr) var(--lane-action);
+      gap: var(--lane-gap);
       align-items: center;
+      min-block-size: 3.875rem;
+      border-block-start: 1px solid var(--color-panel-line);
     }
 
-    /* Con su filo: la crema y el latón apenas se distinguen del fondo claro. */
-    .swatch {
-      inline-size: 1.25rem;
-      aspect-ratio: 1;
-      border: 1px solid var(--color-ink-faint);
-      border-radius: 50%;
+    .lane__name {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-2);
+      font-size: var(--text-s);
+      line-height: 1.3;
     }
 
-    .layers strong {
+    .lane__number {
+      color: var(--color-on-panel-muted);
+      font-family: var(--font-mono);
+      font-size: 0.625rem;
+      font-weight: var(--weight-medium);
+    }
+
+    .lane__sound {
       display: block;
+      color: var(--color-on-panel-muted);
+      font-size: var(--text-label);
     }
 
-    .layers span:not(.swatch),
+    .lane__wave {
+      inline-size: 100%;
+      block-size: 2.5rem;
+      overflow: visible;
+    }
+
+    .lane__beat {
+      stroke: var(--color-panel-line);
+      stroke-width: 1;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .lane__beat.is-bar {
+      stroke: var(--color-panel-line-strong);
+    }
+
+    .lane__peaks {
+      fill: none;
+      stroke: var(--color-wave);
+      stroke-width: 2;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+      transition: opacity var(--duration) var(--ease-out);
+    }
+
+    /* Mientras suenan otras capas, esta se apaga (lo dice también la región viva). */
+    .lane.is-quiet .lane__peaks {
+      opacity: 0.35;
+    }
+
+    /* Los botones de escuchar: píldoras con filo crema sobre el panel. */
+    .lane__listen,
+    .sum__listen {
+      min-block-size: var(--target-min);
+      border: 1px solid var(--color-on-panel-muted);
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--color-on-panel);
+      cursor: pointer;
+      transition: background-color var(--duration) var(--ease-out);
+    }
+
+    .lane__listen:hover,
+    .sum__listen:hover {
+      background: var(--color-panel-line);
+    }
+
+    .lane__listen {
+      display: grid;
+      place-items: center;
+      inline-size: var(--target-min);
+      padding: 0;
+    }
+
+    .lane__listen svg {
+      inline-size: 1.125rem;
+      fill: currentColor;
+    }
+
+    /* El carril del cabezal: la columna de las ondas, a lo alto de las cuatro filas. */
+    .track {
+      position: absolute;
+      inset-block: 0;
+      inset-inline: calc(var(--lane-name) + var(--lane-gap))
+        calc(var(--lane-action) + var(--lane-gap));
+      container-type: inline-size;
+      pointer-events: none;
+    }
+
+    .playhead {
+      position: absolute;
+      inset-block: calc(-1 * var(--space-2)) 0;
+      inset-inline-start: 0;
+      inline-size: 2px;
+      background: var(--color-playhead);
+    }
+
+    /* Una vuelta del bucle: 2 compases a 90 BPM (8 pulsos, 5,33 s). */
+    .playhead.is-turning {
+      animation: sweep calc(8 * 60s / 90) linear backwards;
+    }
+
+    @keyframes sweep {
+      to {
+        translate: calc(100cqi - 2px) 0;
+      }
+    }
+
+    .sum {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--lane-gap);
+      margin-block-start: var(--space-1);
+      padding-block-start: var(--space-3);
+      border-block-start: 1px solid var(--color-panel-line-strong);
+    }
+
+    .sum__label {
+      inline-size: var(--lane-name);
+      color: var(--color-on-panel-muted);
+    }
+
+    .sum__loop {
+      font-size: 1.375rem;
+      font-weight: var(--weight-strong);
+    }
+
+    .sum__listen {
+      margin-inline-start: auto;
+      padding-inline: var(--space-4);
+      font-size: var(--text-s);
+      font-weight: var(--weight-strong);
+    }
+
+    .panel__foot {
+      margin-block-start: var(--space-3);
+      padding-block-start: var(--space-3);
+      border-block-start: 1px solid var(--color-panel-line);
+      color: var(--color-on-panel-muted);
+    }
+
     .status {
+      grid-column: 2;
+      min-block-size: 1.5em;
       color: var(--color-ink-muted);
       font-size: var(--text-s);
     }
 
-    .status {
-      min-block-size: 1.5em;
+    @media (max-width: 53.74rem) {
+      .anatomy {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .status {
+        grid-column: 1;
+      }
     }
 
-    @media (max-width: 47.99rem) {
-      :host {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-6);
+    @media (max-width: 34.99rem) {
+      .anatomy {
+        --lane-name: 5.75rem;
+        --lane-gap: var(--space-2);
+      }
+
+      .panel {
+        padding: 1.125rem 0.875rem 0.875rem;
+      }
+
+      .lane__peaks {
+        stroke-width: 1.25;
       }
     }
   `,
 })
 export class LoopAnatomy {
   protected readonly text = LOOP_ANATOMY_CONTENT;
-  protected readonly colors = RING_COLORS;
   protected readonly all = LOOP_ANATOMY_CONTENT.layers.map((layer) => layer.id);
-  protected readonly rings = LOOP_ANATOMY_CONTENT.layers.map((layer, i) => ({
-    id: layer.id,
-    radius: RING_RADII[i],
-    color: `var(${RING_COLORS[i]})`,
-    path: ringPath(LOOP_ANATOMY_WAVES[layer.id] ?? [], RING_RADII[i] ?? 0),
+  protected readonly waveHeight = WAVE_HEIGHT;
+  private readonly waveWidth =
+    WAVE_STEP * Math.max(...Object.values(LOOP_ANATOMY_WAVES).map((wave) => wave.length));
+  protected readonly viewBox = `0 0 ${this.waveWidth} ${WAVE_HEIGHT}`;
+  protected readonly beatLines = beatLines(this.waveWidth);
+  protected readonly lanes = LOOP_ANATOMY_CONTENT.layers.map((layer, i) => ({
+    ...layer,
+    number: String(i + 1).padStart(2, '0'),
+    path: wavePath(LOOP_ANATOMY_WAVES[layer.id] ?? []),
   }));
 
   /** Lo que suena (o lo que se ha pedido y aún no suena), o `null`. */
