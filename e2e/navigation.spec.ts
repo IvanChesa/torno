@@ -46,7 +46,8 @@ test.describe('el foco al navegar', () => {
   }) => {
     await page.goto('/sobre-el-proyecto');
     await page.waitForLoadState('networkidle');
-    await page.getByRole('link', { name: 'La ficha técnica' }).click();
+    // El del texto (el pie de «Marfil» lleva otro con el mismo nombre).
+    await page.getByRole('main').getByRole('link', { name: 'La ficha técnica' }).click();
     await expect(page).toHaveURL(/#ficha-tecnica$/);
     const target = page.locator('#ficha-tecnica');
     await expect(target).toBeFocused();
