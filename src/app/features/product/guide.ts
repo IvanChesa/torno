@@ -221,9 +221,16 @@ import { GUIDE_CONTENT } from './guide.content';
       border-block-start: 2px solid var(--color-accent-text);
     }
 
+    /*
+     * Una frase entera: en Plex Mono, pero sin versalitas (92 caracteres en mayúsculas se leen mal
+     * y «Intro» o «Mayús» se pierden; impeccable, «all-caps-body»).
+     */
     .guide__hint {
+      max-inline-size: 46ch;
       margin-block-start: var(--space-5);
       color: var(--color-ink-muted);
+      letter-spacing: 0;
+      text-transform: none;
     }
 
     .guide__main {

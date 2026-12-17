@@ -339,11 +339,14 @@ import { HOME_CONTENT } from './home.content';
       list-style: none;
     }
 
-    /* Un punto entre rótulos, mudo para los lectores de pantalla (el texto alternativo vacío). */
-    .hero__notes li + li::before {
+    /*
+     * Un punto entre rótulos, mudo para los lectores de pantalla (el texto alternativo vacío).
+     * Detrás de cada uno y no delante del siguiente: si la línea se parte, no empieza por «·».
+     */
+    .hero__notes li:not(:last-child)::after {
       content: '·';
       content: '·' / '';
-      margin-inline-end: var(--space-3);
+      margin-inline-start: var(--space-3);
     }
 
     .hero__note {
