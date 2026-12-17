@@ -132,7 +132,7 @@ Quedan **fuera** de la licencia MIT, con todos los derechos reservados (lo resum
 
 Los textos de la interfaz del instrumento (las etiquetas de los controles, la pantalla, los avisos y el diagnóstico, en el resto de los `*.content.ts`) son parte del código y van con la MIT: sin ellos, el instrumento no funciona.
 
-Las fuentes (Fraunces y Geist Mono) son de sus autores, con la licencia SIL Open Font License 1.1 ([`docs/FUENTES.md`](docs/FUENTES.md)). Los sonidos se generan con el propio código.
+Las fuentes (Barlow Condensed, DM Sans e IBM Plex Mono) son de sus autores, con la licencia SIL Open Font License 1.1 ([`docs/FUENTES.md`](docs/FUENTES.md)). Los sonidos se generan con el propio código.
 
 ## Inspiración
 

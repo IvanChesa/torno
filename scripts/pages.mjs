@@ -213,8 +213,9 @@ function prependToHead(html, tags) {
  * global sin bloquear y su CSS crítico en línea no las lleva: hasta que llegaba la hoja, el texto
  * se pintaba con la `serif` del sistema sin ajustar y, al llegar, la página saltaba (CLS de 0,096
  * en `/` y de 0,046 en `/sobre-el-proyecto` en el CI). Así, la reserva ajustada (`fonts.css`)
- * vale desde el primer pintado. Las de Fraunces y Geist Mono, no: pedirlas antes del primer
- * pintado lo retrasaba (el FCP de Lighthouse, de 1,7 a 2,6 s). Una sola vez.
+ * vale desde el primer pintado. Las de las fuentes de la web (DM Sans, Barlow Condensed e IBM
+ * Plex Mono), no: pedirlas antes del primer pintado lo retrasaba (el FCP de Lighthouse, de 1,7 a
+ * 2,6 s, con las de la fase 8). Una sola vez.
  * @param {string} html
  * @param {string[]} faces las reglas, de `fallbackFontFaces()`
  */

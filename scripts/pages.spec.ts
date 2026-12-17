@@ -40,10 +40,10 @@ const BUILD_FILES = [
   'styles-6C34OBR7.css',
   'worker-YAR6FGUI.js',
   'audio/processor.JUKLXABX.js',
-  'media/fraunces-latin-full-normal-2NUMMRN6.woff2',
+  'media/dm-sans-latin-wght-normal-2NUMMRN6.woff2',
   'favicon.svg',
   'licencias/terceros.txt',
-  'licencias/fraunces-OFL.txt',
+  'licencias/dm-sans-OFL.txt',
 ];
 
 describe('public/_headers', () => {
@@ -87,7 +87,7 @@ describe('public/_headers', () => {
     for (const file of ['index.html', 'sobre-el-proyecto.html', '404.html']) {
       expect(cacheOf(file), file).toBeUndefined();
     }
-    for (const file of ['favicon.svg', 'licencias/terceros.txt', 'licencias/fraunces-OFL.txt']) {
+    for (const file of ['favicon.svg', 'licencias/terceros.txt', 'licencias/dm-sans-OFL.txt']) {
       expect(cacheOf(file), file).toBe('public, max-age=86400');
     }
     for (const file of BUILD_FILES) expect(cacheProblem(rules, file), file).toBeNull();
@@ -241,7 +241,7 @@ describe('rutas y caché para Pages', () => {
       'sobre-el-proyecto.html',
       'favicon.svg',
       'licencias/terceros.txt',
-      'licencias/fraunces-OFL.txt',
+      'licencias/dm-sans-OFL.txt',
       'app.js',
       'media/logotipo.svg',
     ]) {

@@ -22,5 +22,5 @@ Los textos de la interfaz del instrumento (el resto de los archivos *.content.ts
 etiquetas de los controles, pantalla, avisos y diagnóstico) son parte del código
 y van con la licencia MIT.
 
-Las fuentes Fraunces y Geist Mono son de sus autores, con la licencia SIL Open
-Font License 1.1 (public/licencias/ y docs/FUENTES.md).
+Las fuentes Barlow Condensed, DM Sans e IBM Plex Mono son de sus autores, con
+la licencia SIL Open Font License 1.1 (public/licencias/ y docs/FUENTES.md).
