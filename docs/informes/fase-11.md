@@ -100,7 +100,7 @@ Medido el 17-12 en el PC de desarrollo (RTX 3060, D3D11). `main` es `e49f73b`, s
 | Primera visita a `/`, sin el 3D | 579,2 kB | 579,9 kB | ídem (sin la web nueva ni sus fuentes) |
 | Letra de la pantalla en el lienzo (a 1440 px) | 9,1 px | 5,6 px | `screenFontPx` (§4: la pantalla es más pequeña; se lee en el espejo HTML) |
 
-La mitad de triángulos con la misma generación: el deck es una extrusión y no un torneado de muchos tramos, y el moleteado, los surcos y el grano van en texturas. La tarea más larga sube unos 8 ms, dentro del presupuesto: la textura de los surcos y la de lo impreso, más grande (rectangular).
+La mitad de triángulos con la misma generación: el deck es una extrusión y no un torneado de muchos tramos, y el moleteado, los surcos y el grano van en texturas. La tarea más larga sube de 6 a 10 ms, dentro del presupuesto; no se ha aislado de qué tramo sale.
 
 ## 7. Capturas
 
