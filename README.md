@@ -28,9 +28,9 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 
 | El aparato en 3D (escritorio) | En el móvil | Sin WebGL: el plato HTML |
 |---|---|---|
-| <img src="docs/informes/img/fase-10/instrumento3d-completo-escritorio.jpg" width="300" alt="El aparato redondo de barro visto en tres cuartos sobre un fondo claro, con el disco de esmalte oliva en su bisel de latón, los diales de latón a la izquierda y las teclas crema delante, bajo la lectura de la pantalla."> | <img src="docs/informes/img/fase-10/instrumento3d-completo-movil.jpg" width="160" alt="El mismo aparato en un móvil en vertical, de borde a borde, con la barra de encuadres debajo."> | <img src="docs/informes/img/fase-10/instrumento-reposo-escritorio.png" width="300" alt="La versión HTML del instrumento: un plato redondo de barro con los mismos controles en 2D y la pantalla encima."> |
+| <img src="docs/informes/img/fase-11/instrumento3d-completo-escritorio.jpg" width="300" alt="El aparato rectangular marfil visto desde delante y algo desde arriba, sobre un fondo claro: el disco negro a la izquierda, el brazo de aluminio arriba a la derecha, el dial grande del tempo, la pantalla ámbar y las tres teclas cobalto a la derecha y los cuatro diales de las capas delante, bajo la lectura de la pantalla."> | <img src="docs/informes/img/fase-11/instrumento3d-completo-movil.jpg" width="160" alt="El mismo aparato en un móvil en vertical, visto más desde arriba, con la barra de encuadres debajo."> | <img src="docs/informes/img/fase-11/despues/plato-1440.jpg" width="300" alt="La versión HTML del instrumento: un plato marfil rectangular con los mismos controles en 2D en su sitio, la pantalla encima y el foco del teclado en el dial del tempo."> |
 
-Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`](docs/informes/img/): las vistas del aparato ([fase 10](docs/informes/img/fase-10/escenario-vistas-escritorio.jpg)), los encuadres ([fase 10](docs/informes/img/fase-10/instrumento3d-encuadres-escritorio.jpg)), la web entera ([portada](docs/informes/img/fase-10/inicio-escritorio.png), [caso de estudio](docs/informes/img/fase-10/sobre-el-proyecto-escritorio.png)) y el antes y el después del tono claro y del modelo nuevo ([fase 10](docs/informes/img/fase-10/)).
+Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`](docs/informes/img/): las vistas del aparato ([fase 11](docs/informes/img/fase-11/escenario-vistas-escritorio.jpg)), los encuadres ([fase 11](docs/informes/img/fase-11/instrumento3d-encuadres-escritorio.jpg)), la web entera ([portada](docs/informes/img/fase-11/despues/inicio-pagina-1440.jpg), [caso de estudio](docs/informes/img/fase-11/despues/sobre-el-proyecto-pagina-1440.jpg)) y el antes y el después del rediseño «Marfil» ([fase 11](docs/informes/img/fase-11/)) y del tono claro ([fase 10](docs/informes/img/fase-10/)).
 
 ## Stack
 
@@ -38,7 +38,7 @@ Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`
 - **TypeScript estricto**, sin `any`.
 - **Audio propio**: Web Audio API, un **AudioWorklet** con un núcleo DSP escrito desde cero (`LoopCore`) y *workers* para sintetizar y exportar. Sin Tone.js ni librerías de audio.
 - **Three.js 0.186**, directo y sin envoltorios: el aparato es **procedural** (geometría y texturas generadas por código, sin modelos ni texturas que descargar), con materiales físicos, `RoomEnvironment` y render bajo demanda (0 fps en reposo).
-- **CSS propio** con *custom properties* (dirección visual «Barro»), sin librerías de UI.
+- **CSS propio** con *custom properties* (dirección visual «Marfil», desde la fase 11), sin librerías de UI.
 - **Pruebas**: Vitest en Node (el núcleo de audio a nivel de muestras, la síntesis, los formatos de archivo y el modelo del instrumento), Vitest con jsdom (Angular), Playwright en Chromium y WebKit con micrófono sintético y AudioWorklet real, axe, regresión visual y Lighthouse en el CI.
 - **Cloudflare Pages** con GitHub Actions: se publica el build que ya ha probado el CI, con las acciones fijadas por SHA.
 
@@ -80,9 +80,9 @@ Solo cifras medidas, cada una con su informe (donde está cómo se midió).
 | Toma alineada tras calibrar | a **2 muestras** (0,04 ms) de su sitio, con el micrófono sintético | [fase 2](docs/informes/fase-2.md) |
 | Exactitud | cola y tomas exactas a la muestra, deriva 0 en 10 min (tests del núcleo) | [fase 1](docs/informes/fase-1.md) · [fase 8](docs/informes/fase-8.md) §6 |
 | Lighthouse móvil (`/`, mediana de tres en el CI) | **99** rendimiento · **100** accesibilidad · **100** buenas prácticas; LCP 1,8 s, CLS 0,001 | [fase 8](docs/informes/fase-8.md) |
-| Primera visita a la portada, en bruto | **579 kB** sin el 3D · **1,39 MB** con él | [fase 10](docs/informes/fase-10.md) §6 |
-| JS inicial de `/` · chunk 3D | 320,2 kB · 663,3 kB | [fase 10](docs/informes/fase-10.md) §6 |
-| 3D en el escritorio (RTX 3060) | 144 fps en los tres niveles; generación del aparato en 95–122 ms de mediana según el nivel (la peor carga, 145 ms); 0 fps en reposo | [fase 10](docs/informes/fase-10.md) §6 |
+| Primera visita a la portada, en bruto | **530 kB** sin el 3D · **1,35 MB** con él | [fase 11](docs/informes/fase-11.md) §6 |
+| JS inicial de `/` · chunk 3D | 327,7 kB · 664,3 kB | [fase 11](docs/informes/fase-11.md) §6 |
+| 3D en el escritorio (RTX 3060) | 144 fps en los tres niveles; generación del aparato en 78–108 ms de mediana según el nivel (la peor carga, 116 ms); 0 fps en reposo | [fase 11](docs/informes/fase-11.md) §6 |
 | Accesibilidad | axe: **0 violaciones** en las tres rutas, el móvil, a 320 px y con el zum al 200 % | [fase 8](docs/informes/fase-8.md) |
 | Privacidad | 0 cookies · 0 peticiones a terceros · 0 peticiones al grabar, guardar o exportar (e2e) | [fase 8](docs/informes/fase-8.md) §6 |
 
