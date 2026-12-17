@@ -306,9 +306,15 @@
   cursor: grab;
 }
 
+/*
+ * La capa que gira con la marca: redonda y sin eventos. Cuadrada, al girar asomaban sus esquinas
+ * fuera del disco y se quedaban los clics del dial de al lado.
+ */
 .disc__mark {
   position: absolute;
   inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
   rotate: calc(var(--turn, 0) * 360deg);
 }
 
