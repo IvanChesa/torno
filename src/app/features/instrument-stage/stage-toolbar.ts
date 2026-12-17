@@ -14,7 +14,7 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
  *   nombre dentro (para los lectores de pantalla) y una etiqueta al pasar o con el foco.
  *
  * En el escritorio cabe en una fila; en el móvil, en horizontal y cuando la caja del instrumento no
- * da para ella (la portada en dos columnas, por debajo de unos 1200 px de ancho), una por grupo. Son
+ * da para ella (la portada en dos columnas, entre 860 y unos 1150 px de ancho), una por grupo. Son
  * botones con `aria-pressed` y el teclado de siempre (el tabulador recorre cada botón). Llevan
  * `data-sin-atajos`: dentro del instrumento, Espacio e Intro los pulsan a ellos y no reproducen.
  */
@@ -94,7 +94,7 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
       flex-wrap: nowrap;
       align-items: center;
       justify-content: center;
-      gap: var(--space-4);
+      gap: var(--space-3);
     }
 
     /*
@@ -108,7 +108,7 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
 
     .segment {
       min-block-size: var(--target-min);
-      padding-inline: 0.875rem;
+      padding-inline: var(--space-3);
       border: 0;
       border-radius: var(--radius-pill);
       box-shadow: inset 0 0 0 1px var(--color-ink);
@@ -159,10 +159,10 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
 
     /*
      * Y si la caja del instrumento (el contenedor «instrumento» de la portada) no da para una fila:
-     * por debajo de 40 rem (la barra mide unos 600 px), en dos columnas, o con zum (revisión de la
-     * fase 8, #1).
+     * por debajo de 37,5 rem (la barra mide unos 575 px con Plex Mono), en dos columnas, o con zum
+     * (revisión de la fase 8, #1). El mismo umbral, en el marcador (home-page.ts).
      */
-    @container instrumento (max-width: 39.99rem) {
+    @container instrumento (max-width: 37.49rem) {
       .bar {
         flex-direction: column;
         gap: var(--space-1);

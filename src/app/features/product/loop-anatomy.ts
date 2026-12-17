@@ -140,9 +140,10 @@ function beatLines(width: number): { readonly x: number; readonly bar: boolean }
             {{ isPlaying(all) ? text.stop : text.listenAll }}
           </button>
         </div>
+        <!-- Lo que suena, dicho (la región viva), dentro del panel: sin una fila más debajo. -->
+        <p class="status" aria-live="polite">{{ status() }}</p>
         <p class="panel__foot label">{{ text.panel.foot }}</p>
       </div>
-      <p class="status" aria-live="polite">{{ status() }}</p>
     </div>
   `,
   styles: `
@@ -367,19 +368,15 @@ function beatLines(width: number): { readonly x: number; readonly bar: boolean }
     }
 
     .status {
-      grid-column: 2;
       min-block-size: 1.5em;
-      color: var(--color-ink-muted);
+      margin-block-start: var(--space-2);
+      color: var(--color-on-panel-muted);
       font-size: var(--text-s);
     }
 
     @media (max-width: 53.74rem) {
       .anatomy {
         grid-template-columns: minmax(0, 1fr);
-      }
-
-      .status {
-        grid-column: 1;
       }
     }
 

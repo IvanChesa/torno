@@ -369,7 +369,7 @@ import { HOME_CONTENT } from './home.content';
       container: instrumento / inline-size;
     }
 
-    @container instrumento (max-width: 39.99rem) {
+    @container instrumento (max-width: 37.49rem) {
       trn-stage-placeholder,
       trn-instrument-stage {
         --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
