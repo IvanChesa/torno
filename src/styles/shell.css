@@ -106,6 +106,17 @@ trn-root {
   }
 }
 
+/*
+ * Hasta 61,24 rem la navegación baja a su fila, y desde 48 rem la cabecera sigue fija: mide dos
+ * filas (7,25 rem: la llamada, con su borde, la navegación y tres huecos de 0,5 rem). Lo que se
+ * desplaza a la vista, el foco o un ancla, queda debajo de ella y no tapado (base.css).
+ */
+@media (min-width: 48rem) and (max-width: 61.24rem) {
+  html {
+    scroll-padding-block-start: calc(7.25rem + var(--space-3));
+  }
+}
+
 @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {
   .site-header {
     position: static;

@@ -7,6 +7,7 @@ import {
   inject,
   Injector,
 } from '@angular/core';
+import { ViewportScroller } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -35,6 +36,18 @@ export function routePath(routerUrl: string): string {
 export function routeFragment(routerUrl: string): string | null {
   const fragment = routerUrl.split('#')[1];
   return fragment ? decodeURIComponent(fragment) : null;
+}
+
+/**
+ * Lo que el router deja por encima de un ancla al llevar la página a ella: el `scroll-padding` de
+ * arriba de la página (base.css y shell.css: la cabecera fija y un respiro). El router se desplaza
+ * con `scrollTo`, que no lo mira, y el título de la sección quedaba debajo de la cabecera.
+ */
+export function anchorOffset(document: Document): [number, number] {
+  const view = document.defaultView;
+  if (!view) return [0, 0];
+  const top = Number.parseFloat(view.getComputedStyle(document.documentElement).scrollPaddingTop);
+  return [0, Number.isFinite(top) ? top : 0];
 }
 
 /** Lo que dice que alguien ya se mueve por la página por su cuenta (y deja de sujetarse el ancla). */
@@ -280,6 +293,7 @@ export class App {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    inject(ViewportScroller).setOffset(() => anchorOffset(this.document));
     afterNextRender(() => {
       applyCaptureMode(this.document);
       // La aparición escalonada, solo con movimiento y fuera de las capturas (core/reveal.ts).

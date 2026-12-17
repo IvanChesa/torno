@@ -29,6 +29,34 @@ async function axe(page: Page): Promise<string[]> {
   );
 }
 
+/**
+ * El foco, si lo tapa la cabecera fija o «Pausar movimiento» (WCAG 2.4.11): lo que hay más arriba
+ * en su centro o junto a sus bordes de arriba y de abajo. Lo que está dentro de ellos no cuenta.
+ * `null` si el foco ha salido de la página.
+ */
+async function focusCovered(page: Page): Promise<{ name: string; covered: boolean } | null> {
+  return page.evaluate(() => {
+    const element = document.activeElement;
+    if (!(element instanceof HTMLElement) || element === document.body) return null;
+    const label = element.getAttribute('aria-label') ?? element.textContent ?? '';
+    const name = `${element.tagName.toLowerCase()} «${label.trim().slice(0, 40)}»`;
+    const fixed = [
+      document.querySelector('.site-header'),
+      document.querySelector('.motion-toggle'),
+    ];
+    const box = element.getBoundingClientRect();
+    if (fixed.some((cover) => cover?.contains(element)) || box.width * box.height === 0) {
+      return { name, covered: false };
+    }
+    const x = box.left + box.width / 2;
+    const covered = [box.top + 2, box.top + box.height / 2, box.bottom - 2].some((y) => {
+      const hit = document.elementFromPoint(x, y);
+      return fixed.some((cover) => cover !== null && hit !== null && cover.contains(hit));
+    });
+    return { name, covered };
+  });
+}
+
 /** Lo que se sale a lo ancho: la página y, si la hay, la primera caja que se pasa del borde. */
 async function overflow(page: Page): Promise<string | null> {
   return page.evaluate(() => {
@@ -115,6 +143,50 @@ test.describe('accesibilidad (fase 8)', () => {
           .map((element) => element.textContent?.trim().slice(0, 40)),
       );
       expect(clipped).toEqual([]);
+    });
+  }
+
+  // WCAG 2.4.11: la cabecera es fija desde 48 rem (fase 11) y, hasta 61,24 rem, baja la navegación
+  // a su fila. Ni el foco ni lo que se enseña al saltar a un ancla quedan debajo de ella ni de
+  // «Pausar movimiento», fijo abajo (`scroll-padding`, en base.css y shell.css). Hacia atrás, el
+  // navegador alinea cada foco arriba, junto a la cabecera; hacia delante, abajo, junto al botón.
+  for (const width of [800, 1440]) {
+    test(`/: a ${width} px, la cabecera y «Pausar movimiento» no tapan el foco ni las anclas`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto('/?sin3d=1');
+      await scrollThrough(page);
+      const covered: string[] = [];
+      let steps = 0;
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (let step = 0; step < 300; step++) {
+          await page.keyboard.press(key);
+          const focus = await focusCovered(page);
+          if (!focus) break;
+          steps++;
+          if (focus.covered) covered.push(`${key}: ${focus.name}`);
+        }
+      }
+      expect(steps).toBeGreaterThan(80);
+      expect(covered).toEqual([]);
+      // Las anclas de la cabecera, del pie y de la portada: su título, a la vista y sin tapar.
+      for (const hash of ['#instrumento', '#guia', '#detalles', '#ficha-tecnica', '#preguntas']) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.evaluate((target) => (location.hash = target), hash);
+        await expect
+          .poll(() =>
+            page.evaluate((target) => {
+              const section = document.querySelector(target)!;
+              const top = section.getBoundingClientRect().top;
+              const header = document.querySelector('.site-header')!.getBoundingClientRect();
+              return Math.round(top - header.bottom);
+            }, hash),
+          )
+          .toBeGreaterThanOrEqual(0);
+      }
     });
   }
 });

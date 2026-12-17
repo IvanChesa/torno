@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { App, routeFragment, routePath, skipLinkHref } from './app';
+import { anchorOffset, App, routeFragment, routePath, skipLinkHref } from './app';
 import { APP_CONTENT } from './app.content';
 import { routes } from './app.routes';
 import { SITE_CONFIG } from './core/site.config';
@@ -108,6 +108,14 @@ describe('App', () => {
   it('el fragmento de una URL', () => {
     expect(routeFragment('/#ficha-tecnica')).toBe('ficha-tecnica');
     expect(routeFragment('/sobre-el-proyecto')).toBeNull();
+  });
+
+  it('el router deja encima de un ancla el scroll-padding de la página (la cabecera fija)', () => {
+    const root = document.documentElement;
+    root.style.scrollPaddingTop = '76px';
+    expect(anchorOffset(document)).toEqual([0, 76]);
+    root.style.scrollPaddingTop = '';
+    expect(anchorOffset(document)[1]).toBeGreaterThanOrEqual(0);
   });
 
   it('la ruta de una URL, sin consulta ni fragmento', () => {
