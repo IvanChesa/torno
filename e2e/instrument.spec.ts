@@ -392,7 +392,7 @@ test.describe('instrumento HTML', () => {
     page,
   }) => {
     const driver = new InstrumentDriver(page);
-    /** El anillo de la capa elegida: 7 px alrededor del dial (`box-shadow` de 3 + 3 + 1 px). */
+    /** El anillo de la capa elegida: 7 px alrededor del dial (`box-shadow` de 2 + 1 + 3 + 1 px). */
     const RING = 7;
     for (const viewport of [
       { width: 320, height: 800 },

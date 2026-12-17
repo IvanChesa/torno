@@ -183,10 +183,14 @@
   inline-size: max(var(--target-min), calc(var(--size) * 100cqi));
 }
 
-/* Capa elegida: un anillo ámbar alrededor del dial (forma, no solo color). */
+/*
+ * Capa elegida: un anillo ámbar alrededor del dial (forma, no solo color), perfilado en oscuro por
+ * los dos lados: el ámbar sobre el marfil no llega a 3:1 (1,4:1) y sobre el perfil, sí (10:1).
+ */
 .layer.is-selected .knob {
   box-shadow:
-    0 0 0 3px var(--instrument-plate),
+    0 0 0 2px var(--instrument-plate),
+    0 0 0 3px var(--instrument-recess),
     0 0 0 6px var(--color-phosphor),
     0 0 0 7px var(--instrument-recess);
 }
