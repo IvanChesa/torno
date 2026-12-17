@@ -1,34 +1,44 @@
 /**
- * El plato redondo del instrumento HTML (PLAN fase 5.b; aprobado por Iván en la 5.a): las mismas
- * posiciones que el aparato en 3D (`layout.ts`), en fracciones del radio del cuerpo (de −1 a 1),
- * para colocar cada control con CSS. En la pantalla, x va a la derecha y z hacia abajo (hacia quien
- * toca, como en el aparato visto desde arriba).
+ * El plato del instrumento HTML (PLAN fase 5.b; rectangular desde la fase 11, «Marfil»): la cubierta
+ * del aparato vista desde arriba. Arriba, las piezas grandes en su sitio del aparato en 3D
+ * (`layout.ts`): el disco a la izquierda, el dial del tempo a la derecha, el brazo, la rueda y el
+ * reposo; en fracciones de la zona (de −1 a 1), para colocarlas con CSS. En la pantalla, x va a la
+ * derecha y z hacia abajo (hacia quien toca, como en el aparato visto desde arriba).
+ *
+ * Delante, la fila de los cuatro diales y las tres teclas, en el mismo orden que en el aparato, va
+ * en una fila flexible y no en milímetros: en un móvil de 320 px, las zonas de 44 px de siete piezas
+ * no caben en los 420 mm de ancho (se pisarían) y la fila se parte en dos.
  *
  * Quien toca sin WebGL encuentra cada control donde está en el aparato, y la guía (fase 7) puede
  * señalar el mismo sitio en los dos.
  */
-import { LAYER_CONTROLS } from './catalog';
-import {
-  armHead,
-  BODY,
-  controlCenter,
-  DISC_OUTER_RADIUS,
-  PLACEMENTS,
-  polar,
-  WHEEL,
-  type PlacedControl,
-  type Point,
-} from './layout';
+import { armHead, ARM, DECK, DISC, PLACEMENTS, WHEEL, type Point } from './layout';
 
-/** Un punto del plato, en fracciones del radio del cuerpo. */
+/**
+ * La zona de arriba del plato, en mm de la cubierta: todo el ancho y, a lo hondo, del canto de
+ * detrás (con 18 mm más, para que las zonas de 44 px del reposo y de la rueda con todo el volumen no
+ * se salgan en el móvil) hasta algo por delante del disco. La fila de delante va debajo.
+ */
+export const PLATE_AREA = {
+  left: -DECK.width / 2,
+  right: DECK.width / 2,
+  top: -DECK.depth / 2 - 18,
+  bottom: 118,
+} as const;
+
+const HALF_WIDTH = (PLATE_AREA.right - PLATE_AREA.left) / 2;
+const HALF_DEPTH = (PLATE_AREA.bottom - PLATE_AREA.top) / 2;
+const MIDDLE = (PLATE_AREA.bottom + PLATE_AREA.top) / 2;
+
+/** Un punto de la zona de arriba, en fracciones de su medio ancho (x) y de su medio fondo (z). */
 export interface PlateSpot {
   readonly x: number;
   readonly z: number;
 }
 
 /**
- * Una ranura recta (el brazo y la rueda): su centro, su largo (en fracciones del diámetro del
- * plato), su giro en la pantalla (grados) y hacia dónde sube el valor al arrastrar.
+ * Una ranura recta (el brazo y la rueda): su centro, su largo (en fracciones del ancho del plato),
+ * su giro en la pantalla (grados) y hacia dónde sube el valor al arrastrar.
  */
 export interface PlateTrack extends PlateSpot {
   readonly length: number;
@@ -36,51 +46,30 @@ export interface PlateTrack extends PlateSpot {
   readonly axis: { readonly x: number; readonly y: number };
 }
 
-/** Hacia dónde sale el rótulo de su punto: fuera del plato. */
-export type LabelSide = 'left' | 'right' | 'top' | 'bottom';
+/** Hacia dónde sale el rótulo de su punto. */
+export type LabelSide = 'right' | 'bottom';
 
 export interface PlateLabel extends PlateSpot {
   readonly side: LabelSide;
 }
 
-/** Los rótulos de fuera del plato (en el móvil no caben: van en una leyenda). */
-export type PlateLabelId =
-  | 'layer-0'
-  | 'layer-1'
-  | 'layer-2'
-  | 'layer-3'
-  | 'main'
-  | 'volume'
-  | 'standby'
-  | 'play'
-  | 'record'
-  | 'undo'
-  | 'arm';
+/** Los rótulos de la zona de arriba (en el móvil no caben: van en una leyenda). */
+export type PlateLabelId = 'main' | 'volume' | 'standby' | 'arm';
 
 /**
- * Los pilotos del plato van más cerca del disco que en el aparato (99 mm): en el móvil, los diales de
- * 44 px llegan más adentro que sus 30 mm, y el anillo de la capa elegida los pisaría. A 89 mm quedan
- * entre el disco (81) y ese anillo, con aire a los dos lados (lo mide un e2e).
+ * La ranura del brazo, algo más larga que el recorrido de su fieltro, y solo hacia fuera (hacia
+ * dentro acaba sobre el disco): se agarra mejor.
  */
-export const PLATE_PILOT_RADIUS = 89;
-/** A cuánto del canto van los rótulos de fuera, en mm. */
-const LABEL_GAP = 14;
-/**
- * La ranura del brazo, algo más larga que el recorrido de su costilla, y solo hacia fuera (hacia
- * dentro chocaría con el disco): se agarra mejor.
- */
-const ARM_TRACK_EXTRA = 0.3;
+const ARM_TRACK_EXTRA = 0.1;
+/** Lo que se separan los rótulos de su pieza, en mm (con la pieza a su tamaño de escritorio). */
+const LABEL_GAP = 5;
+/** La zona de toque más pequeña, en mm del plato del escritorio (44 px a unos 1,33 px/mm). */
+const TARGET_MM = 33;
 
-const R = BODY.radius;
-const spot = ({ x, z }: Point): PlateSpot => ({ x: x / R, z: z / R });
-
-function label(angle: number): PlateLabel {
-  const point = spot(polar(R + LABEL_GAP, angle));
-  // Arriba o abajo si queda casi en vertical; si no, a un lado.
-  const side: LabelSide =
-    Math.abs(point.x) < 0.45 ? (point.z < 0 ? 'top' : 'bottom') : point.x < 0 ? 'left' : 'right';
-  return { ...point, side };
-}
+export const spot = ({ x, z }: Point): PlateSpot => ({
+  x: x / HALF_WIDTH,
+  z: (z - MIDDLE) / HALF_DEPTH,
+});
 
 /** Una ranura de `from` (el valor 0) a `to` (el 1), en mm. */
 function track(from: Point, to: Point): PlateTrack {
@@ -88,9 +77,8 @@ function track(from: Point, to: Point): PlateTrack {
   const dz = to.z - from.z;
   const length = Math.hypot(dx, dz);
   return {
-    x: (from.x + to.x) / 2 / R,
-    z: (from.z + to.z) / 2 / R,
-    length: length / (2 * R),
+    ...spot({ x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 }),
+    length: length / (2 * HALF_WIDTH),
     angle: (Math.atan2(dz, dx) * 180) / Math.PI,
     axis: { x: dx / length, y: dz / length },
   };
@@ -102,35 +90,44 @@ const armStart = {
   x: rest.x + (rest.x - full.x) * ARM_TRACK_EXTRA,
   z: rest.z + (rest.z - full.z) * ARM_TRACK_EXTRA,
 };
-const volume = PLACEMENTS.volume;
+const { main, volume, standby } = PLACEMENTS;
 const volumeReach = WHEEL.diameter / 2;
 
 export const PLATE = {
-  /** Diámetro del disco (con su anillo), en fracciones del diámetro del plato. */
-  disc: DISC_OUTER_RADIUS / R,
-  controls: Object.fromEntries(
-    (Object.keys(PLACEMENTS) as PlacedControl[]).map((id) => [id, spot(controlCenter(id))]),
-  ) as Readonly<Record<PlacedControl, PlateSpot>>,
-  pilots: LAYER_CONTROLS.map((id) =>
-    spot(polar(PLATE_PILOT_RADIUS, PLACEMENTS[id as PlacedControl].angle)),
-  ),
-  /** El brazo: del reposo (sin filtro, por fuera) hacia el disco. */
+  /** Ancho entre alto de la zona de arriba. */
+  aspect: (2 * HALF_WIDTH) / (2 * HALF_DEPTH),
+  /** El disco: su centro, su diámetro y el de su etiqueta (en fracciones del ancho). */
+  disc: {
+    ...spot(DISC.center),
+    size: (2 * DISC.radius) / (2 * HALF_WIDTH),
+    label: DISC.labelRadius / DISC.radius,
+  },
+  controls: {
+    main: spot(main),
+    standby: spot(standby),
+  },
+  /** El dial del tempo, en fracciones del ancho (los diales de capa y las teclas van en la fila). */
+  mainSize: (2 * main.footprint) / (2 * HALF_WIDTH),
+  /** La base del brazo, que no se toca: de ella sale la barra. */
+  armPivot: spot(ARM.pivot),
+  armWasher: (2 * ARM.washerRadius) / (2 * HALF_WIDTH),
+  /** El brazo: del reposo (sin filtro, por fuera del disco) hacia el disco. */
   arm: track(armStart, full),
-  /** La rueda: su canto se mueve en radial; más volumen hacia fuera. */
+  /** La rueda: su canto se mueve a lo hondo; más volumen hacia el fondo. */
   volume: track(
-    polar(volume.radius - volumeReach, volume.angle),
-    polar(volume.radius + volumeReach, volume.angle),
+    { x: volume.x, z: volume.z + volumeReach },
+    { x: volume.x, z: volume.z - volumeReach },
   ),
   labels: {
-    ...(Object.fromEntries(
-      LAYER_CONTROLS.map((id) => [id, label(PLACEMENTS[id as PlacedControl].angle)]),
-    ) as Record<'layer-0' | 'layer-1' | 'layer-2' | 'layer-3', PlateLabel>),
-    main: label(PLACEMENTS.main.angle),
-    volume: label(volume.angle),
-    standby: label(PLACEMENTS.standby.angle),
-    play: label(PLACEMENTS.play.angle),
-    record: label(PLACEMENTS.record.angle),
-    undo: label(PLACEMENTS.undo.angle),
-    arm: label(72),
+    main: { ...spot({ x: main.x, z: main.z + main.footprint + LABEL_GAP }), side: 'bottom' },
+    volume: { ...spot({ x: volume.x + TARGET_MM / 2 + LABEL_GAP, z: volume.z }), side: 'right' },
+    standby: {
+      ...spot({ x: standby.x + TARGET_MM / 2 + LABEL_GAP, z: standby.z }),
+      side: 'right',
+    },
+    arm: {
+      ...spot({ x: ARM.pivot.x, z: ARM.pivot.z + ARM.washerRadius + LABEL_GAP }),
+      side: 'bottom',
+    },
   } as Readonly<Record<PlateLabelId, PlateLabel>>,
 } as const;

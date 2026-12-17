@@ -218,8 +218,8 @@ test.describe('instrumento HTML', () => {
       'layer-1',
       'layer-2',
       'layer-3',
-      'play',
       'record',
+      'play',
       'undo',
       'disc',
       'arm',
@@ -275,6 +275,7 @@ test.describe('instrumento HTML', () => {
     // Arrastrar hacia abajo un dial baja su nivel (4 px por paso). Despacio (5 px cada 20 ms): por
     // encima de 0,35 px/ms, la aceleración de la fase 6 movería más (su test va en Node).
     const layer = driver.control('layer-0');
+    await layer.scrollIntoViewIfNeeded();
     const box = (await layer.boundingBox())!;
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await page.mouse.move(center.x, center.y);
@@ -391,9 +392,10 @@ test.describe('instrumento HTML', () => {
     page,
   }) => {
     const driver = new InstrumentDriver(page);
-    /** El anillo de la capa elegida: 5 px alrededor del dial (`box-shadow` de 3 + 2 px). */
-    const RING = 5;
+    /** El anillo de la capa elegida: 7 px alrededor del dial (`box-shadow` de 3 + 3 + 1 px). */
+    const RING = 7;
     for (const viewport of [
+      { width: 320, height: 800 },
       { width: 375, height: 812 },
       { width: 1440, height: 900 },
     ]) {
@@ -404,10 +406,10 @@ test.describe('instrumento HTML', () => {
       const discCenter = { x: disc.x + discRadius, y: disc.y + disc.height / 2 };
       for (let layer = 0; layer < 4; layer++) {
         const where = `capa ${layer + 1} a ${viewport.width} px`;
-        // La caja del dial es la de su sitio (el dial gira y su propia caja crece).
-        const knob = (await page.locator('.spot.layer').nth(layer).boundingBox())!;
+        // La caja del dial es la de su pozo (el dial gira y su propia caja crece).
+        const knob = (await page.locator('.layer .well').nth(layer).boundingBox())!;
         const pilot = (await page.locator('.pilot').nth(layer).boundingBox())!;
-        const meter = (await page.locator('.spot.layer .meter').nth(layer).boundingBox())!;
+        const meter = (await page.locator('.layer .meter').nth(layer).boundingBox())!;
         const center = (box: { x: number; y: number; width: number; height: number }) => ({
           x: box.x + box.width / 2,
           y: box.y + box.height / 2,
@@ -429,6 +431,82 @@ test.describe('instrumento HTML', () => {
           meter.y + meter.height <= pilot.y ||
           pilot.y + pilot.height <= meter.y;
         expect(apart, where).toBe(true);
+      }
+    }
+  });
+
+  test('en el plato, cada zona de 44 px cabe dentro y no pisa otra ni el disco (salvo el brazo)', async ({
+    page,
+  }) => {
+    const driver = new InstrumentDriver(page);
+    type Box = { x: number; y: number; width: number; height: number };
+    /** La zona de toque: su caja, crecida hasta 44 px alrededor de su centro. */
+    const zone = (box: Box): Box => {
+      const width = Math.max(44, box.width);
+      const height = Math.max(44, box.height);
+      return {
+        x: box.x + box.width / 2 - width / 2,
+        y: box.y + box.height / 2 - height / 2,
+        width,
+        height,
+      };
+    };
+    const overlap = (a: Box, b: Box) =>
+      a.x < b.x + b.width - 0.5 &&
+      b.x < a.x + a.width - 0.5 &&
+      a.y < b.y + b.height - 0.5 &&
+      b.y < a.y + a.height - 0.5;
+    for (const viewport of [
+      { width: 320, height: 800 },
+      { width: 375, height: 812 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await driver.open();
+      const plate = (await page.locator('.plate').boundingBox())!;
+      const disc = (await page.locator('.disc').boundingBox())!;
+      const radius = disc.width / 2;
+      const discCenter = { x: disc.x + radius, y: disc.y + radius };
+      // Los diales giran: su zona es la de su pozo. El brazo y la rueda, la de su mando.
+      const selectors: Record<string, string> = {
+        standby: '[data-control="standby"]',
+        volume: '[data-control="volume"] .handle',
+        arm: '[data-control="arm"] .handle',
+        main: '.spot--main',
+        record: '[data-control="record"]',
+        play: '[data-control="play"]',
+        undo: '[data-control="undo"]',
+      };
+      for (let layer = 0; layer < 4; layer++) {
+        selectors[`layer-${layer}`] = `.layer >> nth=${layer} >> .well`;
+      }
+      const zones = new Map<string, Box>();
+      for (const [id, selector] of Object.entries(selectors)) {
+        zones.set(id, zone((await page.locator(selector).first().boundingBox())!));
+      }
+      const ids = [...zones.keys()];
+      for (const [i, id] of ids.entries()) {
+        const where = `${id} a ${viewport.width} px`;
+        const box = zones.get(id)!;
+        expect(box.x, where).toBeGreaterThanOrEqual(plate.x - 0.5);
+        expect(box.y, where).toBeGreaterThanOrEqual(plate.y - 0.5);
+        expect(box.x + box.width, where).toBeLessThanOrEqual(plate.x + plate.width + 0.5);
+        expect(box.y + box.height, where).toBeLessThanOrEqual(plate.y + plate.height + 0.5);
+        for (const other of ids.slice(i + 1)) {
+          expect(overlap(box, zones.get(other)!), `${id} y ${other} a ${viewport.width} px`).toBe(
+            false,
+          );
+        }
+        if (id === 'arm') continue;
+        // El punto de la caja más cerca del centro del disco, fuera de él.
+        const nearest = {
+          x: Math.max(box.x, Math.min(discCenter.x, box.x + box.width)),
+          y: Math.max(box.y, Math.min(discCenter.y, box.y + box.height)),
+        };
+        expect(
+          Math.hypot(nearest.x - discCenter.x, nearest.y - discCenter.y),
+          `${id} y el disco a ${viewport.width} px`,
+        ).toBeGreaterThan(radius);
       }
     }
   });
