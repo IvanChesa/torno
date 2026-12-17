@@ -1,11 +1,12 @@
-// Capturas del tono de la web (fase 10): el antes y el después a 1440, 375 y 320 px de ancho, con
+// Capturas del tono de la web (fases 10 y 11): el antes y el después a 1440, 375 y 320 px de ancho, con
 // el foco puesto con el teclado (el tabulador, como lo haría alguien), del build estático servido
 // como en Cloudflare Pages y en `?captura=1` (sin animaciones y con el 3D en un estado fijo).
 //
 // - Con el foco: la primera pantalla de la portada («Tocar»), el instrumento 3D (el dial principal),
 //   el plato HTML (`?sin3d=1`, el dial principal), «Sobre el proyecto» (el primer enlace del texto),
 //   los créditos (su primer enlace) y la 404 (el enlace a la portada).
-// - Con `--paginas`, además, la portada y «Sobre el proyecto» enteras, sin foco (JPEG).
+// - Con `--paginas`, además, la portada y «Sobre el proyecto» enteras, sin foco.
+// - Todas en JPEG (backlog #12: las PNG de la fase 10 pesaban 43 MB).
 //
 // Uso: node scripts/capture-tone.mjs --salida=docs/informes/img/fase-10/antes [--anchos=1440,375]
 //      [--paginas] [--prefijo=a-] [--solo=inicio,instrumento]   (después de `npm run build`)
@@ -84,7 +85,14 @@ async function tabTo(page, selector) {
 
 async function save(target, file, options = {}) {
   const full = path.join(outDir, `${prefix}${file}`);
-  await target.screenshot({ path: full, animations: 'disabled', caret: 'hide', ...options });
+  await target.screenshot({
+    path: full,
+    animations: 'disabled',
+    caret: 'hide',
+    type: 'jpeg',
+    quality: 85,
+    ...options,
+  });
   console.log(`✔ ${path.relative(ROOT, full)}`);
 }
 
@@ -98,7 +106,7 @@ async function shoot(page, base, width) {
   if (wanted('inicio')) {
     await tabTo(page, '.hero__actions .button:not(.button--secondary)');
     await page.waitForTimeout(200);
-    await save(page, `inicio-${width}.png`);
+    await save(page, `inicio-${width}.jpg`);
   }
 
   // El instrumento 3D, con el foco en el dial principal (su anillo de luz en el aparato).
@@ -106,7 +114,7 @@ async function shoot(page, base, width) {
     await tabTo(page, '[data-control="main"]');
     await page.locator('#instrumento').scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
-    await save(page.locator('#instrumento'), `instrumento-${width}.png`);
+    await save(page.locator('#instrumento'), `instrumento-${width}.jpg`);
   }
 
   // El plato HTML (sin WebGL), con el foco en el dial principal.
@@ -116,7 +124,7 @@ async function shoot(page, base, width) {
     await tabTo(page, '[data-control="main"]');
     await page.locator('#instrumento').scrollIntoViewIfNeeded();
     await page.waitForTimeout(200);
-    await save(page.locator('#instrumento'), `plato-${width}.png`);
+    await save(page.locator('#instrumento'), `plato-${width}.jpg`);
   }
 
   if (wanted('sobre-el-proyecto') || wanted('creditos')) {
@@ -127,7 +135,7 @@ async function shoot(page, base, width) {
   if (wanted('sobre-el-proyecto')) {
     await tabTo(page, '.site-header nav a');
     await page.waitForTimeout(200);
-    await save(page, `sobre-el-proyecto-${width}.png`);
+    await save(page, `sobre-el-proyecto-${width}.jpg`);
   }
 
   // Los créditos: la sección a la vista, con el foco en su primer enlace.
@@ -137,7 +145,7 @@ async function shoot(page, base, width) {
       .locator('#creditos')
       .evaluate((heading) => heading.scrollIntoView({ block: 'start' }));
     await page.waitForTimeout(200);
-    await save(page, `creditos-${width}.png`);
+    await save(page, `creditos-${width}.jpg`);
   }
 
   // La 404, con el foco en el enlace que vuelve a la portada.
@@ -146,7 +154,7 @@ async function shoot(page, base, width) {
     await settle(page);
     await tabTo(page, 'main a');
     await page.waitForTimeout(200);
-    await save(page, `404-${width}.png`);
+    await save(page, `404-${width}.jpg`);
   }
 
   if (fullPages) {
