@@ -439,7 +439,12 @@ test.describe('instrumento HTML', () => {
     page,
   }) => {
     const driver = new InstrumentDriver(page);
-    type Box = { x: number; y: number; width: number; height: number };
+    interface Box {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }
     /** La zona de toque: su caja, crecida hasta 44 px alrededor de su centro. */
     const zone = (box: Box): Box => {
       const width = Math.max(44, box.width);
