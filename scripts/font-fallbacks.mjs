@@ -8,6 +8,9 @@
 //   DejaVu Sans (Linux).
 // - Barlow Condensed 700 (los titulares, en mayúsculas), a 64 y 108 px: las mismas reservas, que
 //   no son estrechas (una estrecha de sistema no está en todas partes) y se encogen más.
+// - IBM Plex Mono 500 (los rótulos, en mayúsculas), a 12 px: Cascadia Mono y Consolas (Windows),
+//   más estrechas que Plex Mono (0,6 em por letra). Menlo, DejaVu Sans Mono, Liberation Mono y
+//   Courier New ya miden 0,6 em: van sin ajustar.
 //
 // Necesita las reservas instaladas en el equipo que lo ejecuta (en el PC de desarrollo, las tres).
 // Las cifras se copian a src/styles/fonts.css.
@@ -22,6 +25,9 @@ const file = (path) => fileURLToPath(new URL(`../node_modules/${path}`, import.m
 
 /** Las reservas de las pilas de `--font-text` y `--font-display`, con su nombre local. */
 export const FALLBACKS = ['Arial', 'Liberation Sans', 'DejaVu Sans'];
+
+/** Las de `--font-mono` que no miden 0,6 em por letra, como Plex Mono. */
+export const MONO_FALLBACKS = ['Cascadia Mono', 'Consolas'];
 
 /** Cada fuente de la web con sus textos de la portada, como se ven, y sus tamaños. */
 const TARGETS = [
@@ -44,6 +50,19 @@ const TARGETS = [
     transform: 'uppercase',
     samples: ['Modela. Toca. Repite.', 'Bien desde cualquier lado.', 'Los detalles hablan solos.'],
     sizes: [64, 108],
+  },
+  {
+    name: 'IBM Plex Mono',
+    file: file('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2'),
+    weight: 500,
+    transform: 'uppercase',
+    samples: [
+      'Doce bucles propios · Micrófono opcional · Nada sale de tu equipo',
+      'T—01 / El torno de bucles',
+      '02 / Conoce tu instrumento',
+    ],
+    sizes: [12],
+    fallbacks: MONO_FALLBACKS,
   },
 ];
 
@@ -91,7 +110,7 @@ async function measure(target) {
           }),
         };
       },
-      { font, fallbacks: FALLBACKS, target: { ...target, file: undefined } },
+      { font, fallbacks: target.fallbacks ?? FALLBACKS, target: { ...target, file: undefined } },
     );
   } finally {
     await browser.close();

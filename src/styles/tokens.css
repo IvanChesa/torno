@@ -120,7 +120,9 @@
   --font-display:
     'Barlow Condensed', 'Barlow Condensed reserva Arial', 'Barlow Condensed reserva Liberation',
     'Barlow Condensed reserva DejaVu', 'Arial Narrow', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-mono:
+    'IBM Plex Mono', 'IBM Plex Mono reserva Cascadia', 'IBM Plex Mono reserva Consolas',
+    ui-monospace, Menlo, 'DejaVu Sans Mono', monospace;
   /* Escala (360 → 1440 px). Los rótulos en Plex Mono, a 12 px y en mayúsculas espaciadas. */
   --text-label: 0.75rem;
   --text-xs: 0.8125rem;
@@ -172,7 +174,11 @@
   --section-pad: clamp(3.5rem, 8vw, 7rem);
   --section-gap: clamp(5rem, 3rem + 7vw, 10rem);
   --max-width: 77.5rem;
-  --measure: 65ch;
+  /*
+   * La medida del texto corrido: unas 72 letras de DM Sans por línea (0,48 em de media). En em y
+   * no en ch: el «0» de DM Sans mide 0,684 em, y 65 ch eran ~92 letras (impeccable, line-length).
+   */
+  --measure: 35em;
   /* La cabecera fija: lo que se aparta al saltar a un ancla. */
   --header-height: 4rem;
 

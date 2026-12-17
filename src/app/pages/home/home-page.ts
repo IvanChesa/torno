@@ -316,8 +316,14 @@ import { HOME_CONTENT } from './home.content';
       font-size: var(--text-hero);
     }
 
+    /*
+     * Las medidas de la portada, en em y no en ch: el ch es el ancho del «0» de la fuente que se
+     * esté usando, y el de la reserva (Arial) es un 16 % más estrecho que el de DM Sans (0,684 em).
+     * Con ch, el texto cambiaba de líneas al llegar DM Sans y movía la portada (CLS 0,07 en el
+     * móvil con la CPU ×4). 17,8 em y 27,4 em son los 26 ch y 40 ch de DM Sans.
+     */
     .hero__lead {
-      max-inline-size: 26ch;
+      max-inline-size: 17.8em;
       font-size: var(--text-lead);
       line-height: var(--leading-lead);
     }
@@ -350,7 +356,7 @@ import { HOME_CONTENT } from './home.content';
     }
 
     .hero__note {
-      max-inline-size: 40ch;
+      max-inline-size: 27.4em;
       margin-block-start: var(--space-3);
       color: var(--color-ink-muted);
       font-size: var(--text-s);

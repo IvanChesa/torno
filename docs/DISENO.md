@@ -143,7 +143,8 @@ Tres familias, autoalojadas con `@fontsource*` (OFL 1.1, `docs/FUENTES.md`), sol
 
 - **Mayúsculas por CSS:** los titulares y los rótulos se escriben como una frase y se ven en mayúsculas (`text-transform`); los lectores de pantalla leen la frase (`docs/ESTILO.md`).
 - **Sin cursiva:** no se carga ninguna; el énfasis va con el peso.
-- **Reservas medidas:** cada familia de texto y de titulares tiene sus caras de reserva (Arial, Liberation y DejaVu) con `size-adjust` y `ascent`/`descent-override` medidos con `node scripts/font-fallbacks.mjs`; sus `@font-face` van en el `<head>` de cada página (`scripts/pages.mjs`): el texto no cambia de líneas al llegar la fuente. Sin precarga (subía el LCP en el 4G simulado, fase 8).
+- **Reservas medidas:** cada familia de texto y de titulares tiene sus caras de reserva (Arial, Liberation y DejaVu) con `size-adjust` y `ascent`/`descent-override` medidos con `node scripts/font-fallbacks.mjs`; los rótulos, las de Cascadia Mono y Consolas (las otras monoespaciadas ya miden los 0,6 em de Plex Mono). Sus `@font-face` van en el `<head>` de cada página (`scripts/pages.mjs`): el texto no cambia de líneas al llegar la fuente. Sin precarga (subía el LCP en el 4G simulado, fase 8).
+- **Medidas en em, no en ch:** el `ch` es el ancho del «0» de la fuente que se esté usando, y el de DM Sans (0,684 em) es mucho más ancho que el de su reserva: con `ch`, el texto de la portada cambiaba de líneas al llegar la fuente (CLS 0,071 en un móvil lento simulado; 0,001 con em). `--measure` es 35 em, unas 72 letras por línea.
 
 ### 3.1 Escala
 

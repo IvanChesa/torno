@@ -45,11 +45,13 @@
 }
 
 /*
- * Las reservas con sus métricas ajustadas (DISENO.md §3, fases 8 y 11): mientras llegan DM Sans y
- * Barlow Condensed, el texto ocupa casi lo mismo, no cambia de líneas al llegar y no mueve la
- * página. Medido con `node scripts/font-fallbacks.mjs` (los textos de la portada; DM Sans a 16, 17
- * y 19 px, y los titulares de Barlow Condensed a 64 y 108 px, en mayúsculas). Arial vale en
- * Windows, el Mac y el iPhone (Helvetica, detrás, sin ajustar); Liberation y DejaVu, en Linux.
+ * Las reservas con sus métricas ajustadas (DISENO.md §3, fases 8 y 11): mientras llegan DM Sans,
+ * Barlow Condensed e IBM Plex Mono, el texto ocupa casi lo mismo, no cambia de líneas al llegar y
+ * no mueve la página. Medido con `node scripts/font-fallbacks.mjs` (los textos de la portada; DM
+ * Sans a 16, 17 y 19 px, los titulares de Barlow Condensed a 64 y 108 px y los rótulos de Plex
+ * Mono a 12 px, en mayúsculas). Arial vale en Windows, el Mac y el iPhone (Helvetica, detrás, sin
+ * ajustar); Liberation y DejaVu, en Linux. De las monoespaciadas, solo Cascadia Mono y Consolas
+ * (Windows) no miden los 0,6 em por letra de Plex Mono.
  */
 @font-face {
   font-family: 'DM Sans reserva Arial';
@@ -102,5 +104,23 @@
   size-adjust: 61.19%;
   ascent-override: 163.43%;
   descent-override: 32.69%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono reserva Cascadia';
+  src: local('Cascadia Mono');
+  size-adjust: 102.4%;
+  ascent-override: 100.59%;
+  descent-override: 27.34%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono reserva Consolas';
+  src: local('Consolas');
+  size-adjust: 109.13%;
+  ascent-override: 94.39%;
+  descent-override: 25.66%;
   line-gap-override: 0%;
 }

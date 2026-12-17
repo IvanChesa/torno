@@ -174,8 +174,9 @@ import { ThreadsDiagram } from './threads-diagram';
       font-size: var(--text-hero);
     }
 
+    /* En em y no en ch (los 34 ch de DM Sans): con la reserva, el texto no cambia de líneas. */
     .lead {
-      max-inline-size: 34ch;
+      max-inline-size: 23.25em;
       font-size: var(--text-lead);
       line-height: var(--leading-lead);
     }
@@ -301,6 +302,7 @@ import { ThreadsDiagram } from './threads-diagram';
     }
 
     .credits dd {
+      max-inline-size: var(--measure);
       margin-block-start: var(--space-1);
       color: var(--color-ink-muted);
     }

@@ -87,7 +87,7 @@ import { FAQ_CONTENT } from './faq.content';
     }
 
     details p {
-      max-inline-size: 64ch;
+      max-inline-size: var(--measure);
       padding-block-end: var(--space-5);
       color: var(--color-ink-soft);
     }
