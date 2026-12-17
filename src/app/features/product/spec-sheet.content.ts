@@ -3,10 +3,8 @@
  * donde está el detalle (docs/ESTILO.md §5). Todas se han medido en el PC de desarrollo. Revisados
  * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez. En la fase 11
  * («Marfil») llegan el titular, el enlace al repositorio y la imagen despiezada (pendientes de
- * revisar); las cifras son las de siempre.
- *
- * TODO(fase 11): el peso de la primera visita y los FPS se vuelven a medir con el modelo y las
- * fuentes nuevas (las mide la sesión del aparato).
+ * revisar), y se miden otra vez, con el aparato, las fuentes y las imágenes nuevas, los FPS y el
+ * peso de la primera visita (informe de la fase 11, §2).
  */
 export interface SpecRow {
   readonly name: string;
@@ -70,14 +68,15 @@ const ROWS: readonly SpecRow[] = [
     name: 'Fotogramas por segundo',
     value: '144\u00a0fps',
     how: 'El 3D en el escritorio (RTX 3060), en los tres niveles de calidad: la frecuencia de la pantalla. Sin nada que mover, 0\u00a0fps.',
-    phase: 7,
+    phase: 11,
   },
   {
-    // Medida otra vez en la fase 10, con el modelo nuevo y sus pósteres (antes, 565 kB · 1,37 MB).
+    // Medida otra vez en la fase 11, con el aparato «Marfil», sus fuentes y sus imágenes (en la
+    // fase 10, 579 kB · 1,39 MB; antes, 565 kB · 1,37 MB).
     name: 'Peso de la primera visita',
-    value: '579\u00a0kB · 1,39\u00a0MB',
+    value: '530\u00a0kB · 1,35\u00a0MB',
     how: 'Todo lo que se descarga para ver la portada, en bruto: sin el 3D y con él. El 3D se genera con código, sin modelos ni texturas que descargar.',
-    phase: 10,
+    phase: 11,
   },
 ];
 
