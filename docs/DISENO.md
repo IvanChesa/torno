@@ -244,69 +244,44 @@ Todos en `src/styles/base.css` (compartidos) o en el componente que los usa.
 
 ## 7. Materiales y colores del instrumento
 
-Colores **definitivos** (fase 5.b), con la variante **Terracota**, la que eligió Iván el 30-10 tras la maqueta de la 5.a. La fase 10 cambia la forma (el modelo «Torno», §7.2) y ajusta los materiales y la luz para el fondo claro; los colores base no cambian. Se escriben en sRGB (como `three` espera con `ColorManagement` activo, que los pasa a lineal). Están en `tokens.css`, para que el instrumento HTML use los mismos, y en `src/app/scene/materials/palette.ts`, que un test compara con `tokens.css`.
+Desde la fase 11, el aparato es el **«Marfil»** de la maqueta aprobada por Iván (`docs/maqueta/marfil/`, 08-12 y 17-12): un deck rectangular de aluminio lacado en marfil, con el disco a la izquierda, el brazo arriba a la derecha, el dial del tempo, la pantalla de puntos ámbar, las teclas cobalto y los cuatro diales delante. Los colores se escriben en sRGB (`three` los pasa a lineal) y están en `tokens.css` (`--instrument-*`), para que el plato HTML use los mismos, y en `src/app/scene/materials/palette.ts`, que un test compara con `tokens.css`. Todo es procedural: sin GLB ni texturas descargadas.
 
-| Pieza | Material | Color base (sRGB) | `metalness` | `roughness` | Otros parámetros (`MeshPhysicalMaterial`) |
+| Pieza | Material | Color base (sRGB) | `metalness` | `roughness` | Otros parámetros |
 |---|---|---|---|---|---|
-| **Cuerpo, cubierta y bandeja** | Terracota mate: barro cocido sin esmaltar | `--instrument-body` `#aa5c40` | 0 | 0,85 ± 0,08 | Texturas procedurales en mosaico de 80 mm, sin juntas (`procedural.ts`): grano en el color (±4 %) y en la rugosidad, y poros hundidos en un mapa normal suave. Sin `clearcoat`. |
-| **Disco** | Cerámica vidriada (esmalte oliva) | `--instrument-glaze` `#626838` | 0 | 0,3 | Con el grano de la cerámica (no parece plástico). `clearcoat` 0,12, `clearcoatRoughness` 0,1 y el brillo de la base casi nulo (`specularIntensity` 0,03): desde arriba (también desde los 64° del móvil) se lee oliva y no gris, y de frente conserva el brillo del vidriado (fases 7 y 10). Colores por vértice: se oscurece un 22 % hacia el borde, donde el esmalte se acumula, y se quiebra a tostado en el canto, donde es más fino. |
-| **Bisel del disco, eje, filete de la cubierta, diales, biseles de los pilotos y del reposo, marco de la rueda y tornillos** | Latón envejecido | `--instrument-brass` `#c4a269` | 1 | 0,38 | `anisotropy` 0,4: cepillado en círculo (sale de las coordenadas de textura del torneado). Pátina por vértice: el pie de cada pieza torneada, un 34 % más oscuro en sus primeros 2,2 mm. |
-| **Moleteado de los diales y canto de la rueda** | Latón moleteado | `--instrument-brass` × 0,82 | 1 | 0,44 | Mapa normal de estrías en V, una cada 1,1 mm. Más oscuro que el latón liso: las estrías guardan la pátina. |
-| **Brazo** | Latón liso | `--instrument-brass` | 1 | 0,38 | Barra de 4,2 × 3,4 mm con los cantos redondeados, eje con collar moleteado y tapa, tornillo con su ranura y costilla en forma de riñón. |
-| **Teclas de transporte y reposo** | Cerámica crema esmaltada | `--instrument-key` `#e7ddc8` | 0 | 0,45 | Con el grano de la cerámica; `clearcoat` 0,5, `clearcoatRoughness` 0,2; bisel de 1 mm; rótulos grabados en `--instrument-ink`. Se hunden 2 mm (1 el reposo) mientras reproducen, graban o reposan. |
-| **Lo impreso en la cubierta** | Engobe crema | `--instrument-key` | 0 | 0,7 | Escalas de los diales (11 marcas, de −135° a 135°), números de las capas, TEMPO, `+`, `−` y VOL de la rueda, el recorrido del brazo y un filete alrededor del disco (`print.ts`), hasta el filete de latón. |
-| **Pantalla** | Vidrio sobre fósforo | fondo `--color-screen` `#0c1a0f`, texto `--color-phosphor` `#79f481` | 0 | 0,05 | Textura de canvas emisiva, alimentada por el modelo de pantalla (§4.5) y repintada solo cuando cambia; `clearcoat` 1 para el reflejo del vidrio. Marco oscuro y tornillos de latón. |
-| **Pilotos** | Emisivos | capas: `--color-phosphor` (con sonido), `--instrument-led-pending` `#eec469` (en cola) o `--instrument-led-rec` `#f6623d` (grabando) | 0 | 0,3 | Cúpulas de 2,2 mm en un bisel de latón. Apagado: un tono apagado del mismo color, no negro; en silencio, a media luz. Un anillo de fósforo rodea el dial de la capa elegida. |
-| **Zócalo y hueco de dentro** | Goma | `#1d1d19` | 0 | 0,9 | El zócalo sobre el que flota el cuerpo y, en la misma pieza, la pared y el suelo del hueco, que solo se ven al despiezar. |
-| **Huecos de la cubierta** | Mate oscuro | `#17110b` | 0 | 0,9 | El foso alrededor del disco, las camas de las teclas, la ranura de la rueda y la raya de los diales. |
+| **Cuerpo y cubierta** | Aluminio lacado en marfil | `--instrument-body` `#e4ddcc` | 0 | 0,52 | El grano de la cerámica de antes, muy suave, como la piel de naranja del lacado: rugosidad y mapa normal (escala 0,18) en mosaico de 80 mm en planta, sin estirarse. Barniz fino (`clearcoat` 0,25, `clearcoatRoughness` 0,35): el canto redondeado recoge una línea de luz. |
+| **Vinilo** | Vinilo mate | `--instrument-vinyl` `#121211` | 0 | 0,5 | Surcos en una textura de 1 × 512 a lo largo del radio (`grooveMaps`): pistas con grano, cuatro pausas lisas y más oscuras y la entrada lisa del borde, en el color y en la rugosidad. `clearcoat` 0,12. Sin brillo anisótropo (D-11.3). |
+| **Plato, zócalo y patas** | Grafito | `--instrument-graphite` `#2c2c2a` | 0 | 0,62 | El plato, debajo del vinilo; el zócalo y las patas, bajo el cuerpo. |
+| **Etiqueta del disco y arandela del brazo** | Papel marfil | `--instrument-label` `#ece5d3` | 0 | 0,8 | La marca cobalto de la etiqueta da una vuelta por compás. |
+| **Diales, brazo, eje, reposo y rueda** | Aluminio torneado | `--instrument-aluminium` `#c8cbcf` | 1 | 0,3 | `anisotropy` 0,6: cepillado en círculo, con la pátina por vértice al pie de cada pieza torneada. |
+| **Moleteado de los diales y de la rueda** | Aluminio moleteado | `--instrument-aluminium` × 0,8 | 1 | 0,38 | Mapa normal de estrías en V. Más oscuro que el liso: las estrías recogen sombra. |
+| **Teclas** | Plástico cobalto con barniz | `--instrument-key` `#2544db` | 0 | 0,38 | `clearcoat` 0,45; icono en `--instrument-key-ink` `#f4f0e6`. Se hunden 2 mm mientras reproducen o graban. |
+| **Fieltro del brazo** | Fieltro | `#6b6965` | 0 | 1 | El brazo acaba en un fieltro gris, no en una aguja. |
+| **Lo impreso** | Tinta | `--instrument-ink` `#57534c` | 0 | 0,6 | «TORNO», los números de las capas, la escala de 11 marcas del tempo, `+` y `−` de la rueda y los puntos del recorrido del brazo (fuera del vinilo), en un plano con las esquinas redondeadas (D-11.2). La raya de los diales, del mismo color. |
+| **Pantalla** | Vidrio sobre puntos | fondo `--color-screen` `#14100b`, puntos `--color-phosphor` `#ffab40` | 0 | 0,05 | Textura de canvas emisiva con una retícula de puntos encima (en el *shader*, cuatro texeles por punto, suavizada con `fwidth`). `clearcoat` 1. |
+| **Pilotos** | Emisivos | `--instrument-led-on` `#5ee08a` (con sonido), `--instrument-led-pending` `#eec469` (en cola), `--instrument-led-rec` `#f23a2a` (grabando) | 0 | 0,3 | Apagado, un tono apagado de su color, no negro. El de grabar, a la izquierda de la pantalla. |
+| **Capa elegida** | Anillo de luz | `#ffab40`, el ámbar de la pantalla | 0 | 0,4 | Sobre el pozo oscuro del dial. |
+| **Huecos** | Mate oscuro | `--instrument-recess` `#1a1815` | 0 | 0,9 | Las dos juntas del panel, el marco de la pantalla, las camas de las teclas, la ranura de la rueda, los pozos de los diales y los aros de los pilotos. |
+| **Foco** | Anillo y halo | `--instrument-focus` `#2544db` y `--instrument-focus-halo` `#f4f0e6` | — | — | Dos bandas: sobre cada fondo, una pasa 3:1 (D-11.5). |
 
-Luz y color: `RoomEnvironment` + PMREM (intensidad 0,5, girado 25° hacia el fondo: visto desde arriba, el esmalte reflejaba entera la luz del techo y se lavaba) y, desde la fase 10, un **foco** como luz principal en lugar de una direccional: cálido (`#fff6ea`, intensidad 2,6), ancho (34°) y de borde muy suave (penumbra 0,9), arriba, a la izquierda y detrás, a algo más de un metro. Cae un poco de un lado a otro de la cubierta, como la luz de una ventana, y el barro deja de verse plano junto al fondo claro. Sin sombras en tiempo real: la de contacto va horneada (un degradado radial, más ligero fuera de la base desde la fase 10: sobre la web clara se ve entera). La salida, en sRGB con *tone mapping* **Khronos PBR Neutral** (decidido en la 5.a: AgX apagaba los colores). Lo que hace creíble la cerámica es la rugosidad alta y el grano del cuerpo frente al brillo del esmalte del disco y de las teclas.
+Luz y color, los de la fase 10: `RoomEnvironment` + PMREM (intensidad 0,5, girado 25° hacia el fondo) y un **foco** cálido, ancho y de borde muy suave como luz principal, arriba, a la izquierda y detrás. Sin sombras en tiempo real: la de contacto va pintada, ahora como un rectángulo redondeado con el borde difuminado (`contactShadowTexture`). Salida en sRGB con *tone mapping* **Khronos PBR Neutral**.
 
-**Variantes de la 5.a** (capturas en `docs/informes/img/fase-5/maqueta-*`):
+**Medidas** (`instrument/layout.ts`): deck de 420 × 330 mm con las esquinas de 20 mm, la cubierta a 42 mm de la mesa (30 de cuerpo sobre zócalo y patas) y un bisel de 2,5 mm. El panel derecho empieza a 60 mm del centro; la junta a lo ancho, a 20 mm detrás. El disco, de Ø 244 mm, a (−70, −18). Lo que las imágenes no enseñan (la rueda, el reposo y los pilotos) va donde dice el informe de la fase 11 (§4).
 
-1. **Terracota** (la de esta tabla, la elegida): cuerpo de barro rojo claro, disco de esmalte oliva, teclas crema.
-2. **Barro oscuro** (descartada): cuerpo más rojo y oscuro (`#8e4632`), disco de esmalte crema, latón más brillante.
-3. **Arcilla clara** (descartada): cuerpo de bizcocho claro (`#c9a27e`), disco de esmalte oliva oscuro, latón oscuro.
+### 7.1 El instrumento HTML (fases 2 y 5.b; rectangular desde la 11)
 
----
+La alternativa sin WebGL (`?sin3d=1`), y lo que se toca hasta que llega el 3D. Es la cubierta del aparato vista desde arriba, con sus colores:
 
-### 7.1 El instrumento HTML (fases 2 y 5.b)
+- **Plato:** `--instrument-plate` `#e4ddcc` con las esquinas de 20 mm del aparato, sobre su zócalo grafito. Arriba, una zona con la proporción de la cubierta (`instrument/plate.ts`, sacado de `layout.ts`): el disco a la izquierda; a la derecha, el dial del tempo; detrás, el reposo, la rueda (una ranura a lo hondo, más volumen hacia el fondo) y el brazo (una ranura del reposo hacia el disco, con su arandela). Delante, la fila de los cuatro diales y las tres teclas, en flex: en el móvil no cabe en los 420 mm y se parte en dos filas de canto a canto.
+- **Diales** de aluminio moleteado en su pozo oscuro (el pozo les da el contraste sobre el marfil), con la raya de −135° a 135°. El medidor de cada capa, a su izquierda; el piloto, delante a la derecha. La capa elegida lleva un anillo ámbar perfilado en oscuro por los dos lados (el ámbar solo, sobre el marfil, se queda en 1,4:1).
+- **Teclas** cobalto con su icono crema (el nombre, en el rótulo de debajo y en `aria-label`); hundidas (`aria-pressed`) mientras reproduce o graba.
+- **Disco:** vinilo con surcos (gradientes), etiqueta marfil y la marca cobalto, que da una vuelta por compás (solo con el transporte en marcha y sin movimiento reducido).
+- **Foco:** el del aparato, cobalto con halo crema (`--instrument-focus-ring` y `--instrument-focus-halo-shadow`).
+- **Rótulos:** en la tinta del aparato, 5,6:1 sobre el marfil. En el móvil (contenedor de menos de 30 rem), los de la zona de arriba pasan a una leyenda debajo del plato, y «TORNO» se queda en el 3D.
+- **Toque:** 44 px como poco y ninguna zona pisa otra, ni el disco (salvo el brazo, que acaba encima), ni se sale del plato, a 320, 375 y 1440 px (`e2e/instrument.spec.ts`).
 
-La maqueta 2D que se toca hasta que llega el 3D (y que sigue siendo la alternativa sin WebGL, `?sin3d=1`). Usa los mismos materiales en plano, con una excepción:
+### 7.2 Los aparatos de antes
 
-- **Cuerpo:** `--instrument-plate` `#864230`, un barro más oscuro que el del 3D (`--instrument-body`). Sobre el terracota claro, el latón no llegaba a 3:1: con este tono, sí (tabla de §2.1). Los rótulos van fuera del plato, sobre el panel.
-- **Diales de latón** con una aguja (`--instrument-ink`) que gira de −135° a 135° con el valor; la capa elegida lleva un anillo crema alrededor (`--instrument-focus`: forma, no solo color).
-- **Foco:** sobre el plato, el anillo crema del aparato (`--instrument-focus-ring`), no el de la página, que es de tinta oscura (fase 10). La ranura del brazo llega al borde del plato: su anillo va entre dos bandas de la tinta del aparato, como en el 3D (técnica C40), y se ve también donde asoma sobre el panel.
-- **Pilotos:** fósforo si la capa tiene sonido, aviso si hay un sonido en cola, rojo de grabación si se graba; vacíos (solo el aro) si la capa está vacía. El estado también está en la pantalla y en el nombre accesible.
-- **Teclas** de cerámica crema con su icono (el nombre va en el rótulo de fuera y en `aria-label`); hundidas (`aria-pressed`) mientras reproduce o graba.
-- **Disco:** esmalte oliva con anillo y cubo de latón, y una marca crema delante (como en el 3D) que da una vuelta por compás (solo con el transporte en marcha y sin movimiento reducido).
-- **Pantalla:** fósforo sobre negro, en mayúsculas, con la fila elegida invertida.
-- **Distribución (desde la 5.b):** un **plato redondo** con las mismas posiciones que el aparato en 3D (`instrument/plate.ts`, sacado de `layout.ts`), en un panel de `--color-surface`. El disco va en el centro, las capas a la izquierda y las teclas delante (abajo). El brazo, a la derecha, es una ranura a lo largo del recorrido de su costilla. Detrás van el dial principal, la rueda de volumen (una ranura radial) y el reposo. La pantalla, encima del plato. Las piezas miden en milímetros del aparato (unidades de contenedor), con 44 px de toque como poco. En el escritorio, los rótulos van alrededor del plato; en el móvil, el plato va a todo el ancho y los rótulos pasan a una leyenda debajo.
-
-Capturas: `docs/informes/img/fase-2/instrumento-*.png` (la distribución de antes), `docs/informes/img/fase-5/instrumento-*.png` (el plato) y `docs/informes/img/fase-10/instrumento-*.png` (el plato sobre el tono claro).
-
-### 7.2 El modelo «Torno» (fase 10)
-
-Iván pidió un modelo nuevo el 03-12: el de la fase 5 parecía un juguete. El encargo: más acabado, con proporciones, chaflanes y biseles, materiales creíbles, detalle donde mira la cámara y una luz pensada para el fondo claro, sin cambiar ni un control.
-
-**Dos conceptos** (capturas a 1440 y 375 y de detalle en `docs/informes/img/fase-10/modelos/`), con las mismas piezas, la misma distribución y el mismo coste (unos 113 000 triángulos en alta):
-
-- **A «Torno» (el elegido):** una pieza redonda torneada, como sale del torno de alfarero.
-- **B «Losa»:** el mismo aparato sobre una losa de esquinas redondeadas (una superelipse) y una bandeja de fondo recta.
-
-Se elige A: es la idea de la dirección y del nombre (un torno es redondo), es la forma que más se aleja de una caja de bucles y del original, y es la misma que el plato HTML, el favicon y los diagramas; las esquinas de B no hacen nada.
-
-**Qué cambia** (todo procedural, en `scene/model/instrument.ts`, con las medidas en `instrument/layout.ts`; sin GLB, sin texturas nuevas):
-
-- **Proporciones:** más bajo y más recogido. Ø 300 mm, la cubierta a 40 mm de la mesa (antes, 46) y la panza recogida (un arco de 13 mm) sobre un **zócalo** oscuro de Ø 244 mm, que lo hace flotar sobre la mesa en lugar de las tres patas.
-- **Cantos:** el de arriba, en chaflán de 2,5 mm (antes, un redondeo de 10 mm: lo que más lo hacía de juguete); dos anillos de torno en la pared (surcos de medio milímetro); un **filete de latón** embutido de 2 mm que tapa la junta entre la cubierta y el cuerpo.
-- **El disco**, más fino (5 mm; antes, 12), flota a 1 mm sobre un foso oscuro, dentro de un **bisel de latón** de 5 mm; eje torneado.
-- **Los diales**, de latón torneado: pestaña, cuerpo moleteado y tapa con chaflán y la cara un poco cóncava, con la raya grabada.
-- **Las teclas**, de gres con bisel, cada una en su **cama** oscura; los pilotos y el reposo, en biseles de latón; la pantalla, en un marco oscuro con tornillos de cabeza achaflanada; la rueda, en un marco de latón.
-- **El brazo**, más fino, con un collar moleteado en el eje.
-- **Por dentro**, un hueco oscuro: al despiezar, la cubierta sube y se ve que es otra pieza.
-
-Los controles siguen en las mismas posiciones en planta, y sus zonas de toque se miden igual (`projection.spec.ts`). Lo que cambia es la altura: la cubierta baja 6 mm (`DECK_HEIGHT`, de 46 a 40), las teclas pierden 2 mm (`KEY.height`, de 8 a 6) y el disco pasa de 12 a 5 mm de grueso. Por eso los encuadres acercan el aparato un poco menos, y en el completo del móvil entra también la sombra de delante (un 2,5 % más pequeño): a 320 px se apartan cuatro zonas en lugar de dos, menos de 3 px. Coste frente a `main` en el informe de la fase 10.
+- **«Terracota» (fases 5 a 9)** y **«Torno» (fase 10):** un aparato redondo de barro y latón, con el disco de esmalte oliva en el centro. Se deja en la fase 11 por la dirección «Marfil» que eligió Iván. Sus capturas siguen en `docs/informes/img/fase-5/` y `fase-10/`, y su descripción, en el historial de este archivo (`git log -p docs/DISENO.md`).
 
 ## 8. Comprobaciones
 
