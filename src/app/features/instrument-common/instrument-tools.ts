@@ -5,7 +5,8 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 
 /**
  * Lo que llevan las barras de los dos instrumentos, el 3D y el HTML (CLAUDE.md: «Pausar
- * movimiento» en todas las animaciones): «Pausar movimiento» y la chuleta de atajos.
+ * movimiento» en todas las animaciones): «Pausar movimiento» y la chuleta de atajos. Desde la fase
+ * 11, «Pausar movimiento» solo se ve aquí en pantalla completa: fuera, está el de la web.
  *
  * Si el sistema ya pide movimiento reducido, nada se mueve solo aunque el botón no esté pulsado: lo
  * dice su descripción (y su `title`), sin ocupar sitio en la página.
@@ -25,7 +26,7 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
   template: `
     <button
       type="button"
-      class="toggle"
+      class="toggle tools__pause"
       [class.toggle--icon]="icons()"
       [attr.aria-label]="icons() ? null : text.pauseMotion"
       [attr.aria-pressed]="motion.paused()"
@@ -76,6 +77,20 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
   styles: `
     :host {
       display: contents;
+    }
+
+    /*
+     * Fuera de la pantalla completa, «Pausar movimiento» es el de la web, fijo en una esquina de
+     * todas las páginas (app.ts, fase 11): uno solo a la vista y con un solo nombre. En pantalla
+     * completa, que tapa lo demás, vuelve el de aquí.
+     */
+    .toggle.tools__pause {
+      display: none;
+    }
+
+    :host-context(:fullscreen) .toggle.tools__pause {
+      display: inline-grid;
+      place-items: center;
     }
   `,
 })

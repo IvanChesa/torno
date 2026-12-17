@@ -4,91 +4,243 @@
   min-block-size: 100dvh;
 }
 
-/* --- Cabecera: marca, dos enlaces y nada más --- */
+/*
+ * --- Cabecera: fija arriba, translúcida sobre el marfil, con la marca, la navegación, el autor y
+ * la llamada a los controles (la maqueta). En el móvil no se fija (le quitaría media pantalla al
+ * instrumento) y la navegación baja a su propia fila: nunca se esconde (WCAG 1.4.10 y el zum). ---
+ */
 .site-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  border-block-end: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.site-header__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-6);
-  inline-size: min(var(--max-width), 100% - 2 * var(--page-margin));
+  gap: var(--space-2) var(--space-6);
+  max-inline-size: var(--max-width);
+  min-block-size: var(--header-height);
   margin-inline: auto;
-  padding-block: var(--space-5);
+  padding-inline: var(--page-margin);
 }
 
 .wordmark {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--target-min);
-  font-size: var(--text-l);
+  font-family: var(--font-display);
+  font-size: 2.125rem;
   font-weight: var(--weight-brand);
-  font-variation-settings: 'SOFT' var(--soft-display);
-  letter-spacing: var(--tracking-heading);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
   text-decoration: none;
 }
 
-.site-header ul {
+.site-nav {
+  margin-inline: auto;
+}
+
+.site-nav ul,
+.site-footer ul {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
   padding: 0;
   list-style: none;
 }
 
-.site-header nav a {
+.site-nav ul {
+  gap: 0 var(--space-6);
+}
+
+.site-nav a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--target-min);
+  font-size: 0.875rem;
   text-decoration-color: transparent;
 }
 
-.site-header nav a:hover,
-.site-header nav a.is-active {
-  text-decoration-color: var(--color-accent);
+.site-nav a:hover,
+.site-nav a.is-active {
+  text-decoration-color: currentColor;
+}
+
+.site-header__by {
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.site-header__by a {
+  color: var(--color-ink);
+}
+
+.site-header__cta {
+  flex: none;
+}
+
+@media (max-width: 61.24rem) {
+  .site-header__bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-block: var(--space-2);
+  }
+
+  .site-nav {
+    order: 4;
+    flex-basis: 100%;
+    margin-inline: 0;
+  }
+
+  .site-header__by {
+    margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {
+  .site-header {
+    position: static;
+    backdrop-filter: none;
+    background: var(--color-bg);
+  }
+}
+
+@media (max-width: 34.99rem) {
+  .site-header__by {
+    display: none;
+  }
+
+  .site-nav ul {
+    gap: 0 var(--space-5);
+  }
 }
 
 main:focus {
   outline: none;
 }
 
-/* --- Pie: el nombre vuelve a lo ancho y cierra la página --- */
+/* --- Pie: en tinta, con sus columnas, el nombre gigante y la línea de abajo --- */
 .site-footer {
-  display: grid;
-  gap: var(--space-6);
-  inline-size: min(var(--max-width), 100% - 2 * var(--page-margin));
-  margin-inline: auto;
-  margin-block-start: var(--section-gap);
-  padding-block: var(--space-7) var(--space-8);
-  color: var(--color-ink-muted);
-  font-size: var(--text-s);
+  padding-block: var(--space-8) var(--space-6);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  --color-focus: var(--color-focus-on-dark);
 }
 
+.site-footer__inner {
+  max-inline-size: var(--max-width);
+  margin-inline: auto;
+  padding-inline: var(--page-margin);
+}
+
+.site-footer__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-5);
+}
+
+.site-footer__intro {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.site-footer__tagline {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.site-footer__tagline span {
+  display: block;
+}
+
+.site-footer__privacy {
+  max-inline-size: 36ch;
+  color: var(--color-on-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.site-footer h2 {
+  margin-block-end: var(--space-2);
+  color: var(--color-on-ink-muted);
+}
+
+.site-footer__grid ul {
+  display: grid;
+}
+
+.site-footer__grid a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  font-size: 0.875rem;
+  text-decoration-color: transparent;
+}
+
+.site-footer__grid a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* El nombre, de borde a borde: decorativo (aria-hidden), recortado si no cabe. */
 .site-footer__name {
-  color: var(--color-ink-faint);
+  margin-block: var(--space-8) var(--space-6);
+  overflow: hidden;
+  color: var(--color-on-ink);
+  font-family: var(--font-display);
   font-size: var(--text-colossal);
   font-weight: var(--weight-brand);
-  font-variation-settings: 'SOFT' var(--soft-display);
   line-height: var(--leading-colossal);
   letter-spacing: var(--tracking-colossal);
+  text-align: center;
+  text-transform: uppercase;
   user-select: none;
 }
 
-.site-footer__body {
-  display: grid;
-  gap: var(--space-2);
-  max-inline-size: var(--measure);
-}
-
-.site-footer__legal ul {
+.site-footer__legal {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
-  padding: 0;
-  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  color: var(--color-on-ink-muted);
 }
 
 .site-footer__legal a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--target-min);
+  color: var(--color-on-ink);
+}
+
+.site-footer__legal ul {
+  gap: 0 var(--space-5);
+}
+
+@media (max-width: 53.74rem) {
+  .site-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .site-footer__intro {
+    grid-column: 1 / -1;
+  }
+
+  .site-footer__legal {
+    justify-content: start;
+  }
+}
+
+/* Abajo del todo, sitio para «Pausar movimiento» (fijo encima). */
+@media (max-width: 34.99rem) {
+  .site-footer {
+    padding-block-end: calc(var(--space-6) + var(--target-min) + var(--space-3));
+  }
 }

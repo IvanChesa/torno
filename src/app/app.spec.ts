@@ -43,14 +43,27 @@ describe('App', () => {
     expect(root.querySelector('.wordmark')?.textContent?.trim()).toBe(SITE_CONFIG.name);
     const nav = root.querySelector('header nav');
     expect(nav?.getAttribute('aria-label')).toBe(APP_CONTENT.navLabel);
-    expect(nav?.querySelectorAll('a')).toHaveLength(2);
+    // El aparato, la idea y el caso de estudio (fase 11, la maqueta).
+    expect(nav?.querySelectorAll('a')).toHaveLength(3);
   });
 
-  it('el pie enlaza con el autor y las páginas legales, y dice que el audio no sale del navegador', async () => {
+  it('el pie enlaza con el aparato, cómo está hecho, el autor y las páginas legales, y dice que el audio no sale del navegador', async () => {
     const root = await render();
     const footer = root.querySelector('footer');
     const links = [...(footer?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'));
-    expect(links).toEqual([SITE_CONFIG.author.url, ...SITE_CONFIG.legal.map((link) => link.url)]);
+    expect(links).toEqual([
+      '/#instrumento',
+      '/#guia',
+      '/#detalles',
+      '/#ficha-tecnica',
+      '/sobre-el-proyecto',
+      '/#preguntas',
+      SITE_CONFIG.author.url,
+      SITE_CONFIG.repoUrl,
+      `${SITE_CONFIG.repoUrl}/blob/main/LICENSE`,
+      SITE_CONFIG.author.url,
+      ...SITE_CONFIG.legal.map((link) => link.url),
+    ]);
     expect(footer?.textContent).toContain('Tu audio no sale de tu navegador.');
   });
 
