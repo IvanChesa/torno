@@ -8,11 +8,9 @@ import {
   inject,
   Injector,
   viewChild,
-  viewChildren,
 } from '@angular/core';
 import {
   BEATS_PER_TURN,
-  LAYER_CONTROLS,
   PLATE,
   type ControlId,
   type PlateLabel,
@@ -27,6 +25,7 @@ import { controlHintId, InstrumentShell } from '../instrument-common/instrument-
 import { focusControl, InstrumentSpotlight } from '../instrument-common/spotlight';
 import { InstrumentTools } from '../instrument-common/instrument-tools';
 import { HTML_INSTRUMENT_CONTENT } from './html-instrument.content';
+import { InstrumentFront } from './instrument-front';
 import { InstrumentTracks } from './instrument-tracks';
 
 /**
@@ -36,8 +35,9 @@ import { InstrumentTracks } from './instrument-tracks';
  * está en `InstrumentShell`.
  *
  * Desde la fase 11 («Marfil») es un plato rectangular, la cubierta del aparato en 3D vista desde
- * arriba (`instrument/plate.ts`), con la pantalla encima. Los rótulos de la fila de delante van bajo
- * cada pieza; los de arriba, junto a la suya y, en el móvil, en una leyenda debajo.
+ * arriba (`instrument/plate.ts`), con la pantalla encima. La fila de delante (diales y teclas) es
+ * `InstrumentFront`, con sus rótulos bajo cada pieza; los de arriba van junto a la suya y, en el
+ * móvil, en una leyenda debajo.
  *
  * Los medidores y la marca del disco se pintan fuera de los signals, en `requestAnimationFrame`,
  * y solo mientras el transporte está en marcha (0 fotogramas en reposo). Con «Pausar movimiento» o
@@ -45,18 +45,20 @@ import { InstrumentTracks } from './instrument-tracks';
  */
 @Component({
   selector: 'trn-html-instrument',
-  imports: [ControlDirective, InstrumentScreen, InstrumentShell, InstrumentTools, InstrumentTracks],
+  imports: [
+    ControlDirective,
+    InstrumentFront,
+    InstrumentScreen,
+    InstrumentShell,
+    InstrumentTools,
+    InstrumentTracks,
+  ],
   templateUrl: './html-instrument.html',
   styleUrl: './html-instrument.css',
 })
 export class HtmlInstrument {
   protected readonly store = inject(SessionStore);
   protected readonly text = HTML_INSTRUMENT_CONTENT;
-  protected readonly layers = LAYER_CONTROLS.map((id, layer) => ({
-    id: id as `layer-${0 | 1 | 2 | 3}`,
-    layer,
-    label: HTML_INSTRUMENT_CONTENT.labels.layer(layer + 1),
-  }));
   protected readonly plate = PLATE;
   protected readonly labels = (Object.entries(PLATE.labels) as [PlateLabelId, PlateLabel][]).map(
     ([id, label]) => ({ id, ...label, text: HTML_INSTRUMENT_CONTENT.labels[id] }),
@@ -66,12 +68,10 @@ export class HtmlInstrument {
   private readonly spotlight = inject(InstrumentSpotlight);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  private readonly meters = viewChildren<ElementRef<HTMLElement>>('meter');
+  private readonly front = viewChild.required(InstrumentFront);
   private readonly disc = viewChild.required<ElementRef<HTMLElement>>('disc');
 
-  protected readonly selected = computed(() => this.store.state().selected);
-  protected readonly pilots = computed(() => this.store.display().pilots);
-  protected readonly playing = computed(() => this.store.audio().transport === 'playing');
+  private readonly playing = computed(() => this.store.audio().transport === 'playing');
   private frame = 0;
   /** Solo se pinta en el navegador, tras el primer render. */
   private rendered = false;
@@ -135,12 +135,14 @@ export class HtmlInstrument {
     const still = this.motion.still();
     const status = this.store.latestStatus;
     const playing = status?.transport === 'playing' && !still;
-    this.meters().forEach((meter, layer) => {
-      const rms = playing ? (status?.layers[layer]?.rms ?? 0) : 0;
-      // Escala de nivel en dB: −48 dBFS abajo, 0 dBFS arriba.
-      const level = rms > 0 ? Math.min(1, Math.max(0, 1 + (20 * Math.log10(rms)) / 48)) : 0;
-      meter.nativeElement.style.setProperty('--level', level.toFixed(3));
-    });
+    this.front()
+      .meters()
+      .forEach((meter, layer) => {
+        const rms = playing ? (status?.layers[layer]?.rms ?? 0) : 0;
+        // Escala de nivel en dB: −48 dBFS abajo, 0 dBFS arriba.
+        const level = rms > 0 ? Math.min(1, Math.max(0, 1 + (20 * Math.log10(rms)) / 48)) : 0;
+        meter.nativeElement.style.setProperty('--level', level.toFixed(3));
+      });
     if (!status) return;
     const state = this.store.state();
     if (still && !state.discHeld) return;

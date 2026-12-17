@@ -1,0 +1,59 @@
+<div class="layers">
+  @for (layer of layers; track layer.id) {
+    @let pilot = pilots()[layer.layer];
+    <div
+      class="item layer"
+      [class.is-selected]="selected() === layer.layer"
+      [class.is-muted]="pilot?.muted"
+    >
+      <div class="well">
+        <div [trnControl]="layer.id" class="knob" [attr.aria-describedby]="hintId(layer.id)"></div>
+        <span class="meter" aria-hidden="true"><span #meter class="meter__fill"></span></span>
+        <span
+          class="pilot"
+          aria-hidden="true"
+          [class.has-content]="pilot?.hasContent"
+          [class.is-recording]="pilot?.recording"
+          [class.is-pending]="pilot?.pending"
+        ></span>
+      </div>
+      <span class="label" aria-hidden="true">{{ layer.label }}</span>
+    </div>
+  }
+</div>
+
+<span class="engraving" aria-hidden="true">TORNO</span>
+
+<div class="keys">
+  <div class="item">
+    <button
+      type="button"
+      trnControl="record"
+      class="key key--record"
+      [attr.aria-describedby]="hintId('record')"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /></svg>
+    </button>
+    <span class="label" aria-hidden="true">{{ text.labels.record }}</span>
+  </div>
+  <div class="item">
+    <button type="button" trnControl="play" class="key" [attr.aria-describedby]="hintId('play')">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        @if (playing()) {
+          <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
+        } @else {
+          <path d="M8 5l11 7-11 7z" />
+        }
+      </svg>
+    </button>
+    <span class="label" aria-hidden="true">{{ text.labels.play }}</span>
+  </div>
+  <div class="item">
+    <button type="button" trnControl="undo" class="key" [attr.aria-describedby]="hintId('undo')">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 7L4 11.5 9 16v-3h6a3 3 0 0 1 0 6h-2v2h2a5 5 0 0 0 0-10H9z" />
+      </svg>
+    </button>
+    <span class="label" aria-hidden="true">{{ text.labels.undo }}</span>
+  </div>
+</div>

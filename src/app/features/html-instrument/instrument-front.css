@@ -1,0 +1,229 @@
+/*
+ * La fila de delante del plato: los cuatro diales a la izquierda y las teclas a la derecha, como en
+ * el aparato. Si no cabe (el móvil), las teclas pasan a otra fila. Va en la segunda fila de la
+ * rejilla del plato (`html-instrument.css`), que le da `--mm`.
+ */
+:host {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-3);
+  padding: var(--space-2) calc(12 * var(--mm)) calc(12 * var(--mm));
+}
+
+.layers,
+.keys {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.keys {
+  margin-inline-start: auto;
+}
+
+.item {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-inline-size: var(--target-min);
+}
+
+/* El dial de una capa, con su medidor a la izquierda y su piloto delante a la derecha. */
+.layer {
+  padding-inline: 0.5rem;
+}
+
+.well {
+  position: relative;
+}
+
+/* Los rótulos, en la tinta del aparato (5,6:1 sobre el marfil). */
+.label,
+.engraving {
+  color: var(--instrument-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.label {
+  margin-block-start: 0.625rem;
+}
+
+/* «TORNO», grabado delante a la izquierda. */
+.engraving {
+  order: -1;
+  align-self: center;
+  margin-block-end: calc(var(--text-xs) * 1.5);
+  font-size: var(--text-s);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+[trnControl] {
+  touch-action: none;
+}
+
+/*
+ * Los diales de las capas: los mismos que el del tempo (`.knob` de `html-instrument.css`), de
+ * aluminio moleteado en su pozo oscuro, con la raya de −135° a 135°.
+ */
+.knob {
+  position: relative;
+  box-sizing: border-box;
+  inline-size: max(var(--target-min), calc(20 * var(--mm)));
+  aspect-ratio: 1;
+  border: 3px solid var(--instrument-recess);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.35) 0 30%, transparent 62%),
+    repeating-conic-gradient(var(--instrument-aluminium) 0 4deg, #a9adb3 4deg 6deg);
+  rotate: calc(-135deg + var(--value, 0) * 270deg);
+  cursor: ns-resize;
+}
+
+.knob::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 10%;
+  inset-inline-start: calc(50% - 1.5px);
+  inline-size: 3px;
+  block-size: 34%;
+  border-radius: 2px;
+  background: var(--instrument-recess);
+}
+
+/*
+ * Capa elegida: un anillo ámbar alrededor del dial (forma, no solo color), perfilado en oscuro por
+ * los dos lados: el ámbar sobre el marfil no llega a 3:1 (1,4:1) y sobre el perfil, sí (10:1).
+ */
+.is-selected .knob {
+  box-shadow:
+    0 0 0 2px var(--instrument-plate),
+    0 0 0 3px var(--instrument-recess),
+    0 0 0 6px var(--color-phosphor),
+    0 0 0 7px var(--instrument-recess);
+}
+
+.is-muted .knob {
+  opacity: 0.6;
+}
+
+/*
+ * El piloto, en su bisel oscuro, delante a la derecha del dial (como en el aparato), por fuera del
+ * anillo de la capa elegida.
+ */
+.pilot {
+  position: absolute;
+  inset-inline-start: calc(50% + 1.75rem);
+  inset-block-start: calc(50% + 1.75rem);
+  translate: -50% -50%;
+  box-sizing: border-box;
+  inline-size: 0.75rem;
+  aspect-ratio: 1;
+  border: 2px solid var(--instrument-recess);
+  border-radius: 50%;
+  background: var(--instrument-graphite);
+}
+
+.has-content {
+  background: var(--instrument-led-on);
+}
+
+.is-pending {
+  background: var(--instrument-led-pending);
+}
+
+.is-recording {
+  background: var(--instrument-led-rec);
+}
+
+/* El medidor de cada capa, a la izquierda de su dial. */
+.meter {
+  position: absolute;
+  inset-inline-end: calc(100% + 3px);
+  inset-block-start: 15%;
+  inline-size: 4px;
+  block-size: 70%;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--color-screen);
+}
+
+.meter__fill {
+  display: block;
+  block-size: 100%;
+  background: var(--color-phosphor);
+  transform: scaleY(var(--level, 0));
+  transform-origin: bottom;
+}
+
+/* Teclas cobalto, con su icono crema (el nombre, en el rótulo de debajo y en `aria-label`). */
+.key {
+  display: grid;
+  place-items: center;
+  inline-size: max(var(--target-min), calc(28 * var(--mm)));
+  block-size: max(var(--target-min), calc(24 * var(--mm)));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--instrument-key);
+  box-shadow:
+    inset 0 -3px 0 rgb(0 0 0 / 0.28),
+    0 0 0 1px var(--instrument-recess);
+  color: var(--instrument-key-ink);
+  cursor: pointer;
+}
+
+.key svg {
+  inline-size: 55%;
+  max-inline-size: 1.5rem;
+  fill: currentColor;
+}
+
+.key--record svg {
+  fill: var(--instrument-led-rec);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.key[aria-pressed='true'] {
+  box-shadow:
+    inset 0 3px 0 rgb(0 0 0 / 0.3),
+    0 0 0 1px var(--instrument-recess);
+  translate: 0 2px;
+}
+
+/* El foco: anillo cobalto con un halo crema por fuera (se ve sobre el marfil y sobre el cobalto). */
+[trnControl]:focus-visible {
+  outline: var(--instrument-focus-ring);
+  outline-offset: var(--focus-offset);
+  box-shadow: var(--instrument-focus-halo-shadow);
+}
+
+/* En el móvil, las dos filas de canto a canto; «TORNO», que no cabe, se queda en el aparato en 3D. */
+@container board (width < 30rem) {
+  .engraving {
+    display: none;
+  }
+
+  .layers,
+  .keys {
+    inline-size: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .keys {
+    justify-content: space-around;
+  }
+
+  .layer {
+    padding-inline: 0.75rem;
+  }
+}
