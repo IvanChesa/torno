@@ -131,7 +131,10 @@ import { SPEC_SHEET_CONTENT } from './spec-sheet.content';
       font-variant-numeric: tabular-nums;
     }
 
+    /* Un enlace suelto, en su línea: con 24 px de alto como mínimo (WCAG 2.2, 2.5.8). */
     .row__report {
+      display: inline-block;
+      padding-block: var(--space-1);
       font-size: var(--text-xs);
     }
 
