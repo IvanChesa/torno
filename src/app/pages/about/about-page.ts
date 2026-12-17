@@ -7,66 +7,87 @@ import { ThreadsDiagram } from './threads-diagram';
 /**
  * El caso de estudio (PLAN fase 7): la arquitectura con el diagrama de hilos, las decisiones, cómo
  * se ha medido, la accesibilidad, el autor y los créditos. Texto y un SVG: va entero en el HTML
- * prerenderizado.
+ * prerenderizado. Con el sistema «Marfil» (fase 11): el titular en Barlow Condensed con su rótulo,
+ * secciones separadas por una línea con su número y las decisiones en columnas, como los detalles
+ * de la portada.
  */
 @Component({
   selector: 'trn-about-page',
   imports: [RouterLink, ThreadsDiagram],
   template: `
-    <header class="intro">
+    <header class="intro wrap">
+      <p class="label">{{ text.eyebrow }}</p>
       <h1>{{ text.title }}</h1>
       <p class="lead">{{ text.lead }}</p>
       @for (paragraph of text.intro; track $index) {
-        <p>{{ paragraph }}</p>
+        <p class="intro__text">{{ paragraph }}</p>
       }
     </header>
 
-    <section class="architecture" aria-labelledby="arquitectura">
-      <div class="prose">
+    <section class="architecture wrap" aria-labelledby="arquitectura">
+      <div class="prose" data-aparece>
+        <p class="label number" aria-hidden="true">01</p>
         <h2 id="arquitectura">{{ text.architecture.title }}</h2>
         @for (paragraph of text.architecture.text; track $index) {
           <p>{{ paragraph }}</p>
         }
       </div>
-      <trn-threads-diagram />
+      <trn-threads-diagram data-aparece />
     </section>
 
-    <section aria-labelledby="decisiones">
-      <h2 id="decisiones">{{ text.decisions.title }}</h2>
-      <dl class="decisions">
-        @for (decision of text.decisions.items; track decision.title) {
-          <div>
-            <dt>{{ decision.title }}</dt>
-            <dd>{{ decision.text }}</dd>
-          </div>
-        }
-      </dl>
+    <section class="band" aria-labelledby="decisiones">
+      <div class="wrap">
+        <p class="label number" aria-hidden="true">02</p>
+        <h2 id="decisiones">{{ text.decisions.title }}</h2>
+        <dl class="decisions">
+          @for (decision of text.decisions.items; track decision.title; let i = $index) {
+            <div data-aparece>
+              <dt>
+                <span class="decisions__number" aria-hidden="true">{{ pad(i + 1) }}</span>
+                {{ decision.title }}
+              </dt>
+              <dd>{{ decision.text }}</dd>
+            </div>
+          }
+        </dl>
+      </div>
     </section>
 
-    <section class="split" aria-labelledby="mediciones">
-      <h2 id="mediciones">{{ text.measurements.title }}</h2>
-      <div class="prose">
+    <section class="split wrap" aria-labelledby="mediciones">
+      <div>
+        <p class="label number" aria-hidden="true">03</p>
+        <h2 id="mediciones">{{ text.measurements.title }}</h2>
+      </div>
+      <div class="prose" data-aparece>
         @for (paragraph of text.measurements.text; track $index) {
           <p>{{ paragraph }}</p>
         }
         <p>
-          <a routerLink="/" fragment="ficha-tecnica">{{ text.measurements.link }}</a>
+          <a class="text-link" routerLink="/" fragment="ficha-tecnica">{{
+            text.measurements.link
+          }}</a>
         </p>
       </div>
     </section>
 
-    <section class="split" aria-labelledby="accesibilidad">
-      <h2 id="accesibilidad">{{ text.accessibility.title }}</h2>
-      <ul class="prose">
+    <section class="split wrap" aria-labelledby="accesibilidad">
+      <div>
+        <p class="label number" aria-hidden="true">04</p>
+        <h2 id="accesibilidad">{{ text.accessibility.title }}</h2>
+      </div>
+      <ul class="prose checks" data-aparece>
         @for (item of text.accessibility.items; track $index) {
           <li>{{ item }}</li>
         }
       </ul>
     </section>
 
-    <section class="split" aria-labelledby="autor">
-      <h2 id="autor">{{ text.author.title }}</h2>
-      <div class="prose">
+    <section class="split wrap" aria-labelledby="autor">
+      <div>
+        <p class="label number" aria-hidden="true">05</p>
+        <h2 id="autor">{{ text.author.title }}</h2>
+      </div>
+      <div class="prose" data-aparece>
         <p>{{ text.author.text(site.author.name, site.author.role) }}</p>
         <ul class="links" role="list">
           <li>
@@ -85,9 +106,12 @@ import { ThreadsDiagram } from './threads-diagram';
       </div>
     </section>
 
-    <section class="credits" aria-labelledby="creditos">
-      <h2 id="creditos">{{ text.credits.title }}</h2>
-      <dl>
+    <section class="credits wrap" aria-labelledby="creditos">
+      <div>
+        <p class="label number" aria-hidden="true">06</p>
+        <h2 id="creditos">{{ text.credits.title }}</h2>
+      </div>
+      <dl data-aparece>
         <div>
           <dt>{{ text.credits.sounds.title }}</dt>
           <dd>{{ text.credits.sounds.text }}</dd>
@@ -102,6 +126,10 @@ import { ThreadsDiagram } from './threads-diagram';
               >){{ last ? '.' : '; ' }}
             }
           </dd>
+        </div>
+        <div>
+          <dt>{{ text.credits.images.title }}</dt>
+          <dd>{{ text.credits.images.text }}</dd>
         </div>
         <div>
           <dt>{{ text.credits.libraries.title }}</dt>
@@ -125,22 +153,58 @@ import { ThreadsDiagram } from './threads-diagram';
   styles: `
     :host {
       display: grid;
-      gap: var(--section-gap);
-      inline-size: min(var(--max-width), 100% - 2 * var(--page-margin));
-      margin-inline: auto;
-      padding-block: var(--space-8) var(--section-gap);
+      gap: var(--section-pad);
+      padding-block: var(--space-8) var(--section-pad);
     }
 
-    .intro,
-    .prose {
+    .wrap {
+      inline-size: 100%;
+      max-inline-size: var(--max-width);
+      margin-inline: auto;
+      padding-inline: var(--page-margin);
+    }
+
+    .intro {
       display: grid;
       gap: var(--space-5);
-      max-inline-size: var(--measure);
+      justify-items: start;
+    }
+
+    .intro h1 {
+      font-size: var(--text-hero);
     }
 
     .lead {
-      font-size: var(--text-l);
+      max-inline-size: 34ch;
+      font-size: var(--text-lead);
       line-height: var(--leading-lead);
+    }
+
+    .intro__text,
+    .prose {
+      max-inline-size: var(--measure);
+      font-size: var(--text-m);
+    }
+
+    .prose {
+      display: grid;
+      align-content: start;
+      gap: var(--space-4);
+    }
+
+    .number {
+      margin-block-end: var(--space-4);
+      color: var(--color-accent-text);
+    }
+
+    h2 {
+      margin-block-end: var(--space-6);
+      font-size: var(--text-display-s);
+    }
+
+    .split h2,
+    .prose h2 {
+      margin-block-end: 0;
     }
 
     .architecture {
@@ -150,22 +214,72 @@ import { ThreadsDiagram } from './threads-diagram';
       align-items: center;
     }
 
-    /* Un título a la izquierda y su texto a la derecha: la misma retícula en cada sección. */
-    .split {
+    /* Un título a la izquierda y su texto a la derecha, sobre una línea: la misma retícula. */
+    .split,
+    .credits {
       display: grid;
       grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
       gap: var(--space-8);
       align-items: start;
     }
 
-    ul.prose {
+    .split > *,
+    .credits > * {
+      padding-block-start: var(--space-6);
+      border-block-start: 1px solid var(--color-line);
+    }
+
+    /* Las decisiones: una banda de tono, en columnas con su número cobalto. */
+    .band {
+      padding-block: var(--section-pad);
+      background: var(--color-surface-2);
+    }
+
+    .decisions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+      gap: var(--space-7) var(--space-6);
+    }
+
+    .decisions > div {
+      padding-inline-start: var(--space-5);
+      border-inline-start: 1px solid var(--color-line-strong);
+    }
+
+    .decisions__number {
+      display: block;
+      margin-block-end: var(--space-4);
+      color: var(--color-accent-text);
+      font-family: var(--font-display);
+      font-size: var(--text-figure);
+      font-weight: var(--weight-display);
+      line-height: 1;
+    }
+
+    dt {
+      font-size: 1.1875rem;
+      font-weight: var(--weight-heading);
+      line-height: 1.25;
+    }
+
+    dd {
+      margin-block-start: var(--space-2);
+      margin-inline-start: 0;
+      font-size: var(--text-s);
+    }
+
+    .checks {
       padding-inline-start: 1.2em;
+    }
+
+    .checks li::marker {
+      color: var(--color-accent-text);
     }
 
     .links {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-2) var(--space-6);
+      gap: var(--space-1) var(--space-6);
       padding: 0;
       list-style: none;
     }
@@ -176,44 +290,14 @@ import { ThreadsDiagram } from './threads-diagram';
       min-block-size: var(--target-min);
     }
 
-    h2 {
-      margin-block-end: var(--space-6);
-    }
-
-    .split h2,
-    .prose h2 {
-      margin-block-end: 0;
-    }
-
-    .decisions {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-      gap: var(--space-7) var(--space-8);
-    }
-
-    dt {
-      font-size: var(--text-l);
-      font-weight: var(--weight-heading);
-      font-variation-settings: 'SOFT' var(--soft-display);
-      line-height: var(--leading-heading);
-    }
-
-    dd {
-      margin-block-start: var(--space-3);
-    }
-
     .credits dl {
       display: grid;
       gap: var(--space-5);
-      padding: var(--space-6);
-      border-radius: var(--radius-panel);
-      background: var(--color-surface);
     }
 
     .credits dt {
       font-size: var(--text-m);
       font-weight: var(--weight-strong);
-      font-variation-settings: normal;
     }
 
     .credits dd {
@@ -221,11 +305,18 @@ import { ThreadsDiagram } from './threads-diagram';
       color: var(--color-ink-muted);
     }
 
-    @media (max-width: 47.99rem) {
+    @media (max-width: 53.74rem) {
       .architecture,
-      .split {
+      .split,
+      .credits {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-6);
+        gap: var(--space-5);
+      }
+
+      .split > :not(:first-child),
+      .credits > :not(:first-child) {
+        padding-block-start: 0;
+        border-block-start: 0;
       }
     }
   `,
@@ -233,4 +324,9 @@ import { ThreadsDiagram } from './threads-diagram';
 export class AboutPage {
   protected readonly text = ABOUT_CONTENT;
   protected readonly site = SITE_CONFIG;
+
+  /** Los números de las decisiones, con dos cifras («01»). */
+  protected pad(value: number): string {
+    return String(value).padStart(2, '0');
+  }
 }
