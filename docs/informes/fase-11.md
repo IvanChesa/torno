@@ -86,15 +86,21 @@
 
 ### El modelo frente a `main`
 
-Medido el 17-12 en el PC de desarrollo (RTX 3060, D3D11), con `data-estadisticas` (`renderer.info`) en `?captura=1`. `main` es el modelo «Torno» de la fase 10 (sus cifras, del informe de la fase 10).
+Medido el 17-12 en el PC de desarrollo (RTX 3060, D3D11). `main` es `e49f73b`, servido desde su propio build en un *worktree*; la rama, en `96240b7` (el aparato y el plato nuevos, sin la web nueva todavía), servida igual (`serve-pages.mjs`). Cada carga, en un navegador nuevo, alternando `main` y la rama, cinco por nivel.
 
 | Medida | `main` | Rama | Cómo |
 |---|---|---|---|
-| Triángulos (alta · media · baja) | 111 132 · 81 304 · 54 564 | 58 475 · 44 255 · 31 127 | `data-estadisticas` |
+| Triángulos (alta · media · baja) | 111 132 · 81 304 · 54 564 | 58 475 · 44 255 · 31 127 | `data-estadisticas` (`renderer.info`) en `?captura=1` |
 | Llamadas de dibujo · geometrías | 61 · 61 | 52 · 52 | ídem |
-| Texturas · programas | 13 · 10 | 14 · 10 | ídem (una más: los surcos) |
-| VRAM estimada (alta · media · baja) | 59,5 · 37,8 · 32,8 MB | 50,8 · 33,0 · 29,5 MB | ídem; presupuesto ≤ 96 y ≤ 48 MB |
-| Generación (alta · media · baja), una carga en el servidor de desarrollo | ⏳ | 100,8 · 83,7 · 82,8 ms | ⏳ con el build y alternando con `main` |
+| Texturas · programas | 13 · 10 | 14 · 10 | ídem (una más: los surcos del vinilo) |
+| VRAM estimada (alta · media · baja) | 59,5 · 37,8 · 32,8 MB | 50,8 · 33,0 · 29,5 MB | ídem; presupuesto ≤ 96 MB (alto) y ≤ 48 MB (bajo) |
+| Generación en frío (alta · media · baja), mediana de 5 | 113,6 · 106,5 · 80,0 ms | 108,4 · 105,6 · 78,2 ms | presupuesto ≤ 150 ms. La peor de la rama, 115,8 ms (alta) |
+| Tarea más larga (alta · media · baja), mediana de 5 | 92 · 98 · 78 ms | 102 · 105 · 84 ms | la peor de la rama, 115 ms; presupuesto < 200 ms |
+| Chunk 3D (three y la escena) | 663,3 kB | 664,5 kB | `check-bundles`; aviso > 800 kB |
+| Primera visita a `/`, sin el 3D | 579,2 kB | 579,9 kB | ídem (sin la web nueva ni sus fuentes) |
+| Letra de la pantalla en el lienzo (a 1440 px) | 9,1 px | 5,6 px | `screenFontPx` (§4: la pantalla es más pequeña; se lee en el espejo HTML) |
+
+La mitad de triángulos con la misma generación: el deck es una extrusión y no un torneado de muchos tramos, y el moleteado, los surcos y el grano van en texturas. La tarea más larga sube unos 8 ms, dentro del presupuesto: la textura de los surcos y la de lo impreso, más grande (rectangular).
 
 ## 7. Capturas
 
