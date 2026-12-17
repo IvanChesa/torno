@@ -4,17 +4,20 @@ import { audioCalls, instrumentAudio, streamCount } from './support/audio';
 // La guía de la portada (PLAN fase 7): «Ver en el instrumento» lleva al control y le pasa el foco,
 // y **nunca inicia el audio ni pide el micrófono** (criterio de aceptación). Aquí, con el plato HTML
 // (`?sin3d=1`); con el 3D, en stage.spec.ts (la cámara viaja hasta el control).
+//
+// Desde la fase 11 («Marfil»), los controles son pestañas (un grupo de opciones): cada botón está
+// en el panel de su opción, y se ve al elegirla.
 
 const ENTRIES = [
-  ['reproducir y pausar', 'play'],
-  ['grabar', 'record'],
-  ['mezclar las capas', 'layer-0'],
-  ['tempo', 'main'],
-  ['el disco', 'disc'],
-  ['el brazo', 'arm'],
-  ['ajustes del bucle', 'main'],
-  ['sonidos', 'main'],
-  ['sesión', 'main'],
+  ['Reproducir y pausar', 'play'],
+  ['Grabar', 'record'],
+  ['Mezclar las capas', 'layer-0'],
+  ['Tempo', 'main'],
+  ['El disco', 'disc'],
+  ['El brazo', 'arm'],
+  ['Ajustes del bucle', 'main'],
+  ['Sonidos', 'main'],
+  ['Sesión', 'main'],
 ] as const;
 
 test.describe('la guía', () => {
@@ -24,13 +27,19 @@ test.describe('la guía', () => {
     await instrumentAudio(page);
     await page.goto('/?sin3d=1');
     await expect(page.getByRole('heading', { name: 'Conoce tu instrumento' })).toBeVisible();
-    const buttons = page.getByRole('button', { name: /^Ver en el instrumento: / });
-    await expect(buttons).toHaveCount(9);
+    const guide = page.locator('#guia');
+    await expect(guide.getByRole('radio')).toHaveCount(9);
+    await expect(guide.locator('button[data-ver]')).toHaveCount(9);
+    // Al principio, la primera opción, con su panel.
+    await expect(guide.getByRole('radio', { name: 'Reproducir y pausar' })).toBeChecked();
+    await expect(guide.getByRole('button', { name: /^Ver en el instrumento: / })).toHaveCount(1);
     // Sin esperar a que la guía se hidrate: un clic en plena hidratación no llevaba el foco al
     // control (CI de main tras la fusión de la fase 7; revisión del bloque D, #3).
-    await buttons.first().scrollIntoViewIfNeeded();
-    for (const [name, control] of ENTRIES) {
-      await page.getByRole('button', { name: `Ver en el instrumento: ${name}` }).click();
+    for (const [title, control] of ENTRIES) {
+      await guide.getByRole('radio', { name: title }).check();
+      await page
+        .getByRole('button', { name: `Ver en el instrumento: ${title.toLowerCase()}` })
+        .click();
       await expect(page.locator(`[data-control="${control}"]`)).toBeFocused();
       await expect(page.locator(`[data-control="${control}"]`)).toBeInViewport();
     }
@@ -49,6 +58,8 @@ test.describe('la guía', () => {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
       await page.goto('/?sin3d=1', { waitUntil: 'commit' });
+      // La opción se elige sin JS (y la hidratación no la cambia): su panel, con su botón, a la vista.
+      await page.getByRole('radio', { name: 'El disco' }).check();
       const disc = page.getByRole('button', { name: 'Ver en el instrumento: el disco' });
       await disc.scrollIntoViewIfNeeded();
       if (how === 'clic') {
@@ -69,6 +80,7 @@ test.describe('la guía', () => {
     await instrumentAudio(page);
     await page.goto('/?sin3d=1');
     // Sin esperar a que la guía se hidrate (revisión de la fase 7, #2, y del bloque D, #3).
+    await page.getByRole('radio', { name: 'Tempo' }).check();
     const tempo = page.getByRole('button', { name: 'Ver en el instrumento: tempo' });
     await tempo.scrollIntoViewIfNeeded();
     await tempo.focus();
@@ -76,5 +88,30 @@ test.describe('la guía', () => {
     const main = page.locator('[data-control="main"]');
     await expect(main).toBeFocused();
     expect(await audioCalls(page)).toEqual([]);
+  });
+
+  test('las pestañas: con las flechas se cambia de control, y la hidratación no cambia lo elegido', async ({
+    page,
+  }) => {
+    // Con la CPU frenada, para elegir antes de que la guía se hidrate.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    await page.goto('/?sin3d=1', { waitUntil: 'commit' });
+    const guide = page.locator('#guia');
+    // Se elige «Grabar» y se baja con la flecha hasta «Mezclar las capas».
+    await guide.getByRole('radio', { name: 'Grabar' }).check();
+    await page.keyboard.press('ArrowDown');
+    const layers = guide.getByRole('radio', { name: 'Mezclar las capas' });
+    await expect(layers).toBeChecked();
+    await expect(layers).toBeFocused();
+    await expect(
+      page.getByRole('button', { name: 'Ver en el instrumento: mezclar las capas' }),
+    ).toBeVisible();
+    // Ya con todo cargado (y la guía hidratada al verse), sigue elegida.
+    await page.waitForLoadState('networkidle');
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await page.waitForTimeout(500);
+    await expect(layers).toBeChecked();
+    await expect(guide.getByRole('radio', { name: 'Reproducir y pausar' })).not.toBeChecked();
   });
 });

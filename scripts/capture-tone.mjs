@@ -51,7 +51,8 @@ const fullPages = process.argv.includes('--paginas');
 const only = arg('solo')?.split(',').filter(Boolean);
 /** Si toca esta captura con el foco (todas, sin `--solo`). */
 const wanted = (name) => !only || only.includes(name);
-const outDir = path.join(ROOT, out);
+// Relativa al repositorio o absoluta (una carpeta temporal de fuera, por ejemplo).
+const outDir = path.resolve(ROOT, out);
 await mkdir(outDir, { recursive: true });
 
 /** Espera a que la página esté quieta: la red, las fuentes y, si lo hay, el instrumento. */
@@ -104,7 +105,7 @@ async function shoot(page, base, width) {
   }
   // La portada: la primera pantalla, con el foco en «Tocar».
   if (wanted('inicio')) {
-    await tabTo(page, '.hero__actions .button:not(.button--secondary)');
+    await tabTo(page, '.hero__actions .button:not(.button--ghost)');
     await page.waitForTimeout(200);
     await save(page, `inicio-${width}.jpg`);
   }

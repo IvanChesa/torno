@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { settleReveal } from './support/reveal';
 
 // Accesibilidad de la fase 8 (PLAN, tarea 3), contra el build: axe en el móvil y con la chuleta
 // abierta, la web a 320 px sin desplazarse a lo ancho (WCAG 1.4.10), con el zum al 200 % (1.4.4) y
@@ -21,6 +22,7 @@ async function scrollThrough(page: Page): Promise<void> {
 }
 
 async function axe(page: Page): Promise<string[]> {
+  await settleReveal(page);
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return results.violations.map(
     (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
