@@ -1,99 +1,85 @@
 /**
- * Medidas y distribución del aparato, en mm (PLAN fase 5.a; DISENO.md §7). Es la fuente del 3D
- * (`scene/`), del instrumento HTML y de la guía.
+ * Medidas y distribución del aparato, en mm (PLAN fase 11, rediseño «Marfil»; DISENO.md §7). Es la
+ * fuente del 3D (`scene/`), del instrumento HTML y de la guía.
  *
- * Torno es un torno de alfarero visto desde arriba: un cuerpo redondo con el disco en el centro,
- * como la cabeza del torno, y los controles alrededor, por zonas: las capas a la izquierda, las
- * teclas delante, el brazo a la derecha y, detrás, la bandeja con la pantalla, el dial principal,
- * el volumen y el reposo.
+ * El aparato es un deck rectangular de aluminio marfil, bajo, sobre un zócalo grafito con patas de
+ * goma (la maqueta aprobada por Iván, `docs/maqueta/marfil/`): el disco de vinilo a la izquierda, un
+ * panel a la derecha separado por juntas finas, con el brazo arriba, el dial del tempo, la pantalla
+ * de puntos y las tres teclas cobalto en fila; delante, los cuatro diales de las capas. Lo que las
+ * imágenes no enseñan (la rueda de volumen y el reposo) va detrás, en la franja trasera.
  *
- * Posiciones polares sobre la cubierta: `angle` en grados, 0° delante (hacia quien toca) y positivo
- * hacia la derecha; `radius` en mm desde el eje del disco. En el 3D, x = radius · sen(angle),
- * z = radius · cos(angle) e y hacia arriba, con la cubierta a `DECK_HEIGHT` de la mesa.
+ * Coordenadas en planta, con el origen en el centro de la cubierta: x a la derecha y z hacia quien
+ * toca; en el 3D, y hacia arriba, con la cubierta a `DECK_HEIGHT` de la mesa.
  */
 import type { ControlId } from './catalog';
 
+/** La cubierta: un rectángulo de esquinas redondeadas, más ancho que hondo. */
+export const DECK = {
+  width: 420,
+  depth: 330,
+  /** Radio de las esquinas en planta. */
+  cornerRadius: 20,
+} as const;
+
 /**
- * El cuerpo (fase 10): una pieza de barro torneada, baja, con la panza recogida sobre un zócalo
- * oscuro y el canto de arriba en chaflán. Alrededor de la cubierta, una franja de barro y un filete
- * de latón embutido.
+ * El cuerpo de aluminio marfil, sin el zócalo: macizo y con el canto de arriba redondeado
+ * (`bevel`). Lo impreso y las piezas quedan dentro de la parte plana.
  */
 export const BODY = {
-  /** Radio del cuerpo (el de la pared de arriba): Ø 300 mm. */
-  radius: 150,
-  /** Radio de abajo: la panza se recoge hasta él, sobre el zócalo. */
-  baseRadius: 134,
-  /** Alto del barro, sin el zócalo. */
-  height: 34,
-  /**
-   * El borde de la cubierta: el chaflán, una franja de barro y el filete de latón. Lo impreso y las
-   * piezas llegan hasta `radius − rim`.
-   */
-  rim: 10,
-  /** El chaflán del canto de arriba, a 45°. */
-  chamfer: 2.5,
+  height: 30,
+  bevel: 2.5,
 } as const;
 
-/** El zócalo: un anillo oscuro metido hacia dentro, para que el cuerpo flote sobre su sombra. */
-export const PLINTH = { radius: 122, height: 6 } as const;
+/** Las patas de goma, en las cuatro esquinas por debajo del zócalo. */
+export const FEET = { radius: 11, height: 4, inset: 34 } as const;
+
+/** El zócalo grafito: el mismo rectángulo metido hacia dentro, entre las patas y el cuerpo. */
+export const PLINTH = { inset: 5, height: 8 } as const;
 
 /** Altura de la cubierta sobre la mesa. */
-export const DECK_HEIGHT = PLINTH.height + BODY.height;
-
-/** El filete de latón embutido en la cubierta, cerca del canto (radios en mm). */
-export const INLAY = { inner: 141.5, outer: 143.5 } as const;
+export const DECK_HEIGHT = FEET.height + PLINTH.height + BODY.height;
 
 /**
- * El disco: cerámica vidriada, un poco levantada sobre la cubierta, dentro de un bisel de latón
- * fijo a ella.
+ * Las juntas del panel de la derecha: una a lo hondo, que lo separa del disco, y otra a lo ancho,
+ * que separa la parte del brazo de la de los controles. Bajan también por el canto.
+ */
+export const SEAMS = { x: 60, z: -20, width: 0.8 } as const;
+
+/**
+ * El disco: un plato grafito con el vinilo negro encima, su etiqueta marfil y el eje de acero.
+ * `markRadius`: la marca cobalto de la etiqueta, que da una vuelta por compás.
  */
 export const DISC = {
-  radius: 75,
-  /** Lo que hay entre el disco y la cubierta: el hueco y el bisel de latón. */
-  ringWidth: 6,
-  /** Ancho del bisel de latón (la parte de fuera de `ringWidth`): entre él y el disco, 1 mm. */
-  bezelWidth: 5,
-  thickness: 5,
-  /** Hueco entre la cubierta y el disco. */
+  center: { x: -70, z: -18 },
+  /** Radio del vinilo (el del plato es algo menor). */
+  radius: 122,
+  platterRadius: 117,
+  /** Del plato a la cubierta, el alto del plato y el grosor del vinilo. */
   gap: 1,
-  /** El eje de latón del centro. */
-  hubRadius: 9,
-  /** La marca crema que da una vuelta por compás. */
-  markRadius: 62,
+  platterHeight: 7,
+  vinylThickness: 2,
+  labelRadius: 42,
+  spindleRadius: 3.2,
+  markRadius: 32,
 } as const;
 
-/** Radio exterior del disco con su bisel. */
-export const DISC_OUTER_RADIUS = DISC.radius + DISC.ringWidth;
+/** Lo que sube la cara del vinilo sobre la cubierta. */
+export const DISC_TOP = DISC.gap + DISC.platterHeight + DISC.vinylThickness;
 
-/**
- * La bandeja: un borde levantado detrás, como la bandeja de un torno, que lleva la pantalla en su
- * cara de dentro, inclinada hacia quien toca.
- */
-export const TRAY = {
-  innerRadius: 134,
-  thickness: 8,
-  /** Alto sobre la cubierta. */
-  height: 36,
-  /** Inclinación hacia atrás, en grados. */
-  lean: 10,
-  /** Mitad del arco que ocupa, centrado detrás (180°). */
-  halfAngle: 32,
-} as const;
+/** Radio exterior del disco (el del vinilo, que vuela sobre el plato). */
+export const DISC_OUTER_RADIUS = DISC.radius;
 
-/** La pantalla, en la cara de dentro de la bandeja. */
-export const SCREEN = {
-  halfAngle: 26,
-  /** Borde de abajo y de arriba, en mm sobre la cubierta. */
-  bottom: 13,
-  top: 32,
-} as const;
+/** La pantalla de puntos ámbar, plana en el panel: centro y medidas en planta. */
+export const SCREEN = { x: 130, z: 92, width: 84, depth: 20 } as const;
 
 export type PieceShape = 'dial' | 'key' | 'button' | 'wheel';
 
 /** Dónde va un control sobre la cubierta y qué ocupa. */
 export interface Placement {
+  readonly x: number;
+  readonly z: number;
+  /** Giro de la pieza en planta, en grados (0: mira hacia quien toca). */
   readonly angle: number;
-  readonly radius: number;
   readonly shape: PieceShape;
   /** Radio de la huella de la pieza sobre la cubierta (o la mitad de su lado mayor). */
   readonly footprint: number;
@@ -104,77 +90,131 @@ export interface Placement {
 /** Los controles que son una pieza fija (todos menos el disco y el brazo). */
 export type PlacedControl = Exclude<ControlId, 'disc' | 'arm'>;
 
-const dial = (angle: number, radius: number, size: number, height: number): Placement => ({
-  angle,
-  radius,
+const dial = (x: number, z: number, size: number, height: number): Placement => ({
+  x,
+  z,
+  angle: 0,
   shape: 'dial',
   footprint: size / 2,
   height,
 });
 
-/** Las capas, de la 1 (detrás) a la 4 (delante), en arco a la izquierda. */
-const LAYER_ANGLES = [-134, -106, -78, -50] as const;
-const LAYER_RADIUS = 121;
-/** Diámetro de los diales de capa y del principal. */
-export const LAYER_DIAL_SIZE = 30;
-export const MAIN_DIAL_SIZE = 40;
+/** Diámetro de los diales de capa y del principal (el del tempo, grande y moleteado). */
+export const LAYER_DIAL_SIZE = 20;
+export const MAIN_DIAL_SIZE = 52;
+/**
+ * Los diales de las capas, de la 1 a la 4 de izquierda a derecha, en una fila delante del disco.
+ * Separados 48 mm: a 320 px de ancho (el aparato entero, a unos 0,7 px/mm), sus zonas de 44 px aún
+ * se pueden apartar sin destapar la pieza (PLAN §4.7; lo prueba `projection.spec.ts`).
+ */
+export const LAYER_ROW = { z: 140, x: [-156, -108, -60, -12], height: 16 } as const;
 
 /**
- * Las teclas de transporte (de cerámica crema), rectangulares, vueltas hacia el disco, cada una en
- * su cama oscura.
+ * Las teclas de transporte, cobalto, con forma de tecla de teclado (más estrechas arriba), en fila
+ * bajo la pantalla: grabar, reproducir y deshacer. Separadas 50 mm y a 30 del canto: en el móvil
+ * (320 px), sus zonas de 44 px se pueden apartar sin salirse del lienzo (`projection.spec.ts`).
  */
-export const KEY = { width: 32, depth: 26, height: 6 } as const;
+export const KEY = { width: 26, depth: 24, height: 10 } as const;
+export const KEY_ROW = { z: 135, x: [80, 130, 180] } as const;
 /** El botón de reposo. */
 export const STANDBY_SIZE = 14;
-/** La rueda de volumen: su eje va en tangente y su canto asoma hacia arriba. */
-export const WHEEL = { diameter: 30, width: 10, exposed: 10 } as const;
+/**
+ * La rueda de volumen: su eje va a lo ancho (x) y su canto asoma por una ranura a lo hondo; hacia el
+ * fondo, más volumen.
+ */
+export const WHEEL = { diameter: 32, width: 12, exposed: 8 } as const;
+
+const key = (x: number): Placement => ({
+  x,
+  z: KEY_ROW.z,
+  angle: 0,
+  shape: 'key',
+  footprint: KEY.width / 2,
+  height: KEY.height,
+});
 
 export const PLACEMENTS: Readonly<Record<PlacedControl, Placement>> = {
-  play: { angle: -24, radius: 122, shape: 'key', footprint: KEY.width / 2, height: KEY.height },
-  record: { angle: 0, radius: 122, shape: 'key', footprint: KEY.width / 2, height: KEY.height },
-  undo: { angle: 24, radius: 122, shape: 'key', footprint: KEY.width / 2, height: KEY.height },
-  'layer-0': dial(LAYER_ANGLES[0], LAYER_RADIUS, LAYER_DIAL_SIZE, 14),
-  'layer-1': dial(LAYER_ANGLES[1], LAYER_RADIUS, LAYER_DIAL_SIZE, 14),
-  'layer-2': dial(LAYER_ANGLES[2], LAYER_RADIUS, LAYER_DIAL_SIZE, 14),
-  'layer-3': dial(LAYER_ANGLES[3], LAYER_RADIUS, LAYER_DIAL_SIZE, 14),
-  main: dial(136, 114, MAIN_DIAL_SIZE, 18),
+  record: key(KEY_ROW.x[0]),
+  play: key(KEY_ROW.x[1]),
+  undo: key(KEY_ROW.x[2]),
+  'layer-0': dial(LAYER_ROW.x[0], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
+  'layer-1': dial(LAYER_ROW.x[1], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
+  'layer-2': dial(LAYER_ROW.x[2], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
+  'layer-3': dial(LAYER_ROW.x[3], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
+  main: dial(130, 35, MAIN_DIAL_SIZE, 22),
+  // Detrás: la rueda en el panel de la derecha, junto a la base del brazo, y el reposo en la esquina
+  // de la izquierda. Los dos, lo bastante lejos del disco para que sus zonas de 44 px no lo pisen.
   volume: {
-    angle: -156,
-    radius: 114,
+    x: 100,
+    z: -138,
+    angle: 0,
     shape: 'wheel',
     footprint: WHEEL.diameter / 2,
     height: WHEEL.exposed,
   },
-  standby: { angle: 180, radius: 110, shape: 'button', footprint: STANDBY_SIZE / 2, height: 5 },
+  standby: {
+    x: -190,
+    z: -148,
+    angle: 0,
+    shape: 'button',
+    footprint: STANDBY_SIZE / 2,
+    height: 5,
+  },
 };
 
-/** Los pilotos de las capas, entre cada dial y el disco; y el de grabar, detrás de su tecla. */
+/**
+ * Los pilotos: un punto de luz delante y a la derecha de cada dial de capa, bajo su número; y el de
+ * grabar, a la izquierda de la pantalla.
+ */
 export const PILOTS = {
-  radius: 99,
+  /** Del centro del dial al del piloto. */
+  dx: 15,
+  dz: 7,
+  /** Diámetro del bisel (el punto de luz, algo menor). */
   size: 6,
-  recordRadius: 104,
+  record: { x: 73, z: SCREEN.z },
 } as const;
 
+/** El número de cada capa, impreso encima de su piloto. */
+export const LAYER_NUMBER = { dx: 15, dz: -7 } as const;
+
+/** El centro del piloto de una capa (de 0 a 3). */
+export function pilotCenter(layer: number): Point {
+  const x = LAYER_ROW.x[layer] ?? 0;
+  return { x: x + PILOTS.dx, z: LAYER_ROW.z + PILOTS.dz };
+}
+
+/** «TORNO», grabado delante a la izquierda, a la altura de los diales. */
+export const ENGRAVING = { x: -192, z: 140, size: 7 } as const;
+
 /**
- * El brazo: una costilla de alfarero de latón al final de una barra que gira sobre un eje a la
- * derecha. En reposo (sin filtro) mira hacia delante, por fuera; al girar hacia el disco, la
- * costilla se acerca a él y el sonido se oscurece («hacia dentro, más oscura»).
+ * El brazo de aluminio, con su base arriba a la derecha y el contrapeso detrás: la barra acaba en
+ * un fieltro gris (no una aguja). En reposo (sin filtro), el fieltro descansa fuera del vinilo, a su
+ * derecha, sobre un poste; al girar hacia el disco, baja sobre el vinilo y el sonido se oscurece.
  */
 export const ARM = {
-  pivotAngle: 84,
-  pivotRadius: 132,
-  /** Del eje al centro de la costilla. */
-  length: 58,
-  /** Lo que gira de un extremo a otro, en grados. */
-  sweep: 41,
-  /** La costilla: una hoja de latón con forma de riñón. */
-  ribWidth: 30,
-  ribHeight: 18,
-  ribThickness: 3,
-  /** Radio del eje y alto de la barra sobre la cubierta. */
-  pivotSize: 9,
-  barHeight: 12,
+  pivot: { x: 152, z: -102 },
+  /** Del eje al centro del fieltro. */
+  length: 151,
+  /** Dirección de la barra en reposo, en grados desde +z (hacia quien toca) hacia +x. */
+  restAngle: -33,
+  /** Lo que gira de un extremo a otro, en grados (hacia el disco). */
+  sweep: 24,
+  /** La cabeza: un cilindro de aluminio sobre el fieltro. */
+  headRadius: 9.5,
+  feltHeight: 3,
+  headHeight: 6,
+  /** La base: una arandela marfil y el poste de aluminio. */
+  washerRadius: 15,
+  pivotSize: 8,
+  /** Alto de la barra sobre la cubierta junto al eje. */
+  barHeight: 25,
+  /** El contrapeso, detrás del eje. */
+  counterweight: { radius: 8, length: 20, offset: 30 },
 } as const;
+
+/** Lo que vuela el fieltro sobre el vinilo (o sobre su poste, en reposo). */
+export const FELT_CLEARANCE = 1;
 
 export interface Point {
   readonly x: number;
@@ -183,37 +223,38 @@ export interface Point {
 
 const rad = (degrees: number): number => (degrees * Math.PI) / 180;
 
-/** Un punto polar de la cubierta en mm (x a la derecha, z hacia quien toca). */
-export function polar(radius: number, angle: number): Point {
-  return { x: radius * Math.sin(rad(angle)), z: radius * Math.cos(rad(angle)) };
-}
-
-/**
- * Dirección de la barra del brazo para un valor de 0 (reposo: hacia delante, en tangente) a 1
- * (girado `sweep` grados hacia el disco).
- */
-export function armDirection(value: number): Point {
-  const a = rad(ARM.pivotAngle);
-  const forward = { x: -Math.cos(a), z: Math.sin(a) };
-  const inward = { x: -Math.sin(a), z: -Math.cos(a) };
-  const turn = rad(ARM.sweep * Math.min(1, Math.max(0, value)));
+/** Un punto a `radius` mm de un centro, en un ángulo (grados desde +z hacia +x). */
+export function polar(radius: number, angle: number, center: Point = { x: 0, z: 0 }): Point {
   return {
-    x: forward.x * Math.cos(turn) + inward.x * Math.sin(turn),
-    z: forward.z * Math.cos(turn) + inward.z * Math.sin(turn),
+    x: center.x + radius * Math.sin(rad(angle)),
+    z: center.z + radius * Math.cos(rad(angle)),
   };
 }
 
-/** El centro de la costilla del brazo para un valor de 0 a 1. */
+/** El ángulo de la barra del brazo para un valor de 0 (reposo) a 1 (girado hacia el disco). */
+export function armAngle(value: number): number {
+  return ARM.restAngle - ARM.sweep * Math.min(1, Math.max(0, value));
+}
+
+/** Dirección de la barra del brazo para un valor de 0 a 1. */
+export function armDirection(value: number): Point {
+  return polar(1, armAngle(value));
+}
+
+/** El centro del fieltro del brazo para un valor de 0 a 1. */
 export function armHead(value: number): Point {
-  const pivot = polar(ARM.pivotRadius, ARM.pivotAngle);
-  const direction = armDirection(value);
-  return { x: pivot.x + direction.x * ARM.length, z: pivot.z + direction.z * ARM.length };
+  return polar(ARM.length, armAngle(value), ARM.pivot);
 }
 
 /** El centro de un control sobre la cubierta (el del brazo, en ese valor). */
 export function controlCenter(id: ControlId, armValue = 0): Point {
-  if (id === 'disc') return { x: 0, z: 0 };
+  if (id === 'disc') return DISC.center;
   if (id === 'arm') return armHead(armValue);
-  const placement = PLACEMENTS[id];
-  return polar(placement.radius, placement.angle);
+  const { x, z } = PLACEMENTS[id];
+  return { x, z };
+}
+
+/** Si un punto de la planta cae sobre el vinilo. */
+export function onVinyl({ x, z }: Point): boolean {
+  return Math.hypot(x - DISC.center.x, z - DISC.center.z) <= DISC.radius;
 }

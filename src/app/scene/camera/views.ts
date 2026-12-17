@@ -5,7 +5,7 @@
  */
 import { PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { rad } from '../model/geometry';
-import { PLACEMENTS, type ControlId } from '../../instrument';
+import { ARM, DECK, DISC, PLACEMENTS, type ControlId } from '../../instrument';
 import type { Orbit, Shot, View } from '../options';
 
 /** Desde dónde mira la cámara: acimut (0° delante, positivo a la derecha) y elevación, en grados. */
@@ -48,14 +48,17 @@ export function shotAngles(shot: Shot, aspect: number): ViewAngles {
   return aspect < SQUARE_ASPECT ? angles.square : angles.wide;
 }
 
+/** Lo más de lado que se mira un control de cerca, en grados (en los extremos del aparato). */
+const CONTROL_AZIMUTH = 30;
+
 /**
- * Desde dónde se mira un control de cerca: desde su lado del aparato, pero nunca desde detrás (los
- * de la bandeja se ven desde delante y algo de lado, con la pantalla), y más desde arriba en el
- * lienzo cuadrado del móvil.
+ * Desde dónde se mira un control de cerca: desde delante, algo girado hacia su lado del aparato
+ * (más cuanto más cerca del canto), y más desde arriba en el lienzo cuadrado del móvil.
  */
 export function controlAngles(id: ControlId, aspect: number): ViewAngles {
-  const angle = id === 'disc' ? 0 : id === 'arm' ? 60 : PLACEMENTS[id].angle;
-  const azimuth = Math.max(-45, Math.min(45, angle)) * 0.8;
+  const x = id === 'disc' ? DISC.center.x : id === 'arm' ? ARM.pivot.x : PLACEMENTS[id].x;
+  const side = Math.max(-1, Math.min(1, x / (DECK.width / 2)));
+  const azimuth = Math.round(side * CONTROL_AZIMUTH);
   return { azimuth, elevation: aspect < SQUARE_ASPECT ? 62 : 50 };
 }
 

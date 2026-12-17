@@ -95,9 +95,10 @@ describe('la cámara', () => {
       expect(Math.abs(wide.azimuth)).toBeLessThanOrEqual(36);
       expect(square.elevation).toBeGreaterThan(wide.elevation);
     }
-    // Las capas, a la izquierda; el brazo, a la derecha; el disco, de frente.
+    // Las capas y el disco, desde la izquierda; el brazo y las teclas, desde la derecha.
     expect(controlAngles('layer-0', 1.25).azimuth).toBeLessThan(0);
+    expect(controlAngles('disc', 1.25).azimuth).toBeLessThan(0);
     expect(controlAngles('arm', 1.25).azimuth).toBeGreaterThan(0);
-    expect(controlAngles('disc', 1.25).azimuth).toBe(0);
+    expect(controlAngles('undo', 1.25).azimuth).toBeGreaterThan(0);
   });
 });

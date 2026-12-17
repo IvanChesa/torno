@@ -8,7 +8,6 @@ import {
   DECK_HEIGHT,
   LAYER_CONTROLS,
   PLACEMENTS,
-  polar,
   type InstrumentPose,
   type PilotLight,
   type PlacedControl,
@@ -37,7 +36,7 @@ export function dialAngle(value: number): number {
   return Math.PI + rad(135) - rad(270) * value;
 }
 
-const PHOSPHOR = new Color(PALETTE.phosphor);
+const PILOT = new Color(PALETTE.pilot);
 const WARNING = new Color(PALETTE.warning);
 const RECORD = new Color(PALETTE.ledRecord);
 
@@ -49,10 +48,10 @@ interface Light {
 function light(pilot: PilotLight, muted: boolean): Light {
   switch (pilot) {
     case 'off':
-      return { color: PHOSPHOR, intensity: 0 };
+      return { color: PILOT, intensity: 0 };
     case 'content':
       // En silencio, la capa sigue teniendo sonido: el piloto, a media luz.
-      return { color: PHOSPHOR, intensity: muted ? 0.35 : 1.2 };
+      return { color: PILOT, intensity: muted ? 0.35 : 1.2 };
     case 'pending':
       return { color: WARNING, intensity: 1 };
     case 'recording':
@@ -107,9 +106,8 @@ export function applyPose(
 
   const selected = LAYER_CONTROLS[pose.selected] as PlacedControl | undefined;
   if (selected) {
-    const placement = PLACEMENTS[selected];
-    const point = polar(placement.radius, placement.angle);
-    model.selection.position.x = point.x * MM;
-    model.selection.position.z = point.z * MM;
+    const { x, z } = PLACEMENTS[selected];
+    model.selection.position.x = x * MM;
+    model.selection.position.z = z * MM;
   }
 }

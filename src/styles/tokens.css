@@ -32,38 +32,47 @@
   --color-focus: #241e1a;
   --color-error: #a3271d;
   --color-warning: #765300;
-  /* La pantalla del aparato: verde fósforo sobre casi negro. */
-  --color-screen: #0c1a0f;
-  --color-phosphor: #79f481;
+  /* La pantalla del aparato: puntos ámbar sobre casi negro («Marfil», fase 11). */
+  --color-screen: #14100b;
+  --color-phosphor: #ffab40;
   /* El texto corriente sobre la pantalla (el diagrama de los hilos) y su versión secundaria. */
   --color-on-screen: #f1ece0;
   --color-on-screen-muted: #c5c2ac;
 
-  /* --- Color: el instrumento (sRGB; valores de partida de los materiales, docs/DISENO.md §7) --- */
-  --instrument-body: #aa5c40;
-  --instrument-brass: #c4a269;
-  --instrument-key: #e7ddc8;
-  --instrument-glaze: #626838;
-  --instrument-led-rec: #f6623d;
-  /* El piloto de un sonido en cola: ámbar encendido (en la web, el aviso es --color-warning). */
+  /* --- Color: el instrumento «Marfil» (sRGB; valores de partida de los materiales, DISENO.md §7) --- */
+  /* El cuerpo: aluminio lacado en marfil. El plato HTML lleva el mismo color. */
+  --instrument-body: #e4ddcc;
+  --instrument-plate: #e4ddcc;
+  /* Diales, brazo, rueda y reposo: aluminio torneado. Sobre el marfil van en un pozo oscuro. */
+  --instrument-aluminium: #c8cbcf;
+  /* Las teclas: cobalto, con su icono en crema (6,3:1). */
+  --instrument-key: #2544db;
+  --instrument-key-ink: #f4f0e6;
+  /* El disco: vinilo negro con la etiqueta marfil. */
+  --instrument-vinyl: #121211;
+  --instrument-label: #ece5d3;
+  /* Lo oscuro: el zócalo, y el pozo de los diales, las camas de las teclas y las ranuras. */
+  --instrument-graphite: #2c2c2a;
+  --instrument-recess: #1a1815;
+  /* Los pilotos: verde con sonido, rojo grabando, ámbar en cola (en la web, el aviso es --color-warning). */
+  --instrument-led-on: #5ee08a;
+  --instrument-led-rec: #f23a2a;
   --instrument-led-pending: #eec469;
   /*
-   * La tinta del aparato: las agujas de los diales, los iconos y rótulos de las teclas y lo impreso
-   * en la cubierta. Es suya y no cambia con el fondo de la página (fase 10).
+   * La tinta del aparato: lo impreso en la cubierta y los rótulos del plato. Es suya y no cambia con
+   * el fondo de la página: sobre el marfil, 5,6:1.
    */
-  --instrument-ink: #252712;
+  --instrument-ink: #57534c;
   /*
-   * El foco sobre el aparato: un anillo crema sobre el barro (el plato HTML y el anillo de luz del
-   * 3D). Sobre el lienzo 3D va con un halo de --instrument-ink, para que se vea también encima del
-   * fondo de la página (dos colores, técnica C40 de la WCAG).
+   * El foco sobre el aparato: un anillo cobalto (5,3:1 sobre el marfil) con un halo crema por fuera,
+   * para que se vea también sobre el vinilo negro y sobre el fondo de la página (dos colores,
+   * técnica C40 de la WCAG). Lo mismo en el plato HTML y en el anillo de luz del 3D.
    */
-  --instrument-focus: #f1ece0;
-  /*
-   * El cuerpo del instrumento HTML (fase 2): un barro más oscuro que el del 3D, para que el latón de
-   * los diales tenga 3:1 sobre él y el foco crema, 6:1. Los rótulos van fuera del plato, sobre el
-   * panel (con el tono claro, la tinta oscura no llegaría a 4,5:1 encima: fase 10).
-   */
-  --instrument-plate: #864230;
+  --instrument-focus: #2544db;
+  --instrument-focus-halo: #f4f0e6;
+  /* Nombres de la v1.1, mientras la web los use (se quitan al fusionar la de la fase 11). */
+  --instrument-brass: var(--instrument-aluminium);
+  --instrument-glaze: var(--instrument-vinyl);
 
   /* --- Tipografía --- */
   /*
@@ -124,8 +133,12 @@
   --radius-s: 0.5rem;
   --focus-ring: 2px solid var(--color-focus);
   --focus-offset: 3px;
-  /* El foco de los controles del aparato (el plato HTML y las zonas del 3D). */
-  --instrument-focus-ring: 2px solid var(--instrument-focus);
+  /*
+   * El foco de los controles del aparato (el plato HTML y las zonas del 3D): el anillo cobalto y,
+   * por fuera, el halo crema (`--instrument-focus-halo-shadow`, con `box-shadow`).
+   */
+  --instrument-focus-ring: 3px solid var(--instrument-focus);
+  --instrument-focus-halo-shadow: 0 0 0 calc(var(--focus-offset) + 6px) var(--instrument-focus-halo);
   --target-min: 2.75rem;
   /*
    * El espejo de la pantalla encima del 3D: cuatro líneas de --text-xs (1,5 de interlínea) con sus

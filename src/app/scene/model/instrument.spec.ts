@@ -10,17 +10,17 @@ import {
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  ARM,
   armHead,
-  BODY,
   CONTROLS,
+  DECK,
   DECK_HEIGHT,
   DISC,
+  DISC_TOP,
   initialState,
   instrumentPose,
   LAYER_CONTROLS,
   PLACEMENTS,
-  polar,
-  TRAY,
   displayModel,
   type InstrumentPose,
   type PlacedControl,
@@ -127,59 +127,85 @@ describe('el aparato', () => {
   const model = buildInstrument(materials, QUALITY.medium);
   model.root.updateMatrixWorld(true);
 
-  it('mide lo que dice instrument/layout: Ø 300 mm y la bandeja como lo más alto', () => {
+  it('mide lo que dice instrument/layout: 420 × 330 mm, y lo más alto es el brazo', () => {
     const bounds = new Box3().setFromObject(model.root);
     const bodyBounds = new Box3().setFromObject(named(model, 'cuerpo'));
-    expect(bodyBounds.max.x).toBeCloseTo(BODY.radius * MM, 3);
-    expect(bodyBounds.min.z).toBeCloseTo(-BODY.radius * MM, 3);
+    expect(bodyBounds.max.x).toBeCloseTo((DECK.width / 2) * MM, 4);
+    expect(bodyBounds.min.z).toBeCloseTo((-DECK.depth / 2) * MM, 4);
     expect(bodyBounds.max.y).toBeCloseTo(DECK_HEIGHT * MM, 4);
     expect(bounds.min.y).toBeCloseTo(0, 4);
-    expect(bounds.max.y).toBeCloseTo((DECK_HEIGHT + TRAY.height) * MM, 3);
-    // Lo único que asoma por fuera del cuerpo es la costilla del brazo en reposo.
-    expect(bounds.max.x).toBeLessThan((BODY.radius + 12) * MM);
-    expect(bounds.min.x).toBeGreaterThan(-BODY.radius * MM - 1e-6);
+    // Nada asoma por fuera del cuerpo (las juntas del canto, una décima).
+    const edge = 0.15 * MM;
+    expect(bounds.max.x).toBeLessThanOrEqual((DECK.width / 2) * MM + edge);
+    expect(bounds.min.x).toBeGreaterThanOrEqual((-DECK.width / 2) * MM - edge);
+    expect(bounds.max.z).toBeLessThanOrEqual((DECK.depth / 2) * MM + edge);
+    expect(bounds.min.z).toBeGreaterThanOrEqual((-DECK.depth / 2) * MM - edge);
+    // Lo más alto, el cubo del brazo con su contrapeso.
+    const arm = new Box3().setFromObject(model.controls.get('arm')!);
+    expect(arm.max.y).toBeCloseTo(bounds.max.y, 6);
+    expect(bounds.max.y).toBeLessThan((DECK_HEIGHT + ARM.barHeight + 10) * MM);
   });
 
-  it('las caras miran hacia fuera: la cubierta hacia arriba y la pared hacia fuera', () => {
-    const deck = named(model, 'cubierta');
-    const up = new Vector3(0, 0, 1).applyQuaternion(deck.quaternion);
-    expect(up.y).toBeGreaterThan(0.999);
-    expect(deck.position.y).toBeCloseTo(DECK_HEIGHT * MM, 6);
-    // En la pared del cuerpo, cada normal apunta hacia fuera (con la componente radial).
-    const body = named(model, 'cuerpo').geometry;
-    const position = body.getAttribute('position');
-    const normal = body.getAttribute('normal');
-    let checked = 0;
-    for (let i = 0; i < position.count; i++) {
-      const p = new Vector3().fromBufferAttribute(position, i);
-      const r = Math.hypot(p.x, p.z);
-      if (r < 0.145 || p.y < 0.015 || p.y > (DECK_HEIGHT - BODY.chamfer - 1) * MM) continue;
-      const n = new Vector3().fromBufferAttribute(normal, i);
-      expect((n.x * p.x + n.z * p.z) / r).toBeGreaterThan(0.85);
-      checked++;
-    }
-    expect(checked).toBeGreaterThan(100);
-  });
-
-  it('la cerámica va en mosaico sin estirarse: u da vueltas enteras y v sigue al perfil en mm', () => {
+  /** Los triángulos del cuerpo (sin índice) con sus tres vértices cumpliendo una condición. */
+  const bodyTriangles = (test: (p: Vector3) => boolean) => {
     const geometry = named(model, 'cuerpo').geometry;
-    const uv = geometry.getAttribute('uv');
     const position = geometry.getAttribute('position');
-    let maxU = 0;
-    for (let i = 0; i < uv.count; i++) maxU = Math.max(maxU, uv.getX(i));
-    // Vueltas enteras alrededor (sin junta).
-    expect(maxU).toBe(Math.round((2 * Math.PI * BODY.radius) / CERAMIC_TILE_MM));
-    // A lo largo del perfil (la primera columna de vértices), v crece lo que mide cada tramo.
-    const p = new Vector3();
-    const q = new Vector3();
-    let length = 0;
-    for (let j = 1; j < position.count && uv.getX(j) === 0; j++) {
-      length += p
-        .fromBufferAttribute(position, j)
-        .distanceTo(q.fromBufferAttribute(position, j - 1));
-      expect((uv.getY(j) - uv.getY(0)) * CERAMIC_TILE_MM).toBeCloseTo(length / MM, 3);
+    const found: { points: Vector3[]; normal: Vector3; first: number }[] = [];
+    for (let i = 0; i < position.count; i += 3) {
+      const points = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position, i + k));
+      if (!points.every(test)) continue;
+      const normal = new Vector3()
+        .subVectors(points[1]!, points[0]!)
+        .cross(new Vector3().subVectors(points[2]!, points[0]!))
+        .normalize();
+      found.push({ points, normal, first: i });
     }
-    expect(length / MM).toBeGreaterThan(BODY.height);
+    return found;
+  };
+  const onTop = (p: Vector3) => Math.abs(p.y - DECK_HEIGHT * MM) < 1e-6;
+
+  it('las caras miran hacia fuera: la cubierta hacia arriba y los cantos hacia fuera', () => {
+    const top = bodyTriangles(onTop);
+    expect(top.length).toBeGreaterThan(8);
+    for (const { normal } of top) expect(normal.y).toBeGreaterThan(0.999);
+    const right = bodyTriangles((p) => p.x > (DECK.width / 2 - 1e-3) * MM);
+    expect(right.length).toBeGreaterThan(0);
+    for (const { normal } of right) expect(normal.x).toBeGreaterThan(0.999);
+  });
+
+  it('el grano del lacado va en mosaico en planta, sin estirarse (una vez cada 80 mm)', () => {
+    const uv = named(model, 'cuerpo').geometry.getAttribute('uv');
+    const top = bodyTriangles(onTop);
+    for (const { points, first } of top) {
+      points.forEach((p, k) => {
+        // La u sigue a x y la v, a −z (el rectángulo se tumba): en mm, el mismo paso.
+        expect(uv.getX(first + k) * CERAMIC_TILE_MM).toBeCloseTo(p.x / MM, 2);
+        expect(uv.getY(first + k) * CERAMIC_TILE_MM).toBeCloseTo(-p.z / MM, 2);
+      });
+    }
+  });
+
+  it('los surcos del vinilo van a lo largo del radio: v de la etiqueta (0) al borde (1)', () => {
+    const vinyl = named(model, 'vinilo');
+    const geometry = vinyl.geometry;
+    const position = geometry.getAttribute('position');
+    const uv = geometry.getAttribute('uv');
+    const top = (DECK_HEIGHT + DISC_TOP) * MM;
+    let face = 0;
+    for (let i = 0; i < position.count; i++) {
+      const r = Math.hypot(position.getX(i), position.getZ(i)) / MM;
+      const v = uv.getY(i);
+      if (Math.abs(position.getY(i) - top) < 1e-6) {
+        expect(v).toBeCloseTo((r - DISC.labelRadius) / (DISC.radius - DISC.labelRadius), 6);
+        face++;
+      } else {
+        // El canto y la cara de abajo, lisos: la entrada del borde.
+        expect(v).toBe(1);
+      }
+    }
+    expect(face).toBeGreaterThan(8);
+    // El vinilo es del disco: gira con él, sobre su eje.
+    expect(vinyl.parent).toBe(model.controls.get('disc'));
   });
 
   it('cada pieza de un material con colores por vértice los tiene (si no, saldría negra)', () => {
@@ -188,31 +214,6 @@ describe('el aparato', () => {
         expect(mesh.geometry.getAttribute('color'), mesh.name).toBeDefined();
       }
     }
-  });
-
-  it('el esmalte se oscurece hacia el borde y se quiebra a tostado en el canto', () => {
-    const glaze = named(model, 'esmalte').geometry;
-    const position = glaze.getAttribute('position');
-    const color = glaze.getAttribute('color');
-    const top = DECK_HEIGHT + DISC.gap + DISC.thickness;
-    let center = 0;
-    let pooled = 0;
-    let broken = 0;
-    for (let i = 0; i < position.count; i++) {
-      const r = Math.hypot(position.getX(i), position.getZ(i)) / MM;
-      const y = position.getY(i) / MM;
-      if (r < 1) center = Math.max(center, color.getX(i), color.getY(i), color.getZ(i));
-      // En la cara de arriba, cerca del canto: más oscuro (en los tres canales).
-      if (Math.abs(y - top) < 1e-3 && r > 0.9 * DISC.radius) {
-        pooled = Math.max(pooled, color.getX(i), color.getY(i), color.getZ(i));
-      }
-      // En el canto: el rojo sube más que el verde (tostado, no oliva).
-      if (r > DISC.radius - 0.01 && y < top - 2)
-        broken = Math.max(broken, color.getX(i) / color.getY(i));
-    }
-    expect(center).toBe(1);
-    expect(pooled).toBeLessThan(0.9);
-    expect(broken).toBeGreaterThan(1.5);
   });
 
   it('cada control del catálogo tiene su pieza, y hay pantalla, cubierta impresa y rótulos', () => {
@@ -227,15 +228,21 @@ describe('el aparato', () => {
     const tokens = readFileSync('src/styles/tokens.css', 'utf8');
     const token = (name: string) => new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`).exec(tokens)?.[1];
     expect(PALETTE.body).toBe(token('instrument-body'));
-    expect(PALETTE.glaze).toBe(token('instrument-glaze'));
-    expect(PALETTE.brass).toBe(token('instrument-brass'));
+    expect(PALETTE.aluminium).toBe(token('instrument-aluminium'));
+    expect(PALETTE.vinyl).toBe(token('instrument-vinyl'));
+    expect(PALETTE.label).toBe(token('instrument-label'));
+    expect(PALETTE.graphite).toBe(token('instrument-graphite'));
+    expect(PALETTE.recess).toBe(token('instrument-recess'));
     expect(PALETTE.key).toBe(token('instrument-key'));
+    expect(PALETTE.keyInk).toBe(token('instrument-key-ink'));
+    expect(PALETTE.pilot).toBe(token('instrument-led-on'));
     expect(PALETTE.ledRecord).toBe(token('instrument-led-rec'));
     expect(PALETTE.screen).toBe(token('color-screen'));
     expect(PALETTE.phosphor).toBe(token('color-phosphor'));
     expect(PALETTE.warning).toBe(token('instrument-led-pending'));
     expect(PALETTE.ink).toBe(token('instrument-ink'));
     expect(PALETTE.focus).toBe(token('instrument-focus'));
+    expect(PALETTE.focusHalo).toBe(token('instrument-focus-halo'));
   });
 
   it('a más calidad, más segmentos: el alto tiene más triángulos que el bajo, con las mismas piezas', () => {
@@ -268,7 +275,8 @@ describe('el aparato', () => {
     }
     disposeObject(fresh.root, materialList(freshMaterials));
     expect(disposed).toBe(geometries.size + textures.length);
-    expect(textures.length).toBe(4);
+    // El grano del lacado (rugosidad y normal), los surcos (color y rugosidad) y el moleteado.
+    expect(textures.length).toBe(5);
     expect(geometries.size).toBeGreaterThan(30);
   });
 });
@@ -331,18 +339,20 @@ describe('la pose en el modelo', () => {
     expect(model.controls.get('play')!.position.y).toBeCloseTo((DECK_HEIGHT - KEY_TRAVEL) * MM, 9);
     expect(model.controls.get('record')!.position.y).toBeCloseTo(DECK_HEIGHT * MM, 9);
     const placement = PLACEMENTS[LAYER_CONTROLS[2] as PlacedControl];
-    const center = polar(placement.radius, placement.angle);
-    expect(model.selection.position.x).toBeCloseTo(center.x * MM, 9);
-    expect(model.selection.position.z).toBeCloseTo(center.z * MM, 9);
+    expect(model.selection.position.x).toBeCloseTo(placement.x * MM, 9);
+    expect(model.selection.position.z).toBeCloseTo(placement.z * MM, 9);
   });
 
-  it('el brazo lleva la costilla adonde dice instrument/layout', () => {
+  it('el brazo lleva el fieltro adonde dice instrument/layout', () => {
     for (const value of [0, 0.5, 1]) {
       applyPose(model, materials, pose({ arm: value }));
       const arm = model.controls.get('arm')!;
       arm.updateMatrixWorld(true);
-      const rib = arm.children.find((child) => child.name === 'costilla')!;
-      const head = new Vector3().setFromMatrixPosition(rib.matrixWorld);
+      const felt = arm.children.find((child) => child.name === 'fieltro') as Mesh;
+      felt.geometry.computeBoundingBox();
+      const head = felt.geometry
+        .boundingBox!.getCenter(new Vector3())
+        .applyMatrix4(felt.matrixWorld);
       const expected = armHead(value);
       expect(head.x / MM).toBeCloseTo(expected.x, 6);
       expect(head.z / MM).toBeCloseTo(expected.z, 6);

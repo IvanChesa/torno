@@ -4,28 +4,27 @@
  * píxeles CSS del lienzo. La capa de controles pone encima de cada caja su elemento HTML.
  *
  * El contorno es la cara que se toca, la de arriba de cada pieza, y sale de las medidas de
- * `instrument/layout.ts`: un círculo en las redondas (diales, disco y reposo) y un rectángulo girado
- * como la pieza en las teclas y la ranura de la rueda. Con toda la pieza (o su caja en la escena,
- * alineada con los ejes), las zonas de las de detrás se montaban en el disco, que es más bajo. Las
- * piezas giran sobre su eje y las teclas bajan 2 mm: su contorno no cambia. El brazo se mueve: su
- * zona es todo el recorrido de la costilla.
+ * `instrument/layout.ts`: un círculo en las redondas (diales, disco y reposo) y un rectángulo en las
+ * teclas y la ranura de la rueda. Con toda la pieza (o su caja en la escena, alineada con los ejes),
+ * las zonas de las de detrás se montaban en las de delante. Las piezas giran sobre su eje y las
+ * teclas bajan 2 mm: su contorno no cambia. El brazo se mueve: su zona es todo el recorrido de su
+ * cabeza, el fieltro, que acaba sobre el vinilo (y su zona, sobre la del disco).
  */
 import { Box3, Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
 import {
   ARM,
-  armDirection,
   armHead,
   CONTROLS,
   DECK_HEIGHT,
   DISC,
+  DISC_TOP,
   KEY,
   PLACEMENTS,
-  polar,
   WHEEL,
   type ControlId,
 } from '../instrument';
 import { MM } from './model/geometry';
-import type { InstrumentModel } from './model/instrument';
+import { armHeadHeight, type InstrumentModel } from './model/instrument';
 import type { ControlBox } from './options';
 
 export interface ControlShape {
@@ -71,24 +70,11 @@ function circle(x: number, z: number, radius: number, height: number): Vector3[]
   });
 }
 
-/** Un rectángulo girado `angle` grados (como la pieza), de `width` por `depth` mm, a una altura. */
-function turnedRectangle(
-  x: number,
-  z: number,
-  angle: number,
-  width: number,
-  depth: number,
-  height: number,
-): Vector3[] {
-  const a = (angle * Math.PI) / 180;
+/** Un rectángulo de `width` (en x) por `depth` (en z) mm, a una altura sobre la cubierta. */
+function rectangle(x: number, z: number, width: number, depth: number, height: number): Vector3[] {
   const points: Vector3[] = [];
   for (const u of [-width / 2, width / 2]) {
-    for (const v of [-depth / 2, depth / 2]) {
-      // En su sistema, u va a lo ancho (tangente) y v hacia fuera (radial).
-      const px = x + u * Math.cos(a) + v * Math.sin(a);
-      const pz = z - u * Math.sin(a) + v * Math.cos(a);
-      points.push(deckPoint(px, pz, height));
-    }
+    for (const v of [-depth / 2, depth / 2]) points.push(deckPoint(x + u, z + v, height));
   }
   return points;
 }
@@ -99,62 +85,51 @@ export function controlShapes(model: InstrumentModel): ControlShape[] {
     const piece = model.controls.get(id)!;
     if (id === 'arm') return armShape(piece);
     if (id === 'disc') {
-      const top = DISC.gap + DISC.thickness;
+      const { x, z } = DISC.center;
       return {
         id,
-        // La cara esmaltada, sin el anillo de latón: así su zona no llega a la del reposo, que está
-        // justo detrás y más baja.
-        points: circle(0, 0, DISC.radius, top),
-        top: deckPoint(0, DISC.markRadius / 2, top),
+        // La cara del vinilo, sin el plato.
+        points: circle(x, z, DISC.radius, DISC_TOP),
+        top: deckPoint(x, z + DISC.markRadius / 2, DISC_TOP),
         axis: null,
         piece,
       };
     }
-    const { radius, angle, shape, footprint, height } = PLACEMENTS[id];
-    const center = polar(radius, angle);
-    const top = deckPoint(center.x, center.z, height);
+    const { x, z, shape, footprint, height } = PLACEMENTS[id];
+    const top = deckPoint(x, z, height);
     if (id === 'volume') {
-      // El canto de la rueda se mueve en radial: más volumen hacia fuera (como en el plato HTML).
+      // El canto de la rueda se mueve a lo hondo: más volumen hacia el fondo (como en el plato HTML).
       const reach = WHEEL.diameter / 2;
-      const inner = polar(radius - reach, angle);
-      const outer = polar(radius + reach, angle);
       return {
         id,
-        points: turnedRectangle(
-          center.x,
-          center.z,
-          angle,
-          WHEEL.width + 4,
-          WHEEL.diameter + 4,
-          height,
-        ),
+        points: rectangle(x, z, WHEEL.width + 4, WHEEL.diameter + 4, height),
         top,
-        axis: [deckPoint(inner.x, inner.z, height), deckPoint(outer.x, outer.z, height)],
+        axis: [deckPoint(x, z + reach, height), deckPoint(x, z - reach, height)],
         piece,
       };
     }
     const points =
       shape === 'key'
-        ? turnedRectangle(center.x, center.z, angle, KEY.width, KEY.depth, KEY.height)
-        : circle(center.x, center.z, footprint, height);
+        ? rectangle(x, z, KEY.width, KEY.depth, KEY.height)
+        : circle(x, z, footprint, height);
     return { id, points, top, axis: null, piece };
   });
 }
 
-/** El brazo: la costilla en todo su recorrido, del reposo (sin filtro) hacia el disco. */
+/** Puntos de la cabeza del brazo en cada muestra de su recorrido. */
+const HEAD_POINTS = 8;
+
+/** El brazo: la cabeza del fieltro en todo su recorrido, del reposo (sin filtro) hacia el disco. */
 function armShape(piece: Object3D): ControlShape {
   const points: Vector3[] = [];
-  const half = ARM.ribWidth / 2;
-  const low = ARM.barHeight - ARM.ribHeight / 2;
-  const high = ARM.barHeight + ARM.ribHeight / 2;
+  const { top: high, bottom: low } = armHeadHeight();
   for (let i = 0; i < ARM_SAMPLES; i++) {
-    const value = i / (ARM_SAMPLES - 1);
-    const head = armHead(value);
-    const direction = armDirection(value);
-    for (const along of [-half, half]) {
-      const x = head.x + direction.x * along;
-      const z = head.z + direction.z * along;
-      points.push(deckPoint(x, z, low), deckPoint(x, z, high));
+    const head = armHead(i / (ARM_SAMPLES - 1));
+    for (let j = 0; j < HEAD_POINTS; j++) {
+      const angle = (2 * Math.PI * j) / HEAD_POINTS;
+      const x = head.x + ARM.headRadius * Math.sin(angle);
+      const z = head.z + ARM.headRadius * Math.cos(angle);
+      points.push(deckPoint(x, z, high), deckPoint(x, z, low));
     }
   }
   const start = armHead(0);
@@ -164,7 +139,7 @@ function armShape(piece: Object3D): ControlShape {
     id: 'arm',
     points,
     top: deckPoint(middle.x, middle.z, high),
-    axis: [deckPoint(start.x, start.z, ARM.barHeight), deckPoint(end.x, end.z, ARM.barHeight)],
+    axis: [deckPoint(start.x, start.z, high), deckPoint(end.x, end.z, high)],
     piece,
   };
 }
@@ -242,34 +217,79 @@ export function projectControls(
       visible: inside && (!occlusion || unobstructed(shape, camera, occlusion)),
     };
   });
-  return separateZones(boxes);
+  return separateZones(boxes, { width, height });
 }
 
 /** Lo que se aparta de más una zona de otra al separarlas (para no quedarse rozando). */
 const ZONE_GAP_PX = 0.5;
+/**
+ * Las vueltas de la separación: en una fila de cuatro diales, apartar una pareja vuelve a juntar la
+ * de al lado, y el reparto tarda unas cuantas en asentarse.
+ */
+const SEPARATION_PASSES = 16;
+
+/** El lienzo, para que una zona apartada no se salga de él. */
+export interface ZoneBounds {
+  readonly width: number;
+  readonly height: number;
+}
 
 /**
  * Aparta las zonas de toque que se pisan (PLAN §4.7; revisión de la fase 6, #13): a 320 px de
- * ancho, las de 44 px de la capa 1 y del volumen se pisaban unos 4 px. Una zona de 44 px es más
- * grande que su pieza, así que se puede mover lo que le sobra sin dejar de cubrirla: cada pareja se
- * separa por el eje en el que se pisa menos, a medias, y, si una no puede más, la otra pone el
- * resto. El disco (una elipse del tamaño de su pieza) no se mueve. Lo que no se puede separar sin
- * destapar una pieza, se queda como está.
+ * ancho, las de 44 px de las capas y de las teclas se pisan. Una zona de 44 px es más grande que su
+ * pieza, así que se puede mover lo que le sobra sin dejar de cubrirla (y, con `bounds`, sin salirse
+ * del lienzo): cada pareja se separa por el eje en el que se pisa menos, a medias, y, si una no
+ * puede más, la otra pone el resto. El disco (una elipse del tamaño de su pieza) no se mueve: las
+ * que lo pisan se apartan de él lo menos posible (salvo el brazo, que acaba encima del vinilo y va
+ * por encima en la capa de controles). Lo que no se puede separar sin destapar una pieza, se queda
+ * como está.
  */
-export function separateZones(boxes: readonly ControlBox[]): ControlBox[] {
-  const moving = boxes.map((box) => ({
-    box,
-    width: Math.max(MIN_ZONE_PX, box.width),
-    height: Math.max(MIN_ZONE_PX, box.height),
-    x: box.x,
-    y: box.y,
-    // Lo que se puede mover sin destapar la pieza, a cada lado.
-    slackX: box.id === 'disc' ? 0 : Math.max(0, (MIN_ZONE_PX - box.width) / 2),
-    slackY: box.id === 'disc' ? 0 : Math.max(0, (MIN_ZONE_PX - box.height) / 2),
-  }));
-  const clampTo = (value: number, center: number, slack: number) =>
-    Math.min(center + slack, Math.max(center - slack, value));
-  for (let pass = 0; pass < 4; pass++) {
+export function separateZones(
+  boxes: readonly ControlBox[],
+  bounds: ZoneBounds | null = null,
+): ControlBox[] {
+  const range = (center: number, size: number, piece: number, limit: number | undefined) => {
+    const slack = Math.max(0, (MIN_ZONE_PX - piece) / 2);
+    let low = center - slack;
+    let high = center + slack;
+    if (limit !== undefined) {
+      low = Math.min(center, Math.max(low, size / 2));
+      high = Math.max(center, Math.min(high, limit - size / 2));
+    }
+    return { low, high };
+  };
+  const moving = boxes.map((box) => {
+    const fixed = box.id === 'disc';
+    // El disco es su pieza (una elipse); las demás, al menos 44 px.
+    const width = fixed ? box.width : Math.max(MIN_ZONE_PX, box.width);
+    const height = fixed ? box.height : Math.max(MIN_ZONE_PX, box.height);
+    return {
+      box,
+      width,
+      height,
+      x: box.x,
+      y: box.y,
+      rangeX: fixed ? { low: box.x, high: box.x } : range(box.x, width, box.width, bounds?.width),
+      rangeY: fixed
+        ? { low: box.y, high: box.y }
+        : range(box.y, height, box.height, bounds?.height),
+    };
+  });
+  type Moving = (typeof moving)[number];
+  const clampTo = (value: number, { low, high }: { low: number; high: number }) =>
+    Math.min(high, Math.max(low, value));
+  const rangeOf = (item: Moving, axis: 'x' | 'y') => (axis === 'x' ? item.rangeX : item.rangeY);
+  const disc = moving.find((item) => item.box.id === 'disc' && item.box.visible);
+  /** La zona de `item`, en (x, y), pisa la elipse del disco. */
+  const onDisc = (item: Moving, x: number, y: number) => {
+    if (!disc) return false;
+    const nearX = Math.max(x - item.width / 2, Math.min(disc.x, x + item.width / 2));
+    const nearY = Math.max(y - item.height / 2, Math.min(disc.y, y + item.height / 2));
+    const dx = (nearX - disc.x) / (disc.width / 2);
+    const dy = (nearY - disc.y) / (disc.height / 2);
+    return dx * dx + dy * dy < 1;
+  };
+  for (let pass = 0; pass < SEPARATION_PASSES; pass++) {
     let moved = false;
     for (let i = 0; i < moving.length; i++) {
       for (let j = i + 1; j < moving.length; j++) {
@@ -282,18 +302,39 @@ export function separateZones(boxes: readonly ControlBox[]): ControlBox[] {
         const overlapY = (a.height + b.height) / 2 - Math.abs(b.y - a.y);
         if (overlapX <= 0 || overlapY <= 0) continue;
         const axis = overlapX <= overlapY ? 'x' : 'y';
-        const slack = axis === 'x' ? 'slackX' : 'slackY';
-        const center = axis === 'x' ? 'x' : 'y';
         const need = (axis === 'x' ? overlapX : overlapY) + ZONE_GAP_PX;
         const sign = b[axis] >= a[axis] ? 1 : -1;
-        const aTo = clampTo(a[axis] - (sign * need) / 2, a.box[center], a[slack]);
+        const aRange = rangeOf(a, axis);
+        const bRange = rangeOf(b, axis);
+        const aTo = clampTo(a[axis] - (sign * need) / 2, aRange);
         const left = need - Math.abs(aTo - a[axis]);
-        const bTo = clampTo(b[axis] + sign * left, b.box[center], b[slack]);
+        const bTo = clampTo(b[axis] + sign * left, bRange);
         // Lo que no ha podido poner la segunda, la primera (si le queda).
         const rest = need - Math.abs(aTo - a[axis]) - Math.abs(bTo - b[axis]);
-        a[axis] = clampTo(aTo - sign * rest, a.box[center], a[slack]);
+        const aFinal = clampTo(aTo - sign * rest, aRange);
+        if (aFinal !== a[axis] || bTo !== b[axis]) moved = true;
+        a[axis] = aFinal;
         b[axis] = bTo;
-        moved = true;
+      }
+    }
+    // Las que pisan el disco se apartan de él: por el eje (o en diagonal) que pide menos.
+    for (const item of moving) {
+      if (!disc || item === disc || item.box.id === 'arm' || !item.box.visible) continue;
+      if (!onDisc(item, item.x, item.y)) continue;
+      const sx = item.x >= disc.x ? 1 : -1;
+      const sy = item.y >= disc.y ? 1 : -1;
+      for (let t = 0.5; t <= MIN_ZONE_PX / 2; t += 0.5) {
+        const options = [
+          [clampTo(item.x + sx * t, item.rangeX), item.y],
+          [item.x, clampTo(item.y + sy * t, item.rangeY)],
+          [clampTo(item.x + sx * t, item.rangeX), clampTo(item.y + sy * t, item.rangeY)],
+        ] as const;
+        const free = options.find(([x, y]) => !onDisc(item, x, y));
+        if (free) {
+          [item.x, item.y] = free;
+          moved = true;
+          break;
+        }
       }
     }
     if (!moved) break;

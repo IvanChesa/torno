@@ -1,56 +1,62 @@
 /**
- * Los materiales del aparato (PLAN §4.6; DISENO.md §7): `MeshPhysicalMaterial` con las texturas
- * procedurales de la cerámica y del moleteado. Los colores se escriben en sRGB; `three` los pasa a
- * lineal. Los pilotos tienen un material cada uno: su luz depende del estado de su capa.
+ * Los materiales del aparato (PLAN §4.6; DISENO.md §7, dirección «Marfil» de la fase 11):
+ * `MeshPhysicalMaterial` con las texturas procedurales del lacado, del vinilo y del moleteado. Los
+ * colores se escriben en sRGB; `three` los pasa a lineal. Los pilotos tienen un material cada uno:
+ * su luz depende del estado de su capa.
  */
 import {
   Color,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Vector2,
   type Material,
   type Texture,
 } from 'three';
 import { LAYER_COUNT } from '../../instrument';
 import { PALETTE } from './palette';
-import { CERAMIC_ROUGHNESS, COLOR_MEAN } from './procedural';
-import { ceramicTextures, knurlTexture } from './textures';
+import { ceramicTextures, grooveTextures, knurlTexture } from './textures';
 
 export interface InstrumentMaterials {
-  /** Barro cocido: el cuerpo, la cubierta y la bandeja. */
+  /** Aluminio lacado en marfil: el cuerpo y la cubierta. */
   readonly body: MeshPhysicalMaterial;
-  /** Esmalte oliva del disco, más oscuro hacia el borde (colores por vértice). */
-  readonly glaze: MeshPhysicalMaterial;
-  /** Latón cepillado en círculo: el anillo del disco, el cubo y las tapas de los diales. */
-  readonly brass: MeshPhysicalMaterial;
-  /** Latón moleteado: el faldón de los diales y el canto de la rueda. */
+  /** El vinilo: negro, con surcos (color y rugosidad a lo largo del radio) y el brillo en círculo. */
+  readonly vinyl: MeshPhysicalMaterial;
+  /** Grafito: el plato del disco, el zócalo y las patas. */
+  readonly graphite: MeshStandardMaterial;
+  /** Papel marfil: la etiqueta del disco y la arandela del brazo. */
+  readonly label: MeshStandardMaterial;
+  /**
+   * Aluminio torneado (cepillado en círculo, con colores por vértice): las tapas de los diales, el
+   * eje del disco, la base y la cabeza del brazo.
+   */
+  readonly aluminium: MeshPhysicalMaterial;
+  /** Aluminio moleteado: el faldón de los diales y el canto de la rueda. */
   readonly knurl: MeshPhysicalMaterial;
-  /** Latón liso: el brazo y los tornillos. */
-  readonly brassPlain: MeshPhysicalMaterial;
+  /** Aluminio liso: la barra y el contrapeso del brazo, el poste de reposo. */
+  readonly aluminiumPlain: MeshPhysicalMaterial;
+  /** Las teclas, de plástico cobalto con algo de barniz. */
   readonly key: MeshPhysicalMaterial;
+  readonly felt: MeshStandardMaterial;
   readonly screen: MeshPhysicalMaterial;
-  /** Lo impreso en la cubierta (rótulos y escalas): engobe crema sobre el barro. */
+  /** Lo impreso en la cubierta («TORNO» y los números), en la tinta del aparato. */
   readonly print: MeshStandardMaterial;
   /** Un piloto por capa, y el de grabar. */
   readonly pilots: readonly MeshStandardMaterial[];
   readonly ledRecord: MeshStandardMaterial;
   /** El anillo de luz alrededor del dial de la capa elegida. */
   readonly selection: MeshStandardMaterial;
-  readonly rubber: MeshStandardMaterial;
   readonly recess: MeshStandardMaterial;
+  /** La placa de dentro (solo se ve al despiezar). */
+  readonly board: MeshStandardMaterial;
 }
 
 /** Un piloto apagado es un tono apagado de su color, no negro (DISENO.md §7). */
 export const PILOT_OFF_TONE = 0.22;
 export const PILOT_OFF_INTENSITY = 0.06;
 
-/** El tamaño de las texturas en mosaico de la cerámica (según la calidad). */
+/** El tamaño de las texturas en mosaico del lacado (según la calidad). */
 export interface MaterialOptions {
   readonly grainSize: number;
-}
-
-/** Un color de la paleta, aclarado para compensar la media del grano (que lo multiplica). */
-function grained(hex: string): Color {
-  return new Color(hex).multiplyScalar(1 / COLOR_MEAN);
 }
 
 function pilot(name: string, hex: string): MeshStandardMaterial {
@@ -64,72 +70,72 @@ function pilot(name: string, hex: string): MeshStandardMaterial {
 }
 
 export function createMaterials({ grainSize }: MaterialOptions): InstrumentMaterials {
-  const ceramic = ceramicTextures(grainSize);
+  // El grano de la cerámica de antes, muy suave, es la piel de naranja del lacado.
+  const grain = ceramicTextures(grainSize);
+  const grooves = grooveTextures();
   const knurl = knurlTexture();
   return {
     body: new MeshPhysicalMaterial({
-      name: 'cuerpo',
-      color: grained(PALETTE.body),
-      map: ceramic.color,
+      name: 'aluminio marfil',
+      color: PALETTE.body,
       metalness: 0,
-      roughness: CERAMIC_ROUGHNESS,
-      roughnessMap: ceramic.roughness,
-      normalMap: ceramic.normal,
+      roughness: 0.52,
+      roughnessMap: grain.roughness,
+      normalMap: grain.normal,
+      normalScale: new Vector2(0.18, 0.18),
+      // Un barniz fino: el canto redondeado recoge una línea de luz, como el aluminio lacado.
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.35,
     }),
-    glaze: new MeshPhysicalMaterial({
-      name: 'esmalte',
-      color: grained(PALETTE.glaze),
-      map: ceramic.color,
-      vertexColors: true,
+    vinyl: new MeshPhysicalMaterial({
+      name: 'vinilo',
+      color: PALETTE.vinyl,
+      map: grooves.color,
       metalness: 0,
-      roughness: 0.3,
-      // Visto desde arriba, el brillo rugoso de la base reflejaba las luces del techo de la
-      // habitación por todo el disco y lavaba el oliva (nota de la sesión de plan). El brillo del
-      // vidriado es el de la capa de encima, lisa: refleja las luces donde tocan y deja ver el color
-      // en el resto. La base apenas brilla. Desde el encuadre del móvil (64°), con la capa entera
-      // (1) el centro del disco aún salía casi blanco; a 0,45 seguía lavado en el «Completo» del
-      // móvil (revisión del bloque C, #2). A 0,25, con la base a 0,06 y el entorno a 0,5, se lee
-      // oliva desde arriba y conserva el brillo del vidriado de frente. En la fase 10 el esmalte
-      // lleva el grano de la cerámica (no parece plástico) y, con el foco nuevo sobre el fondo
-      // claro, la capa baja a 0,12 y la base a 0,03: desde arriba se lee oliva y no gris.
-      // (`envMapIntensity` no cuenta aquí: con el entorno de la escena, three usa el suyo.)
-      specularIntensity: 0.03,
+      roughness: 0.5,
+      roughnessMap: grooves.roughness,
+      // Sin brillo anisótropo: el reflejo del estudio se partía en radios, uno por cada segmento del
+      // torneado. Los surcos los dibuja la textura.
       clearcoat: 0.12,
-      clearcoatRoughness: 0.1,
-      envMapIntensity: 0.5,
+      clearcoatRoughness: 0.35,
     }),
-    brass: new MeshPhysicalMaterial({
-      name: 'latón',
-      color: PALETTE.brass,
+    graphite: new MeshStandardMaterial({
+      name: 'grafito',
+      color: PALETTE.graphite,
+      roughness: 0.62,
+    }),
+    label: new MeshStandardMaterial({ name: 'etiqueta', color: PALETTE.label, roughness: 0.8 }),
+    aluminium: new MeshPhysicalMaterial({
+      name: 'aluminio torneado',
+      color: PALETTE.aluminium,
       vertexColors: true,
       metalness: 1,
-      roughness: PALETTE.brassRoughness,
-      anisotropy: 0.4,
+      roughness: PALETTE.aluminiumRoughness,
+      anisotropy: 0.6,
     }),
     knurl: new MeshPhysicalMaterial({
-      name: 'latón moleteado',
-      // Las estrías guardan la pátina: algo más oscuro que el latón liso.
-      color: new Color(PALETTE.brass).multiplyScalar(0.82),
+      name: 'aluminio moleteado',
+      // Las estrías recogen sombra: algo más oscuro que el aluminio liso.
+      color: new Color(PALETTE.aluminium).multiplyScalar(0.8),
       metalness: 1,
-      roughness: PALETTE.brassRoughness + 0.06,
+      roughness: PALETTE.aluminiumRoughness + 0.08,
       normalMap: knurl,
     }),
-    brassPlain: new MeshPhysicalMaterial({
-      name: 'latón liso',
-      color: PALETTE.brass,
+    aluminiumPlain: new MeshPhysicalMaterial({
+      name: 'aluminio liso',
+      color: PALETTE.aluminium,
       metalness: 1,
-      roughness: PALETTE.brassRoughness,
+      roughness: PALETTE.aluminiumRoughness - 0.04,
     }),
-    // Las teclas, de gres crema con el mismo grano que el barro (fase 10).
     key: new MeshPhysicalMaterial({
       name: 'tecla',
-      color: grained(PALETTE.key),
-      map: ceramic.color,
+      color: PALETTE.key,
       metalness: 0,
-      roughness: 0.45,
-      clearcoat: 0.5,
-      clearcoatRoughness: 0.2,
+      roughness: 0.38,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.25,
     }),
+    felt: new MeshStandardMaterial({ name: 'fieltro', color: PALETTE.felt, roughness: 1 }),
     screen: new MeshPhysicalMaterial({
       name: 'pantalla',
       color: PALETTE.screen,
@@ -141,8 +147,8 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
     }),
     print: new MeshStandardMaterial({
       name: 'cubierta impresa',
-      color: PALETTE.key,
-      roughness: 0.7,
+      color: PALETTE.ink,
+      roughness: 0.6,
       transparent: true,
       depthWrite: false,
       // Encima de la cubierta sin pelearse con ella por la profundidad.
@@ -150,19 +156,17 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     }),
-    pilots: Array.from({ length: LAYER_COUNT }, (_, i) =>
-      pilot(`piloto ${i + 1}`, PALETTE.phosphor),
-    ),
+    pilots: Array.from({ length: LAYER_COUNT }, (_, i) => pilot(`piloto ${i + 1}`, PALETTE.pilot)),
     ledRecord: pilot('piloto de grabar', PALETTE.ledRecord),
     selection: new MeshStandardMaterial({
       name: 'capa elegida',
-      color: new Color(PALETTE.phosphor).multiplyScalar(0.5),
-      emissive: PALETTE.phosphor,
-      emissiveIntensity: 0.9,
+      color: new Color(PALETTE.selection).multiplyScalar(0.6),
+      emissive: PALETTE.selection,
+      emissiveIntensity: 1.1,
       roughness: 0.4,
     }),
-    rubber: new MeshStandardMaterial({ name: 'goma', color: PALETTE.rubber, roughness: 0.9 }),
     recess: new MeshStandardMaterial({ name: 'hueco', color: PALETTE.recess, roughness: 0.9 }),
+    board: new MeshStandardMaterial({ name: 'placa', color: PALETTE.board, roughness: 0.7 }),
   };
 }
 

@@ -22,3 +22,8 @@ src/app/audio/engine/worklet-url.generated.ts
 AGENTS.md
 .agents/
 .codex/
+
+# La maqueta aprobada de la fase 11 se guarda tal cual la aprobó Iván
+docs/maqueta/
+# Las copias de trabajo de los subagentes
+.claude/worktrees/
