@@ -143,13 +143,14 @@ interface ZoneItem {
     }
 
     /*
-     * El foco, encima del 3D: crema entre dos bandas de la tinta del aparato. Sobre el barro se ve
-     * el crema; donde la zona asoma por encima del fondo de la página, la tinta (técnica C40).
+     * El foco, encima del 3D: el anillo del aparato (--instrument-focus) entre dos bandas crema.
+     * Sobre el marfil y el aluminio se ve el anillo; sobre el negro del disco y el cobalto de las
+     * teclas, el crema (dos colores, técnica C40; fase 11).
      */
     .zone:focus-visible {
       outline: var(--instrument-focus-ring);
       outline-offset: 2px;
-      box-shadow: 0 0 0 6px var(--instrument-ink);
+      box-shadow: 0 0 0 6px var(--color-cream);
     }
   `,
 })
