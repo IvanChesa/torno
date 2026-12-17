@@ -4,7 +4,7 @@ Todo recurso de terceros, archivo a archivo. Torno no usa imágenes, texturas, m
 
 El modelo «Torno» de la fase 10 sigue igual de propio: procedural en Three.js (`src/app/scene/model/instrument.ts`, con las medidas en `src/app/instrument/layout.ts`), sin GLB, sin Blender y sin texturas descargadas. El favicon nuevo es un SVG dibujado a mano (`public/favicon.svg`). No hay recursos nuevos de terceros.
 
-**Fase 11 («Marfil»):** las tipografías cambian (Barlow Condensed, DM Sans e IBM Plex Mono en lugar de Fraunces y Geist Mono, que salen del `package.json`), el favicon es otro SVG dibujado a mano (el aparato nuevo visto desde arriba) y la web lleva imágenes generadas con Gemini por Iván, todas en `public/img/` (fuera de la MIT: `NOTICE`). Las tres del aparato (`cenital`, `detalle` y `despiece`) son de relleno: las sustituyen los renders del propio motor (tarea 11.f del plan).
+**Fase 11 («Marfil»):** las tipografías cambian (Barlow Condensed, DM Sans e IBM Plex Mono en lugar de Fraunces y Geist Mono, que salen del `package.json`), el favicon es otro SVG dibujado a mano (el aparato nuevo visto desde arriba) y la web lleva una imagen generada con Gemini por Iván, `public/img/noche.webp` (fuera de la MIT: `NOTICE`). Las tres del aparato de la maqueta (`cenital`, `detalle` y `despiece`) fueron de relleno mientras se hacía la web: ya son renders del propio motor (`scripts/render-poster.mjs`, tarea 11.f), como los pósteres y la imagen para compartir.
 
 | Recurso | Archivo o paquete | Autor | Licencia | URL |
 |---|---|---|---|---|
@@ -15,9 +15,6 @@ El modelo «Torno» de la fase 10 sigue igual de propio: procedural en Three.js 
 | DM Sans (variable: `wght`), subconjunto latino, redonda (el texto) | `@fontsource-variable/dm-sans` 5.3.1 → `files/dm-sans-latin-wght-normal.woff2` | Copyright 2014 The DM Sans Project Authors (Colophon Foundry) | SIL Open Font License 1.1 | https://github.com/googlefonts/dm-fonts · https://fontsource.org/fonts/dm-sans |
 | IBM Plex Mono 500, subconjunto latino, redonda (los rótulos, las cifras y la pantalla del aparato) | `@fontsource/ibm-plex-mono` 5.3.2 → `files/ibm-plex-mono-latin-500-normal.woff2` | Copyright 2017 IBM Corp. | SIL Open Font License 1.1 | https://github.com/IBM/plex · https://fontsource.org/fonts/ibm-plex-mono |
 | El torno de noche, en una mesa de nogal (la sección nocturna de la portada) | `public/img/noche.webp` (1280 × 800) | Generada con Gemini por Iván a partir de una descripción propia, 08-12-2026 | Propia; fuera de la MIT (`NOTICE`) | — |
-| **Relleno:** el torno visto desde arriba (la banda azul) | `public/img/cenital.webp` (1024 × 1024) | Generada con Gemini por Iván a partir de una descripción propia, 08-12-2026 (la de la maqueta) | Propia; fuera de la MIT (`NOTICE`) | — (la sustituye un render del motor) |
-| **Relleno:** el dial, la pantalla y las teclas de cerca (la guía) | `public/img/detalle.webp` (1152 × 864) | Generada con Gemini por Iván a partir de una descripción propia, 08-12-2026 (la de la maqueta) | Propia; fuera de la MIT (`NOTICE`) | — (la sustituye un render del motor) |
-| **Relleno:** el torno despiezado (la ficha técnica) | `public/img/despiece.webp` (1120 × 895) | Generada con Gemini por Iván a partir de una descripción propia, 08-12-2026 (la de la maqueta) | Propia; fuera de la MIT (`NOTICE`) | — (la sustituye un render del motor) |
 | Three.js (se instala en la fase 5) | `three` | three.js authors | MIT | https://github.com/mrdoob/three.js |
 
 El prerenderizado usa además `@angular/ssr` y `@angular/platform-server` (MIT), `beasties` (Apache-2.0) y `xhr2` (MIT) en el build; no llegan al navegador. Las herramientas de desarrollo (Vitest, Playwright, ESLint, esbuild, wrangler…) no se distribuyen.

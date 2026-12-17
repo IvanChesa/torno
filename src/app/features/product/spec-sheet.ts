@@ -85,11 +85,13 @@ import { SPEC_SHEET_CONTENT } from './spec-sheet.content';
       margin-block-start: var(--space-7);
     }
 
-    /* El despiece, fundido con el fondo de la banda por los bordes. */
+    /*
+     * El despiece, fundido con la banda por los bordes: la imagen lleva su mismo fondo
+     * (scripts/render-poster.mjs) y la elipse esconde el canto.
+     */
     .spec__figure img {
       inline-size: 100%;
-      mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%);
-      mix-blend-mode: multiply;
+      mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 88%, transparent 100%);
     }
 
     .spec__slot {

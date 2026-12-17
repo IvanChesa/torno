@@ -90,15 +90,12 @@ export const SPEC_SHEET_CONTENT = {
   intro:
     'Cifras medidas, no objetivos: cada una con cómo se midió y el informe donde está el detalle.',
   code: 'El código y los informes, en GitHub',
-  /*
-   * TODO(fase 11.f): la imagen es la de la maqueta (Gemini), de relleno, hasta el render del motor
-   * con el mismo nombre y tamaño. El texto alternativo ya describe el aparato nuevo.
-   */
+  /** La imagen: un render del motor despiezado, sobre el fondo de la banda (render-poster.mjs). */
   image: {
     src: '/img/despiece.webp',
     width: 1120,
     height: 895,
-    alt: 'Torno despiezado en capas, de abajo arriba: el zócalo grafito con sus patas, el cuerpo marfil, el plato oscuro, el disco, el brazo, los diales y las teclas, separados en el aire.',
+    alt: 'Torno despiezado en capas, de abajo arriba: el zócalo grafito, la placa verde, el cuerpo marfil y, separados en el aire, el disco con su plato, el brazo, los diales de aluminio y las tres teclas cobalto.',
   },
   rows: ROWS,
   /** El enlace a cada informe, en el repositorio. */

@@ -9,10 +9,7 @@ export const SHOWCASE_CONTENT = {
   title: ['Bien desde', 'cualquier lado.'],
   /** El texto del sello que gira (decorativo: no llega a los lectores de pantalla). */
   badge: 'Torno · Marfil y cobalto · T—01 ·',
-  /*
-   * TODO(fase 11.f): la imagen es la de la maqueta (Gemini), de relleno, hasta el render del motor
-   * con el mismo nombre y tamaño. El texto alternativo ya describe el aparato nuevo.
-   */
+  /** La imagen: un render del motor desde arriba, sobre el azul de la banda (render-poster.mjs). */
   image: {
     src: '/img/cenital.webp',
     width: 1024,

@@ -9,6 +9,6 @@ export const SITE_CONTENT = {
   authorRole: 'desarrollador full stack',
   /** El texto alternativo de la imagen Open Graph (lo que se ve al compartir un enlace). */
   shareImageAlt:
-    'Torno, un instrumento de bucles redondo de barro, latón y cerámica, sobre fondo gris claro, con su nombre al lado.',
+    'Torno, un aparato rectangular marfil con un disco negro a la izquierda, un brazo, diales de aluminio y teclas cobalto, sobre fondo crema, con su nombre al lado.',
   legal: { notice: 'Aviso legal', privacy: 'Privacidad', cookies: 'Cookies' },
 } as const;

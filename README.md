@@ -8,7 +8,7 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 - **Caso de estudio:** la página [`/sobre-el-proyecto`](https://torno.ivanchesa.com/sobre-el-proyecto) cuenta la arquitectura del audio, las decisiones y las mediciones.
 
 <p align="center">
-  <img src="docs/img/torno.gif" width="560" alt="El instrumento 3D sonando sobre un fondo claro: el disco de esmalte oliva gira al compás en el cuerpo de barro mientras la cámara pasa por los encuadres de las capas, los controles y el aparato completo.">
+  <img src="docs/img/torno.gif" width="560" alt="El instrumento 3D sonando sobre un fondo claro: el disco negro gira al compás en el cuerpo marfil, con la capa 2 elegida en la pantalla ámbar, mientras la cámara pasa por los encuadres de las capas, los controles y el aparato completo.">
 </p>
 
 ## Qué hace

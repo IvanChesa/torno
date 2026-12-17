@@ -55,7 +55,7 @@ for (const [device, viewport] of [
       await settle(page);
       for (const [section, label] of [
         ['guia', 'guia-titulo'],
-        ['detalles', 'detalles'],
+        ['detalles', 'detalles-titulo'],
         ['ficha', 'ficha'],
       ] as const) {
         const locator = page.locator(`section[aria-labelledby="${label}"]`);
