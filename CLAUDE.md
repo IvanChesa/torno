@@ -44,7 +44,8 @@ Buenas prácticas oficiales de Angular: @docs/angular-buenas-practicas.md
 
 ## Original: inspiración, no fuente
 - **No abras el código, los textos ni las imágenes de TAPE** (ni el repo ni la web). La paridad funcional está descrita en `docs/PLAN.md` §0.1 y §4: con eso basta.
-- Nada de su marca, nombres de sonidos, textos, paleta (marfil y azul cobalto), tipografías (Barlow Condensed, DM Sans, IBM Plex Mono) ni distribución del aparato.
+- Nada de su marca, nombres de sonidos, textos, imágenes ni código.
+- **Excepción decidida por Iván (08-12 y 17-12), desde la fase 11:** la dirección «Marfil» toma de la misma familia que TAPE la paleta (marfil y azul cobalto), las tipografías (Barlow Condensed, DM Sans, IBM Plex Mono, autoalojadas) y un aparato del mismo tipo (deck rectangular, disco a la izquierda, brazo arriba a la derecha, dial, teclas cobalto y cuatro diales delante). La referencia es **nuestra** maqueta aprobada, `docs/maqueta/marfil/`, no TAPE: medidas, detalles, textos e imágenes son propios y no se calca nada de su web.
 
 ## Reglas permanentes
 - **Idioma:** interfaz, textos, comentarios, commits y docs en español de España. Identificadores y nombres de archivo en inglés. URLs en español y sin barra final. Los textos visibles siguen `docs/ESTILO.md` (se crea en la fase 7).
@@ -53,7 +54,7 @@ Buenas prácticas oficiales de Angular: @docs/angular-buenas-practicas.md
   - TypeScript estricto, sin `any`.
   - Three.js 0.186 directo, sin `angular-three`.
   - **Audio propio** con Web Audio API y AudioWorklet. **Sin librerías de audio** (ni Tone.js ni similares).
-  - CSS propio con custom properties, dirección visual B «Barro» (`docs/DISENO.md`).
+  - CSS propio con custom properties, dirección visual de `docs/DISENO.md` («Barro» hasta la v1.1; «Marfil» desde la fase 11).
   - Sin React, sin Tailwind, sin librerías de UI.
 - **Dependencias:** solo la lista cerrada de `docs/PLAN.md` §1. Para cualquier otra, o para una herramienta externa, pregunta antes.
 - **Angular:**

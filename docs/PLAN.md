@@ -102,7 +102,7 @@ Se inspira en **TAPE** (`ethanplusai/tape`, tape.ethanplus.ai) y tiene **todas s
 ### Dependencias permitidas (lista cerrada)
 Cualquier otro paquete → **preguntar a Iván antes de instalarlo**.
 
-- **Producción:** `@angular/*` 22.x · `three` `^0.186.0` · las dos familias tipográficas de `DISENO.md` (`@fontsource/*` o `@fontsource-variable/*`; candidatas: Fraunces y Geist Mono, ambas OFL 1.1)
+- **Producción:** `@angular/*` 22.x · `three` `^0.186.0` · las familias tipográficas de `DISENO.md` (`@fontsource/*` o `@fontsource-variable/*`, todas OFL 1.1: Fraunces y Geist Mono hasta la v1.1; desde la fase 11, Barlow Condensed, DM Sans e IBM Plex Mono, aprobadas por Iván el 17-12, y fuera las que dejen de usarse)
 - **Desarrollo:** lo que genera `ng new` (incluidos Vitest y jsdom) · `@types/three` · `esbuild` (fijado a la versión que usa `@angular/build`) · `wrangler` (fijado a la misma versión que el despliegue, para `wrangler pages dev` en los e2e de las cabeceras) · `angular-eslint`, `eslint`, `@eslint/js` y `typescript-eslint` · `prettier` · `@playwright/test` · `@axe-core/playwright` · `sharp` (póster e imagen Open Graph) · `@vitest/coverage-v8`
 - **Aprobada por Iván (01-11):** `@lhci/cli` (Lighthouse en el CI, fase 8), como dependencia de desarrollo.
 - **Recursos de three que no son dependencias nuevas:** `three/addons/*` (`RoomEnvironment`, `RoundedBoxGeometry`, `OrbitControls`).
@@ -311,6 +311,7 @@ Todo se trabaja en **modo autónomo por bloques**, con el ciclo de `CLAUDE.md`: 
 | D | 7 | `high` | Web de producto, guía y contenido (Iván revisa los textos) |
 | E | 8 | `max` | Pulido y calidad final |
 | F | 9 | `high` | Lanzamiento, con Iván |
+| G | 11 | `max` | Rediseño «Marfil» (después de la v1.1). Para antes de fusionar: Iván lo ve en local y decide la versión |
 
 **Capturas:** toda fase con cambios visuales aporta capturas deterministas (`?captura=1`) en escritorio y móvil en `docs/informes/img/fase-N/`.
 
@@ -577,6 +578,46 @@ Criterios de aceptación:
 Criterios de aceptación:
 - [ ] `v1.0.0` en producción con HTTPS, desplegada por etiqueta.
 - [ ] Comprobaciones en producción según §5.
+
+### Fase 11: Rediseño «Marfil» (bloque G, después de la v1.1)
+
+**Encargo** (Iván, 17-12: «empieza a programarlo», sobre el rediseño que aprobó el 08-12): llevar a la web real la maqueta `docs/maqueta/marfil/` (léela entera, con su `LEEME.md`) y cambiar el aparato 3D por el de sus imágenes. Nada funcional cambia: ni el audio, ni los controles, ni los atajos, ni las URL, ni la privacidad. La regla de TAPE del `CLAUDE.md` ya recoge la excepción: paleta, tipografías y tipo de aparato, sí; su web, sus textos, sus imágenes y su código, no (no se abre).
+
+Tareas:
+1. **11.a · El antes.** `scripts/capture-tone.mjs` (o una copia para esta fase): las mismas capturas que en la fase 10, en `docs/informes/img/fase-11/antes/`, en WebP o JPEG (backlog #12).
+2. **11.b · Tokens y fuentes.** La paleta de la maqueta en `src/styles/tokens.css` (marfil `#eee9dc`, tinta `#20201e`, cobalto `#2544db`, azul hondo `#083775`, noche, secciones y crema), con el AA medido en `scripts/contrast.mjs`. Barlow Condensed (titulares en mayúsculas), DM Sans (texto) e IBM Plex Mono (rótulos), autoalojadas con `@fontsource*` (aprobadas, §1), subconjunto latino, solo los pesos que se usen y ≤ 150 kB en total; fuera Fraunces y Geist Mono si ya no se usan. `docs/FUENTES.md`, `public/licencias/` y los créditos de `/sobre-el-proyecto` al día. `theme-color`, favicon y `color-scheme`.
+3. **11.c · El aparato nuevo, procedural** (`scene/model/`, medidas en `instrument/layout.ts`). Referencia principal: `portada.webp`; también `cenital`, `detalle` y `despiece`.
+   - Deck rectangular de aluminio marfil con las esquinas redondeadas y un panel derecho separado por juntas finas, sobre un zócalo grafito con patas de goma.
+   - Disco de vinilo negro mate con surcos (normal o *roughness* procedural, sin texturas descargadas), etiqueta marfil y eje de acero.
+   - Brazo de aluminio con base y contrapeso arriba a la derecha, que acaba en un fieltro gris (no una aguja). Sigue siendo el filtro: girar hacia el disco oscurece.
+   - Dial grande de tempo moleteado (`main`), pantalla de matriz de puntos ámbar (la pantalla de ahora, con su contenido) y las tres teclas cobalto en fila: grabar, reproducir y deshacer, con sus iconos.
+   - Cuatro diales plateados moleteados delante con los números 1–4, y «TORNO» grabado delante a la izquierda.
+   - Lo que el aparato de ahora tiene y las imágenes no enseñan (la rueda de volumen, el botón de reposo y los pilotos de las capas y de grabar) se queda, en un sitio discreto y coherente (un canto, la trasera, un punto de luz junto a cada dial), justificado en el informe.
+   - Cada control sigue siendo un elemento HTML enfocable sobre su pieza; picking, arrastre del disco, atajos, «Ver en el instrumento», la vista despiezada y los e2e siguen funcionando. Luz y materiales para el fondo marfil (el aluminio con reflejos de `RoomEnvironment`, el vinilo casi negro sin lavarse).
+   - Capturas del modelo junto a `portada.webp` en el mismo ángulo, en `docs/informes/img/fase-11/modelo/`.
+4. **11.d · El instrumento HTML** (sin WebGL) con la misma forma rectangular y los mismos colores, con sus estados de foco, error y aviso (AA y 3:1 en los focos sobre el marfil, el cobalto y el negro del disco).
+5. **11.e · La web de producto según la maqueta**, en los componentes de `features/product` y `pages/`: portada con el aparato 3D real (los chips «Despiezar» e «Inspeccionar controles» usan la vista despiezada y los viajes de cámara que ya existen), franja de rasgos, intro, banda azul con el sello que gira, guía de 9 controles con pestañas, tres columnas, sección nocturna, anatomía de un bucle, ficha técnica, preguntas, cierre cobalto y pie con «TORNO» gigante, y el botón «Pausar movimiento». También `/sobre-el-proyecto` y la 404 con el sistema nuevo.
+   - **Imágenes:** donde la maqueta enseña el aparato (vista cenital, detalle, despiece), mejor un render del propio motor (`scripts/render-poster.mjs`, `?captura=1`) que una imagen de IA, para que el aparato sea el mismo en toda la página. `noche.webp` (el aparato en un escritorio) puede ir tal cual. Toda imagen de Gemini que se use: en `public/img/`, en WebP con `width`/`height`, en `docs/FUENTES.md` («generada con Gemini por Iván a partir de una descripción propia, 08-12-2026») y fuera de la MIT (`NOTICE` ya cubre `public/img/`).
+   - Los textos de la maqueta son propios: se adaptan a `docs/ESTILO.md` y van con `reviewed: false`. Las cifras de la ficha técnica se vuelven a medir con el modelo nuevo.
+   - Movimiento como en la maqueta (aparición escalonada, flotación, sello), en pausa con el botón y apagado con `prefers-reduced-motion`; 0 fps en reposo en el 3D.
+6. **11.f · Pósteres, Open Graph y README:** los pósteres del escenario, la imagen para redes (con su texto alternativo), las capturas y el GIF del README, regenerados con el aparato y el tono nuevos. Las referencias visuales de Linux de `e2e/visual.spec.ts` se borran y las regenera el CI.
+7. **11.g · El después y la documentación:** las capturas de 11.a otra vez (`despues/`), `docs/DISENO.md` reescrito para «Marfil» (con por qué se deja «Yeso» y la tabla de contraste), D23 en §1 con la decisión nueva y las cifras del modelo frente a `main` (triángulos, llamadas de dibujo, texturas, VRAM, generación, peso y FPS).
+8. **11.h · Cierre:** `npm run check`, `npm run e2e`, Lighthouse frente a `main`, revisión independiente (`docs/revisiones/fase-11.md`) y sus correcciones, la línea del `DIARIO.md` y la propuesta de versión (**1.2.0**) y de CHANGELOG. **Sin fusionar, sin push y sin etiqueta**: Iván lo ve antes.
+
+Riesgos:
+- **El modelo no se parece a la imagen:** la referencia es una imagen de IA, idealizada. Lo que importa es la familia (proporciones, materiales, colores y distribución); se itera con capturas lado a lado antes de tocar la web.
+- **Presupuestos:** el moleteado y los surcos, con normales o *roughness* procedurales y no con geometría; el nivel bajo, con menos tramos (backlog #11).
+- **Fuentes:** tres familias pesan más que dos; solo los pesos usados y, si hace falta, Barlow Condensed en un único peso.
+- **La ficha de Torno en ivanchesa.com** (`../ivan-chesa.es`) sigue con la paleta vieja: no se toca, queda como pendiente para la sesión de estrategia.
+
+Skills (en «Skills usadas» del informe, con lo que cambió gracias a cada una): `taste-skill`, `frontend-design`, `impeccable`, `web-design-guidelines`, `modern-web-guidance`, `threejs-geometry`, `threejs-materials`, `threejs-lighting`, `threejs-performance`, `60fps-animation`, `micro-interaction`, `accessible-animation`, `design:ux-copy`, `dataviz` (anatomía de un bucle), `design:design-critique`, `design:accessibility-review`, `cloudflare:web-perf` y `webapp-testing`.
+
+Criterios de aceptación:
+- [ ] Capturas antes/después y del modelo junto a la referencia, coherentes con la maqueta.
+- [ ] §5 medido y cumplido (fuentes ≤ 150 kB, primera visita, chunk 3D, generación, VRAM, FPS, reposo, Lighthouse, LCP/CLS).
+- [ ] AA medido en todos los textos y controles; axe sin violaciones; todo usable con teclado y sin WebGL.
+- [ ] 0 cookies y 0 peticiones a terceros (e2e), también con las fuentes nuevas.
+- [ ] e2e en verde; las referencias visuales, borradas para el CI.
 
 ---
 

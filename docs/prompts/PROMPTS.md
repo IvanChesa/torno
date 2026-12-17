@@ -12,6 +12,7 @@ El ciclo, las paradas y las decisiones ya tomadas están en `CLAUDE.md`: los pro
 | D | 7 (`fase-7-web-producto`) | `/effort high` | — |
 | E | 8 (`fase-8-pulido`) | `/effort max` | Nada para empezar (`@lhci/cli` aprobado el 01-11); tus pruebas en el móvil y el iPhone, al final |
 | F | 9 (`fase-9-lanzamiento`) | `/effort high` | Parte sin el dominio, hecha (05-11). Para el lanzamiento, solo falta ivanchesa.com (las pruebas del móvil, los textos y las decisiones, hechos el 05-11) |
+| G | 11 (`fase-11-marfil`) | `/effort max` | Nada: la maqueta está en `docs/maqueta/marfil/` y las fuentes, aprobadas (17-12) |
 
 ## Empezar el proyecto
 ```
@@ -44,6 +45,11 @@ Aplica docs/revisiones/bloque-F.md (decisiones de Iván: sí a las dos, 05-11) y
 Cuando el dominio diga *Active* en Pages:
 ```
 torno.ivanchesa.com ya está activo. Sigue con los pasos que faltan y cierra el bloque F.
+```
+
+## Rediseño «Marfil» (bloque G)
+```
+Haz el BLOQUE G (fase 11, rediseño «Marfil») en modo autónomo, según docs/PLAN.md §6. Para antes de fusionar y avísame.
 ```
 
 ## Retomar en una sesión nueva

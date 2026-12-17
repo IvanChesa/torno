@@ -15,6 +15,7 @@ Quedan fuera de la licencia MIT, con todos los derechos reservados:
 - Las imágenes:
     public/img/
     docs/img/
+    docs/maqueta/marfil/img/
     docs/informes/img/
 
 Los textos de la interfaz del instrumento (el resto de los archivos *.content.ts:

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torno, rediseño marfil</title>
+<meta name="claude:search" content="Propuesta de rediseño de la web de Torno, un instrumento de bucles de cuatro capas en 3D que se toca en el navegador. Página de producto en marfil y azul cobalto, con titulares condensados enormes, renders del aparato de aluminio marfil con disco negro y teclas cobalto, guía de controles, anatomía de un bucle, ficha técnica, preguntas y pie con el logotipo gigante. Parecida a una landing de hardware de audio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE  landing de hardware de audio, segura y táctil (petición de Iván: casi igual que la de TAPE)
+   IDEA   el folleto de un aparato de estudio: marfil, tinta y un azul cobalto de tecla
+   PICTURE el torno marfil (renders generados con Gemini por Iván), grande y fundido con el fondo
+   COLOUR marfil #eee9dc, tinta #20201e, cobalto #2544db, azul hondo #083775, noche #1d1917
+   TYPE   Barlow Condensed para titulares, DM Sans para texto, IBM Plex Mono para rótulos
+   LAYOUT titular a la izquierda y aparato a la derecha; bandas a todo el ancho; en el móvil, apilado */
+:root{color-scheme:light;--bg:#eee9dc;--bg2:#e4dfd1;--bg3:#dad4c4;--ink:#20201e;--mut:#5c5a52;--line:#c9c2b0;--blue:#2544db;--deep:#083775;--night:#1d1917;--cream:#f4f0e6}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "DM Sans",Arial,sans-serif;overflow-x:clip}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.band{padding:clamp(56px,8vw,112px) 0}
+.mono{font:500 12px/1.6 "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase}
+.h{font:700 clamp(52px,8.2vw,108px)/.87 "Barlow Condensed",sans-serif;letter-spacing:-.035em;text-transform:uppercase;margin:0}
+.h b{color:var(--blue);font-weight:inherit}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 22px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-size:15px}
+.btn:hover{background:#1a35b8}
+.ghost{background:none;color:var(--ink);padding:0 14px}
+.ghost:hover{background:none;text-decoration:underline}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+/* cabecera */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:24px;height:64px}
+.logo{font:800 34px/1 "Barlow Condensed",sans-serif;letter-spacing:-.02em;text-decoration:none;position:relative}
+.logo::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:3px;background:var(--bg);box-shadow:0 -6px 0 -0px transparent}
+nav{display:flex;gap:28px;margin:0 auto;font-size:14px}
+nav a{text-decoration:none}
+nav a:hover{text-decoration:underline}
+.by{font-size:13px;color:var(--mut)}
+.by a{color:var(--ink)}
+/* portada */
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:center;padding:34px 0 26px}
+.hero .h{font-size:clamp(64px,10vw,132px);margin:22px 0 26px}
+.lead{font-size:clamp(17px,1.5vw,19px);margin:0 0 26px;max-width:26ch}
+.cta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:26px}
+.notes{display:grid;gap:12px;color:var(--mut)}
+.stage{position:relative}
+#portada{overflow-x:clip}
+.stage img{width:118%;max-width:none;margin-left:-9%;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 53%,#000 72%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 53%,#000 72%,transparent 100%)}
+.chips{position:absolute;right:2%;bottom:0;display:flex;gap:8px}
+.chip{border:1px solid var(--ink);border-radius:99px;background:transparent;padding:8px 14px;font:500 12px "IBM Plex Mono",monospace;cursor:pointer;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.screen{position:absolute;left:36.5%;top:9.3%;width:27%;font:500 clamp(8px,1vw,12px) "IBM Plex Mono",monospace;color:#7dffa1;pointer-events:none;opacity:0}
+.strip{border-block:1px solid var(--line)}
+.strip ul{list-style:none;margin:0 auto;padding:22px max(4vw,16px);display:flex;justify-content:space-between;gap:18px 30px;flex-wrap:wrap}
+.strip li{display:flex;gap:12px;align-items:center}
+.strip li::before{content:"✳";color:var(--blue);font-size:18px}
+/* intro */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,96px)}
+.two p{margin:0 0 18px;font-size:17px;max-width:46ch}
+.eb{display:block;margin-bottom:22px;color:var(--ink)}
+/* azul */
+.blue{background:#093670;color:var(--cream);overflow:hidden;position:relative}
+.blue .h b{color:#9db4ff}
+.blue .stage2{margin:0 auto;max-width:760px}
+.blue .stage2 img{-webkit-mask-image:radial-gradient(closest-side,#000 88%,transparent);mask-image:radial-gradient(closest-side,#000 88%,transparent)}
+.badge{position:absolute;right:max(4vw,16px);top:clamp(40px,6vw,90px);width:132px;height:132px}
+.badge text{font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:.18em;fill:var(--cream)}
+.spin{animation:spin 26s linear infinite;transform-origin:66px 66px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:18px;color:#b9c6e6}
+/* controles */
+.ctl{background:#eae5d9;border-block:1px solid var(--line)}
+.ctl .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.ctl .left{padding:clamp(48px,6vw,90px) clamp(16px,4vw,56px) 48px max(4vw,16px)}
+.list{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin-top:10px}
+.list button{all:unset;cursor:pointer;display:flex;gap:12px;padding:13px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.list button span{font:500 11px "IBM Plex Mono",monospace;color:var(--mut);padding-top:3px}
+.list button[aria-selected=true]{color:var(--blue);box-shadow:inset 0 2px 0 var(--blue)}
+.list button:focus-visible{outline:3px solid var(--blue)}
+.right{display:grid;grid-template-rows:minmax(300px,52%) auto;border-left:1px solid var(--line)}
+.right .pic{background:#c5bead url(img/detalle.webp) center/cover;min-height:340px}
+.panel{padding:clamp(24px,3.4vw,48px);background:var(--bg)}
+.panel h3{font:600 clamp(26px,2.6vw,34px)/1.1 "DM Sans",sans-serif;margin:10px 0 14px;letter-spacing:-.02em}
+.panel ol{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:paso}
+.panel li{display:grid;grid-template-columns:34px 1fr;font-size:15.5px;counter-increment:paso}
+.panel li::before{content:counter(paso,decimal-leading-zero);font:500 11px "IBM Plex Mono",monospace;color:var(--blue);padding-top:4px}
+.find{margin-top:20px;font-size:14px;font-weight:600;text-decoration:none;color:var(--blue)}
+.hint{margin-top:22px;color:var(--mut)}
+/* detalles */
+.mat{background:var(--bg3)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:48px}
+.cols>div{padding:0 clamp(16px,2.4vw,34px);border-left:1px solid #b5ad99}
+.cols>div:first-child{padding-left:0;border-left:0}
+.n{font:600 clamp(56px,6vw,80px)/1 "Barlow Condensed",sans-serif;color:var(--blue)}
+.cols h3{font-size:19px;margin:24px 0 8px}
+.cols p{margin:0 0 18px;font-size:15.5px}
+/* noche */
+.night{background:#130e09;color:var(--cream);position:relative;overflow:hidden;min-height:clamp(460px,62.5vw,780px);display:flex;align-items:center}
+.nightbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:100% 60%}
+.night::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(19,14,9,.95) 0%,rgba(19,14,9,.8) 30%,transparent 52%)}
+.night .h{font-size:clamp(44px,5vw,76px)}
+.nightcopy{position:relative;z-index:1;width:100%;padding-block:64px}
+.night p{color:#d9cfbd;font-size:18px;max-width:30ch}
+/* anatomía */
+.ana{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,5vw,80px);align-items:center}
+.ana p{font-size:17px;max-width:44ch}
+.wave{background:#1e1d1b;color:#ece6d8;padding:22px 24px 18px}
+.wave header{all:unset;display:flex;justify-content:space-between;color:#a39d90}
+.ticks{display:flex;justify-content:space-between;margin:16px 0 6px 112px;color:#77726a}
+.lanes{position:relative}
+.lane{display:grid;grid-template-columns:112px 1fr;align-items:center;height:62px;border-top:1px solid #34322e}
+.lane span{font-size:14px;white-space:nowrap}
+.lane span i{font:500 10px "IBM Plex Mono",monospace;color:#77726a;font-style:normal;margin-right:8px}
+.lane svg{width:100%;height:48px;display:block}
+.head{position:absolute;top:0;bottom:0;left:112px;right:0;pointer-events:none}
+.head::before{content:"";position:absolute;top:-8px;bottom:0;left:0;width:2px;background:#ff5a3c;animation:play 8s linear infinite}
+@keyframes play{to{left:100%}}
+.sum{display:grid;grid-template-columns:112px 1fr;align-items:center;border-top:1px solid #4a4741;padding-top:14px;margin-top:4px}
+.sum b{font-size:22px;font-weight:600}
+.foot{margin-top:14px;color:#a39d90;border-top:1px solid #34322e;padding-top:12px}
+/* ficha */
+.spec{background:var(--bg2)}
+.spec .two{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}
+.spec .stick{position:sticky;top:110px;align-self:start}
+dl{margin:0;border-top:1px solid var(--line)}
+dl div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;padding:17px 0;border-bottom:1px solid var(--line)}
+dt{font-weight:600;font-size:14.5px}
+dd{margin:0;font-size:14.5px;color:#3b3a35}
+.exploded{margin-top:34px;width:100%;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 70%,transparent 100%);mix-blend-mode:multiply}
+/* preguntas */
+.faq{max-width:900px;margin:0 auto}
+.faq details{border-bottom:1px solid var(--line)}
+.faq details:first-of-type{border-top:1px solid var(--ink)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:20px 0;font-size:17px;font-weight:500}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-size:22px;line-height:1;transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{margin:0 0 22px;max-width:64ch;color:#3b3a35}
+/* cierre */
+.last{background:var(--blue);color:#fff;text-align:center}
+.last .h{font-size:clamp(64px,10vw,140px);margin:18px 0 22px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;max-width:840px;margin:46px auto 30px}
+.stats strong{display:block;font:700 clamp(40px,5vw,62px)/1 "Barlow Condensed",sans-serif}
+.last .btn{background:var(--cream);color:var(--ink)}
+.last .btn.ghost{background:none;color:#fff}.last .btn.ghost:hover{text-decoration:underline}
+/* pie */
+footer{background:var(--ink);color:var(--cream);padding:64px 0 28px}
+.fgrid{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:24px}
+.fgrid h4{margin:0 0 14px;color:#8f8a7e}
+.fgrid a{display:block;text-decoration:none;font-size:14px;margin-bottom:9px}
+.fgrid a:hover{text-decoration:underline}
+.tag{font:700 clamp(28px,2.6vw,34px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:-.01em}
+.giant{font:800 clamp(120px,30vw,420px)/.8 "Barlow Condensed",sans-serif;letter-spacing:-.04em;margin:56px 0 30px;text-align:center;color:var(--cream)}
+.legal{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:#8f8a7e}
+.pause{position:fixed;left:16px;bottom:16px;z-index:30;background:var(--ink);color:var(--cream);border:0;border-radius:99px;padding:11px 16px;font:500 12px "DM Sans",sans-serif;cursor:pointer}
+.paused .spin,.paused .head::before{animation-play-state:paused}
+.js .rv{opacity:0;transform:translateY(24px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0ms)}
+.js .rv.in{opacity:1;transform:none}
+.btn{transition:background-color .2s,transform .15s}.btn:active{transform:translateY(1px)}
+.chip,.list button,.faq summary{transition:color .2s,background-color .2s}
+.list button:hover{color:var(--blue)}
+.hero .stage img{animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.paused .hero .stage img{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.spin,.head::before,.hero .stage img{animation:none}html{scroll-behavior:auto}.js .rv{opacity:1;transform:none;transition:none}}
+@media(max-width:980px){nav{display:none}.bar{justify-content:space-between}}
+@media(max-width:860px){
+.hero,.two,.ctl .grid,.ana,.spec .two{grid-template-columns:minmax(0,1fr)}
+.hero .stage{order:-1}
+.right{border-left:0;border-top:1px solid var(--line)}
+.cols{grid-template-columns:minmax(0,1fr)}
+.cols>div{padding:26px 0;border-left:0;border-top:1px solid #b5ad99}
+.cols>div:first-child{border-top:0}
+.spec .stick{position:static}
+.night{min-height:0;display:block}.nightbg{position:static;height:auto;aspect-ratio:16/10}.night::after{display:none}.nightcopy{padding-block:40px 56px}
+.stage img{width:100%;margin-left:0}
+.fgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.fgrid>div:first-child{grid-column:1/-1}
+.badge{display:none}
+}
+@media(max-width:560px){
+.by{display:none}
+.list{grid-template-columns:minmax(0,1fr)}
+.stats{grid-template-columns:minmax(0,1fr)}
+dl div{grid-template-columns:minmax(0,1fr);gap:4px}
+.lane,.sum{grid-template-columns:104px 1fr}
+.ticks{margin-left:104px}.head{left:104px}.lane span{font-size:12.5px}.wave{padding:18px 14px 14px}
+.chips{position:static;justify-content:center;margin-top:8px}
+.pause{left:auto;right:12px;bottom:12px;padding:9px 13px}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap bar">
+<a class="logo" href="#portada" aria-label="Torno, inicio">TORNO</a>
+<nav aria-label="Principal"><a href="#portada">El aparato</a><a href="#idea">La idea</a><a href="#ficha">Cómo está hecho</a></nav>
+<span class="by">Hecho por <a href="https://ivanchesa.com">Iván</a></span>
+<a class="btn" href="#controles">Aprende los controles</a>
+</div>
+</header>
+
+<main>
+<section id="portada" class="wrap">
+<div class="hero">
+<div>
+<span class="mono">T—01 / El torno de bucles</span>
+<h1 class="h">Modela.<br>Toca.<br><b>Repite.</b></h1>
+<p class="lead">Un instrumento de bucles de cuatro capas. Y este se toca de verdad.</p>
+<div class="cta"><a class="btn" href="https://torno.ivanchesa.com">Tocar el torno</a><a class="btn ghost" href="#controles">Enséñame cómo</a></div>
+<div class="notes mono"><span>Doce bucles propios. Micrófono opcional.<br>Pulsa reproducir y empieza. Nada sale de tu equipo.</span><span>Marfil / cobalto<br>Hecho de código. Pensado como un objeto.</span></div>
+</div>
+<div class="stage">
+<img id="heroImg" src="img/portada.webp" width="1600" height="1279" alt="El torno: un aparato rectangular de aluminio marfil con un disco negro a la izquierda, un brazo de aluminio, cuatro diales plateados delante, un dial grande, una pantalla ámbar y tres teclas azul cobalto a la derecha.">
+<div class="chips"><button class="chip" type="button" aria-pressed="false" data-v="despiece">Despiezar</button><button class="chip" type="button" aria-pressed="false" data-v="detalle">Inspeccionar controles ＋</button></div>
+</div>
+</div>
+</section>
+
+<section class="strip" aria-label="Lo esencial">
+<ul class="wrap mono"><li>Hecho para las manos</li><li>Cuatro capas, un compás</li><li>Un disco para el tiempo</li><li>Un brazo para el timbre</li></ul>
+</section>
+
+<section id="idea" class="band">
+<div class="wrap two">
+<div><span class="mono eb">01 / De la idea al bucle</span><h2 class="h">Tu música.<br><b>A mano.</b></h2></div>
+<div>
+<p>Un golpe de batería que se repite. Una línea de bajo encima. Una voz que tarareas al micrófono. En el torno, una idea da vueltas hasta que toma forma, como el barro en el torno.</p>
+<p>Torno pone cuatro bucles bajo tus manos: un dial para cada capa, un disco que congela y arrastra el tiempo y un brazo de aluminio que oscurece el sonido. Todo lo que tocas está ahí por algo.</p>
+<p>Empieza con uno de los doce bucles propios, sintetizados en tu navegador, o graba los tuyos. El aparato de arriba ya funciona: tócalo, guarda la sesión y exporta tu mezcla en WAV.</p>
+</div>
+</div>
+</section>
+
+<section id="lados" class="blue band">
+<div class="wrap">
+<span class="mono eb" style="color:#b9c6e6">Un objeto para dejar a la vista</span>
+<h2 class="h">Bien desde<br><b>cualquier lado.</b></h2>
+<svg class="badge" viewBox="0 0 132 132" aria-hidden="true"><g class="spin"><circle cx="66" cy="66" r="64" fill="none" stroke="#f4f0e6" stroke-width="1"/><path id="c" d="M66 66m-48 0a48 48 0 1 1 96 0a48 48 0 1 1-96 0" fill="none"/><text><textPath href="#c">TORNO · MARFIL Y COBALTO · T—01 ·</textPath></text></g></svg>
+<div class="stage2"><img src="img/cenital.webp" width="1024" height="1024" alt="El torno visto desde arriba sobre fondo azul: el disco negro, el brazo, los cuatro diales, el dial del tempo, la pantalla y las tres teclas." loading="lazy"></div>
+<div class="cap mono"><span>Aluminio marfil / disco negro / teclas cobalto</span><span>Un perfil bajo y limpio. Presencia, sin ocupar la mesa.</span></div>
+</div>
+</section>
+
+<section id="controles" class="ctl">
+<div class="grid">
+<div class="left">
+<span class="mono eb">02 / Conoce tu instrumento</span>
+<h2 class="h">Pulsa<br><b>y suena.</b></h2>
+<p style="max-width:40ch;margin:24px 0 28px">Elige un sonido y déjalo girar. Suma tres capas más o graba algo tuyo. El torno es un pequeño estudio de bucles, y el de arriba es tuyo.</p>
+<p class="mono" style="margin:0 0 4px">Elige un control. Mira qué hace.</p>
+<div class="list" role="tablist" aria-label="Controles" id="list"></div>
+<p class="hint mono">Ratón, dedo o teclado.<br>Las flechas giran. Intro pulsa. Mayús + Intro mantiene.</p>
+</div>
+<div class="right">
+<div class="pic" role="img" aria-label="Primer plano del dial del tempo, la pantalla ámbar y las tres teclas cobalto."></div>
+<div class="panel" role="tabpanel" id="panel" aria-live="polite"></div>
+</div>
+</div>
+</section>
+
+<section id="detalles" class="mat band">
+<div class="wrap">
+<span class="mono eb">03 / Cada cosa en su sitio</span>
+<h2 class="h">Los detalles<br><b>hablan solos.</b></h2>
+<div class="cols">
+<div><div class="n">01</div><h3>Un objeto, no una app.</h3><p>Aluminio marfil, diales moleteados y teclas cobalto que piden que las pulses. Pocas piezas, cada una con un trabajo, y ninguna pantalla que te robe la atención.</p><span class="mono">Cuerpo / aluminio marfil</span></div>
+<div><div class="n">02</div><h3>La mano sobre el tiempo.</h3><p>El disco da una vuelta por compás. Agárralo y la capa se congela; arrástralo y suena hacia delante o hacia atrás. Suéltalo y vuelve a su sitio. Las otras capas siguen girando.</p><span class="mono">Disco / tiempo y giro</span></div>
+<div><div class="n">03</div><h3>Un brazo con otro oficio.</h3><p>El brazo no lee surcos: filtra. Bájalo sobre el disco y la capa elegida se oscurece; súbelo y vuelve a sonar limpia. Acaba en un fieltro, no en una aguja.</p><span class="mono">Brazo / timbre y textura</span></div>
+</div>
+</div>
+</section>
+
+<section class="night" aria-label="El torno de noche">
+<img class="nightbg" src="img/noche.webp" width="1280" height="800" alt="El torno sobre una mesa de nogal en un estudio casero de noche, con la pantalla ámbar encendida y un altavoz al fondo." loading="lazy">
+<div class="wrap nightcopy">
+<span class="mono eb" style="color:#d9cfbd">Haz un poco de sitio</span><h2 class="h">Una vuelta más.<br>Y lo dejamos.</h2><p style="margin-top:22px">Un sitio para la idea. Una razón para quedarte con ella.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap ana">
+<div>
+<span class="mono eb">04 / Una idea lleva a otra</span>
+<h2 class="h">Tu sonido.<br><b>Tu manera.</b></h2>
+<p style="margin-top:26px">Empieza con un ritmo. Tararea algo encima. Añade un bajo y luego una textura. Cada sonido se repite en su capa, y juntos se convierten en tu bucle.</p>
+<p>Elige los sonidos en el dial principal o graba con el micrófono, con la latencia compensada. Las tomas encajan a la muestra.</p>
+<a class="find" href="#controles">Ver los controles</a>
+</div>
+<div class="wave" aria-label="Anatomía de un bucle: cuatro capas de onda con el cabezal recorriéndolas">
+<header class="mono"><span>Anatomía de un bucle</span><span>4 capas / un compás</span></header>
+<div class="ticks mono"><span>1</span><span>2</span><span>3</span><span>4</span></div>
+<div class="lanes" id="lanes"><div class="head"></div></div>
+<div class="sum"><span class="mono" style="color:#a39d90">Juntas</span><b>Tu bucle.</b></div>
+<p class="foot mono">Una idea se repite. Cada capa nueva le da adónde ir.</p>
+</div>
+</div>
+</section>
+
+<section id="ficha" class="spec band">
+<div class="wrap two">
+<div class="stick">
+<span class="mono eb">05 / Cómo está hecho</span>
+<h2 class="h">Conoce<br><b>tu torno.</b></h2>
+<p style="margin-top:26px">Cada cifra está medida, con su informe en el repositorio. Nada de objetivos: esto es lo que hace hoy en tu navegador.</p>
+<a class="find" href="https://github.com/IvanChesa/torno">Leer el código y los informes</a>
+<img class="exploded" src="img/despiece.webp" width="1120" height="895" alt="El torno despiezado en capas: base, placa con el motor, tapa marfil, disco, brazo, diales y teclas." loading="lazy">
+</div>
+<dl id="spec"></dl>
+</div>
+</section>
+
+<section id="preguntas" class="band">
+<div class="faq wrap">
+<span class="mono eb">Antes del primer bucle</span>
+<h2 class="h" style="font-size:clamp(44px,5.6vw,72px);margin-bottom:34px">Unas buenas preguntas.</h2>
+<div id="faq"></div>
+</div>
+</section>
+
+<section class="last band">
+<div class="wrap">
+<span class="mono">Todo empieza con una vuelta</span>
+<h2 class="h">Pon el torno<br>a girar.</h2>
+<p style="font-size:18px;margin:0 auto;max-width:44ch">Una pieza de portfolio que se toca. Ábrela, haz un bucle y llévatelo en WAV.</p>
+<div class="stats mono"><div><strong>4</strong>capas<br>sonando a la vez</div><div><strong>12</strong>bucles propios<br>sintetizados en tu equipo</div><div><strong>0</strong>cookies<br>y 0 peticiones a terceros</div></div>
+<div class="cta" style="justify-content:center"><a class="btn" href="https://torno.ivanchesa.com">Tocar ahora</a><a class="btn ghost" href="https://github.com/IvanChesa/torno">Ver el código abierto</a></div>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<div class="fgrid">
+<div><p class="tag">Marfil, cobalto<br>y cuatro capas.</p></div>
+<div><h4 class="mono">El aparato</h4><a href="https://torno.ivanchesa.com">Tocarlo</a><a href="#controles">Los controles</a><a href="#detalles">Los detalles</a></div>
+<div><h4 class="mono">Cómo está hecho</h4><a href="#ficha">Ficha técnica</a><a href="https://torno.ivanchesa.com/sobre-el-proyecto">Caso de estudio</a><a href="#preguntas">Preguntas</a></div>
+<div><h4 class="mono">Iván Chesa</h4><a href="https://ivanchesa.com">ivanchesa.com</a><a href="https://github.com/IvanChesa/torno">Código en GitHub</a><a href="https://github.com/IvanChesa/torno/blob/main/LICENSE">Licencia MIT</a></div>
+</div>
+<div class="giant" aria-hidden="true">TORNO</div>
+<div class="legal mono"><span>T—01 / Marfil</span><span>Inspirado en TAPE, de Ethan · Código, sonidos y diseño propios</span><span>© 2026 Iván Chesa</span></div>
+</div>
+</footer>
+<button class="pause" id="pause" type="button" aria-pressed="false">Pausar movimiento</button>
+
+<script>
+{
+const C=[
+["Tocar y pausar","Las tres teclas","Una tecla y empiezas.",["La tecla del triángulo arranca la sesión: un bucle de batería en la capa 1 y lo que hayas puesto en las demás. No hace falta micrófono.","Púlsala otra vez para pausar. El cambio entra justo en el compás.","El punto graba y la flecha curva deshace el último cambio de la capa; mantenla para rehacer."]],
+["Grabar una toma","La tecla del punto","Tu voz, en su sitio.",["Elige una capa y pulsa grabar: cuenta previa, metrónomo y la toma de 1, 2 o 4 compases, o libre hasta 60 segundos.","La latencia se compensa sola, y se puede calibrar con clics. La toma cae a la muestra.","Graba otra vez encima para sobregrabar."]],
+["Mezclar las capas","Los cuatro diales","Un dial para cada capa.",["Gíralo para el nivel. Púlsalo para elegir la capa. Mantenlo para silenciarla.","Cada capa tiene su panorama, su reverso y su filtro.","La luz verde junto al dial dice qué capa tienes en la mano."]],
+["Marcar el tempo","El dial grande","De 40 a 240 por minuto.",["Gira el dial del tempo y todo el bucle cambia de velocidad con interpolación cúbica, sin cortes.","Púlsalo al ritmo para marcar el tempo con el dedo.","O deja que lo calcule tu primera toma libre."]],
+["Jugar con el tiempo","El disco","Agarra el compás.",["El disco da una vuelta por compás.","Agárralo y la capa elegida se congela; arrástralo y suena hacia delante o hacia atrás.","Suéltalo y vuelve a su sitio. Las demás capas no se paran."]],
+["Dar forma al timbre","El brazo","Oscurecer sin perder el hilo.",["Baja el brazo sobre el disco y la capa elegida se cierra con un filtro de variables de estado.","Súbelo y vuelve a sonar limpia.","Todo cambio en directo se suaviza: ni clics ni chasquidos."]],
+["Hacer que encaje","La cola del compás","Cambios exactos a la muestra.",["Un sonido nuevo espera al compás siguiente para entrar.","Así nada se descuadra aunque cambies deprisa.","Deshacer guarda tres estados por capa."]],
+["Elegir sonidos","El dial principal","Doce bucles propios.",["Batería, bajo, acordes y textura, en Re menor a 90 por minuto.","Sintetizados en tu navegador con código determinista: ni muestras ni audio de IA.","El menú del dial: sonido, bucle, entrada, sesión y ayuda."]],
+["Guardar la sesión","Sesión","Tu bucle, contigo.",["Se guarda solo en tu equipo, con dos huecos para recuperar.","Exporta la mezcla en WAV estéreo de 24 bits, o una pista por capa.","Guarda el proyecto en un archivo .torno y ábrelo otro día."]]
+];
+const list=document.getElementById('list'),panel=document.getElementById('panel');
+list.innerHTML=C.map((c,i)=>`<button role="tab" id="t${i}" aria-controls="panel" aria-selected="${i===0}" tabindex="${i===0?0:-1}"><span>${String(i+1).padStart(2,'0')}</span>${c[0]}</button>`).join('');
+const show=i=>{const c=C[i];[...list.children].forEach((b,j)=>{b.setAttribute('aria-selected',j===i);b.tabIndex=j===i?0:-1});panel.setAttribute('aria-labelledby','t'+i);panel.innerHTML=`<span class="mono" style="color:var(--mut)">T—01 / ${String(i+1).padStart(2,'0')} · ${c[1]}</span><h3>${c[2]}</h3><ol>${c[3].map(p=>`<li>${p}</li>`).join('')}</ol><a class="find" href="https://torno.ivanchesa.com" style="display:inline-block">Encuéntralo en el aparato ↗</a>`};
+list.addEventListener('click',e=>{const b=e.target.closest('button');if(b)show([...list.children].indexOf(b))});
+list.addEventListener('keydown',e=>{const k=[...list.children].indexOf(document.activeElement);if(k<0)return;let n=k;if(e.key==='ArrowDown'||e.key==='ArrowRight')n=(k+1)%C.length;else if(e.key==='ArrowUp'||e.key==='ArrowLeft')n=(k+C.length-1)%C.length;else return;e.preventDefault();show(n);list.children[n].focus()});
+show(0);
+
+const S=[["Instrumento","Cuatro capas en bucle sobre un solo compás, en el navegador"],["Audio","AudioWorklet propio (LoopCore): un solo reloj de muestras, filtro de variables de estado y limitador"],["CPU del audio","218–232 veces el tiempo real en Node, con las cuatro capas y sus filtros"],["Del gesto al sonido","Mediana de 0,4 ms con una tecla y 3,9 ms con un dial, con el 3D pintando"],["Primer sonido","10–15 ms con el motor cargado; 205–225 ms en una visita nueva, por red"],["Tomas","Alineadas a 2 muestras (0,04 ms) tras calibrar la latencia"],["Tempo","De 40 a 240 por minuto, con interpolación cúbica"],["Sonidos","12 bucles sintetizados con código, en Re menor a 90 por minuto"],["Archivos","Proyecto .torno, WAV estéreo de 24 bits de la mezcla y de cada pista"],["El aparato 3D","Three.js 0.186, procedural; 0 fps en reposo y 144 fps en el escritorio"],["Accesibilidad","Cada pieza es un control HTML; 0 violaciones de axe; se toca sin WebGL"],["Privacidad","0 cookies, 0 analítica y 0 peticiones a terceros"],["Lighthouse móvil","100 · 100 · 100 en producción"]];
+document.getElementById('spec').innerHTML=S.map(s=>`<div><dt>${s[0]}</dt><dd>${s[1]}</dd></div>`).join('');
+
+const F=[["¿Tengo que instalar algo?","No. Torno funciona en el navegador, en el ordenador y en el móvil. Ábrelo y pulsa reproducir."],["¿Es un tocadiscos?","Se le parece, pero no reproduce discos: el disco agarra el tiempo de una capa y el brazo filtra el sonido. Es un instrumento de bucles."],["¿Puedo tocar sin grabar nada?","Sí. Con los doce bucles propios ya puedes montar un bucle de cuatro capas sin dar permiso al micrófono."],["¿Adónde van mis grabaciones?","A ningún sitio. El audio nunca sale de tu equipo: se guarda en tu navegador y lo exportas tú, en WAV o como proyecto .torno."],["¿Cómo funciona el dial principal?","Gíralo para recorrer el menú (sonido, bucle, entrada, sesión y ayuda) y púlsalo para entrar."],["¿Se puede tocar con teclado o con lector de pantalla?","Sí. Cada pieza del aparato es un control HTML con su etiqueta, y hay una versión del instrumento sin WebGL."],["¿De dónde salen los sonidos?","Los sintetiza el propio código, siempre igual. Ni muestras de terceros ni audio generado por IA."],["¿Es de código abierto?","Sí, con licencia MIT. La marca, los textos de la web y las imágenes quedan fuera."]];
+document.getElementById('faq').innerHTML=F.map(f=>`<details><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join('');
+
+const lanes=document.getElementById('lanes'),L=[["01","Un ritmo",0],["02","Un bajo",1],["03","Unos acordes",2],["04","Una textura",3]];
+lanes.insertAdjacentHTML('afterbegin',L.map(l=>`<div class="lane"><span><i>${l[0]}</i>${l[1]}</span><svg viewBox="0 0 400 48" preserveAspectRatio="none" data-k="${l[2]}"></svg></div>`).join(''));
+let seed=7;const r=()=>(seed=seed*16807%2147483647)/2147483647;
+lanes.querySelectorAll('svg').forEach(sv=>{const k=+sv.dataset.k,N=200;let d='';for(let i=0;i<N;i++){const x=i*2,t=i/N;let a;
+if(k===0)a=Math.exp(-((t*4)%1)*9)*(.5+.5*r())+(((t*8)%1)<.06?.4:0);
+else if(k===1)a=.55*Math.abs(Math.sin(t*Math.PI*8))*(.7+.3*r());
+else if(k===2)a=.35+.25*Math.sin(t*Math.PI*2)+.15*r();
+else a=.18+.22*r()*Math.abs(Math.sin(t*Math.PI*3));
+const h=Math.min(22,a*22);d+=`M${x} ${24-h}V${24+h}`}
+sv.innerHTML=`<path d="${d}" stroke="${['#8fa2ff','#f0e9da','#c9b28a','#8fd1a8'][k]}" stroke-width="1.2"/>`});
+
+const hero=document.getElementById('heroImg'),A={portada:hero.alt,despiece:"El torno despiezado: la base, la placa con el motor, la tapa marfil, el disco, el brazo, los diales y las teclas flotan en capas.",detalle:"Primer plano del dial del tempo, la pantalla ámbar y las tres teclas cobalto."};
+document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('.chip').forEach(o=>o.setAttribute('aria-pressed','false'));const v=on?b.dataset.v:'portada';b.setAttribute('aria-pressed',on);hero.src='img/'+v+'.webp';hero.alt=A[v]}));
+
+document.documentElement.classList.add('js');
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'});
+document.querySelectorAll('main section').forEach(sec=>{[...sec.querySelectorAll('.eb,.h,h3,p,img,.wave,dl,.cols>div,.list,.panel,.pic,.stats>div,.cta,details,.cap')].slice(0,14).forEach((el,i)=>{el.classList.add('rv');el.style.setProperty('--d',Math.min(i*70,420)+'ms');io.observe(el)})});
+const p=document.getElementById('pause');p.addEventListener('click',()=>{const on=document.body.classList.toggle('paused');p.setAttribute('aria-pressed',on);p.textContent=on?'Reanudar movimiento':'Pausar movimiento'});
+}
+</script>
+</body>
+</html>
