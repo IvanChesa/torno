@@ -82,25 +82,26 @@ export const WEB_PAIRS = [
  * @type {Pair[]}
  */
 export const INSTRUMENT_PAIRS = [
+  // El aparato «Marfil» (fase 11). Sus colores son de la sesión del aparato (tokens.css y
+  // DISENO.md §7); los pares salen de sus comentarios y del CSS del plato HTML.
+  ['--instrument-ink', '--instrument-plate', 4.5, 'Rótulos impresos en la cubierta y en el plato'],
+  ['--instrument-key', '--instrument-plate', 3, 'Teclas cobalto sobre la cubierta (WCAG 1.4.11)'],
+  ['--instrument-key-ink', '--instrument-key', 4.5, 'Iconos y rótulos de las teclas'],
   [
-    '--instrument-brass',
+    '--instrument-recess',
     '--instrument-plate',
     3,
-    'Diales y anillo del disco sobre el cuerpo (WCAG 1.4.11)',
+    'El pozo de los diales sobre la cubierta (WCAG 1.4.11)',
   ],
-  ['--instrument-key', '--instrument-plate', 3, 'Teclas sobre el cuerpo (WCAG 1.4.11)'],
-  ['--instrument-ink', '--instrument-key', 7, 'Iconos y rótulos de las teclas'],
-  ['--instrument-ink', '--instrument-brass', 3, 'Aguja de los diales'],
+  ['--instrument-aluminium', '--instrument-recess', 3, 'Diales de aluminio en su pozo'],
   ['--instrument-focus', '--instrument-plate', 3, 'Foco y capa elegida sobre el plato HTML'],
-  ['--instrument-focus', '--instrument-body', 3, 'Foco y anillo de luz sobre el barro del 3D'],
-  ['--instrument-ink', '--color-bg', 3, 'Halo del foco del 3D sobre el fondo de la página'],
-  ['--instrument-focus', '--instrument-ink', 3, 'Las dos bandas del foco del 3D, entre sí'],
-  [
-    '--instrument-ink',
-    '--color-surface',
-    3,
-    'Banda del foco del brazo del plato HTML sobre el panel',
-  ],
+  ['--instrument-focus', '--instrument-body', 3, 'Foco y anillo de luz sobre la cubierta del 3D'],
+  ['--instrument-focus', '--color-bg', 3, 'Foco del 3D sobre el fondo de la página'],
+  ['--instrument-focus', '--instrument-focus-halo', 3, 'Las dos bandas del foco (técnica C40)'],
+  ['--instrument-focus-halo', '--instrument-vinyl', 3, 'El halo del foco sobre el disco'],
+  ['--instrument-led-on', '--instrument-graphite', 3, 'Piloto de una capa con sonido'],
+  ['--instrument-led-rec', '--instrument-graphite', 3, 'Piloto grabando'],
+  ['--instrument-led-pending', '--instrument-graphite', 3, 'Piloto de un sonido en cola'],
 ];
 
 /** @type {Pair[]} */
@@ -115,6 +116,11 @@ export function parseColorTokens(css) {
   const tokens = new Map();
   for (const [, name, hex] of css.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
     tokens.set(name, hex.toLowerCase());
+  }
+  // Los alias de otro color (`--a: var(--b);`), con el valor de ese color.
+  for (const [, name, target] of css.matchAll(/(--[\w-]+):\s*var\((--[\w-]+)\)\s*;/g)) {
+    const hex = tokens.get(target);
+    if (hex) tokens.set(name, hex);
   }
   return tokens;
 }
