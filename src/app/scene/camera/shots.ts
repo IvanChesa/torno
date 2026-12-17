@@ -3,19 +3,27 @@
  * los de cerca de «Tocar». Se toman una vez, al construir el aparato.
  */
 import { Box3, Vector3, type Mesh } from 'three';
-import { BODY, LAYER_CONTROLS, type ControlId } from '../../instrument';
+import { DECK, DECK_HEIGHT, FEET, LAYER_CONTROLS, PLINTH, type ControlId } from '../../instrument';
 import { MM } from '../model/geometry';
 import type { InstrumentModel } from '../model/instrument';
 import type { Shot } from '../options';
 import { corners, type ControlShape } from '../projection';
 
 /**
- * Radio de la sombra de contacto, en mm: se desvanece del todo 8 mm más allá del canto del cuerpo, y
- * el encuadre la incluye entera (antes, el lienzo la cortaba en recto: revisión de la fase 5, #2).
+ * La sombra de contacto se desvanece del todo 8 mm más allá del canto del cuerpo, y el encuadre la
+ * incluye entera (antes, el lienzo la cortaba en recto: revisión de la fase 5, #2).
  */
-export const SHADOW_RADIUS = BODY.radius + 8;
+export const SHADOW_MARGIN = 8;
+/** El rectángulo de la sombra, con sus esquinas redondeadas, en mm. */
+export const SHADOW = {
+  width: DECK.width + 2 * SHADOW_MARGIN,
+  depth: DECK.depth + 2 * SHADOW_MARGIN,
+  cornerRadius: DECK.cornerRadius + SHADOW_MARGIN,
+} as const;
 /** Puntos del borde de la sombra que entran en la silueta del encuadre. */
 const SHADOW_RING_POINTS = 48;
+/** Y de cada canto del cuerpo. */
+const BODY_RING_POINTS = 64;
 /** Cada cuántos vértices se toma uno para la silueta del encuadre, como poco. */
 const SILHOUETTE_STEP = 5;
 /**
@@ -37,16 +45,75 @@ const SHOT_MARGIN_MM = 12;
  */
 const CONTROL_MARGIN_MM = 34;
 
+/**
+ * Un rectángulo de esquinas redondeadas (en mm, centrado) a una altura, recorrido a pasos iguales
+ * desde el centro del lado de delante.
+ */
+export function roundedRing(
+  width: number,
+  depth: number,
+  radius: number,
+  height: number,
+  count: number,
+): Vector3[] {
+  const r = radius;
+  const [w, d] = [width / 2 - r, depth / 2 - r];
+  // Los centros de las esquinas, en el orden en que se recorren (hacia +x por delante).
+  const centers = [
+    [w, d],
+    [w, -d],
+    [-w, -d],
+    [-w, d],
+  ] as const;
+  // Hacia fuera de cada lado (el que acaba en esa esquina).
+  const outward = [
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ] as const;
+  const straight = [2 * w, 2 * d, 2 * w, 2 * d];
+  const corner = (Math.PI / 2) * r;
+  const perimeter = straight.reduce((sum, side) => sum + side, 0) + 4 * corner;
+  const at = (x: number, z: number) => new Vector3(x * MM, height * MM, z * MM);
+  const point = (s: number): Vector3 => {
+    let left = (s + w) % perimeter;
+    for (let side = 0; side < 4; side++) {
+      const [fromX, fromZ] = centers[(side + 3) % 4]!;
+      const [toX, toZ] = centers[side]!;
+      const [outX, outZ] = outward[side]!;
+      const length = straight[side]!;
+      if (left <= length) {
+        const t = length === 0 ? 0 : left / length;
+        return at(fromX + (toX - fromX) * t + outX * r, fromZ + (toZ - fromZ) * t + outZ * r);
+      }
+      left -= length;
+      if (left <= corner) {
+        // La esquina, alrededor de su centro: del lado que acaba al que empieza.
+        const angle = Math.atan2(outZ, outX) - left / r;
+        return at(toX + r * Math.cos(angle), toZ + r * Math.sin(angle));
+      }
+      left -= corner;
+    }
+    return at(0, d + r);
+  };
+  return Array.from({ length: count }, (_, i) => point((perimeter * i) / count));
+}
+
 /** El borde de la sombra de contacto, en la mesa: el encuadre la deja entera dentro del lienzo. */
 export function shadowRing(): Vector3[] {
-  return Array.from({ length: SHADOW_RING_POINTS }, (_, i) => {
-    const angle = (2 * Math.PI * i) / SHADOW_RING_POINTS;
-    return new Vector3(
-      SHADOW_RADIUS * MM * Math.sin(angle),
-      0,
-      SHADOW_RADIUS * MM * Math.cos(angle),
-    );
-  });
+  return roundedRing(SHADOW.width, SHADOW.depth, SHADOW.cornerRadius, 0, SHADOW_RING_POINTS);
+}
+
+/**
+ * Los cantos del cuerpo, arriba y abajo: lo que más sale del aparato. Los vértices que se toman al
+ * azar para la silueta caen pocas veces justo en ellos.
+ */
+function bodyRings(): Vector3[] {
+  const bottom = FEET.height + PLINTH.height;
+  return [bottom, DECK_HEIGHT].flatMap((height) =>
+    roundedRing(DECK.width, DECK.depth, DECK.cornerRadius, height, BODY_RING_POINTS),
+  );
 }
 
 /** Unos cuantos vértices de todo el aparato, en coordenadas de la escena: su silueta. */
@@ -70,6 +137,7 @@ export function silhouette(model: InstrumentModel): Vector3[] {
       points.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
     }
   }
+  points.push(...bodyRings());
   return points;
 }
 

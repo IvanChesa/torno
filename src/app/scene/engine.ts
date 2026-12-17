@@ -33,16 +33,22 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  BODY,
+  DECK,
   DECK_HEIGHT,
   LAYER_CONTROLS,
   samePose,
   SCREEN,
-  TRAY,
   type ControlId,
   type InstrumentPose,
 } from '../instrument';
-import { controlPoints, SHADOW_RADIUS, shadowRing, shotPoints, silhouette } from './camera/shots';
+import {
+  controlPoints,
+  SHADOW,
+  SHADOW_MARGIN,
+  shadowRing,
+  shotPoints,
+  silhouette,
+} from './camera/shots';
 import {
   blend,
   controlAngles,
@@ -311,17 +317,17 @@ export class SceneEngine {
     this.#renderer.setClearColor(0x000000, 0);
     this.#renderer.toneMapping = NeutralToneMapping;
 
-    // Una luz principal cálida para los brillos del latón y del esmalte (DISENO.md §7), desde
+    // Una luz principal cálida para los brillos del aluminio y de las teclas (DISENO.md §7), desde
     // arriba, algo a la izquierda y detrás: la cubierta queda en su color y los cantos de delante,
     // en penumbra. Sin sombras en tiempo real: la de contacto va pintada.
-    // Con la web clara y el modelo nuevo (fase 10), la principal es un foco ancho y suave en lugar
-    // de una luz direccional: cae un poco de un lado a otro de la cubierta, como la de una ventana,
-    // y el barro deja de verse plano junto al fondo claro. El entorno se queda en 0,5: más alto, el
-    // esmalte del disco volvía a lavarse visto desde arriba (con 0,7, el centro salía casi blanco).
+    // Desde la fase 10, la principal es un foco ancho y suave en lugar de una luz direccional: cae
+    // un poco de un lado a otro de la cubierta, como la de una ventana, y el lacado marfil no se ve
+    // plano junto al fondo claro. El entorno se queda en 0,5: con más, el vinilo se lavaba visto
+    // desde arriba y el marfil se iba al blanco.
     this.#scene.add(...studioLights());
     this.#scene.environmentIntensity = 0.5;
-    // La luz del techo de la habitación, inclinada hacia el fondo: vista desde arriba, el esmalte
-    // del disco la reflejaba entera y se lavaba (nota de la sesión de plan, 30-10).
+    // La luz del techo de la habitación, inclinada hacia el fondo: vista desde arriba, el disco la
+    // reflejaba entera y se lavaba (nota de la sesión de plan, 30-10).
     this.#scene.environmentRotation.set(rad(-25), 0, 0);
 
     this.#canvas.addEventListener('webglcontextlost', this.#onContextLost);
@@ -610,10 +616,11 @@ export class SceneEngine {
     start = performance.now();
     const screen = new ScreenPainter();
     materials.screen.emissiveMap = screen.texture;
-    const overlay = screenOverlay(
-      materials.screen,
-      (screen.texture.image as { width: number }).width,
-    );
+    const { width: screenWidth, height: screenHeight } = screen.texture.image as {
+      width: number;
+      height: number;
+    };
+    const overlay = screenOverlay(materials.screen, screenWidth, screenHeight);
     materials.print.map = printTexture(settings.printSize);
     for (const [icon, label] of model.labels) {
       label.material = new MeshStandardMaterial({
@@ -939,13 +946,11 @@ export class SceneEngine {
   #screenFontPx(): number {
     const build = this.#build;
     if (!build || this.#height <= 0) return 0;
-    const lean = Math.tan(rad(TRAY.lean));
-    const point = (height: number) =>
-      new Vector3(0, (DECK_HEIGHT + height) * MM, -(TRAY.innerRadius + height * lean) * MM).project(
-        this.#camera,
-      );
-    const top = point(SCREEN.top);
-    const bottom = point(SCREEN.bottom);
+    // La pantalla es plana, en la cubierta: su borde del fondo es lo de arriba del texto.
+    const point = (z: number) =>
+      new Vector3(SCREEN.x * MM, DECK_HEIGHT * MM, z * MM).project(this.#camera);
+    const top = point(SCREEN.z - SCREEN.depth / 2);
+    const bottom = point(SCREEN.z + SCREEN.depth / 2);
     const pixels = Math.hypot(
       ((top.x - bottom.x) / 2) * this.#width,
       ((top.y - bottom.y) / 2) * this.#height,
@@ -1096,10 +1101,10 @@ function studioLights(): Object3D[] {
 /** La sombra de contacto: un plano en la mesa con un degradado, pintado una vez. */
 function contactShadow(): Mesh {
   const shadow = new Mesh(
-    new PlaneGeometry(2 * SHADOW_RADIUS * MM, 2 * SHADOW_RADIUS * MM),
+    new PlaneGeometry(SHADOW.width * MM, SHADOW.depth * MM),
     new MeshBasicMaterial({
       name: 'sombra de contacto',
-      map: contactShadowTexture(BODY.baseRadius / SHADOW_RADIUS, BODY.radius / SHADOW_RADIUS),
+      map: contactShadowTexture(DECK.width, DECK.depth, SHADOW_MARGIN),
       transparent: true,
       depthWrite: false,
       toneMapped: false,

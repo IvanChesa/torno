@@ -4,15 +4,18 @@ import type { ControlBox } from '../../scene';
 import { ControlDirective, type ScreenAxis } from '../instrument-common/control.directive';
 import { controlHintId } from '../instrument-common/instrument-shell';
 
-/** El orden del tabulador: el de siempre (el del plato HTML). */
+/**
+ * El orden del tabulador: el del plato HTML. Las teclas, de izquierda a derecha como en el aparato
+ * desde la fase 11 (grabar, reproducir, deshacer).
+ */
 const ORDER: readonly ControlId[] = [
   'main',
   'layer-0',
   'layer-1',
   'layer-2',
   'layer-3',
-  'play',
   'record',
+  'play',
   'undo',
   'disc',
   'arm',
@@ -143,14 +146,14 @@ interface ZoneItem {
     }
 
     /*
-     * El foco, encima del 3D: el anillo del aparato (--instrument-focus) entre dos bandas crema.
-     * Sobre el marfil y el aluminio se ve el anillo; sobre el negro del disco y el cobalto de las
-     * teclas, el crema (dos colores, técnica C40; fase 11).
+     * El foco, encima del 3D: el anillo cobalto con un halo crema por fuera. Sobre el marfil se ve el
+     * cobalto; sobre el vinilo y donde la zona asoma por encima del fondo de la página, el crema
+     * (técnica C40).
      */
     .zone:focus-visible {
       outline: var(--instrument-focus-ring);
       outline-offset: 2px;
-      box-shadow: 0 0 0 6px var(--color-cream);
+      box-shadow: 0 0 0 7px var(--instrument-focus-halo);
     }
   `,
 })

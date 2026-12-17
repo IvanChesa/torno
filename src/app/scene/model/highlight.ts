@@ -1,17 +1,21 @@
 /**
  * El anillo de luz del control enfocado o bajo el puntero (PLAN §4.7: el foco y el *hover* del
- * elemento HTML se ven también en 3D). Es un aro fino en la cubierta, alrededor de la huella de la
- * pieza, en el color del foco del aparato (`--instrument-focus`): crema sobre el barro.
+ * elemento HTML se ven también en 3D). Son dos aros finos alrededor de la huella de la pieza: el de
+ * dentro, cobalto (`--instrument-focus`), y uno crema por fuera, para que se vea igual sobre el
+ * marfil que sobre el vinilo negro (DISENO.md §7). Va en la cubierta o, si la pieza está sobre el
+ * disco (el fieltro del brazo, el propio disco), a la altura del vinilo.
  */
-import { Mesh, MeshBasicMaterial, TorusGeometry, type BufferGeometry } from 'three';
+import { Group, Mesh, MeshBasicMaterial, TorusGeometry, type BufferGeometry } from 'three';
 import {
   ARM,
   armHead,
   DECK_HEIGHT,
+  DISC,
   DISC_OUTER_RADIUS,
+  DISC_TOP,
   KEY,
+  onVinyl,
   PLACEMENTS,
-  polar,
   type ControlId,
   type Point,
 } from '../../instrument';
@@ -21,14 +25,19 @@ import { MM } from './geometry';
 /** Lo que se separa el aro de la huella de la pieza, y su grosor, en mm. */
 const GAP = 3.5;
 const TUBE = 0.65;
+/** El aro crema: por fuera del cobalto, algo más grueso. */
+const HALO_OFFSET = 1.2;
+const HALO_TUBE = 0.8;
+/** Por encima de la superficie en la que va, en mm. */
+const LIFT = 0.6;
 
-/** El radio del aro de cada control, en mm. */
+/** El radio del aro de cada control (el cobalto), en mm. */
 export function highlightRadius(id: ControlId): number {
   switch (id) {
     case 'disc':
       return DISC_OUTER_RADIUS + GAP;
     case 'arm':
-      return ARM.ribWidth / 2 + GAP;
+      return ARM.headRadius + GAP;
     case 'play':
     case 'record':
     case 'undo':
@@ -38,29 +47,48 @@ export function highlightRadius(id: ControlId): number {
   }
 }
 
-/** El centro del aro, en mm sobre la cubierta (el del brazo, donde está su costilla). */
+/** El centro del aro, en mm sobre la cubierta (el del brazo, donde está su fieltro). */
 export function highlightCenter(id: ControlId, armValue: number): Point {
-  if (id === 'disc') return { x: 0, z: 0 };
+  if (id === 'disc') return DISC.center;
   if (id === 'arm') return armHead(armValue);
-  const placement = PLACEMENTS[id];
-  return polar(placement.radius, placement.angle);
+  const { x, z } = PLACEMENTS[id];
+  return { x, z };
+}
+
+/** La altura del aro sobre la mesa, en mm: la del vinilo si va sobre él. */
+export function highlightHeight(id: ControlId, armValue: number): number {
+  const onDisc = id === 'arm' && onVinyl(armHead(armValue));
+  return DECK_HEIGHT + (onDisc ? DISC_TOP : 0) + LIFT;
 }
 
 export class Highlight {
-  readonly mesh: Mesh;
+  /** Los dos aros, juntos. */
+  readonly mesh: Group;
+  readonly #ring: Mesh;
+  readonly #halo: Mesh;
   readonly #segments: number;
   #id: ControlId | null = null;
   #radius = 0;
 
   constructor(segments: number) {
     this.#segments = segments;
-    this.mesh = new Mesh(
+    this.#ring = new Mesh(
       new TorusGeometry(1, TUBE * MM, 6, 8),
       new MeshBasicMaterial({ name: 'resaltado', color: PALETTE.focus, toneMapped: false }),
     );
+    this.#halo = new Mesh(
+      new TorusGeometry(1, HALO_TUBE * MM, 6, 8),
+      new MeshBasicMaterial({
+        name: 'resaltado (halo)',
+        color: PALETTE.focusHalo,
+        toneMapped: false,
+      }),
+    );
+    this.mesh = new Group();
     this.mesh.name = 'resaltado';
+    this.mesh.add(this.#halo, this.#ring);
     this.mesh.rotation.x = -Math.PI / 2;
-    this.mesh.position.y = (DECK_HEIGHT + 0.6) * MM;
+    this.mesh.position.y = (DECK_HEIGHT + LIFT) * MM;
     this.mesh.visible = false;
   }
 
@@ -80,28 +108,34 @@ export class Highlight {
     const center = highlightCenter(id, armValue);
     const x = center.x * MM;
     const z = center.z * MM;
+    const y = highlightHeight(id, armValue) * MM;
     const same =
       this.mesh.visible &&
       this.#id === id &&
       this.mesh.position.x === x &&
+      this.mesh.position.y === y &&
       this.mesh.position.z === z;
     if (same) return false;
     if (radius !== this.#radius) {
-      const old: BufferGeometry = this.mesh.geometry;
-      const segments = Math.max(48, Math.round(this.#segments * (radius / 20)));
-      this.mesh.geometry = new TorusGeometry(radius * MM, TUBE * MM, 6, Math.min(256, segments));
-      old.dispose();
+      const segments = Math.min(256, Math.max(48, Math.round(this.#segments * (radius / 20))));
+      const swap = (mesh: Mesh, geometry: BufferGeometry) => {
+        mesh.geometry.dispose();
+        mesh.geometry = geometry;
+      };
+      swap(this.#ring, new TorusGeometry(radius * MM, TUBE * MM, 6, segments));
+      swap(this.#halo, new TorusGeometry((radius + HALO_OFFSET) * MM, HALO_TUBE * MM, 6, segments));
       this.#radius = radius;
     }
     this.#id = id;
-    this.mesh.position.x = x;
-    this.mesh.position.z = z;
+    this.mesh.position.set(x, y, z);
     this.mesh.visible = true;
     return true;
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose();
-    (this.mesh.material as MeshBasicMaterial).dispose();
+    for (const mesh of [this.#ring, this.#halo]) {
+      mesh.geometry.dispose();
+      (mesh.material as MeshBasicMaterial).dispose();
+    }
   }
 }

@@ -1,6 +1,7 @@
 /**
  * La pantalla del aparato (PLAN §4.5, §4.6 y fase 6): el modelo de pantalla del instrumento pintado
- * en una textura de canvas, en fósforo sobre negro, como la del instrumento HTML.
+ * en una textura de canvas, en ámbar sobre negro, como la del instrumento HTML. Desde la fase 11
+ * («Marfil») es plana, de matriz de puntos: la rejilla la pone el *shader*.
  *
  * Ocupa todo el ancho (revisión del bloque C, hallazgo 1): arriba, el texto grande. En la pantalla
  * principal, debajo, un carril por capa con su forma de onda y su medidor (PLAN §0.2). El texto y
@@ -14,8 +15,7 @@ import {
   type Material,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { LAYER_COUNT, menuWindow, SCREEN, TRAY, type DisplayModel } from '../../instrument';
-import { rad } from '../model/geometry';
+import { LAYER_COUNT, menuWindow, SCREEN, type DisplayModel } from '../../instrument';
 import type { Waveform } from '../options';
 import { PALETTE } from './palette';
 import { canvas, canvasTexture, MONO } from './textures';
@@ -130,14 +130,13 @@ export function screenText(display: DisplayModel): ScreenText {
   }
 }
 
-/** La proporción de la pantalla: su arco (a media altura) entre su alto (en la cara inclinada). */
+/** La proporción de la pantalla: su ancho entre su fondo (es plana). */
 export function screenAspect(): number {
-  const middle = (SCREEN.bottom + SCREEN.top) / 2;
-  const radius = TRAY.innerRadius + middle * Math.tan(rad(TRAY.lean));
-  const arc = radius * rad(2 * SCREEN.halfAngle);
-  const height = (SCREEN.top - SCREEN.bottom) / Math.cos(rad(TRAY.lean));
-  return arc / height;
+  return SCREEN.width / SCREEN.depth;
 }
+
+/** Los puntos de la matriz: uno cada `DOT_TEXELS` texels de la textura, en las dos direcciones. */
+export const DOT_TEXELS = 4;
 
 /**
  * El alto de la letra de la primera fila, en fracción del alto de la pantalla (antes de encogerla
@@ -310,9 +309,15 @@ export interface ScreenOverlay {
 /**
  * Añade al material de la pantalla lo que se mueve con el audio, en su *shader*: el cabezal de cada
  * carril (con lo ya sonado más vivo) y los medidores. Va detrás del mapa emisivo (`three` 0.186:
- * `#include <emissivemap_fragment>`). El ancho de la textura da el grosor del cabezal en texels.
+ * `#include <emissivemap_fragment>`). El ancho de la textura da el grosor del cabezal en texels. Al
+ * final, la rejilla de la matriz de puntos: cada texel de luz se ve como un punto redondo; de lejos,
+ * cuando los puntos ya no se distinguen, se funde en un gris parejo (sin muaré).
  */
-export function screenOverlay(material: Material, textureWidth: number): ScreenOverlay {
+export function screenOverlay(
+  material: Material,
+  textureWidth: number,
+  textureHeight: number,
+): ScreenOverlay {
   const uniforms = {
     uScreenLanes: { value: 0 },
     uScreenHead: { value: Array.from({ length: LAYER_COUNT }, () => -1) },
@@ -357,10 +362,16 @@ if ( uScreenLanes > 0.5 ) {
     }
   }
 }
+{
+  vec2 screenDots = vEmissiveMapUv * vec2( ${number(textureWidth / DOT_TEXELS)}, ${number(textureHeight / DOT_TEXELS)} );
+  float screenDot = 1.0 - smoothstep( 0.3, 0.48, length( fract( screenDots ) - 0.5 ) );
+  float screenBlur = clamp( fwidth( screenDots.y ) * 2.0 - 0.6, 0.0, 1.0 );
+  totalEmissiveRadiance *= mix( mix( 0.3, 1.1, screenDot ), 0.82, screenBlur );
+}
 #endif`,
       );
   };
-  material.customProgramCacheKey = () => `pantalla-carriles-${textureWidth}`;
+  material.customProgramCacheKey = () => `pantalla-carriles-${textureWidth}x${textureHeight}`;
   return {
     setLanes(on) {
       uniforms.uScreenLanes.value = on ? 1 : 0;

@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 import {
   BEATS_PER_TURN,
-  controlLayer,
   LAYER_CONTROLS,
   PLATE,
   type ControlId,
@@ -30,23 +29,15 @@ import { InstrumentTools } from '../instrument-common/instrument-tools';
 import { HTML_INSTRUMENT_CONTENT } from './html-instrument.content';
 import { InstrumentTracks } from './instrument-tracks';
 
-/** El rótulo de fuera del plato de cada control. */
-function labelText(id: PlateLabelId): string {
-  const labels = HTML_INSTRUMENT_CONTENT.labels;
-  const layer = controlLayer(id);
-  if (layer >= 0) return labels.layer(layer + 1);
-  return labels[id as Exclude<PlateLabelId, `layer-${number}`>];
-}
-
 /**
  * Instrumento HTML (PLAN §4.7): todos los controles como elementos HTML enfocables, la pantalla, el
  * menú y el teclado. Desde la fase 6 es la alternativa al 3D: con `?sin3d=1` y sin WebGL. También
  * es la base de los e2e del audio. Lo común con el 3D (atajos, avisos, archivos y autoguardado)
  * está en `InstrumentShell`.
  *
- * Desde la fase 5.b es un plato redondo con las mismas posiciones que el aparato en 3D
- * (`instrument/plate.ts`) y la pantalla encima. Los rótulos van alrededor del plato y, en el móvil,
- * en una leyenda debajo.
+ * Desde la fase 11 («Marfil») es un plato rectangular, la cubierta del aparato en 3D vista desde
+ * arriba (`instrument/plate.ts`), con la pantalla encima. Los rótulos de la fila de delante van bajo
+ * cada pieza; los de arriba, junto a la suya y, en el móvil, en una leyenda debajo.
  *
  * Los medidores y la marca del disco se pintan fuera de los signals, en `requestAnimationFrame`,
  * y solo mientras el transporte está en marcha (0 fotogramas en reposo). Con «Pausar movimiento» o
@@ -64,11 +55,11 @@ export class HtmlInstrument {
   protected readonly layers = LAYER_CONTROLS.map((id, layer) => ({
     id: id as `layer-${0 | 1 | 2 | 3}`,
     layer,
-    number: layer + 1,
+    label: HTML_INSTRUMENT_CONTENT.labels.layer(layer + 1),
   }));
   protected readonly plate = PLATE;
   protected readonly labels = (Object.entries(PLATE.labels) as [PlateLabelId, PlateLabel][]).map(
-    ([id, label]) => ({ id, ...label, text: labelText(id) }),
+    ([id, label]) => ({ id, ...label, text: HTML_INSTRUMENT_CONTENT.labels[id] }),
   );
 
   private readonly motion = inject(MotionPreference);

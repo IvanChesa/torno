@@ -74,11 +74,18 @@ function overlap(a: ControlBox, b: ControlBox): boolean {
   );
 }
 
+/**
+ * El brazo acaba sobre el vinilo (fase 11): su zona pisa la del disco a propósito. Va después en el
+ * documento, así que queda encima, y el disco se sigue tocando por todo lo demás.
+ */
+const ALLOWED = new Set(['disc–arm']);
+
 function overlaps(list: readonly ControlBox[]): string[] {
   const found: string[] = [];
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
-      if (overlap(list[i]!, list[j]!)) found.push(`${list[i]!.id}–${list[j]!.id}`);
+      const pair = `${list[i]!.id}–${list[j]!.id}`;
+      if (overlap(list[i]!, list[j]!) && !ALLOWED.has(pair)) found.push(pair);
     }
   }
   return found;
@@ -89,12 +96,12 @@ describe('los controles en la pantalla', () => {
     expect(shapes.map((shape) => shape.id)).toEqual(CONTROLS.map((spec) => spec.id));
     const list = boxes('completo', 900, 720);
     const axis = (id: ControlId) => list.find((box) => box.id === id)!.axis;
-    // Los diales, hacia arriba; el brazo, de fuera hacia el disco (en la pantalla: a la izquierda);
-    // la rueda, hacia fuera (al fondo y a la izquierda).
+    // Los diales, hacia arriba; el brazo, de fuera hacia el disco (en la pantalla: a la izquierda y
+    // hacia arriba); la rueda, hacia el fondo (hacia arriba).
     expect(axis('layer-0')).toEqual({ x: 0, y: -1 });
     expect(axis('arm').x).toBeLessThan(-0.5);
-    expect(axis('volume').x).toBeLessThan(0);
-    expect(axis('volume').y).toBeLessThan(0);
+    expect(axis('arm').y).toBeLessThan(0);
+    expect(axis('volume').y).toBeLessThan(-0.9);
     for (const box of list) expect(Math.hypot(box.axis.x, box.axis.y)).toBeCloseTo(1, 6);
   });
 
@@ -125,21 +132,22 @@ describe('los controles en la pantalla', () => {
     });
   }
 
-  it('a 320 px (el ancho mínimo de WCAG 1.4.10), solo se apartan unas pocas zonas, poco', () => {
-    // Separadas 40,6 mm en horizontal, la capa 1 y el volumen quedan a unos 40 px: sus zonas de 44 px
-    // se pisaban unos 4 px (revisión de la fase 6, #13). Cada una se aparta la mitad, sin destapar su
-    // pieza. Con el modelo de la fase 10 (más bajo: el encuadre lo acerca un poco menos) y la sombra
-    // de delante dentro del encuadre (un 2,5 % más pequeño), también la capa 2 y el reposo, menos de
-    // 1,5 px.
+  it('a 320 px (el ancho mínimo de WCAG 1.4.10), las zonas apartadas no se salen del lienzo', () => {
+    // Las cuatro capas (48 mm entre ejes, unos 36 px) y las tres teclas (50 mm) se reparten lo que
+    // les sobra de sus 44 px; el reposo se aparta un poco del disco. Ninguna se sale del lienzo ni
+    // se mueve más de lo que le sobra a su pieza (lo comprueba «cubren su pieza»).
     const list = boxes('completo', 320, 320);
     const moved = list.filter((box) => box.zoneX !== box.x || box.zoneY !== box.y);
-    expect(moved.map((box) => box.id).sort()).toEqual(['layer-0', 'layer-1', 'standby', 'volume']);
-    for (const box of moved) {
-      expect(Math.hypot(box.zoneX - box.x, box.zoneY - box.y), box.id).toBeLessThan(4);
-    }
-    // A 360 px, ninguna se mueve.
-    for (const box of boxes('completo', 360, 360)) {
-      expect([box.zoneX, box.zoneY], box.id).toEqual([box.x, box.y]);
+    expect(moved.map((box) => box.id).sort()).toEqual(
+      expect.arrayContaining(['layer-0', 'layer-3', 'record', 'undo']),
+    );
+    expect(moved.map((box) => box.id)).not.toContain('disc');
+    for (const box of list) {
+      const z = zone(box);
+      expect(z.x - z.width / 2, box.id).toBeGreaterThanOrEqual(-0.01);
+      expect(z.x + z.width / 2, box.id).toBeLessThanOrEqual(320.01);
+      expect(z.y - z.height / 2, box.id).toBeGreaterThanOrEqual(-0.01);
+      expect(z.y + z.height / 2, box.id).toBeLessThanOrEqual(320.01);
     }
   });
 
@@ -161,19 +169,19 @@ describe('los controles en la pantalla', () => {
     expect(overlaps(boxes('completo', 900, 720))).toEqual([]);
   });
 
-  it('al girar alrededor («Inspeccionar»), lo que tapa la bandeja no se ve', () => {
+  it('al girar alrededor («Inspeccionar»), lo que tapa otra pieza no se ve', () => {
     const camera = new PerspectiveCamera(FOV, 1.25, 0.01, 10);
     const sphere = orbitSphere(outline);
     const occlusion = { raycaster: new Raycaster(), root: model.root };
-    // Desde el fondo y bajo, la bandeja tapa el reposo (detrás del disco); de frente, se ve.
+    // Desde la derecha y bajo, la base del brazo tapa la rueda; desde arriba, se ve.
     const look = (azimuth: number, elevation: number) => {
       place(camera, orbitPlacement(camera, { azimuth, elevation }, sphere.center, sphere.radius));
       camera.updateProjectionMatrix();
       return projectControls(shapes, camera, 900, 720, occlusion);
     };
-    const standby = (list: ControlBox[]) => list.find((box) => box.id === 'standby')!.visible;
-    expect(standby(look(0, 40))).toBe(true);
-    expect(standby(look(150, 10))).toBe(false);
+    const volume = (list: ControlBox[]) => list.find((box) => box.id === 'volume')!.visible;
+    expect(volume(look(0, 40))).toBe(true);
+    expect(volume(look(60, 10))).toBe(false);
   });
 
   it('la silueta, de unos 8000 puntos, encuadra el aparato entero (fase 10)', () => {
@@ -183,7 +191,8 @@ describe('los controles en la pantalla', () => {
     model.root.traverse((object) => {
       if ((object as Mesh).isMesh) meshes.push(object as Mesh);
     });
-    expect(silhouette(model).length).toBeLessThanOrEqual(8000 + meshes.length);
+    // Más los cantos del cuerpo, arriba y abajo (64 puntos cada uno), que es lo que más sale.
+    expect(silhouette(model).length).toBeLessThanOrEqual(8000 + meshes.length + 128);
     // Con la cámara puesta con la silueta, todos los vértices caben en el lienzo con su margen.
     const camera = new PerspectiveCamera(FOV, 1.25, 0.01, 10);
     shotPlacement(camera, 'completo', shots);
@@ -236,7 +245,31 @@ describe('separateZones', () => {
 
   it('ni mueve el disco, ni los controles que no se ven', () => {
     const hidden = { ...box('volume', 140), visible: false };
-    expect(separateZones([box('disc', 100), box('layer-0', 140)])[1]!.zoneX).toBe(140);
+    expect(separateZones([box('disc', 100), box('layer-0', 140)])[0]!.zoneX).toBe(100);
     expect(separateZones([box('layer-0', 100), hidden])[0]!.zoneX).toBe(100);
+  });
+
+  it('las que pisan el disco se apartan de él lo justo, salvo el brazo', () => {
+    // El disco, de 30 px de diámetro (hasta 115); la zona de 44 px de la capa, desde 128 − 22 = 106.
+    const disc = { ...box('disc', 100), width: 30 };
+    const [, layer] = separateZones([disc, box('layer-0', 128, 14)]);
+    const moved = Math.hypot(layer!.zoneX - 128, layer!.zoneY - 100);
+    expect(moved).toBeGreaterThan(0);
+    expect(moved).toBeLessThanOrEqual(15 * Math.SQRT2);
+    // Ya no pisa el círculo del disco.
+    const nearX = Math.max(layer!.zoneX - 22, Math.min(100, layer!.zoneX + 22));
+    const nearY = Math.max(layer!.zoneY - 22, Math.min(100, layer!.zoneY + 22));
+    expect(Math.hypot(nearX - 100, nearY - 100)).toBeGreaterThanOrEqual(15);
+    const [, arm] = separateZones([disc, box('arm', 128, 14)]);
+    expect(arm!.zoneX).toBe(128);
+  });
+
+  it('con el lienzo, no saca ninguna zona de él', () => {
+    const [a, b] = separateZones([box('layer-0', 260, 20), box('volume', 296, 20)], {
+      width: 320,
+      height: 320,
+    });
+    expect(b!.zoneX + 22).toBeLessThanOrEqual(320);
+    expect(b!.zoneX - a!.zoneX).toBeGreaterThanOrEqual(44);
   });
 });

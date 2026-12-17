@@ -97,7 +97,7 @@ Se inspira en **TAPE** (`ethanplusai/tape`, tape.ethanplus.ai) y tiene **todas s
 | D20 | **Tests:** Vitest (núcleo, síntesis, archivos y modelo) + Playwright (Chromium con micrófono sintético y AudioWorklet real; WebKit de escritorio) + axe + regresión visual | — |
 | D21 | **Solo español en la v1** | — |
 | D22 | **Frecuencia de muestreo: la del dispositivo** (`latencyHint: "interactive"`), sin forzar 48 kHz | Si no coincide con la del hardware, el navegador remuestrea: más CPU y más latencia. |
-| D23 | **Diseño propio: dirección visual B «Barro»** (§10), elegida por Iván el 24-10 | Ni la paleta, ni las fuentes, ni la distribución del original. |
+| D23 | **Diseño propio: dirección «Marfil»** desde la fase 11 (maqueta `docs/maqueta/marfil/`, aprobada por Iván el 08-12 y el 17-12): marfil y azul cobalto, Barlow Condensed, DM Sans e IBM Plex Mono autoalojadas y un aparato rectangular (disco a la izquierda, brazo arriba a la derecha, dial del tempo, teclas cobalto y cuatro diales delante), procedural. Hasta la v1.1, la dirección B «Barro» (§10, elegida el 24-10), en tono claro «Yeso» desde la fase 10 | La paleta, las fuentes y el tipo de aparato, de la misma familia que el original (excepción del `CLAUDE.md`); su web, sus textos, sus imágenes y su código, no: la referencia es nuestra maqueta. |
 
 ### Dependencias permitidas (lista cerrada)
 Cualquier otro paquete → **preguntar a Iván antes de instalarlo**.

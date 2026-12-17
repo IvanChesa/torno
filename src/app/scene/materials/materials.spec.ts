@@ -1,12 +1,21 @@
-// Las texturas procedurales (ruido periódico, cerámica y moleteado), lo impreso en la cubierta y las
-// filas de la pantalla (PLAN §4.6; DISENO.md §7).
+// Las texturas procedurales (ruido periódico, grano del lacado, surcos y moleteado), lo impreso en
+// la cubierta y las filas de la pantalla (PLAN §4.6; DISENO.md §7).
 import { describe, expect, it } from 'vitest';
-import { controlCenter, PLACEMENTS, type DisplayModel, type PlacedControl } from '../../instrument';
-import { deckPrint, needleDirection, PRINT_INNER_RADIUS, PRINT_RADIUS } from './print';
+import {
+  controlCenter,
+  DISC,
+  onVinyl,
+  PLACEMENTS,
+  type DisplayModel,
+  type PlacedControl,
+} from '../../instrument';
+import { deckPrint, needleDirection, PRINT_AREA, PRINT_MARGIN } from './print';
 import {
   ceramicMaps,
   COLOR_MEAN,
   CERAMIC_ROUGHNESS,
+  GROOVE_GAPS,
+  grooveMaps,
   knurlNormal,
   periodicNoise,
 } from './procedural';
@@ -81,6 +90,21 @@ describe('cerámica', () => {
   });
 });
 
+describe('los surcos del vinilo', () => {
+  const size = 512;
+  const { color, roughness } = grooveMaps(size);
+  // El texel cuyo centro, (i + 0,5) / size, cae justo después de `v`.
+  const at = (v: number) => Math.ceil(v * size);
+
+  it('las pausas entre pistas, lisas y más oscuras; los surcos, mates', () => {
+    for (const gap of GROOVE_GAPS) {
+      const i = at(gap);
+      expect(color[4 * i]!).toBeLessThan(color[4 * at(gap + 0.06)]!);
+      expect(roughness[4 * i + 1]!).toBeLessThan(roughness[4 * at(gap + 0.06) + 1]!);
+    }
+  });
+});
+
 describe('lo impreso en la cubierta', () => {
   const marks = deckPrint();
   const points = marks.flatMap((mark) => {
@@ -90,16 +114,17 @@ describe('lo impreso en la cubierta', () => {
       case 'dot':
       case 'text':
         return [mark.at];
-      case 'ring':
-        return [];
     }
   });
 
-  it('todo cae en la parte plana de la cubierta, fuera del hueco del disco', () => {
+  it('todo cae en la parte plana de la cubierta, fuera del disco', () => {
     for (const point of points) {
-      const r = Math.hypot(point.x, point.z);
-      expect(r).toBeGreaterThan(PRINT_INNER_RADIUS);
-      expect(r).toBeLessThan(PRINT_RADIUS);
+      expect(Math.abs(point.x)).toBeLessThan(PRINT_AREA.width / 2 - PRINT_MARGIN);
+      expect(Math.abs(point.z)).toBeLessThan(PRINT_AREA.depth / 2 - PRINT_MARGIN);
+      expect(onVinyl(point)).toBe(false);
+      expect(Math.hypot(point.x - DISC.center.x, point.z - DISC.center.z)).toBeGreaterThan(
+        DISC.radius + 2,
+      );
     }
   });
 
@@ -113,10 +138,12 @@ describe('lo impreso en la cubierta', () => {
     }
   });
 
-  it('cada dial tiene su escala de 11 marcas y su rótulo debajo', () => {
+  it('el número de cada capa, los signos de la rueda, «TORNO» y la escala de 11 marcas del tempo', () => {
     const texts = marks.filter((mark) => mark.kind === 'text').map((mark) => mark.text);
-    expect(texts).toEqual(expect.arrayContaining(['1', '2', '3', '4', 'TEMPO', '+', '−', 'VOL']));
-    expect(marks.filter((mark) => mark.kind === 'line')).toHaveLength(5 * 11);
+    expect(texts.sort()).toEqual(['+', '1', '2', '3', '4', 'TORNO', '−'].sort());
+    expect(marks.filter((mark) => mark.kind === 'line')).toHaveLength(11);
+    // Y la escala del brazo, en la cubierta (sobre el vinilo no se imprime).
+    expect(marks.filter((mark) => mark.kind === 'dot').length).toBeGreaterThanOrEqual(2);
   });
 
   it('la aguja: a las 12 mira al fondo y a las 3 a la derecha', () => {

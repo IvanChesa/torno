@@ -164,3 +164,39 @@ export function knurlNormal(width = 32, depth = 0.55): Uint8Array {
   }
   return out;
 }
+
+/**
+ * Los surcos del vinilo (fase 11), a lo largo del radio: v va de la etiqueta (0) al borde (1). Cinco
+ * pistas con su grano fino, separadas por bandas lisas, y la entrada lisa del borde. Devuelve el
+ * color (el surco brilla un poco más claro que lo liso) y la rugosidad (lo liso, más pulido), en dos
+ * texturas de 1×`size` (RGBA).
+ */
+export interface GrooveMaps {
+  readonly color: Uint8Array;
+  readonly roughness: Uint8Array;
+}
+
+/** Dónde empiezan las bandas lisas entre pistas (fracción del radio, desde la etiqueta). */
+export const GROOVE_GAPS = [0.2, 0.39, 0.56, 0.74] as const;
+/** El ancho de una banda lisa y de la entrada del borde, en fracción del radio. */
+const GROOVE_GAP_WIDTH = 0.018;
+const GROOVE_LEAD_IN = 0.035;
+
+export function grooveMaps(size = 512, seed = 3): GrooveMaps {
+  const color = new Uint8Array(4 * size);
+  const roughness = new Uint8Array(4 * size);
+  for (let i = 0; i < size; i++) {
+    const v = (i + 0.5) / size;
+    const smooth =
+      v < 0.03 ||
+      v > 1 - GROOVE_LEAD_IN ||
+      GROOVE_GAPS.some((start) => v >= start && v < start + GROOVE_GAP_WIDTH);
+    // El grano del surco: cada pista graba algo distinto.
+    const grain = hash(i, 0, seed);
+    const c = smooth ? 0.78 : 0.95 + 0.05 * grain;
+    const r = smooth ? 0.55 : 0.9 + 0.1 * grain;
+    color.set([byte(c), byte(c), byte(c), 255], 4 * i);
+    roughness.set([255, byte(r), 255, 255], 4 * i);
+  }
+  return { color, roughness };
+}
