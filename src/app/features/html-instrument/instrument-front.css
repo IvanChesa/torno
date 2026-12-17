@@ -100,7 +100,7 @@
 
 /*
  * Capa elegida: un anillo ámbar alrededor del dial (forma, no solo color), perfilado en oscuro por
- * los dos lados: el ámbar sobre el marfil no llega a 3:1 (1,4:1) y sobre el perfil, sí (10:1).
+ * los dos lados: el ámbar sobre el marfil no llega a 3:1 (1,4:1) y sobre el perfil, sí (9,4:1).
  */
 .is-selected .knob {
   box-shadow:

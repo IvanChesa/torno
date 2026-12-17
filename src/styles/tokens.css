@@ -104,9 +104,6 @@
    */
   --instrument-focus: #2544db;
   --instrument-focus-halo: #f4f0e6;
-  /* Nombres de la v1.1, mientras la web los use (se quitan al fusionar la de la fase 11). */
-  --instrument-brass: var(--instrument-aluminium);
-  --instrument-glaze: var(--instrument-vinyl);
 
   /* --- Tipografía --- */
   /*
