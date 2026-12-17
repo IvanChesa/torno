@@ -1,5 +1,6 @@
 /*
- * Estilos base y componentes compartidos (docs/DISENO.md §5). Todo con los tokens de tokens.css.
+ * Estilos base y componentes compartidos de «Marfil» (docs/DISENO.md §5). Todo con los tokens de
+ * tokens.css.
  */
 
 /* --- Reinicio mínimo --- */
@@ -16,10 +17,9 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /*
-   * El pulgar, con 3:1 frente al carril (WCAG 1.4.11). Con el tono claro, el de --color-surface-2
-   * se quedaba en 1,3:1 y casi no se veía (fase 10).
-   */
+  /* Al saltar a un ancla, lo de arriba no queda debajo de la cabecera fija. */
+  scroll-padding-block-start: calc(var(--header-height) + var(--space-3));
+  /* El pulgar, con 3:1 frente al carril (WCAG 1.4.11). */
   scrollbar-color: var(--color-ink-faint) var(--color-bg);
 }
 
@@ -28,9 +28,8 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-text);
-  font-size: var(--text-m);
+  font-size: var(--text-body);
   font-weight: var(--weight-text);
-  font-variation-settings: 'SOFT' var(--soft-text);
   line-height: var(--leading-text);
   font-kerning: normal;
   text-rendering: optimizeLegibility;
@@ -44,6 +43,10 @@ canvas,
 video {
   display: block;
   max-width: 100%;
+}
+
+img {
+  height: auto;
 }
 
 button,
@@ -60,7 +63,8 @@ textarea {
  */
 a,
 button,
-summary {
+summary,
+label {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -71,38 +75,81 @@ summary {
 }
 
 /* --- Texto --- */
+/*
+ * Los titulares, en Barlow Condensed y en mayúsculas (por CSS: el texto se escribe como se dice, y
+ * así lo leen los lectores de pantalla). Lo destacado (`b`), en cobalto.
+ */
 h1,
 h2,
-h3 {
-  font-weight: var(--weight-heading);
-  font-variation-settings: 'SOFT' var(--soft-display);
+.display {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  line-height: var(--leading-display);
+  letter-spacing: var(--tracking-display);
+  text-transform: uppercase;
   text-wrap: balance;
 }
 
-h1 {
+h1,
+.display {
   font-size: var(--text-display);
-  line-height: var(--leading-display);
-  letter-spacing: var(--tracking-display);
 }
 
 h2 {
-  font-size: var(--text-xl);
-  line-height: var(--leading-heading);
-  letter-spacing: var(--tracking-heading);
+  font-size: var(--text-display-s);
+}
+
+h1 b,
+h2 b,
+.display b {
+  color: var(--color-accent-text);
+  font-weight: inherit;
+}
+
+/*
+ * Los titulares de las secciones (fase 11): cada frase en su renglón (`.line`) y, encima, dentro del
+ * propio titular, su rótulo en Plex Mono (`.kicker`). El número del rótulo va con `aria-hidden` y,
+ * detrás, un «: » oculto: un lector de pantalla oye «Conoce tu instrumento: pulsa y suena».
+ */
+.line {
+  display: block;
+}
+
+.kicker {
+  display: block;
+  margin-block-end: var(--space-5);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-text);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  text-wrap: wrap;
+}
+
+/* La caja de cada sección: el ancho de la maqueta (1240 px con sus márgenes), centrada. */
+.wrap {
+  inline-size: 100%;
+  max-inline-size: var(--max-width);
+  margin-inline: auto;
+  padding-inline: var(--page-margin);
 }
 
 h3 {
-  font-size: var(--text-l);
-  line-height: var(--leading-heading);
+  font-size: 1.1875rem;
+  font-weight: var(--weight-heading);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 p,
-li {
+li,
+dd {
   text-wrap: pretty;
 }
 
-strong,
-b {
+strong {
   font-weight: var(--weight-strong);
 }
 
@@ -119,26 +166,53 @@ a:hover {
   text-decoration-color: currentColor;
 }
 
-/* Cifras, lecturas del aparato y código: Geist Mono con números tabulares. */
+/* Un enlace suelto, fuera de un párrafo: cobalto y sin subrayar hasta que se pasa por encima. */
+.text-link {
+  color: var(--color-accent-text);
+  font-size: var(--text-s);
+  font-weight: var(--weight-strong);
+  text-decoration-line: none;
+}
+
+.text-link:hover {
+  text-decoration-line: underline;
+}
+
+/* Cifras, lecturas del aparato y código: IBM Plex Mono con números tabulares. */
 code,
 kbd,
 samp,
 .mono {
   font-family: var(--font-mono);
+  font-weight: var(--weight-medium);
   font-size: 0.88em;
   font-variant-numeric: tabular-nums;
-  font-variation-settings: normal;
+}
+
+/* Los rótulos del folleto: Plex Mono, pequeños, en mayúsculas espaciadas. */
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-text);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 kbd {
   padding: 0.1em 0.45em;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-xs);
   background: var(--color-surface-2);
+  color: var(--color-ink);
 }
 
 /* --- Foco: siempre visible con teclado, nunca con el ratón --- */
+/*
+ * El color se resuelve en el propio elemento: las secciones oscuras (la banda azul, la noche, el
+ * cierre y el pie) cambian --color-focus por el crema.
+ */
 :focus-visible {
-  outline: var(--focus-ring);
+  outline: var(--focus-width) solid var(--color-focus);
   outline-offset: var(--focus-offset);
 }
 
@@ -151,7 +225,7 @@ kbd {
   position: absolute;
   inset-block-start: var(--space-3);
   inset-inline-start: var(--space-3);
-  z-index: 10;
+  z-index: 40;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-pill);
   background: var(--color-ink);
@@ -165,55 +239,92 @@ kbd {
 }
 
 /* --- Botones --- */
+/* El botón principal: una tecla cobalto de esquina viva, como las del aparato. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-block-size: var(--target-min);
-  padding: var(--space-2) var(--space-5);
+  min-block-size: max(var(--target-min), 2.875rem);
+  padding: var(--space-2) 1.375rem;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: 0;
   background: var(--color-accent);
   color: var(--color-on-accent);
+  font-size: var(--text-s);
   font-weight: var(--weight-strong);
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    background-color var(--duration) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
 }
 
 .button:hover {
   background: var(--color-accent-hover);
 }
 
+.button:active {
+  translate: 0 1px;
+}
+
+/* El secundario: el mismo botón, solo con su filo de tinta (por dentro: mide lo mismo). */
+.button--secondary {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+  color: var(--color-ink);
+}
+
+.button--secondary:hover {
+  background: var(--color-surface);
+}
+
+/* El fantasma: solo el texto, al lado del principal. */
+.button--ghost {
+  padding-inline: var(--space-3);
+  background: transparent;
+  color: inherit;
+}
+
+.button--ghost:hover {
+  background: transparent;
+  text-decoration-line: underline;
+}
+
+.button[aria-disabled='true'],
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 /*
- * Los botones de las barras de los instrumentos (encuadres, «Pausar movimiento», «Atajos»): letra
- * de pantalla y, pulsados (`aria-pressed`), en negativo. Nunca menos de 44 px de alto.
+ * Los conmutadores (los encuadres y las vistas del 3D, «Pausar movimiento» y «Atajos»): píldoras
+ * con el filo de tinta y, pulsados (`aria-pressed`), en negativo. Nunca menos de 44 px de alto.
  */
 .toggle {
   min-block-size: var(--target-min);
-  padding-inline: var(--space-3);
-  border: 1px solid var(--color-ink-faint);
-  border-radius: var(--radius-s);
+  padding-inline: 0.875rem;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-ink);
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.02em;
   cursor: pointer;
+  transition:
+    background-color var(--duration) var(--ease-out),
+    color var(--duration) var(--ease-out);
 }
 
 .toggle[aria-pressed='true'] {
-  border-color: var(--color-ink);
   background: var(--color-ink);
   color: var(--color-bg);
 }
 
-/* Con el puntero encima, un escalón de tono; al pulsar, otro (revisión de diseño de la fase 8). */
+/* Con el puntero encima, un escalón de tono; al pulsar, otro. */
 .toggle:hover:not([aria-pressed='true']) {
   background: var(--color-surface);
 }
@@ -222,7 +333,7 @@ kbd {
   background: var(--color-surface-2);
 }
 
-/* Un botón de icono (la barra del 3D, fase 8): cuadrado de 44 px, con su nombre oculto dentro. */
+/* Un botón de icono (la barra del 3D, fase 8): redondo, de 44 px, con su nombre oculto dentro. */
 .toggle.toggle--icon {
   display: inline-grid;
   place-items: center;
@@ -247,13 +358,13 @@ kbd {
   inline-size: max-content;
   max-inline-size: 14rem;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-s);
-  background: var(--color-surface-2);
-  color: var(--color-ink);
+  border-radius: var(--radius-xs);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font-family: var(--font-text);
   font-size: var(--text-xs);
   letter-spacing: 0;
   text-align: center;
-  text-transform: none;
   white-space: normal;
   pointer-events: none;
   opacity: 0;
@@ -278,29 +389,67 @@ kbd {
 
 @media (max-width: 47.99rem) {
   .toggle {
-    padding-inline: var(--space-2);
-    font-size: 0.75rem;
+    padding-inline: var(--space-3);
     letter-spacing: 0;
   }
 }
 
-.button:active {
-  transform: scale(0.97);
+/*
+ * --- «Pausar movimiento»: una píldora de tinta fija abajo a la izquierda (a la derecha en el móvil,
+ * lejos del pulgar que desplaza). Pulsada, en negativo. Es del armazón de la app (app.ts), pero va
+ * aquí: los estilos de un componente no pasan de 4 kB (angular.json). ---
+ */
+.motion-toggle {
+  position: fixed;
+  inset-block-end: var(--space-4);
+  inset-inline-start: var(--space-4);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-min);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--duration) var(--ease-out),
+    color var(--duration) var(--ease-out);
+  --color-focus: var(--color-accent);
 }
 
-.button--secondary {
-  background: var(--color-surface-2);
+.motion-toggle svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.motion-toggle[aria-pressed='true'] {
+  background: var(--color-cream);
   color: var(--color-ink);
 }
 
-.button--secondary:hover {
-  background: var(--color-surface);
+@media (max-width: 34.99rem) {
+  .motion-toggle {
+    inset-block-end: var(--space-3);
+    inset-inline: auto var(--space-3);
+    padding-inline: var(--space-3);
+  }
 }
 
-.button[aria-disabled='true'],
-.button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+/*
+ * «Pausar movimiento» va una sola vez a la vista: el de la web (fijo, app.ts) y, en pantalla
+ * completa, que tapa lo demás, el del instrumento (InstrumentTools).
+ */
+:root:has(:fullscreen) .motion-toggle {
+  display: none;
 }
 
 /* --- Utilidades --- */
@@ -319,6 +468,24 @@ kbd {
  * --- Movimiento: nada se mueve con movimiento reducido, con «Pausar movimiento» (el documento lleva
  * `data-movimiento="pausado"`, core/motion.ts) ni en las capturas (?captura=1) ---
  */
+
+/*
+ * La aparición escalonada (core/reveal.ts): lo que aún no se ha visto espera abajo y transparente,
+ * y entra al llegar a él, cada cosa un poco después de la anterior (--reveal-delay). Solo lo marca
+ * el JS, con movimiento: sin JS, todo se ve desde el principio.
+ */
+[data-aparicion='oculto'] {
+  opacity: 0;
+  translate: 0 var(--reveal-distance);
+}
+
+[data-aparicion='visto'] {
+  transition:
+    opacity var(--duration-reveal) var(--ease-out),
+    translate var(--duration-reveal) var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -327,6 +494,11 @@ kbd {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  [data-aparicion] {
+    opacity: 1 !important;
+    translate: none !important;
   }
 }
 
@@ -337,6 +509,12 @@ kbd {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+:root[data-movimiento='pausado'] [data-aparicion],
+:root[data-captura] [data-aparicion] {
+  opacity: 1 !important;
+  translate: none !important;
 }
 
 :root[data-captura] *,

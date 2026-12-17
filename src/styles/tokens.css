@@ -1,43 +1,77 @@
 /*
- * Tokens de diseño de la dirección «Yeso» (fase 10, docs/DISENO.md): la web clara, como la placa de
- * escayola del taller del alfarero, donde se deja el barro. Es la única fuente de colores,
- * tipografía, espacio, forma y movimiento: los componentes solo usan estas variables.
- * Los contrastes de cada combinación los comprueba scripts/contrast.spec.ts.
+ * Tokens de diseño de la dirección «Marfil» (fase 11, docs/DISENO.md; la maqueta aprobada por Iván
+ * es docs/maqueta/marfil/): el folleto de un aparato de estudio, en marfil, tinta y un azul cobalto
+ * de tecla. Es la única fuente de colores, tipografía, espacio, forma y movimiento: los componentes
+ * solo usan estas variables. Los contrastes de cada combinación los comprueba
+ * scripts/contrast.spec.ts.
  */
 :root {
   color-scheme: light;
 
   /* --- Color: la web --- */
+  /* Fondo marfil y tres escalones de sección, del más claro (los controles) al más hondo. */
+  --color-bg: #eee9dc;
+  --color-surface-soft: #eae5d9;
+  --color-surface: #e4dfd1;
+  --color-surface-2: #dad4c4;
+  /* Crema: el texto sobre lo oscuro y el botón sobre el cobalto. */
+  --color-cream: #f4f0e6;
+  /* Tinta casi negra, la secundaria (rótulos y notas) y la de los textos largos de las respuestas. */
+  --color-ink: #20201e;
+  --color-ink-muted: #5c5a52;
+  --color-ink-soft: #3b3a35;
+  /* Bordes de los controles sobre el marfil y sus escalones (3:1, WCAG 1.4.11). */
+  --color-ink-faint: #77716a;
+  /* Las líneas que separan (decorativas: no delimitan controles). */
+  --color-line: #c9c2b0;
+  --color-line-strong: #b5ad99;
   /*
-   * Fondo de escayola: un gris claro apenas cálido (croma del 10 %: ni crema ni marfil) y dos
-   * escalones de superficie, más oscuros, para los paneles. El aparato es lo único cálido.
+   * El cobalto de las teclas: la acción principal, lo destacado de los titulares y el foco. Sobre el
+   * marfil llega a 5,9:1, así que sirve también para texto.
    */
-  --color-bg: #ecebe8;
-  --color-surface: #e0ded7;
-  --color-surface-2: #d3d0c6;
-  /* Tinta de barro casi negro y su versión secundaria. */
-  --color-ink: #241e1a;
-  --color-ink-muted: #554c44;
-  /* Solo para texto grande (≥ 24 px) y para bordes de controles sobre el fondo (3:1, WCAG). */
-  --color-ink-faint: #8a8279;
-  /*
-   * Acento oliva, el del esmalte del disco: la acción principal y poco más (< 5 % de la pantalla).
-   * No es terracota a propósito: así el barro es solo del aparato.
-   */
-  --color-accent: #4d5a20;
-  --color-accent-hover: #3e491a;
-  --color-on-accent: #f6f5ef;
-  /* El mismo oliva para texto sobre el fondo (enlaces activos, cifras destacadas). */
-  --color-accent-text: #4d5a20;
-  --color-focus: #241e1a;
+  --color-accent: #2544db;
+  --color-accent-hover: #1a35b8;
+  --color-on-accent: #ffffff;
+  --color-accent-text: #2544db;
+  --color-focus: #2544db;
+  /* El foco sobre lo oscuro y sobre el cobalto (la banda azul, la noche, el cierre y el pie). */
+  --color-focus-on-dark: #f4f0e6;
   --color-error: #a3271d;
   --color-warning: #765300;
-  /* La pantalla del aparato: verde fósforo sobre casi negro. */
-  --color-screen: #0c1a0f;
-  --color-phosphor: #79f481;
+  /* La banda azul honda (el fondo de la vista cenital) y sus textos. */
+  --color-deep: #093670;
+  --color-on-deep: #f4f0e6;
+  --color-on-deep-muted: #b9c6e6;
+  --color-on-deep-accent: #9db4ff;
+  /* La sección nocturna, con el aparato en una mesa de noche. */
+  --color-night: #130e09;
+  --color-on-night: #f4f0e6;
+  --color-on-night-muted: #d9cfbd;
+  /* El pie, en tinta, con su texto crema y su gris. */
+  --color-on-ink: #f4f0e6;
+  --color-on-ink-muted: #8f8a7e;
+  /* El panel oscuro de la anatomía de un bucle: su texto, su gris y sus líneas (decorativas). */
+  --color-panel: #1e1d1b;
+  --color-on-panel: #ece6d8;
+  --color-on-panel-muted: #a39d90;
+  --color-panel-line: #34322e;
+  --color-panel-line-strong: #4a4741;
+  /*
+   * Las ondas de las cuatro capas, de un solo color (3:1 frente al panel): cada capa ya tiene su
+   * fila y su nombre, y los cuatro colores de la maqueta no pasaban el validador de la skill dataviz
+   * (el verde y el tostado, ΔE 4,1 con deuteranopía). El cabezal, en otro tono.
+   */
+  --color-wave: #8fa2ff;
+  --color-playhead: #ff5a3c;
+  /*
+   * La pantalla del aparato: puntos ámbar sobre casi negro (la del 3D, scene/materials/palette.ts,
+   * con los mismos valores; lo comprueba un test de la escena).
+   */
+  --color-screen: #14100b;
+  --color-phosphor: #ffab40;
   /* El texto corriente sobre la pantalla (el diagrama de los hilos) y su versión secundaria. */
-  --color-on-screen: #f1ece0;
-  --color-on-screen-muted: #c5c2ac;
+  --color-on-screen: #f4f0e6;
+  --color-on-screen-muted: #c9c0ae;
 
   /* --- Color: el instrumento (sRGB; valores de partida de los materiales, docs/DISENO.md §7) --- */
   --instrument-body: #aa5c40;
@@ -67,39 +101,51 @@
 
   /* --- Tipografía --- */
   /*
-   * Las reservas, con sus métricas ajustadas a Fraunces (fonts.css): Palatino (Windows), Georgia
-   * (Windows, macOS e iOS), DejaVu y Liberation (Linux). Iowan Old Style (Apple) va al final, sin
-   * ajustar: con Georgia delante no se llega a usar (revisión de la fase 8, #9).
+   * Tres familias (fonts.css): DM Sans para el texto, Barlow Condensed para los titulares (en
+   * mayúsculas) e IBM Plex Mono para los rótulos y las cifras. Las reservas llevan las métricas
+   * ajustadas (Arial en Windows, el Mac y el iPhone; Liberation y DejaVu en Linux).
    */
   --font-text:
-    'Fraunces Variable', 'Fraunces reserva Palatino', 'Fraunces reserva Georgia',
-    'Fraunces reserva DejaVu', 'Fraunces reserva Liberation', 'Iowan Old Style', serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  /* Escala fluida (360 → 1440 px). Cinco tamaños a la vista como mucho en una pantalla. */
+    'DM Sans', 'DM Sans reserva Arial', 'DM Sans reserva Liberation', 'DM Sans reserva DejaVu',
+    Helvetica, sans-serif;
+  --font-display:
+    'Barlow Condensed', 'Barlow Condensed reserva Arial', 'Barlow Condensed reserva Liberation',
+    'Barlow Condensed reserva DejaVu', 'Arial Narrow', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* Escala (360 → 1440 px). Los rótulos en Plex Mono, a 12 px y en mayúsculas espaciadas. */
+  --text-label: 0.75rem;
   --text-xs: 0.8125rem;
   --text-s: 0.9375rem;
-  --text-m: clamp(1.0625rem, 1.02rem + 0.19vw, 1.1875rem);
-  --text-l: clamp(1.25rem, 1.1rem + 0.65vw, 1.625rem);
-  --text-xl: clamp(1.75rem, 1.35rem + 1.8vw, 2.75rem);
-  --text-display: clamp(3rem, 1.6rem + 6.4vw, 6rem);
+  --text-body: 1rem;
+  --text-m: 1.0625rem;
+  --text-lead: clamp(1.0625rem, 0.97rem + 0.42vw, 1.1875rem);
+  --text-l: clamp(1.625rem, 1.31rem + 1.4vw, 2.125rem);
+  --text-xl: clamp(1.75rem, 1.6rem + 0.65vw, 2.125rem);
+  /* Los titulares de Barlow Condensed: el de las secciones, el pequeño y el de la portada. */
+  --text-display-s: clamp(2.75rem, 1.92rem + 3.7vw, 4.75rem);
+  --text-display: clamp(3.25rem, 2.09rem + 5.19vw, 6.75rem);
+  --text-hero: clamp(4rem, 2.29rem + 7.6vw, 8.25rem);
+  /* Las cifras grandes (los detalles y el cierre). */
+  --text-figure: clamp(2.5rem, 1.9rem + 2.6vw, 3.875rem);
+  --text-figure-l: clamp(3.5rem, 2.8rem + 3.2vw, 5rem);
   /* Solo el nombre que cierra cada página (decorativo, fuera de la escala de lectura). */
-  --text-colossal: clamp(5rem, 2rem + 18vw, 16rem);
-  --leading-display: 0.96;
+  --text-colossal: clamp(5rem, 29vw, 26rem);
+  --leading-display: 0.87;
   --leading-heading: 1.1;
-  --leading-lead: 1.4;
-  --leading-text: 1.55;
+  --leading-lead: 1.5;
+  --leading-text: 1.6;
   --leading-colossal: 0.8;
-  --tracking-display: -0.03em;
-  --tracking-heading: -0.015em;
+  --tracking-display: -0.035em;
+  --tracking-heading: -0.02em;
+  --tracking-label: 0.06em;
   --tracking-colossal: -0.04em;
-  /* Fraunces: títulos suaves (eje SOFT, «barro»); el texto, con el corte normal. */
-  --soft-display: 100;
-  --soft-text: 0;
   --weight-text: 400;
+  --weight-medium: 500;
   --weight-strong: 600;
-  --weight-heading: 560;
-  /* La marca «Torno» (cabecera y pie). */
-  --weight-brand: 640;
+  --weight-heading: 600;
+  /* Barlow Condensed va en un solo peso (fonts.css): titulares, cifras y la marca. */
+  --weight-display: 700;
+  --weight-brand: 700;
 
   /* --- Espacio (base 4 px) --- */
   --space-1: 0.25rem;
@@ -112,17 +158,23 @@
   --space-8: 4rem;
   --space-9: 6rem;
   --space-10: 8rem;
-  --page-margin: clamp(1rem, 0.6rem + 1.8vw, 2.5rem);
+  --page-margin: max(4vw, 1rem);
+  /* El relleno de cada banda de la portada, de borde a borde. */
+  --section-pad: clamp(3.5rem, 8vw, 7rem);
   --section-gap: clamp(5rem, 3rem + 7vw, 10rem);
-  --max-width: 76rem;
+  --max-width: 77.5rem;
   --measure: 65ch;
+  /* La cabecera fija: lo que se aparta al saltar a un ancla. */
+  --header-height: 4rem;
 
   /* --- Forma --- */
-  /* Botones y controles: redondos del todo (pellas de barro). Paneles: esquina amplia. */
+  /* Botones y paneles con la esquina viva, como el folleto; las píldoras, para los conmutadores. */
   --radius-pill: 999px;
-  --radius-panel: 1.25rem;
+  --radius-panel: 0;
   --radius-s: 0.5rem;
-  --focus-ring: 2px solid var(--color-focus);
+  --radius-xs: 0.1875rem;
+  --focus-width: 3px;
+  --focus-ring: var(--focus-width) solid var(--color-focus);
   --focus-offset: 3px;
   /* El foco de los controles del aparato (el plato HTML y las zonas del 3D). */
   --instrument-focus-ring: 2px solid var(--instrument-focus);
@@ -139,10 +191,19 @@
   /* En el móvil en horizontal, la columna del espejo y la barra, al lado de la caja (fase 8). */
   --stage-side-width: 18rem;
 
-  /* --- Movimiento (todo se anula con prefers-reduced-motion y en ?captura=1) --- */
-  --duration-fast: 120ms;
-  --duration: 220ms;
+  /* --- Movimiento (todo se anula con prefers-reduced-motion, con «Pausar movimiento» y en ?captura=1) --- */
+  --duration-fast: 150ms;
+  --duration: 200ms;
+  /* El fundido del póster al 3D. */
+  --duration-slow: 400ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* La aparición escalonada de cada sección al llegar a ella (core/reveal.ts). */
+  --duration-reveal: 700ms;
+  --reveal-distance: 1.5rem;
+  /* La flotación de la vista cenital y el giro del sello de la banda azul. */
+  --duration-float: 7s;
+  --float-distance: 0.5rem;
+  --duration-spin: 26s;
 }
 
 @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {

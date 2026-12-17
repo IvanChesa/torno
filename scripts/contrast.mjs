@@ -7,39 +7,81 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * Texto o componente, fondo, mínimo AA y uso. 4,5 = texto; 3 = texto grande o componente.
- * @type {[fg: string, bg: string, min: number, use: string][]}
+ * @typedef {[fg: string, bg: string, min: number, use: string]} Pair
  */
-export const PAIRS = [
+
+/**
+ * La web «Marfil» (fase 11): cada texto y cada control sobre cada fondo donde va, y el foco (3:1)
+ * sobre el marfil, sus escalones, el cobalto, el azul hondo, la noche y la tinta del pie.
+ * @type {Pair[]}
+ */
+export const WEB_PAIRS = [
   ['--color-ink', '--color-bg', 7, 'Texto principal'],
-  ['--color-ink', '--color-surface', 7, 'Texto en paneles'],
-  ['--color-ink', '--color-surface-2', 4.5, 'Botón secundario, teclas (`kbd`)'],
-  ['--color-ink-muted', '--color-bg', 4.5, 'Texto secundario'],
-  ['--color-ink-muted', '--color-surface', 4.5, 'Texto secundario en paneles'],
-  ['--color-ink-muted', '--color-surface-2', 4.5, 'Texto secundario en paneles elevados'],
-  ['--color-ink-faint', '--color-bg', 3, 'Solo texto grande (≥ 24 px): el nombre del pie'],
-  ['--color-accent-text', '--color-bg', 4.5, 'Texto de acento'],
-  ['--color-accent-text', '--color-surface', 4.5, 'Texto de acento en paneles'],
-  ['--color-on-accent', '--color-accent', 4.5, 'Texto del botón principal y de la selección'],
+  ['--color-ink', '--color-surface-soft', 7, 'Texto en la sección de los controles'],
+  ['--color-ink', '--color-surface', 7, 'Texto en la ficha técnica'],
+  ['--color-ink', '--color-surface-2', 7, 'Texto en los detalles y teclas (`kbd`)'],
+  ['--color-ink-muted', '--color-bg', 4.5, 'Texto secundario y rótulos'],
+  ['--color-ink-muted', '--color-surface-soft', 4.5, 'Rótulos de la guía'],
+  ['--color-ink-muted', '--color-surface', 4.5, 'Texto secundario en la ficha'],
+  ['--color-ink-muted', '--color-surface-2', 4.5, 'Rótulos de los detalles'],
+  ['--color-ink-soft', '--color-bg', 4.5, 'Respuestas de las preguntas'],
+  ['--color-ink-soft', '--color-surface', 4.5, 'Valores de la ficha técnica'],
+  ['--color-accent-text', '--color-bg', 4.5, 'Lo destacado de los titulares y los enlaces'],
+  ['--color-accent-text', '--color-surface-soft', 4.5, 'Control elegido de la guía'],
+  ['--color-accent-text', '--color-surface', 4.5, 'Enlaces de la ficha'],
+  ['--color-accent-text', '--color-surface-2', 4.5, 'Cifras de los detalles'],
+  ['--color-on-accent', '--color-accent', 4.5, 'Texto del botón principal y del cierre'],
   ['--color-on-accent', '--color-accent-hover', 4.5, 'Botón principal con el puntero encima'],
   ['--color-accent', '--color-bg', 3, 'Botón principal frente al fondo (WCAG 1.4.11)'],
-  ['--color-accent', '--color-surface', 3, 'Botón principal frente a un panel'],
+  ['--color-accent', '--color-surface-soft', 3, 'Botón principal frente a los controles'],
+  ['--color-accent', '--color-surface', 3, 'Botón principal frente a la ficha'],
+  ['--color-cream', '--color-accent', 3, 'Botón crema del cierre frente al cobalto'],
+  ['--color-ink', '--color-cream', 7, 'Texto del botón crema del cierre'],
   ['--color-focus', '--color-bg', 3, 'Anillo de foco'],
-  ['--color-focus', '--color-surface', 3, 'Anillo de foco sobre un panel'],
-  ['--color-bg', '--color-ink', 7, 'Enlace «Saltar al contenido» (invertido)'],
+  ['--color-focus', '--color-surface-soft', 3, 'Anillo de foco en los controles'],
+  ['--color-focus', '--color-surface', 3, 'Anillo de foco en la ficha'],
+  ['--color-focus', '--color-surface-2', 3, 'Anillo de foco en los detalles'],
+  ['--color-focus-on-dark', '--color-accent', 3, 'Anillo de foco sobre el cobalto (el cierre)'],
+  ['--color-focus-on-dark', '--color-deep', 3, 'Anillo de foco sobre la banda azul'],
+  ['--color-focus-on-dark', '--color-night', 3, 'Anillo de foco sobre la noche'],
+  ['--color-focus-on-dark', '--color-ink', 3, 'Anillo de foco sobre el pie'],
+  ['--color-focus-on-dark', '--color-panel', 3, 'Anillo de foco sobre el panel de la anatomía'],
+  ['--color-bg', '--color-ink', 7, '«Saltar al contenido» y conmutadores pulsados (invertidos)'],
+  [
+    '--color-ink-faint',
+    '--color-bg',
+    3,
+    'Borde de los controles y pulgar de la barra de desplazamiento',
+  ],
+  ['--color-ink-faint', '--color-surface-soft', 3, 'Borde de los controles en la guía'],
+  ['--color-ink-faint', '--color-surface', 3, 'Borde de los controles en la ficha'],
+  ['--color-ink-faint', '--color-surface-2', 3, 'Borde de los controles en los detalles'],
   ['--color-error', '--color-bg', 4.5, 'Mensajes de error'],
   ['--color-error', '--color-surface', 4.5, 'Mensajes de error en paneles'],
   ['--color-warning', '--color-bg', 4.5, 'Avisos'],
   ['--color-warning', '--color-surface', 4.5, 'Avisos en paneles'],
+  ['--color-on-deep', '--color-deep', 7, 'Texto de la banda azul'],
+  ['--color-on-deep-muted', '--color-deep', 4.5, 'Rótulos de la banda azul'],
+  ['--color-on-deep-accent', '--color-deep', 4.5, 'Lo destacado del titular de la banda azul'],
+  ['--color-on-night', '--color-night', 7, 'Titular de la noche'],
+  ['--color-on-night-muted', '--color-night', 4.5, 'Texto de la noche'],
+  ['--color-on-ink', '--color-ink', 7, 'Texto del pie y del botón «Pausar movimiento»'],
+  ['--color-on-ink-muted', '--color-ink', 4.5, 'Rótulos del pie'],
+  ['--color-on-panel', '--color-panel', 7, 'Texto del panel de la anatomía'],
+  ['--color-on-panel-muted', '--color-panel', 4.5, 'Rótulos y tiempos del panel de la anatomía'],
+  ['--color-wave', '--color-panel', 3, 'Las ondas de las capas'],
+  ['--color-playhead', '--color-panel', 3, 'Cabezal de la anatomía'],
   ['--color-phosphor', '--color-screen', 7, 'Pantalla del aparato'],
   ['--color-on-screen', '--color-screen', 7, 'Texto sobre la pantalla (diagrama de los hilos)'],
   ['--color-on-screen-muted', '--color-screen', 4.5, 'Texto secundario sobre la pantalla'],
-  ['--color-on-screen', '--color-screen', 3, 'Cabezal del diagrama de las capas'],
-  ['--instrument-body', '--color-screen', 3, 'Anillo del barro en el diagrama de las capas'],
-  ['--instrument-brass', '--color-screen', 3, 'Anillo del latón en el diagrama de las capas'],
-  ['--instrument-glaze', '--color-screen', 3, 'Anillo del esmalte en el diagrama de las capas'],
-  ['--instrument-key', '--color-screen', 3, 'Anillo de la crema en el diagrama de las capas'],
-  ['--color-ink-faint', '--color-bg', 3, 'Filo de las muestras de color'],
-  ['--color-ink-faint', '--color-bg', 3, 'Pulgar de la barra de desplazamiento'],
+];
+
+/**
+ * El instrumento (el plato HTML y el foco del 3D): sus tokens `--instrument-*` frente a su cuerpo y
+ * a la página.
+ * @type {Pair[]}
+ */
+export const INSTRUMENT_PAIRS = [
   [
     '--instrument-brass',
     '--instrument-plate',
@@ -60,6 +102,9 @@ export const PAIRS = [
     'Banda del foco del brazo del plato HTML sobre el panel',
   ],
 ];
+
+/** @type {Pair[]} */
+export const PAIRS = [...WEB_PAIRS, ...INSTRUMENT_PAIRS];
 
 /**
  * Lee los colores `--nombre: #rrggbb;` de una hoja de estilos.

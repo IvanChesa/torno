@@ -13,7 +13,7 @@ Los textos viven en archivos `*.content.ts`, junto a su componente, con `reviewe
 - **Primero lo que pasa, luego el detalle.** «Mantén el disco para congelar la capa. Al soltarlo, vuelve a su sitio».
 - **Sin promesas ni adjetivos de anuncio.** Ni «revolucionario», ni «increíble», ni «la mejor experiencia». Lo que hace y cómo; el que lee decide si le gusta.
 - **Sin inventar.** Ni cifras, ni clientes, ni opiniones. Si no está medido, no se escribe (§5).
-- **Sin cursiva** (no hay cursiva de Fraunces; `DISENO.md` §3). El énfasis, con `strong`, y poco.
+- **Sin cursiva** (la web no carga ninguna cursiva; `DISENO.md` §3). El énfasis, con `strong`, y poco.
 - **El estado nunca solo en color:** cada aviso dice con palabras qué pasa y qué hacer.
 
 ## 2. Vocabulario
@@ -51,7 +51,7 @@ En español, siempre que haya palabra:
 
 ## 3. Formato
 
-- **Mayúsculas:** solo la primera palabra y los nombres propios, también en los títulos y los botones («Ver en el instrumento», no «Ver En El Instrumento»). La pantalla del aparato va en mayúsculas porque es una pantalla de fósforo: es su forma, no la de la web.
+- **Mayúsculas:** solo la primera palabra y los nombres propios, también en los títulos y los botones («Ver en el instrumento», no «Ver En El Instrumento»). La pantalla del aparato va en mayúsculas porque es una pantalla de puntos: es su forma, no la de la web. Los titulares de «Marfil» (fase 11) y los rótulos en Plex Mono se ven en mayúsculas **por CSS**: el texto se escribe igual, como una frase.
 - **Comillas:** angulares «» para citar y para nombrar botones y opciones («Pausar movimiento»); dentro, las inglesas “ ”.
 - **Rayas y guiones:** la raya (—) solo para incisos largos, y mejor evitarla; el guion (-) para unir palabras. El signo menos de las cifras negativas es − (U+2212).
 - **Teclas:** con `kbd` y el nombre en español: Espacio, Intro, Esc, Mayús, Inicio, Fin, las flechas (← →).
