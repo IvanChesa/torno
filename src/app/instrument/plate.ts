@@ -3,7 +3,8 @@
  * del aparato vista desde arriba. Arriba, las piezas grandes en su sitio del aparato en 3D
  * (`layout.ts`): el disco a la izquierda, el dial del tempo a la derecha, el brazo, la rueda y el
  * reposo; en fracciones de la zona (de −1 a 1), para colocarlas con CSS. En la pantalla, x va a la
- * derecha y z hacia abajo (hacia quien toca, como en el aparato visto desde arriba).
+ * derecha y z hacia abajo (hacia quien toca, como en el aparato visto desde arriba). Las piezas de
+ * los cantos van en su borde: la rueda, junto al canto derecho, y el reposo, en el de detrás.
  *
  * Delante, la fila de los cuatro diales y las tres teclas, en el mismo orden que en el aparato, va
  * en una fila flexible y no en milímetros: en un móvil de 320 px, las zonas de 44 px de siete piezas
@@ -47,7 +48,7 @@ export interface PlateTrack extends PlateSpot {
 }
 
 /** Hacia dónde sale el rótulo de su punto. */
-export type LabelSide = 'right' | 'bottom';
+export type LabelSide = 'right' | 'left' | 'bottom';
 
 export interface PlateLabel extends PlateSpot {
   readonly side: LabelSide;
@@ -65,6 +66,11 @@ const ARM_TRACK_EXTRA = 0.1;
 const LABEL_GAP = 5;
 /** La zona de toque más pequeña, en mm del plato del escritorio (44 px a unos 1,33 px/mm). */
 const TARGET_MM = 33;
+/**
+ * La rueda está en el canto derecho del aparato: en el plato, su ranura va a lo hondo junto a ese
+ * canto, `VOLUME_INSET` mm por dentro (más volumen hacia el fondo, como su canto sube en el 3D).
+ */
+const VOLUME_INSET = 12;
 
 export const spot = ({ x, z }: Point): PlateSpot => ({
   x: x / HALF_WIDTH,
@@ -90,7 +96,8 @@ const armStart = {
   x: rest.x + (rest.x - full.x) * ARM_TRACK_EXTRA,
   z: rest.z + (rest.z - full.z) * ARM_TRACK_EXTRA,
 };
-const { main, volume, standby } = PLACEMENTS;
+const { main, standby } = PLACEMENTS;
+const volume = { x: DECK.width / 2 - VOLUME_INSET, z: WHEEL.z };
 const volumeReach = WHEEL.diameter / 2;
 
 export const PLATE = {
@@ -111,16 +118,21 @@ export const PLATE = {
   /** La base del brazo, que no se toca: de ella sale la barra. */
   armPivot: spot(ARM.pivot),
   armWasher: (2 * ARM.washerRadius) / (2 * HALF_WIDTH),
-  /** El brazo: del reposo (sin filtro, por fuera del disco) hacia el disco. */
+  /** El brazo: del reposo (sin filtro, abajo a la derecha del vinilo) hacia el centro del disco. */
   arm: track(armStart, full),
-  /** La rueda: su canto se mueve a lo hondo; más volumen hacia el fondo. */
+  /** La rueda, junto al canto derecho: más volumen hacia el fondo. */
   volume: track(
     { x: volume.x, z: volume.z + volumeReach },
     { x: volume.x, z: volume.z - volumeReach },
   ),
   labels: {
     main: { ...spot({ x: main.x, z: main.z + main.footprint + LABEL_GAP }), side: 'bottom' },
-    volume: { ...spot({ x: volume.x + TARGET_MM / 2 + LABEL_GAP, z: volume.z }), side: 'right' },
+    // A la izquierda de su ranura (a la derecha está el canto), a la altura de su mitad de delante:
+    // lejos del rótulo del brazo, que va debajo de su arandela.
+    volume: {
+      ...spot({ x: volume.x - TARGET_MM / 2 - LABEL_GAP, z: volume.z + volumeReach / 2 }),
+      side: 'left',
+    },
     standby: {
       ...spot({ x: standby.x + TARGET_MM / 2 + LABEL_GAP, z: standby.z }),
       side: 'right',

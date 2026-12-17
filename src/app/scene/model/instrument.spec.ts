@@ -17,6 +17,7 @@ import {
   DECK_HEIGHT,
   DISC,
   DISC_TOP,
+  EDGE_HEIGHT,
   initialState,
   instrumentPose,
   LAYER_CONTROLS,
@@ -31,7 +32,7 @@ import { PALETTE } from '../materials/palette';
 import { QUALITY } from '../quality';
 import { latheSector, MM, profilePoints, rad } from './geometry';
 import { buildInstrument, CERAMIC_TILE_MM, type InstrumentModel } from './instrument';
-import { applyPose, dialAngle, KEY_TRAVEL } from './pose';
+import { applyPose, dialAngle, KEY_TRAVEL, STANDBY_TRAVEL } from './pose';
 
 const meshes = (root: Object3D) => {
   const list: Mesh[] = [];
@@ -134,12 +135,22 @@ describe('el aparato', () => {
     expect(bodyBounds.min.z).toBeCloseTo((-DECK.depth / 2) * MM, 4);
     expect(bodyBounds.max.y).toBeCloseTo(DECK_HEIGHT * MM, 4);
     expect(bounds.min.y).toBeCloseTo(0, 4);
-    // Nada asoma por fuera del cuerpo (las juntas del canto, una décima).
+    // Por fuera del cuerpo solo asoman la rueda, por el lateral derecho, y el reposo con su
+    // bisel, por la trasera (las juntas del canto, una décima).
     const edge = 0.15 * MM;
-    expect(bounds.max.x).toBeLessThanOrEqual((DECK.width / 2) * MM + edge);
+    expect(bounds.max.x).toBeCloseTo(PLACEMENTS.volume.x * MM, 4);
     expect(bounds.min.x).toBeGreaterThanOrEqual((-DECK.width / 2) * MM - edge);
     expect(bounds.max.z).toBeLessThanOrEqual((DECK.depth / 2) * MM + edge);
-    expect(bounds.min.z).toBeGreaterThanOrEqual((-DECK.depth / 2) * MM - edge);
+    expect(bounds.min.z).toBeGreaterThanOrEqual((PLACEMENTS.standby.z - 0.5) * MM);
+    const outside = (object: Object3D) => {
+      const box = new Box3().setFromObject(object);
+      return box.max.x > (DECK.width / 2) * MM + edge || box.min.z < (-DECK.depth / 2) * MM - edge;
+    };
+    const sticking = model.root.children
+      .flatMap((level) => level.children)
+      .filter(outside)
+      .map((object) => object.name);
+    expect(sticking.sort()).toEqual(['bisel del reposo', 'reposo', 'rueda'].sort());
     // Lo más alto, el cubo del brazo con su contrapeso.
     const arm = new Box3().setFromObject(model.controls.get('arm')!);
     expect(arm.max.y).toBeCloseTo(bounds.max.y, 6);
@@ -359,7 +370,7 @@ describe('la pose en el modelo', () => {
     }
   });
 
-  it('los pilotos: apagado a media luz de su color, encendido, en cola y grabando', () => {
+  it('los pilotos: apagados no se ven (del color de su raya), encendidos, en cola y grabando', () => {
     const lights = ['off', 'content', 'pending', 'recording'] as const;
     applyPose(
       model,
@@ -367,21 +378,43 @@ describe('la pose en el modelo', () => {
       pose({ layers: lights.map((pilot) => ({ level: 1, muted: false, pilot })) }),
     );
     const [off, content, pending, recording] = materials.pilots as MeshStandardMaterial[];
-    expect(off!.emissiveIntensity).toBeLessThan(0.1);
-    expect(off!.color.getHexString()).not.toBe('000000');
+    expect(off!.emissiveIntensity).toBe(0);
+    expect(`#${off!.color.getHexString()}`).toBe(PALETTE.recess);
     expect(content!.emissiveIntensity).toBeGreaterThan(1);
+    expect(`#${content!.color.getHexString()}`).toBe(PALETTE.pilot);
     expect(`#${pending!.emissive.getHexString()}`).toBe(PALETTE.warning);
     expect(`#${recording!.emissive.getHexString()}`).toBe(PALETTE.ledRecord);
+    // El de grabar es el círculo del icono de su tecla: apagado, crema como el icono.
     applyPose(model, materials, pose({ recordLight: 'on' }));
     expect(materials.ledRecord.emissiveIntensity).toBeGreaterThan(1);
     applyPose(model, materials, pose({ recordLight: 'off' }));
-    expect(materials.ledRecord.emissiveIntensity).toBeLessThan(0.1);
+    expect(materials.ledRecord.emissiveIntensity).toBe(0);
+    expect(`#${materials.ledRecord.color.getHexString()}`).toBe(PALETTE.keyInk);
   });
 
-  it('la rueda gira con el volumen alrededor de su eje, en tangente', () => {
+  it('cada piloto va en su sitio: en la raya de su dial y en la tecla de grabar', () => {
+    LAYER_CONTROLS.forEach((id, i) => {
+      const pilot = model.pilots[i]!;
+      expect(pilot.parent).toBe(model.controls.get(id));
+      expect(pilot.material).toBe(materials.pilots[i]);
+    });
+    expect(model.recordLed.parent).toBe(model.controls.get('record'));
+    expect(model.recordLed.material).toBe(materials.ledRecord);
+  });
+
+  it('la rueda, en el canto, gira con el volumen alrededor de su eje (a lo hondo)', () => {
     applyPose(model, materials, pose({ volume: 0 }));
-    expect(model.wheel.rotation.x).toBe(0);
+    expect(model.wheel.rotation.z).toBe(0);
     applyPose(model, materials, pose({ volume: 1 }));
-    expect(model.wheel.rotation.x).toBeCloseTo(rad(300), 9);
+    expect(model.wheel.rotation.z).toBeCloseTo(rad(300), 9);
+  });
+
+  it('el reposo, en la trasera, entra hacia dentro al pulsarlo', () => {
+    const standby = model.controls.get('standby')!;
+    applyPose(model, materials, pose({ pressed: { play: false, record: false, standby: false } }));
+    const out = standby.position.z;
+    applyPose(model, materials, pose({ pressed: { play: false, record: false, standby: true } }));
+    expect(standby.position.z - out).toBeCloseTo(STANDBY_TRAVEL * MM, 9);
+    expect(standby.position.y).toBeCloseTo(EDGE_HEIGHT * MM, 9);
   });
 });

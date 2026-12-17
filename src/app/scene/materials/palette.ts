@@ -4,14 +4,19 @@
  * Se escriben en sRGB; `three` los pasa a lineal.
  */
 export const PALETTE = {
-  /** El cuerpo: aluminio lacado en marfil, algo más oscuro que el fondo de la página. */
-  body: '#e4ddcc',
+  /**
+   * El cuerpo: aluminio lacado en marfil casi neutro, algo más oscuro que el fondo de la página
+   * (revisión de estrategia, punto 5: `#e4ddcc` se veía amarillento).
+   */
+  body: '#e9e4d6',
   /** El vinilo, casi negro y mate (con surcos). */
   vinyl: '#121211',
   /** El plato, el zócalo y las patas: grafito. */
   graphite: '#2c2c2a',
   /** La etiqueta del disco y la arandela del brazo: papel marfil. */
   label: '#ece5d3',
+  /** La marca de la etiqueta, que da una vuelta por compás: casi del color del papel. */
+  labelMark: '#cfc6b2',
   /** Aluminio torneado: diales, brazo, eje y rueda. */
   aluminium: '#c8cbcf',
   aluminiumRoughness: 0.3,
@@ -22,7 +27,7 @@ export const PALETTE = {
   /** La pantalla de puntos: casi negra, con los puntos en ámbar (`--color-screen`, `--color-phosphor`). */
   screen: '#14100b',
   phosphor: '#ffab40',
-  /** Los pilotos de las capas encendidos (`--instrument-led-on`). */
+  /** Los pilotos de las capas encendidos (`--instrument-led-on`), en la raya de su dial. */
   pilot: '#5ee08a',
   /** Un sonido en cola (`--instrument-led-pending`). */
   warning: '#eec469',

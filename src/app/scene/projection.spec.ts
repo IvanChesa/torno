@@ -173,15 +173,21 @@ describe('los controles en la pantalla', () => {
     const camera = new PerspectiveCamera(FOV, 1.25, 0.01, 10);
     const sphere = orbitSphere(outline);
     const occlusion = { raycaster: new Raycaster(), root: model.root };
-    // Desde la derecha y bajo, la base del brazo tapa la rueda; desde arriba, se ve.
     const look = (azimuth: number, elevation: number) => {
       place(camera, orbitPlacement(camera, { azimuth, elevation }, sphere.center, sphere.radius));
       camera.updateProjectionMatrix();
       return projectControls(shapes, camera, 900, 720, occlusion);
     };
-    const volume = (list: ControlBox[]) => list.find((box) => box.id === 'volume')!.visible;
-    expect(volume(look(0, 40))).toBe(true);
-    expect(volume(look(60, 10))).toBe(false);
+    const seen = (list: ControlBox[], id: ControlId) => list.find((box) => box.id === id)!.visible;
+    // El reposo está en la trasera: desde delante lo tapa el cuerpo; desde detrás (lo más que se
+    // gira, 150°), se ve.
+    const front = look(0, 40);
+    expect(seen(front, 'standby')).toBe(false);
+    expect(seen(look(150, 20), 'standby')).toBe(true);
+    // La rueda asoma por el lateral derecho: desde delante y arriba se ve su canto; desde la
+    // izquierda y bajo, el cuerpo la tapa.
+    expect(seen(front, 'volume')).toBe(true);
+    expect(seen(look(-80, 10), 'volume')).toBe(false);
   });
 
   it('la silueta, de unos 8000 puntos, encuadra el aparato entero (fase 10)', () => {

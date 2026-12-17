@@ -75,8 +75,8 @@
 
   /* --- Color: el instrumento «Marfil» (sRGB; valores de partida de los materiales, DISENO.md §7) --- */
   /* El cuerpo: aluminio lacado en marfil. El plato HTML lleva el mismo color. */
-  --instrument-body: #e4ddcc;
-  --instrument-plate: #e4ddcc;
+  --instrument-body: #e9e4d6;
+  --instrument-plate: #e9e4d6;
   /* Diales, brazo, rueda y reposo: aluminio torneado. Sobre el marfil van en un pozo oscuro. */
   --instrument-aluminium: #c8cbcf;
   /* Las teclas: cobalto, con su icono en crema (6,3:1). */

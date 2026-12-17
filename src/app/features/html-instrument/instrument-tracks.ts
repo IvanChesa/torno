@@ -5,8 +5,8 @@ import { ControlDirective } from '../instrument-common/control.directive';
 /**
  * El brazo de expresión, la rueda de volumen y el botón de reposo, en su sitio del plato
  * (`instrument/plate.ts`). El brazo y la rueda son ranuras rectas a lo largo de su recorrido (la del
- * brazo, la cuerda del arco de su fieltro, que acaba sobre el disco), con su tirador; arrastrar a lo
- * largo de la ranura sube o baja el valor.
+ * brazo, la cuerda del arco de su fieltro, sobre el vinilo; la de la rueda, junto al canto derecho,
+ * donde está en el aparato), con su tirador; arrastrar a lo largo de la ranura sube o baja el valor.
  *
  * Va dentro del plato (sin caja propia: `display: contents`), después del disco: así el orden del
  * tabulador sigue siendo el de siempre.
@@ -32,7 +32,7 @@ import { ControlDirective } from '../instrument-common/control.directive';
       </div>
     </div>
     <div
-      class="spot track-spot"
+      class="spot track-spot track-spot--volume"
       [style.--x]="plate.volume.x"
       [style.--z]="plate.volume.z"
       [style.--length]="plate.volume.length"
@@ -77,7 +77,15 @@ import { ControlDirective } from '../instrument-common/control.directive';
       translate: -50% -50%;
     }
 
-    /* El reposo, en la esquina: en el móvil, su zona de 44 px no se sale del plato. */
+    /* La rueda, junto al canto derecho: en el móvil, su zona de 44 px no se sale del plato. */
+    .track-spot--volume {
+      inset-inline-start: min(
+        calc(100% - var(--target-min) / 2 - 2px),
+        calc(50% + var(--x, 0) * 50%)
+      );
+    }
+
+    /* El reposo, en el canto de detrás: en el móvil, su zona de 44 px no se sale del plato. */
     .spot--standby {
       inset-inline-start: max(calc(var(--target-min) / 2 + 2px), calc(50% + var(--x, 0) * 50%));
       inset-block-start: max(calc(var(--target-min) / 2 + 2px), calc(50% + var(--z, 0) * 50%));

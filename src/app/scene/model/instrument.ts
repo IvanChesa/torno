@@ -31,24 +31,23 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   ARM,
   armDirection,
-  armHead,
   BODY,
   DECK,
   DECK_HEIGHT,
   DISC,
+  DIAL_PILOT,
   DISC_TOP,
+  EDGE_HEIGHT,
   FEET,
   FELT_CLEARANCE,
   KEY,
   LAYER_CONTROLS,
   LAYER_DIAL_SIZE,
-  pilotCenter,
-  PILOTS,
   PLACEMENTS,
   PLINTH,
   SCREEN,
   SEAMS,
-  STANDBY_SIZE,
+  STANDBY,
   WHEEL,
   type ControlId,
   type PlacedControl,
@@ -76,10 +75,11 @@ export interface InstrumentModel {
    * (teclas). Su posición es la del control en la escena.
    */
   readonly controls: ReadonlyMap<ControlId, Group>;
-  /** La rueda gira sobre un eje propio (a lo ancho), dentro de su grupo. */
+  /** La rueda gira sobre un eje propio (a lo hondo), dentro de su grupo. */
   readonly wheel: Group;
-  /** Los pilotos de las capas, en orden, y el de grabar. */
+  /** Los pilotos de las capas, en orden (un punto en la raya de cada dial). */
   readonly pilots: readonly Mesh[];
+  /** El piloto de grabar: el círculo del icono de su tecla, que se enciende en rojo. */
   readonly recordLed: Mesh;
   /** El anillo de luz que rodea el dial de la capa elegida. */
   readonly selection: Mesh;
@@ -102,8 +102,8 @@ export interface ExplodeLevel {
 /**
  * Lo que sube cada nivel en la vista despiezada, en mm: el zócalo con las patas se queda; la placa
  * de dentro con el motor; el cuerpo marfil con lo que lleva fijo (lo impreso, las juntas, la
- * pantalla, los pilotos y la base del brazo); el disco; y, arriba del todo, lo que se toca (diales,
- * teclas, rueda, reposo y brazo).
+ * pantalla y la base del brazo); el disco; y, arriba del todo, lo que se toca (diales con sus
+ * pilotos, teclas, rueda, reposo y brazo).
  */
 export const EXPLODE_LIFT_MM = [0, 22, 64, 98, 128] as const;
 
@@ -112,6 +112,16 @@ export const CERAMIC_TILE_MM = 80;
 const TILE = CERAMIC_TILE_MM * MM;
 /** Estrías del moleteado por mm de vuelta (las de un dial de capa, unas 57). */
 const KNURL_RIDGES_PER_MM = 1 / 1.1;
+/**
+ * El piloto de grabar, dentro del círculo del icono de su tecla (`labelTexture`: 62 px de radio en un
+ * rótulo de 256 px y 11 mm): apagado, crema como el icono; grabando, rojo, con un aro crema alrededor
+ * (3,4:1 sobre él).
+ */
+const KEY_LABEL_MM = 11;
+const RECORD_LED_RADIUS = 0.64 * (62 / 256) * KEY_LABEL_MM;
+/** Lo que asoma la ranura de la rueda en el canto, a cada lado de su centro (donde corta su canto). */
+const WHEEL_SLOT_HALF =
+  Math.sqrt((WHEEL.diameter / 2) ** 2 - (WHEEL.diameter / 2 - WHEEL.exposed) ** 2) + 1.2;
 
 /** La cara de arriba del plato y del vinilo, y la cara de abajo del vinilo, sobre la mesa (mm). */
 const PLATTER_TOP = DECK_HEIGHT + DISC.gap + DISC.platterHeight;
@@ -239,7 +249,7 @@ export function buildInstrument(
     group('controles'),
   ];
   root.add(base, inside, cover, platter, top);
-  base.add(plinth(materials, options));
+  base.add(...plinth(materials, options));
   inside.add(...board(materials, options));
 
   const print = mesh(printGeometry(), materials.print, 'cubierta impresa');
@@ -253,8 +263,6 @@ export function buildInstrument(
     washer(materials, options),
     screen,
   );
-  const lights = pilots(materials, options);
-  cover.add(...lights.pilots, lights.recordLed);
   const selection = mesh(
     new TorusGeometry((LAYER_DIAL_SIZE / 2 + 0.9) * MM, 0.5 * MM, 8, options.smallSegments * 2),
     materials.selection,
@@ -269,10 +277,12 @@ export function buildInstrument(
   platter.add(disc);
 
   const labels = new Map<LabelIcon, Mesh>();
+  let recordLed: Mesh | null = null;
   for (const id of ['play', 'record', 'undo'] as const) {
     const key = keyGroup(materials, id);
     controls.set(id, key.group);
     labels.set(id, key.label);
+    recordLed ??= key.led;
     top.add(key.group);
   }
   const standby = standbyGroup(materials, options);
@@ -280,10 +290,12 @@ export function buildInstrument(
   labels.set('standby', standby.label);
   top.add(standby.group);
 
+  const pilotLights: Mesh[] = [];
   for (const id of [...LAYER_CONTROLS, 'main'] as PlacedControl[]) {
     const dial = dialGroup(materials, options, id);
-    controls.set(id, dial);
-    top.add(dial);
+    controls.set(id, dial.group);
+    if (dial.pilot) pilotLights.push(dial.pilot);
+    top.add(dial.group);
   }
 
   const wheel = wheelGroup(materials, options);
@@ -294,12 +306,13 @@ export function buildInstrument(
   controls.set('arm', arm);
   top.add(arm);
 
+  if (!recordLed) throw new Error('Sin el piloto de grabar');
   return {
     root,
     controls,
     wheel: wheel.pivot,
-    pilots: lights.pilots,
-    recordLed: lights.recordLed,
+    pilots: pilotLights,
+    recordLed,
     selection,
     screen,
     print,
@@ -347,22 +360,31 @@ function body(materials: InstrumentMaterials, { roundSegments }: ModelOptions): 
   return mesh(geometry, materials.body, 'cuerpo');
 }
 
-/** El zócalo grafito, metido hacia dentro, y las cuatro patas de goma de debajo: una sola malla. */
-function plinth(materials: InstrumentMaterials, { roundSegments, smallSegments }: ModelOptions) {
+/**
+ * El zócalo grafito, apenas metido hacia dentro y con grosor que se ve bajo el cuerpo, y las cuatro
+ * patas de goma de debajo, cerca de las esquinas (se ven desde delante): una malla. Arriba, una
+ * línea oscura lo separa del marfil (revisión de la sesión de estrategia, punto 6).
+ */
+function plinth(
+  materials: InstrumentMaterials,
+  { roundSegments, smallSegments }: ModelOptions,
+): Mesh[] {
   const inset = PLINTH.inset;
+  const corner = Math.max(4, Math.round(roundSegments / 12));
   const parts: BufferGeometry[] = [
     slab(
       DECK.width - 2 * inset,
       DECK.depth - 2 * inset,
       DECK.cornerRadius - inset,
       FEET.height - 0.5,
-      PLINTH.height + 0.5,
-      1,
-      Math.max(4, Math.round(roundSegments / 12)),
+      PLINTH.height - PLINTH.line + 0.5,
+      // Los cantos, redondeados: el de arriba recoge una línea de luz bajo la junta.
+      2,
+      corner,
     ),
   ];
-  const fx = DECK.width / 2 - FEET.inset;
-  const fz = DECK.depth / 2 - FEET.inset;
+  const fx = DECK.width / 2 - FEET.insetX;
+  const fz = DECK.depth / 2 - FEET.insetZ;
   for (const [x, z] of [
     [-fx, -fz],
     [fx, -fz],
@@ -373,8 +395,8 @@ function plinth(materials: InstrumentMaterials, { roundSegments, smallSegments }
       turned(
         [
           [0, 0],
-          [FEET.radius - 1, 0, 1],
-          [FEET.radius, 1.2, 1],
+          [FEET.radius - 1.2, 0, 1],
+          [FEET.radius, 1.4, 1],
           [FEET.radius, FEET.height + 0.5],
           [0, FEET.height + 0.5],
         ],
@@ -387,7 +409,22 @@ function plinth(materials: InstrumentMaterials, { roundSegments, smallSegments }
   }
   // Las coordenadas de textura no se usan (el grafito no tiene): fuera, para poder unirlas.
   for (const part of parts) part.deleteAttribute('uv');
-  return mesh(merge(parts, 'zócalo'), materials.graphite, 'zócalo');
+  // La línea: una banda oscura algo más metida, entre lo grafito y el cuerpo.
+  const lineInset = inset + 1.2;
+  const line = slab(
+    DECK.width - 2 * lineInset,
+    DECK.depth - 2 * lineInset,
+    DECK.cornerRadius - lineInset,
+    FEET.height + PLINTH.height - PLINTH.line - 0.1,
+    PLINTH.line + 0.2,
+    0.3,
+    corner,
+  );
+  line.deleteAttribute('uv');
+  return [
+    mesh(merge(parts, 'zócalo'), materials.graphite, 'zócalo'),
+    mesh(line, materials.recess, 'línea del zócalo'),
+  ];
 }
 
 /**
@@ -432,9 +469,9 @@ function board(materials: InstrumentMaterials, { smallSegments }: ModelOptions):
 }
 
 /**
- * Lo oscuro de la cubierta, en una sola malla: las juntas del panel (arriba y por el canto), el
- * marco de la pantalla, las camas de las teclas, los pozos de los diales, la ranura de la rueda y
- * los aros de los pilotos.
+ * Lo oscuro del cuerpo, en una sola malla: las juntas del panel (arriba y por el canto), el marco de
+ * la pantalla, las camas de las teclas, los pozos de los diales, la ranura de la rueda en el canto
+ * derecho y la sombra alrededor del reposo, en la trasera.
  */
 function deckRecesses(materials: InstrumentMaterials, { smallSegments }: ModelOptions): Mesh {
   const D = DECK_HEIGHT;
@@ -471,8 +508,6 @@ function deckRecesses(materials: InstrumentMaterials, { smallSegments }: ModelOp
     const { x, z } = PLACEMENTS[id];
     plate(x, z, KEY.width + 1.6, KEY.depth + 1.6, 3.6);
   }
-  // La ranura de la rueda.
-  plate(PLACEMENTS.volume.x, PLACEMENTS.volume.z, WHEEL.width + 3, WHEEL.diameter + 3, 1.5);
   // Los pozos de los diales: un aro oscuro alrededor de la base de cada uno.
   for (const id of [...LAYER_CONTROLS, 'main'] as PlacedControl[]) {
     const { x, z, footprint } = PLACEMENTS[id];
@@ -485,96 +520,54 @@ function deckRecesses(materials: InstrumentMaterials, { smallSegments }: ModelOp
       ),
     );
   }
-  // Los aros de los pilotos.
-  const ring = (x: number, z: number) =>
-    parts.push(
-      onDeck(
-        new RingGeometry(1.9 * MM, (PILOTS.size / 2) * MM, Math.max(16, smallSegments)),
-        x,
-        z,
-        D + 0.04,
-      ),
-    );
-  LAYER_CONTROLS.forEach((_, layer) => {
-    const { x, z } = pilotCenter(layer);
-    ring(x, z);
-  });
-  ring(PILOTS.record.x, PILOTS.record.z);
+  // La ranura de la rueda, en el canto derecho: mira hacia fuera (+x).
+  const slot = new ShapeGeometry(
+    roundedRect((WHEEL.width + 2.4) * MM, 2 * WHEEL_SLOT_HALF * MM, 1.5 * MM),
+    4,
+  );
+  slot.rotateY(Math.PI / 2);
+  slot.translate((DECK.width / 2 + 0.06) * MM, EDGE_HEIGHT * MM, WHEEL.z * MM);
+  parts.push(slot);
+  // La sombra del reposo, en la trasera: mira hacia atrás (−z).
+  const shadow = new RingGeometry(
+    (STANDBY.size / 2 - 0.2) * MM,
+    (STANDBY.size / 2 + 2.2) * MM,
+    Math.max(16, smallSegments),
+  );
+  shadow.rotateY(Math.PI);
+  shadow.translate(STANDBY.x * MM, EDGE_HEIGHT * MM, (-DECK.depth / 2 - 0.06) * MM);
+  parts.push(shadow);
   for (const part of parts) {
     if (part.getAttribute('uv')) part.deleteAttribute('uv');
   }
-  return mesh(merge(parts, 'huecos de la cubierta'), materials.recess, 'huecos de la cubierta');
+  return mesh(merge(parts, 'huecos del cuerpo'), materials.recess, 'huecos del cuerpo');
 }
 
-/** El aluminio fijo a la cubierta: el bisel del reposo, el marco de la ranura de la rueda y el poste
- * en el que descansa el brazo. */
+/** El aluminio fijo al cuerpo: el bisel del reposo, en la trasera. */
 function deckAluminium(materials: InstrumentMaterials, { smallSegments }: ModelOptions): Mesh {
-  const D = DECK_HEIGHT;
-  const parts: BufferGeometry[] = [];
-  const { x: sx, z: sz } = PLACEMENTS.standby;
-  parts.push(
-    patina(
-      turned(
-        [
-          [STANDBY_SIZE / 2 - 1.4, D - 0.3],
-          [STANDBY_SIZE / 2, D - 0.3],
-          [STANDBY_SIZE / 2, D + 0.6, 0.2],
-          [STANDBY_SIZE / 2 - 0.5, D + 1.1, 0.2],
-          [STANDBY_SIZE / 2 - 1.4, D + 1.1],
-        ],
-        Math.max(16, smallSegments),
-        sx,
-        sz,
-        2,
-      ),
-      D,
-      1,
+  const r = STANDBY.size / 2;
+  const bezel = patina(
+    turned(
+      [
+        [r + 0.2, -0.3],
+        [r + 1.5, -0.3],
+        [r + 1.5, 0.5, 0.2],
+        [r + 1, 1, 0.2],
+        [r + 0.2, 1],
+      ],
+      Math.max(16, smallSegments),
+      0,
+      0,
+      2,
     ),
+    0,
+    1,
   );
-  const frame = roundedRect((WHEEL.width + 7) * MM, (WHEEL.diameter + 7) * MM, 3 * MM);
-  frame.holes.push(roundedRect((WHEEL.width + 3) * MM, (WHEEL.diameter + 3) * MM, 1.5 * MM));
-  const frameGeometry = new ExtrudeGeometry(frame, {
-    depth: 0.4 * MM,
-    bevelEnabled: true,
-    bevelThickness: 0.3 * MM,
-    bevelSize: 0.3 * MM,
-    bevelSegments: 2,
-    curveSegments: 5,
-  });
-  frameGeometry.deleteAttribute('uv');
-  parts.push(
-    patina(onDeck(frameGeometry, PLACEMENTS.volume.x, PLACEMENTS.volume.z, D - 0.2), D, 1),
-  );
-  // El poste del brazo: el fieltro descansa encima en reposo, fuera del vinilo.
-  const rest = armHead(0);
-  parts.push(
-    patina(
-      turned(
-        [
-          [0, D],
-          [4.5, D],
-          [4.5, D + 0.6, 0.3],
-          [3, D + 1.4, 0.4],
-          [3, D + FELT_BOTTOM - 1.2, 0.3],
-          [4.2, D + FELT_BOTTOM - 0.5, 0.3],
-          [0, D + FELT_BOTTOM - 0.3],
-        ],
-        Math.max(16, smallSegments),
-        rest.x,
-        rest.z,
-      ),
-      D,
-      1.4,
-    ),
-  );
-  for (const part of parts) {
-    if (part.getAttribute('uv')) part.deleteAttribute('uv');
-  }
-  return mesh(
-    merge(parts, 'aluminio de la cubierta'),
-    materials.aluminium,
-    'aluminio de la cubierta',
-  );
+  // Su eje, de +y a −z: hacia fuera de la trasera.
+  bezel.rotateX(-Math.PI / 2);
+  bezel.translate(STANDBY.x * MM, EDGE_HEIGHT * MM, (-DECK.depth / 2) * MM);
+  if (bezel.getAttribute('uv')) bezel.deleteAttribute('uv');
+  return mesh(bezel, materials.aluminium, 'bisel del reposo');
 }
 
 /** La arandela marfil sobre la que gira el brazo. */
@@ -609,7 +602,7 @@ function screenMesh(materials: InstrumentMaterials): Mesh {
 
 /**
  * El disco: el plato grafito, el vinilo con sus surcos y su canto, la etiqueta marfil, el eje de
- * acero y la marca cobalto de la etiqueta, que da una vuelta por compás. El grupo está en el eje del
+ * acero y la marca de la etiqueta, que da una vuelta por compás. El grupo está en el eje del
  * disco y gira sobre él.
  */
 function discGroup(
@@ -704,8 +697,9 @@ function discGroup(
     ),
   );
 
-  // La marca cobalto de la etiqueta, hacia quien toca en la posición 0.
-  const mark = mesh(new CircleGeometry(2.6 * MM, smallSegments), materials.key, 'marca');
+  // La marca de la etiqueta, hacia quien toca en la posición 0: un punto pequeño, casi del color del
+  // papel (revisión de estrategia, punto 4). Da una vuelta por compás.
+  const mark = mesh(new CircleGeometry(1.5 * MM, smallSegments), materials.labelMark, 'marca');
   mark.rotation.x = -Math.PI / 2;
   mark.position.set(0, (VINYL_TOP + 0.15) * MM, DISC.markRadius * MM);
   disc.add(mark);
@@ -714,14 +708,15 @@ function discGroup(
 
 /**
  * Una tecla cobalto, con forma de tecla de teclado: más estrecha arriba que abajo y con los cantos
- * redondeados, con su icono encima. Su cama oscura va en la cubierta (`deckRecesses`).
+ * redondeados, con su icono encima. Su cama oscura va en la cubierta (`deckRecesses`). La de grabar
+ * lleva su piloto: el círculo de su icono, que se enciende en rojo.
  */
 function keyGroup(
   materials: InstrumentMaterials,
   id: 'play' | 'record' | 'undo',
-): { group: Group; label: Mesh } {
+): { group: Group; label: Mesh; led: Mesh | null } {
   const key = group(`tecla ${id}`);
-  const bevel = 1.2;
+  const bevel = 1.6;
   const geometry = new ExtrudeGeometry(
     roundedRect((KEY.width - 2 * bevel) * MM, (KEY.depth - 2 * bevel) * MM, 3 * MM),
     {
@@ -735,49 +730,68 @@ function keyGroup(
   );
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, bevel * MM, 0);
-  // Se estrecha hacia arriba: arriba mide un 84 % de abajo.
+  // Perfil de tecla: se estrecha hacia arriba (arriba mide un 80 % de abajo).
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
-    const k = 1 - 0.16 * smoothstep(0, KEY.height * MM, position.getY(i));
+    const k = 1 - 0.2 * smoothstep(0, KEY.height * MM, position.getY(i));
     position.setX(i, position.getX(i) * k);
     position.setZ(i, position.getZ(i) * k);
   }
   geometry.deleteAttribute('uv');
   geometry.computeVertexNormals();
   key.add(mesh(geometry, materials.key, 'tecla'));
-  const label = mesh(new PlaneGeometry(11 * MM, 11 * MM), materials.key, 'rótulo');
+  const label = mesh(
+    new PlaneGeometry(KEY_LABEL_MM * MM, KEY_LABEL_MM * MM),
+    materials.key,
+    'rótulo',
+  );
   label.rotation.x = -Math.PI / 2;
   label.position.y = (KEY.height + 0.05) * MM;
   key.add(label);
+  let led: Mesh | null = null;
+  if (id === 'record') {
+    led = mesh(
+      new CircleGeometry(RECORD_LED_RADIUS * MM, 32),
+      materials.ledRecord,
+      'piloto de grabar',
+    );
+    led.rotation.x = -Math.PI / 2;
+    led.position.y = (KEY.height + 0.12) * MM;
+    key.add(led);
+  }
   const { x, z } = PLACEMENTS[id];
   key.position.set(x * MM, DECK_HEIGHT * MM, z * MM);
-  return { group: key, label };
+  return { group: key, label, led };
 }
 
-/** El reposo: un botón redondo y bajo de aluminio, en su bisel, con su icono grabado. */
+/**
+ * El reposo: un botón redondo y bajo de aluminio en la trasera, en su bisel, con su icono grabado.
+ * Mira hacia atrás; al pulsarlo se hunde hacia dentro (`pose.ts`).
+ */
 function standbyGroup(
   materials: InstrumentMaterials,
   { smallSegments }: ModelOptions,
 ): { group: Group; label: Mesh } {
   const button = group('reposo');
-  const radius = STANDBY_SIZE / 2 - 1.8;
-  const height = PLACEMENTS.standby.height - 1.2;
+  const radius = STANDBY.size / 2 - 0.5;
+  const front = STANDBY.exposed;
   const profile: ProfilePoint[] = [
-    [0, 0],
-    [radius, 0],
-    [radius, height - 0.6, 0.6],
-    [radius - 0.8, height, 0.6],
-    [0, height + 0.2],
+    [0, -0.6],
+    [radius, -0.6],
+    [radius, front - 0.5, 0.5],
+    [radius - 0.7, front, 0.5],
+    [0, front + 0.15],
   ];
-  button.add(
-    mesh(patina(lathe(profilePoints(profile), smallSegments), 0, 1), materials.aluminium, 'botón'),
-  );
-  const label = mesh(new PlaneGeometry(6.5 * MM, 6.5 * MM), materials.key, 'rótulo');
-  label.rotation.x = -Math.PI / 2;
-  label.position.y = (height + 0.25) * MM;
+  const cap = patina(lathe(profilePoints(profile), smallSegments), 0, 1);
+  // Su eje, de +y a −z: hacia fuera de la trasera.
+  cap.rotateX(-Math.PI / 2);
+  button.add(mesh(cap, materials.aluminium, 'botón'));
+  const label = mesh(new PlaneGeometry(5.5 * MM, 5.5 * MM), materials.key, 'rótulo');
+  // El plano mira a +z: media vuelta para que mire hacia atrás, derecho visto desde detrás.
+  label.rotation.y = Math.PI;
+  label.position.z = -(front + 0.2) * MM;
   button.add(label);
-  const { x, z } = PLACEMENTS.standby;
-  button.position.set(x * MM, DECK_HEIGHT * MM, z * MM);
+  button.position.set(STANDBY.x * MM, EDGE_HEIGHT * MM, (-DECK.depth / 2) * MM);
   return { group: button, label };
 }
 
@@ -790,7 +804,7 @@ function dialGroup(
   materials: InstrumentMaterials,
   { smallSegments }: ModelOptions,
   id: PlacedControl,
-): Group {
+): { group: Group; pilot: Mesh | null } {
   const placement = PLACEMENTS[id];
   const radius = placement.footprint;
   const height = placement.height;
@@ -838,57 +852,47 @@ function dialGroup(
   );
   line.position.set(0, (height + 0.05) * MM, (radius - chamfer - lineLength / 2 - 0.6) * MM);
   dial.add(line);
-  dial.position.set(placement.x * MM, DECK_HEIGHT * MM, placement.z * MM);
-  return dial;
-}
-
-/** Los pilotos de las capas, junto a cada dial, y el de grabar, a la izquierda de la pantalla. */
-function pilots(
-  materials: InstrumentMaterials,
-  { smallSegments }: ModelOptions,
-): { pilots: Mesh[]; recordLed: Mesh } {
-  const dome = (x: number, z: number, material: Material, name: string) => {
-    const geometry = lathe(
-      profilePoints([
-        [0, 0],
-        [1.9, 0],
-        [1.9, 0.4, 1.6],
-        [0, 1.3],
-      ]),
-      Math.max(16, smallSegments / 2),
+  // El piloto de la capa: un punto en la raya, junto al borde de la tapa, en su aro oscuro. Apagado,
+  // es el punto del final de la raya; se enciende cuando la capa tiene sonido (revisión de
+  // estrategia, punto 4).
+  let pilot: Mesh | null = null;
+  const layer = (LAYER_CONTROLS as readonly string[]).indexOf(id);
+  const material = materials.pilots[layer];
+  if (material) {
+    const at = (radius - chamfer - DIAL_PILOT.socket - 0.4) * MM;
+    const socket = mesh(
+      new CircleGeometry(DIAL_PILOT.socket * MM, 16),
+      materials.recess,
+      'aro del piloto',
     );
-    const pilot = mesh(geometry, material, name);
-    pilot.position.set(x * MM, DECK_HEIGHT * MM, z * MM);
-    return pilot;
-  };
-  return {
-    pilots: LAYER_CONTROLS.map((_, layer) => {
-      const { x, z } = pilotCenter(layer);
-      return dome(x, z, materials.pilots[layer]!, `piloto ${layer + 1}`);
-    }),
-    recordLed: dome(PILOTS.record.x, PILOTS.record.z, materials.ledRecord, 'piloto de grabar'),
-  };
+    socket.rotation.x = -Math.PI / 2;
+    socket.position.set(0, (height + 0.2) * MM, at);
+    pilot = mesh(new CircleGeometry(DIAL_PILOT.radius * MM, 16), material, `piloto ${layer + 1}`);
+    pilot.rotation.x = -Math.PI / 2;
+    pilot.position.set(0, (height + 0.25) * MM, at);
+    dial.add(socket, pilot);
+  }
+  dial.position.set(placement.x * MM, DECK_HEIGHT * MM, placement.z * MM);
+  return { group: dial, pilot };
 }
 
 /**
- * La rueda de volumen: su eje va a lo ancho y asoma por una ranura con marco de aluminio, así que su
- * canto se mueve hacia delante y hacia el fondo (hacia el fondo, más volumen). El canto, moleteado;
- * los lados, lisos.
+ * La rueda de volumen, en el canto derecho: su eje va a lo hondo y su canto asoma por una ranura del
+ * lateral, así que se mueve hacia arriba y hacia abajo (hacia arriba, más volumen). El canto,
+ * moleteado; los lados, lisos.
  */
 function wheelGroup(
   materials: InstrumentMaterials,
   { smallSegments }: ModelOptions,
 ): { group: Group; pivot: Group } {
-  const placement = PLACEMENTS.volume;
-  const wheel = group('rueda');
-  wheel.position.set(placement.x * MM, 0, placement.z * MM);
   const radius = WHEEL.diameter / 2;
   const half = WHEEL.width / 2;
+  const wheel = group('rueda');
+  wheel.position.set((PLACEMENTS.volume.x - radius) * MM, EDGE_HEIGHT * MM, WHEEL.z * MM);
   const pivot = group('eje de la rueda');
-  pivot.position.set(0, (DECK_HEIGHT + WHEEL.exposed - radius) * MM, 0);
-  // El torneado de la rueda sale con su eje en y: se tumba para que quede en x (a lo ancho).
+  // El torneado de la rueda sale con su eje en y: se tumba para que quede en z (a lo hondo).
   const spin = new Group();
-  spin.rotation.z = Math.PI / 2;
+  spin.rotation.x = Math.PI / 2;
   pivot.add(spin);
   const edgePoints = profilePoints([
     [radius - 0.8, -half],
@@ -928,7 +932,7 @@ function rod(from: Vector3, to: Vector3, radius: number, segments: number): Buff
 /**
  * El brazo de aluminio: el poste sobre la arandela, el cubo a lo largo de la barra, el contrapeso
  * detrás, la barra y la cabeza, que acaba en un fieltro gris. El grupo gira sobre el eje; su z local
- * va a lo largo de la barra. En reposo, el fieltro descansa sobre su poste, fuera del vinilo.
+ * va a lo largo de la barra. En reposo, el fieltro descansa sobre el vinilo, abajo a la derecha.
  */
 function armGroup(materials: InstrumentMaterials, { smallSegments }: ModelOptions): Group {
   const arm = group('brazo');

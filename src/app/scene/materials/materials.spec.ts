@@ -15,11 +15,22 @@ import {
   COLOR_MEAN,
   CERAMIC_ROUGHNESS,
   GROOVE_GAPS,
+  GROOVE_RINGS,
   grooveMaps,
+  grooveSmooth,
   knurlNormal,
   periodicNoise,
 } from './procedural';
-import { firstRowFont, laneGeometry, SCREEN_LAYOUT, screenText, VISIBLE_MENU_ROWS } from './screen';
+import {
+  BANNER,
+  bannerDots,
+  firstRowFont,
+  laneGeometry,
+  SCREEN_LAYOUT,
+  screenAspect,
+  screenText,
+  VISIBLE_MENU_ROWS,
+} from './screen';
 
 describe('ruido periódico', () => {
   const size = 64;
@@ -103,6 +114,29 @@ describe('los surcos del vinilo', () => {
       expect(roughness[4 * i + 1]!).toBeLessThan(roughness[4 * at(gap + 0.06) + 1]!);
     }
   });
+
+  it('surcos finos y apretados (revisión de estrategia): muchos anillos, ninguno grueso', () => {
+    const fine = grooveMaps(2048);
+    const value = (i: number) => fine.roughness[4 * i + 1]!;
+    // Los cambios de sentido de la rugosidad a lo largo del radio: cientos de anillos.
+    let turns = 0;
+    for (let i = 2; i < 2048; i++) {
+      const before = value(i - 1) - value(i - 2);
+      const after = value(i) - value(i - 1);
+      if (before * after < 0) turns++;
+    }
+    expect(turns).toBeGreaterThan(200);
+    // Lo liso, apenas distinto del surco: el color, a menos de un 10 % de la media.
+    const surco: number[] = [];
+    for (let i = 0; i < 2048; i++)
+      if (!grooveSmooth((i + 0.5) / 2048)) surco.push(fine.color[4 * i]!);
+    const mean = surco.reduce((sum, c) => sum + c, 0) / surco.length;
+    const smooth = fine.color[4 * Math.ceil(GROOVE_GAPS[0] * 2048)]!;
+    expect(smooth / mean).toBeGreaterThan(0.9);
+    expect(smooth / mean).toBeLessThan(1);
+    // Las tres escalas de anillos, de grueso a fino.
+    expect(GROOVE_RINGS.map((ring) => ring.count)).toEqual([40, 170, 700]);
+  });
 });
 
 describe('lo impreso en la cubierta', () => {
@@ -111,7 +145,6 @@ describe('lo impreso en la cubierta', () => {
     switch (mark.kind) {
       case 'line':
         return [mark.from, mark.to];
-      case 'dot':
       case 'text':
         return [mark.at];
     }
@@ -128,9 +161,10 @@ describe('lo impreso en la cubierta', () => {
     }
   });
 
-  it('nada se imprime debajo de una pieza (ni de los diales, ni de las teclas, ni de la rueda)', () => {
+  it('nada se imprime debajo de una pieza (ni de los diales ni de las teclas)', () => {
     for (const point of points) {
       for (const [id, placement] of Object.entries(PLACEMENTS)) {
+        if (placement.face !== 'top') continue;
         const center = controlCenter(id as PlacedControl);
         const distance = Math.hypot(point.x - center.x, point.z - center.z);
         expect(distance, `${id} en (${point.x}, ${point.z})`).toBeGreaterThan(placement.footprint);
@@ -138,12 +172,12 @@ describe('lo impreso en la cubierta', () => {
     }
   });
 
-  it('el número de cada capa, los signos de la rueda, «TORNO» y la escala de 11 marcas del tempo', () => {
+  it('el número de cada capa, «TORNO» y la escala de 11 marcas del tempo, y nada más', () => {
     const texts = marks.filter((mark) => mark.kind === 'text').map((mark) => mark.text);
-    expect(texts.sort()).toEqual(['+', '1', '2', '3', '4', 'TORNO', '−'].sort());
+    expect(texts.sort()).toEqual(['1', '2', '3', '4', 'TORNO'].sort());
+    // Solo las rayas de la escala: la rueda está en el canto y el brazo recorre el vinilo.
     expect(marks.filter((mark) => mark.kind === 'line')).toHaveLength(11);
-    // Y la escala del brazo, en la cubierta (sobre el vinilo no se imprime).
-    expect(marks.filter((mark) => mark.kind === 'dot').length).toBeGreaterThanOrEqual(2);
+    expect(marks).toHaveLength(16);
   });
 
   it('la aguja: a las 12 mira al fondo y a las 3 a la derecha', () => {
@@ -172,6 +206,25 @@ describe('la pantalla', () => {
       ['90 BPM · PAUSA', 'TOMA LIBRE'],
     ]);
     expect(text.rows[0]!.size).toBeGreaterThan(text.rows[1]!.size);
+  });
+
+  it('en reposo, «torno» en grande en una matriz gruesa: 5 letras de 7 puntos, centradas', () => {
+    const { columns, rows, lit } = bannerDots();
+    expect(rows).toBe(BANNER.rows);
+    expect(columns).toBe(Math.round(rows * screenAspect()));
+    const xs = lit.map(([x]) => x);
+    const ys = lit.map(([, y]) => y);
+    // Las letras, de 7 puntos de alto: casi todo el alto de la pantalla.
+    expect(Math.max(...ys) - Math.min(...ys) + 1).toBe(7);
+    // La palabra entera (5 letras de 5 y 4 huecos), centrada a lo ancho, dentro de la rejilla.
+    const width = Math.max(...xs) - Math.min(...xs) + 1;
+    expect(width).toBe(29);
+    expect(width / columns).toBeGreaterThan(0.6);
+    expect(Math.abs(Math.min(...xs) - (columns - 1 - Math.max(...xs)))).toBeLessThanOrEqual(1);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(rows - 2);
+    // Ningún punto repetido.
+    expect(new Set(lit.map(([x, y]) => `${x},${y}`)).size).toBe(lit.length);
   });
 
   it('la letra de la primera fila es el doble de la de antes (1/4 del alto, no 1/8): se lee', () => {

@@ -6,7 +6,9 @@
  * goma (la maqueta aprobada por Iván, `docs/maqueta/marfil/`): el disco de vinilo a la izquierda, un
  * panel a la derecha separado por juntas finas, con el brazo arriba, el dial del tempo, la pantalla
  * de puntos y las tres teclas cobalto en fila; delante, los cuatro diales de las capas. Lo que las
- * imágenes no enseñan (la rueda de volumen y el reposo) va detrás, en la franja trasera.
+ * imágenes no enseñan va donde casi no se ve desde delante (revisión de la sesión de estrategia,
+ * punto 4): la rueda de volumen, en el canto derecho; el reposo, en la trasera; el piloto de cada
+ * capa, en la raya de su dial, y el de grabar, dentro de su tecla.
  *
  * Coordenadas en planta, con el origen en el centro de la cubierta: x a la derecha y z hacia quien
  * toca; en el 3D, y hacia arriba, con la cubierta a `DECK_HEIGHT` de la mesa.
@@ -30,14 +32,24 @@ export const BODY = {
   bevel: 2.5,
 } as const;
 
-/** Las patas de goma, en las cuatro esquinas por debajo del zócalo. */
-export const FEET = { radius: 11, height: 4, inset: 34 } as const;
+/**
+ * Las patas de goma, por debajo del zócalo, cerca de las esquinas: su centro, `insetX` mm del
+ * lateral y `insetZ` mm del canto de delante o de detrás. Asoman un poco bajo el zócalo y se ven
+ * desde delante, como en la maqueta (revisión de estrategia, punto 6).
+ */
+export const FEET = { radius: 12, height: 6, insetX: 42, insetZ: 15 } as const;
 
-/** El zócalo grafito: el mismo rectángulo metido hacia dentro, entre las patas y el cuerpo. */
-export const PLINTH = { inset: 5, height: 8 } as const;
+/**
+ * El zócalo grafito: el mismo rectángulo, apenas metido hacia dentro, con grosor que se ve bajo el
+ * cuerpo. Arriba, una línea oscura (`line`, de alto) lo separa del marfil.
+ */
+export const PLINTH = { inset: 1, height: 9, line: 1.2 } as const;
 
 /** Altura de la cubierta sobre la mesa. */
 export const DECK_HEIGHT = FEET.height + PLINTH.height + BODY.height;
+
+/** La altura del centro de las piezas de los cantos (la rueda y el reposo): a media altura del cuerpo. */
+export const EDGE_HEIGHT = FEET.height + PLINTH.height + BODY.height / 2;
 
 /**
  * Las juntas del panel de la derecha: una a lo hondo, que lo separa del disco, y otra a lo ancho,
@@ -74,16 +86,23 @@ export const SCREEN = { x: 130, z: 92, width: 84, depth: 20 } as const;
 
 export type PieceShape = 'dial' | 'key' | 'button' | 'wheel';
 
-/** Dónde va un control sobre la cubierta y qué ocupa. */
+/** La cara del cuerpo en la que va una pieza: la cubierta, el canto derecho o la trasera. */
+export type PieceFace = 'top' | 'right' | 'back';
+
+/**
+ * Dónde va un control y qué ocupa. En la cubierta, `x` y `z` son su centro en planta y `height`, su
+ * alto sobre ella. En un canto, `x` y `z` son el punto de la pieza que más asoma y `height`, la
+ * altura de su centro respecto a la cubierta (negativa: por debajo).
+ */
 export interface Placement {
   readonly x: number;
   readonly z: number;
   /** Giro de la pieza en planta, en grados (0: mira hacia quien toca). */
   readonly angle: number;
   readonly shape: PieceShape;
-  /** Radio de la huella de la pieza sobre la cubierta (o la mitad de su lado mayor). */
+  readonly face: PieceFace;
+  /** Radio de la huella de la pieza sobre su cara (o la mitad de su lado mayor). */
   readonly footprint: number;
-  /** Alto de la pieza sobre la cubierta. */
   readonly height: number;
 }
 
@@ -95,6 +114,7 @@ const dial = (x: number, z: number, size: number, height: number): Placement => 
   z,
   angle: 0,
   shape: 'dial',
+  face: 'top',
   footprint: size / 2,
   height,
 });
@@ -110,25 +130,36 @@ export const MAIN_DIAL_SIZE = 52;
 export const LAYER_ROW = { z: 140, x: [-156, -108, -60, -12], height: 16 } as const;
 
 /**
- * Las teclas de transporte, cobalto, con forma de tecla de teclado (más estrechas arriba), en fila
- * bajo la pantalla: grabar, reproducir y deshacer. Separadas 50 mm y a 30 del canto: en el móvil
- * (320 px), sus zonas de 44 px se pueden apartar sin salirse del lienzo (`projection.spec.ts`).
+ * Las teclas de transporte, cobalto, con perfil de tecla de teclado (más estrechas arriba), en fila
+ * bajo la pantalla: grabar, reproducir y deshacer. La maqueta las junta en un bloque, a 1 o 2 mm;
+ * aquí van a 50 mm entre ejes (24 de hueco) por el criterio de las zonas de 44 px en el móvil
+ * (PLAN §4.7): a 320 px (unos 0,75 px/mm), dos zonas de 44 px que cubren cada una su tecla piden
+ * `22/0,75 + ancho/2` ≈ 43 mm entre ejes, y la de deshacer no puede salirse del lienzo ni la de
+ * grabar pisar la de la capa 4 (`projection.spec.ts`). Juntarlas pide cambiar ese criterio: lo
+ * decide Iván (`docs/PENDIENTES.md`).
  */
 export const KEY = { width: 26, depth: 24, height: 10 } as const;
 export const KEY_ROW = { z: 135, x: [80, 130, 180] } as const;
-/** El botón de reposo. */
-export const STANDBY_SIZE = 14;
 /**
- * La rueda de volumen: su eje va a lo ancho (x) y su canto asoma por una ranura a lo hondo; hacia el
- * fondo, más volumen.
+ * El botón de reposo, en la trasera, cerca de la esquina de la izquierda: redondo, asoma `exposed`
+ * mm de la cara de atrás, a media altura del cuerpo. Desde delante no se ve; su control sigue en su
+ * sitio (y, en el plato del móvil, su zona de 44 px no pisa la del disco).
  */
-export const WHEEL = { diameter: 32, width: 12, exposed: 8 } as const;
+export const STANDBY = { size: 12, exposed: 2.5, x: -176 } as const;
+/**
+ * La rueda de volumen, en el canto derecho, entre la base del brazo y la junta del panel: su eje va
+ * a lo hondo (z) y su canto asoma `exposed` mm por una ranura del lateral, a media altura del
+ * cuerpo. Hacia arriba, más volumen (como una rueda de pulgar). En el plato HTML, su ranura queda
+ * entre la arandela del brazo y el dial del tempo.
+ */
+export const WHEEL = { diameter: 26, width: 8, exposed: 4, z: -40 } as const;
 
 const key = (x: number): Placement => ({
   x,
   z: KEY_ROW.z,
   angle: 0,
   shape: 'key',
+  face: 'top',
   footprint: KEY.width / 2,
   height: KEY.height,
 });
@@ -142,64 +173,54 @@ export const PLACEMENTS: Readonly<Record<PlacedControl, Placement>> = {
   'layer-2': dial(LAYER_ROW.x[2], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
   'layer-3': dial(LAYER_ROW.x[3], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
   main: dial(130, 35, MAIN_DIAL_SIZE, 22),
-  // Detrás: la rueda en el panel de la derecha, junto a la base del brazo, y el reposo en la esquina
-  // de la izquierda. Los dos, lo bastante lejos del disco para que sus zonas de 44 px no lo pisen.
+  // En los cantos: la rueda asoma por el lateral derecho y el reposo, por la trasera.
   volume: {
-    x: 100,
-    z: -138,
+    x: DECK.width / 2 + WHEEL.exposed,
+    z: WHEEL.z,
     angle: 0,
     shape: 'wheel',
+    face: 'right',
     footprint: WHEEL.diameter / 2,
-    height: WHEEL.exposed,
+    height: EDGE_HEIGHT - DECK_HEIGHT,
   },
   standby: {
-    x: -190,
-    z: -148,
+    x: STANDBY.x,
+    z: -DECK.depth / 2 - STANDBY.exposed,
     angle: 0,
     shape: 'button',
-    footprint: STANDBY_SIZE / 2,
-    height: 5,
+    face: 'back',
+    footprint: STANDBY.size / 2,
+    height: EDGE_HEIGHT - DECK_HEIGHT,
   },
 };
 
 /**
- * Los pilotos: un punto de luz delante y a la derecha de cada dial de capa, bajo su número; y el de
- * grabar, a la izquierda de la pantalla.
+ * El piloto de cada capa: un punto de luz en la raya de su dial, junto al borde de la tapa, en un
+ * aro oscuro (`socket`, de radio); gira con él. Apagado, es el punto del final de la raya; encendido,
+ * su luz contrasta con el aro (el verde, 10,6:1; `scripts/contrast.mjs`).
  */
-export const PILOTS = {
-  /** Del centro del dial al del piloto. */
-  dx: 15,
-  dz: 7,
-  /** Diámetro del bisel (el punto de luz, algo menor). */
-  size: 6,
-  record: { x: 73, z: SCREEN.z },
-} as const;
+export const DIAL_PILOT = { radius: 1, socket: 1.45 } as const;
 
-/** El número de cada capa, impreso encima de su piloto. */
+/** El número de cada capa, impreso arriba a la derecha de su dial. */
 export const LAYER_NUMBER = { dx: 15, dz: -7 } as const;
-
-/** El centro del piloto de una capa (de 0 a 3). */
-export function pilotCenter(layer: number): Point {
-  const x = LAYER_ROW.x[layer] ?? 0;
-  return { x: x + PILOTS.dx, z: LAYER_ROW.z + PILOTS.dz };
-}
 
 /** «TORNO», grabado delante a la izquierda, a la altura de los diales. */
 export const ENGRAVING = { x: -192, z: 140, size: 7 } as const;
 
 /**
- * El brazo de aluminio, con su base arriba a la derecha y el contrapeso detrás: la barra acaba en
- * un fieltro gris (no una aguja). En reposo (sin filtro), el fieltro descansa fuera del vinilo, a su
- * derecha, sobre un poste; al girar hacia el disco, baja sobre el vinilo y el sonido se oscurece.
+ * El brazo de aluminio, con su base arriba a la derecha y el contrapeso detrás: la barra, larga,
+ * acaba en un fieltro gris (no una aguja). En reposo (sin filtro), el fieltro descansa sobre el
+ * vinilo, abajo a la derecha, a unos 4/5 del radio (como en la maqueta: revisión de estrategia,
+ * punto 7); al girar hacia el centro del disco, el sonido se oscurece.
  */
 export const ARM = {
   pivot: { x: 152, z: -102 },
   /** Del eje al centro del fieltro. */
-  length: 151,
+  length: 224,
   /** Dirección de la barra en reposo, en grados desde +z (hacia quien toca) hacia +x. */
-  restAngle: -33,
-  /** Lo que gira de un extremo a otro, en grados (hacia el disco). */
-  sweep: 24,
+  restAngle: -45,
+  /** Lo que gira de un extremo a otro, en grados (hacia el centro del disco). */
+  sweep: 11.5,
   /** La cabeza: un cilindro de aluminio sobre el fieltro. */
   headRadius: 9.5,
   feltHeight: 3,
@@ -213,7 +234,7 @@ export const ARM = {
   counterweight: { radius: 8, length: 20, offset: 30 },
 } as const;
 
-/** Lo que vuela el fieltro sobre el vinilo (o sobre su poste, en reposo). */
+/** Lo que vuela el fieltro sobre el vinilo. */
 export const FELT_CLEARANCE = 1;
 
 export interface Point {

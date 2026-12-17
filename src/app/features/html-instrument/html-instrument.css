@@ -62,6 +62,10 @@
   translate: 0 -50%;
 }
 
+.deck-label[data-side='left'] {
+  translate: -100% -50%;
+}
+
 .deck-label[data-side='bottom'] {
   translate: -50% 0;
 }

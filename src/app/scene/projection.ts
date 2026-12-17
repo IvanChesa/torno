@@ -4,17 +4,19 @@
  * píxeles CSS del lienzo. La capa de controles pone encima de cada caja su elemento HTML.
  *
  * El contorno es la cara que se toca, la de arriba de cada pieza, y sale de las medidas de
- * `instrument/layout.ts`: un círculo en las redondas (diales, disco y reposo) y un rectángulo en las
- * teclas y la ranura de la rueda. Con toda la pieza (o su caja en la escena, alineada con los ejes),
- * las zonas de las de detrás se montaban en las de delante. Las piezas giran sobre su eje y las
- * teclas bajan 2 mm: su contorno no cambia. El brazo se mueve: su zona es todo el recorrido de su
- * cabeza, el fieltro, que acaba sobre el vinilo (y su zona, sobre la del disco).
+ * `instrument/layout.ts`: un círculo en las redondas (diales y disco) y un rectángulo en las
+ * teclas. Con toda la pieza (o su caja en la escena, alineada con los ejes), las zonas de las de
+ * detrás se montaban en las de delante. Las piezas giran sobre su eje y las teclas bajan 2 mm: su
+ * contorno no cambia. El brazo se mueve: su zona es todo el recorrido de su cabeza, el fieltro, que
+ * va sobre el vinilo (y su zona, sobre la del disco). Las de los cantos, de pie en su cara: lo que
+ * asoma la rueda por el lateral derecho y la cara redonda del reposo, en la trasera.
  */
 import { Box3, Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
 import {
   ARM,
   armHead,
   CONTROLS,
+  DECK,
   DECK_HEIGHT,
   DISC,
   DISC_TOP,
@@ -47,6 +49,11 @@ export const MIN_ZONE_PX = 44;
 const ARM_SAMPLES = 5;
 /** Puntos del contorno de una pieza redonda (en su base y en su cima). */
 const CIRCLE_POINTS = 32;
+/**
+ * Adónde va el rayo de la rueda: a su canto, algo por encima de su centro, lo que se ve desde
+ * arriba (lo más saliente, a la altura del centro, solo se ve de lado).
+ */
+const WHEEL_RAY_ANGLE = Math.PI / 6;
 
 const deckPoint = (x: number, z: number, height: number) =>
   new Vector3(x * MM, (DECK_HEIGHT + height) * MM, z * MM);
@@ -67,6 +74,14 @@ function circle(x: number, z: number, radius: number, height: number): Vector3[]
   return Array.from({ length: CIRCLE_POINTS }, (_, i) => {
     const angle = (2 * Math.PI * i) / CIRCLE_POINTS;
     return deckPoint(x + radius * Math.sin(angle), z + radius * Math.cos(angle), height);
+  });
+}
+
+/** Un círculo de pie, mirando a lo hondo (en el plano x, y), a `z` mm: la cara del reposo. */
+function standingCircle(x: number, z: number, radius: number, height: number): Vector3[] {
+  return Array.from({ length: CIRCLE_POINTS }, (_, i) => {
+    const angle = (2 * Math.PI * i) / CIRCLE_POINTS;
+    return deckPoint(x + radius * Math.sin(angle), z, height + radius * Math.cos(angle));
   });
 }
 
@@ -98,15 +113,31 @@ export function controlShapes(model: InstrumentModel): ControlShape[] {
     const { x, z, shape, footprint, height } = PLACEMENTS[id];
     const top = deckPoint(x, z, height);
     if (id === 'volume') {
-      // El canto de la rueda se mueve a lo hondo: más volumen hacia el fondo (como en el plato HTML).
-      const reach = WHEEL.diameter / 2;
+      // Lo que asoma la rueda por el canto derecho, de la cara del lateral a lo más saliente de su
+      // canto (`x`). Su canto sube y baja: hacia arriba, más volumen.
+      const radius = WHEEL.diameter / 2;
+      const reach = Math.sqrt(radius ** 2 - (radius - WHEEL.exposed) ** 2);
+      const points: Vector3[] = [];
+      for (const px of [DECK.width / 2, x]) {
+        for (const dz of [-WHEEL.width / 2, WHEEL.width / 2]) {
+          for (const dy of [-reach, reach]) points.push(deckPoint(px, z + dz, height + dy));
+        }
+      }
+      const rim = {
+        x: x - radius * (1 - Math.cos(WHEEL_RAY_ANGLE)),
+        y: height + radius * Math.sin(WHEEL_RAY_ANGLE),
+      };
       return {
         id,
-        points: rectangle(x, z, WHEEL.width + 4, WHEEL.diameter + 4, height),
-        top,
-        axis: [deckPoint(x, z + reach, height), deckPoint(x, z - reach, height)],
+        points,
+        top: deckPoint(rim.x, z, rim.y),
+        axis: [deckPoint(x, z, height - reach), deckPoint(x, z, height + reach)],
         piece,
       };
+    }
+    if (id === 'standby') {
+      // El reposo, en la trasera: su cara redonda, de pie, que mira hacia atrás.
+      return { id, points: standingCircle(x, z, footprint, height), top, axis: null, piece };
     }
     const points =
       shape === 'key'
@@ -238,8 +269,8 @@ export interface ZoneBounds {
  * Aparta las zonas de toque que se pisan (PLAN §4.7; revisión de la fase 6, #13): a 320 px de
  * ancho, las de 44 px de las capas y de las teclas se pisan. Una zona de 44 px es más grande que su
  * pieza, así que se puede mover lo que le sobra sin dejar de cubrirla (y, con `bounds`, sin salirse
- * del lienzo): cada pareja se separa por el eje en el que se pisa menos, a medias, y, si una no
- * puede más, la otra pone el resto. El disco (una elipse del tamaño de su pieza) no se mueve: las
+ * del lienzo; antes, la que asoma por un borde entra lo que puede): cada pareja se separa por el
+ * eje en el que se pisa menos, a medias, y, si una no puede más, la otra pone el resto. El disco (una elipse del tamaño de su pieza) no se mueve: las
  * que lo pisan se apartan de él lo menos posible (salvo el brazo, que acaba encima del vinilo y va
  * por encima en la capa de controles). Lo que no se puede separar sin destapar una pieza, se queda
  * como está.
@@ -278,6 +309,16 @@ export function separateZones(
   type Moving = (typeof moving)[number];
   const clampTo = (value: number, { low, high }: { low: number; high: number }) =>
     Math.min(high, Math.max(low, value));
+  // Lo que asoma por el borde del lienzo (la rueda, en el canto) entra lo que le sobra de zona.
+  if (bounds) {
+    const inside = (value: number, size: number, limit: number) =>
+      Math.min(Math.max(value, size / 2), limit - size / 2);
+    for (const item of moving) {
+      if (item.box.id === 'disc') continue;
+      item.x = clampTo(inside(item.x, item.width, bounds.width), item.rangeX);
+      item.y = clampTo(inside(item.y, item.height, bounds.height), item.rangeY);
+    }
+  }
   const rangeOf = (item: Moving, axis: 'x' | 'y') => (axis === 'x' ? item.rangeX : item.rangeY);
   const disc = moving.find((item) => item.box.id === 'disc' && item.box.visible);
   /** La zona de `item`, en (x, y), pisa la elipse del disco. */

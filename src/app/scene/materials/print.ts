@@ -1,22 +1,19 @@
 /**
  * Lo impreso en la cubierta (PLAN §4.6, «rótulos»; modelo «Marfil»): el número de cada capa, la
- * escala del dial del tempo, los signos de la rueda, la escala del brazo y «TORNO» grabado delante a
- * la izquierda, en tinta gris sobre el marfil. Las marcas se calculan en mm (sin DOM, se prueban en
- * Node) y se pintan una vez en una textura de canvas que cubre la parte plana de la cubierta.
+ * escala del dial del tempo y «TORNO» grabado delante a la izquierda, en tinta gris sobre el marfil.
+ * La rueda está en el canto y el brazo, sobre el vinilo: no llevan nada impreso. Las marcas se
+ * calculan en mm (sin DOM, se prueban en Node) y se pintan una vez en una textura de canvas que
+ * cubre la parte plana de la cubierta.
  */
 import type { CanvasTexture } from 'three';
 import {
-  armHead,
   BODY,
   DECK,
-  DISC,
   ENGRAVING,
   LAYER_CONTROLS,
   LAYER_NUMBER,
   LAYER_ROW,
-  onVinyl,
   PLACEMENTS,
-  WHEEL,
   type Point,
 } from '../../instrument';
 import { rad } from '../model/geometry';
@@ -34,7 +31,6 @@ export const PRINT_MARGIN = 6;
 
 export type PrintMark =
   | { readonly kind: 'line'; readonly from: Point; readonly to: Point; readonly width: number }
-  | { readonly kind: 'dot'; readonly at: Point; readonly radius: number }
   | {
       readonly kind: 'text';
       readonly at: Point;
@@ -83,7 +79,7 @@ function mainScale(): PrintMark[] {
 
 export function deckPrint(): PrintMark[] {
   const marks: PrintMark[] = [];
-  // El número de cada capa, arriba a la derecha de su dial (su piloto va debajo).
+  // El número de cada capa, arriba a la derecha de su dial.
   LAYER_CONTROLS.forEach((_, layer) => {
     const x = LAYER_ROW.x[layer] ?? 0;
     marks.push({
@@ -95,22 +91,6 @@ export function deckPrint(): PrintMark[] {
     });
   });
   marks.push(...mainScale());
-  // La rueda: más volumen hacia el fondo, menos hacia delante; los signos, a su derecha.
-  const wheel = PLACEMENTS.volume;
-  const side = wheel.x + WHEEL.width / 2 + 9;
-  const reach = WHEEL.diameter / 2 - 3;
-  marks.push(
-    { kind: 'text', at: { x: side, z: wheel.z - reach }, text: '+', size: 4.2 },
-    { kind: 'text', at: { x: side, z: wheel.z + reach }, text: '−', size: 4.2 },
-  );
-  // El brazo: puntos en el recorrido del fieltro, de fuera (sin filtro) hacia el disco, solo donde
-  // hay cubierta (sobre el vinilo no se imprime).
-  for (let i = 0; i <= 8; i++) {
-    const at = armHead(i / 8);
-    const fromDisc = Math.hypot(at.x - DISC.center.x, at.z - DISC.center.z);
-    if (onVinyl(at) || fromDisc < DISC.radius + 4) continue;
-    marks.push({ kind: 'dot', at, radius: i === 0 ? 1 : 0.6 });
-  }
   // «TORNO», grabado a la izquierda, a la altura de los diales.
   marks.push({
     kind: 'text',
@@ -150,13 +130,6 @@ export function printTexture(size: number): CanvasTexture {
         context.moveTo(from.x, from.y);
         context.lineTo(to.x, to.y);
         context.stroke();
-        break;
-      }
-      case 'dot': {
-        const at = px(mark.at);
-        context.beginPath();
-        context.arc(at.x, at.y, mark.radius * scale, 0, 2 * Math.PI);
-        context.fill();
         break;
       }
       case 'text': {

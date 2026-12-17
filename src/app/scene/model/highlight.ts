@@ -3,20 +3,26 @@
  * elemento HTML se ven también en 3D). Son dos aros finos alrededor de la huella de la pieza: el de
  * dentro, cobalto (`--instrument-focus`), y uno crema por fuera, para que se vea igual sobre el
  * marfil que sobre el vinilo negro (DISENO.md §7). Va en la cubierta o, si la pieza está sobre el
- * disco (el fieltro del brazo, el propio disco), a la altura del vinilo.
+ * disco (el fieltro del brazo, el propio disco), a la altura del vinilo. El de la rueda y el del
+ * reposo van de pie, en su canto (el lateral derecho y la trasera).
  */
 import { Group, Mesh, MeshBasicMaterial, TorusGeometry, type BufferGeometry } from 'three';
 import {
   ARM,
   armHead,
+  DECK,
   DECK_HEIGHT,
   DISC,
   DISC_OUTER_RADIUS,
   DISC_TOP,
+  EDGE_HEIGHT,
   KEY,
   onVinyl,
   PLACEMENTS,
+  STANDBY,
+  WHEEL,
   type ControlId,
+  type PieceFace,
   type Point,
 } from '../../instrument';
 import { PALETTE } from '../materials/palette';
@@ -42,21 +48,37 @@ export function highlightRadius(id: ControlId): number {
     case 'record':
     case 'undo':
       return Math.hypot(KEY.width / 2, KEY.depth / 2) + 2;
+    case 'volume':
+      // Alrededor de lo que asoma de la rueda por su ranura, no de toda la rueda.
+      return Math.hypot(WHEEL.width / 2, WHEEL.diameter / 2 - WHEEL.exposed) + 2;
+    case 'standby':
+      return STANDBY.size / 2 + GAP;
     default:
       return PLACEMENTS[id].footprint + GAP;
   }
 }
 
-/** El centro del aro, en mm sobre la cubierta (el del brazo, donde está su fieltro). */
+/** La cara en la que va el aro: la de su pieza (el disco y el brazo, arriba). */
+export function highlightFace(id: ControlId): PieceFace {
+  return id === 'disc' || id === 'arm' ? 'top' : PLACEMENTS[id].face;
+}
+
+/**
+ * El centro del aro en planta, en mm (el del brazo, donde está su fieltro). En un canto, en su cara,
+ * algo por fuera de ella.
+ */
 export function highlightCenter(id: ControlId, armValue: number): Point {
   if (id === 'disc') return DISC.center;
   if (id === 'arm') return armHead(armValue);
+  if (id === 'volume') return { x: DECK.width / 2 + LIFT, z: WHEEL.z };
+  if (id === 'standby') return { x: STANDBY.x, z: -DECK.depth / 2 - LIFT };
   const { x, z } = PLACEMENTS[id];
   return { x, z };
 }
 
-/** La altura del aro sobre la mesa, en mm: la del vinilo si va sobre él. */
+/** La altura del aro sobre la mesa, en mm: la del vinilo si va sobre él; en un canto, la de su pieza. */
 export function highlightHeight(id: ControlId, armValue: number): number {
+  if (highlightFace(id) !== 'top') return EDGE_HEIGHT;
   const onDisc = id === 'arm' && onVinyl(armHead(armValue));
   return DECK_HEIGHT + (onDisc ? DISC_TOP : 0) + LIFT;
 }
@@ -127,6 +149,13 @@ export class Highlight {
       this.#radius = radius;
     }
     this.#id = id;
+    // Tumbado en la cubierta; de pie en la trasera (el toro ya mira hacia z) o en el lateral.
+    const face = highlightFace(id);
+    this.mesh.rotation.set(
+      face === 'top' ? -Math.PI / 2 : 0,
+      face === 'right' ? Math.PI / 2 : 0,
+      0,
+    );
     this.mesh.position.set(x, y, z);
     this.mesh.visible = true;
     return true;

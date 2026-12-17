@@ -317,15 +317,15 @@ export class SceneEngine {
     this.#renderer.setClearColor(0x000000, 0);
     this.#renderer.toneMapping = NeutralToneMapping;
 
-    // Una luz principal cálida para los brillos del aluminio y de las teclas (DISENO.md §7), desde
+    // Una luz principal blanca para los brillos del aluminio y de las teclas (DISENO.md §7), desde
     // arriba, algo a la izquierda y detrás: la cubierta queda en su color y los cantos de delante,
     // en penumbra. Sin sombras en tiempo real: la de contacto va pintada.
     // Desde la fase 10, la principal es un foco ancho y suave en lugar de una luz direccional: cae
     // un poco de un lado a otro de la cubierta, como la de una ventana, y el lacado marfil no se ve
-    // plano junto al fondo claro. El entorno se queda en 0,5: con más, el vinilo se lavaba visto
-    // desde arriba y el marfil se iba al blanco.
+    // plano junto al fondo claro. El entorno, a 0,4: con más, el vinilo se lavaba visto desde arriba
+    // y el marfil amarilleaba (con 0,5 y el foco cálido de antes; revisión de estrategia, punto 5).
     this.#scene.add(...studioLights());
-    this.#scene.environmentIntensity = 0.5;
+    this.#scene.environmentIntensity = 0.4;
     // La luz del techo de la habitación, inclinada hacia el fondo: vista desde arriba, el disco la
     // reflejaba entera y se lavaba (nota de la sesión de plan, 30-10).
     this.#scene.environmentRotation.set(rad(-25), 0, 0);
@@ -726,6 +726,7 @@ export class SceneEngine {
     }));
     const painted = build.screen.paint(pose.display, lanes);
     build.overlay.setLanes(build.screen.lanes);
+    build.overlay.setBanner(build.screen.banner);
     return painted;
   }
 
@@ -1092,7 +1093,8 @@ export class SceneEngine {
  * sirven para compilar los programas antes de enseñar el aparato.
  */
 function studioLights(): Object3D[] {
-  const key = new SpotLight(0xfff6ea, 2.6, 0, rad(34), 0.9, 2);
+  // Blanca: la de antes (`#fff6ea`) amarilleaba el marfil (revisión de estrategia, punto 5).
+  const key = new SpotLight(0xffffff, 2.6, 0, rad(34), 0.9, 2);
   key.position.set(-0.62, 1.0, -0.36);
   key.target.position.set(0.06, 0, 0.1);
   return [key, key.target];

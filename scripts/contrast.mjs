@@ -111,9 +111,33 @@ export const INSTRUMENT_PAIRS = [
     3,
     'El anillo ámbar de la capa elegida, entre su perfil oscuro (WCAG 1.4.11)',
   ],
-  ['--instrument-led-on', '--instrument-graphite', 3, 'Piloto de una capa con sonido'],
-  ['--instrument-led-rec', '--instrument-graphite', 3, 'Piloto grabando'],
-  ['--instrument-led-pending', '--instrument-graphite', 3, 'Piloto de un sonido en cola'],
+  ['--instrument-led-on', '--instrument-graphite', 3, 'Piloto de una capa con sonido (plato HTML)'],
+  ['--instrument-led-rec', '--instrument-graphite', 3, 'Piloto grabando (plato HTML)'],
+  [
+    '--instrument-led-pending',
+    '--instrument-graphite',
+    3,
+    'Piloto de un sonido en cola (plato HTML)',
+  ],
+  [
+    '--instrument-led-on',
+    '--instrument-recess',
+    3,
+    'Piloto de una capa con sonido, en el aro de la raya de su dial (3D)',
+  ],
+  ['--instrument-led-rec', '--instrument-recess', 3, 'Piloto de una capa grabando, en su aro (3D)'],
+  [
+    '--instrument-led-pending',
+    '--instrument-recess',
+    3,
+    'Piloto de un sonido en cola, en su aro (3D)',
+  ],
+  [
+    '--instrument-led-rec',
+    '--instrument-key-ink',
+    3,
+    'Piloto de grabar, dentro del círculo crema del icono de su tecla (3D)',
+  ],
 ];
 
 /** @type {Pair[]} */

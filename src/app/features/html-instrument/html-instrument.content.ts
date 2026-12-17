@@ -21,7 +21,7 @@ export const HTML_INSTRUMENT_CONTENT = {
    * control conserva su nombre accesible).
    */
   legend: [
-    'Detrás, de izquierda a derecha: reposo, volumen y brazo',
-    'A la izquierda, el disco · A la derecha, el dial del tempo y el menú',
+    'Detrás, el reposo a la izquierda y el brazo a la derecha',
+    'A la izquierda, el disco · A la derecha, el volumen en el canto y el dial del tempo y el menú',
   ],
 } as const;

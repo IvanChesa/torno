@@ -25,6 +25,8 @@ export interface InstrumentMaterials {
   readonly graphite: MeshStandardMaterial;
   /** Papel marfil: la etiqueta del disco y la arandela del brazo. */
   readonly label: MeshStandardMaterial;
+  /** La marca de la etiqueta, casi del color del papel. */
+  readonly labelMark: MeshStandardMaterial;
   /**
    * Aluminio torneado (cepillado en círculo, con colores por vértice): las tapas de los diales, el
    * eje del disco, la base y la cabeza del brazo.
@@ -40,8 +42,9 @@ export interface InstrumentMaterials {
   readonly screen: MeshPhysicalMaterial;
   /** Lo impreso en la cubierta («TORNO» y los números), en la tinta del aparato. */
   readonly print: MeshStandardMaterial;
-  /** Un piloto por capa, y el de grabar. */
+  /** Un piloto por capa (en la raya de su dial). */
   readonly pilots: readonly MeshStandardMaterial[];
+  /** El piloto de grabar: el icono de su tecla, crema apagado y rojo encendido. */
   readonly ledRecord: MeshStandardMaterial;
   /** El anillo de luz alrededor del dial de la capa elegida. */
   readonly selection: MeshStandardMaterial;
@@ -50,21 +53,21 @@ export interface InstrumentMaterials {
   readonly board: MeshStandardMaterial;
 }
 
-/** Un piloto apagado es un tono apagado de su color, no negro (DISENO.md §7). */
-export const PILOT_OFF_TONE = 0.22;
-export const PILOT_OFF_INTENSITY = 0.06;
-
 /** El tamaño de las texturas en mosaico del lacado (según la calidad). */
 export interface MaterialOptions {
   readonly grainSize: number;
 }
 
-function pilot(name: string, hex: string): MeshStandardMaterial {
+/**
+ * Un piloto, apagado: del color de lo que lo rodea (`off`: la raya del dial o el icono de la tecla) y
+ * sin luz (revisión de estrategia, punto 4: solo se ve encendido). La pose le pone color y luz.
+ */
+function pilot(name: string, hex: string, off: string): MeshStandardMaterial {
   return new MeshStandardMaterial({
     name,
-    color: new Color(hex).multiplyScalar(PILOT_OFF_TONE),
+    color: off,
     emissive: hex,
-    emissiveIntensity: PILOT_OFF_INTENSITY,
+    emissiveIntensity: 0,
     roughness: 0.3,
   });
 }
@@ -92,12 +95,14 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       color: PALETTE.vinyl,
       map: grooves.color,
       metalness: 0,
-      roughness: 0.5,
+      roughness: 0.32,
       roughnessMap: grooves.roughness,
       // Sin brillo anisótropo: el reflejo del estudio se partía en radios, uno por cada segmento del
-      // torneado. Los surcos los dibuja la textura.
-      clearcoat: 0.12,
-      clearcoatRoughness: 0.35,
+      // torneado. Los surcos finos los dibuja la textura, y el reflejo se parte en anillos suaves:
+      // también el del barniz, que lleva la misma rugosidad de los surcos.
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.42,
+      clearcoatRoughnessMap: grooves.roughness,
     }),
     graphite: new MeshStandardMaterial({
       name: 'grafito',
@@ -105,6 +110,11 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       roughness: 0.62,
     }),
     label: new MeshStandardMaterial({ name: 'etiqueta', color: PALETTE.label, roughness: 0.8 }),
+    labelMark: new MeshStandardMaterial({
+      name: 'marca de la etiqueta',
+      color: PALETTE.labelMark,
+      roughness: 0.8,
+    }),
     aluminium: new MeshPhysicalMaterial({
       name: 'aluminio torneado',
       color: PALETTE.aluminium,
@@ -156,8 +166,10 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     }),
-    pilots: Array.from({ length: LAYER_COUNT }, (_, i) => pilot(`piloto ${i + 1}`, PALETTE.pilot)),
-    ledRecord: pilot('piloto de grabar', PALETTE.ledRecord),
+    pilots: Array.from({ length: LAYER_COUNT }, (_, i) =>
+      pilot(`piloto ${i + 1}`, PALETTE.pilot, PALETTE.recess),
+    ),
+    ledRecord: pilot('piloto de grabar', PALETTE.ledRecord, PALETTE.keyInk),
     selection: new MeshStandardMaterial({
       name: 'capa elegida',
       color: new Color(PALETTE.selection).multiplyScalar(0.6),

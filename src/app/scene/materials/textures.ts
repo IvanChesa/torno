@@ -55,13 +55,20 @@ export interface GrooveTextures {
   readonly roughness: DataTexture;
 }
 
-/** Los surcos del vinilo, a lo largo del radio (v), iguales alrededor (u). */
+/**
+ * Los surcos del vinilo, a lo largo del radio (v), iguales alrededor (u): 2048 texeles en unos
+ * 90 mm, para que de cerca se vean los anillos finos (de lejos, los mipmaps los funden).
+ */
 export function grooveTextures(): GrooveTextures {
-  const size = 512;
+  const size = 2048;
   const maps = grooveMaps(size);
   const color = tiled(maps.color, 1, size, 'vinilo: surcos');
   color.colorSpace = SRGBColorSpace;
-  return { color, roughness: tiled(maps.roughness, 1, size, 'vinilo: rugosidad') };
+  const roughness = tiled(maps.roughness, 1, size, 'vinilo: rugosidad');
+  // El disco se ve tumbado: con filtrado anisótropo, los anillos no se emborronan a lo hondo.
+  color.anisotropy = 8;
+  roughness.anisotropy = 8;
+  return { color, roughness };
 }
 
 /** El moleteado del faldón de los diales y del canto de la rueda (una estría por repetición). */

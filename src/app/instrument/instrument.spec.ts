@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlId } from './catalog';
 import { controlValue } from './control-value';
-import { displayModel, sentences, type DisplayContext } from './display';
+import { displayModel, restingDisplay, sentences, type DisplayContext } from './display';
 import {
   initialState,
   reduce,
@@ -400,6 +400,26 @@ describe('pantalla', () => {
       ['CANCELAR', true],
       ['EMPEZAR', false],
     ]);
+  });
+
+  it('en reposo (al abrir, sin nada grabado ni avisos), el 3D enseña «torno»; al cambiar, la lectura', () => {
+    const empty = status({ layers: [EMPTY, EMPTY, EMPTY, EMPTY] });
+    const start = displayModel(initialState(), empty, CONTEXT);
+    expect(start.lines).toEqual(['90 BPM · PAUSA', 'CAPA 1 · VACÍA']);
+    expect(restingDisplay(start)).toBe(true);
+    // Cualquier cosa que cambie lo que se lee: el tempo, la capa, un aviso, algo grabado o en cola.
+    const faster = play([turn('main', 2)], empty).state;
+    expect(restingDisplay(displayModel(faster, empty, CONTEXT))).toBe(false);
+    const second = play([press('layer-1')], empty).state;
+    expect(restingDisplay(displayModel(second, empty, CONTEXT))).toBe(false);
+    expect(
+      restingDisplay(displayModel(initialState(), empty, { ...CONTEXT, message: 'GUARDADO' })),
+    ).toBe(false);
+    expect(restingDisplay(displayModel(initialState(), status(), CONTEXT))).toBe(false);
+    const queued = status({ layers: [EMPTY, { ...EMPTY, pending: true }, EMPTY, EMPTY] });
+    expect(restingDisplay(displayModel(initialState(), queued, CONTEXT))).toBe(false);
+    const opened = play([press('main')], empty).state;
+    expect(restingDisplay(displayModel(opened, empty, CONTEXT))).toBe(false);
   });
 
   it('el resumen en voz convierte las líneas de pantalla en frases', () => {

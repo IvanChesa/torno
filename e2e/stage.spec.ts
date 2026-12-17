@@ -560,8 +560,8 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     // El brazo, por su recorrido: de fuera (sin filtro) hacia el disco, a la izquierda.
     await drag(page, zone(page, 'arm'), -70, 10);
     await expect.poll(() => numberOf(zone(page, 'arm'), 'aria-valuenow')).toBeGreaterThan(0);
-    // La rueda: hacia dentro (abajo y a la derecha), menos volumen.
-    await drag(page, zone(page, 'volume'), 30, 30);
+    // La rueda, en el canto derecho: hacia abajo, menos volumen.
+    await drag(page, zone(page, 'volume'), 10, 40);
     await expect.poll(() => numberOf(zone(page, 'volume'), 'aria-valuenow')).toBeLessThan(100);
     // Reproducir (la primera vez, ALFAR en la capa 1).
     await play(page);
@@ -737,16 +737,25 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await expect(stage(page)).toHaveAttribute('data-camara', 'inspeccionar');
     const orbit = page.getByRole('slider', { name: 'Girar el aparato' });
     await orbit.focus();
-    // Desde el frente (Inicio: 0° y 40°), a 60° a la derecha y 10° de altura.
+    // De frente (Inicio: 0° y 40°), el cuerpo tapa el reposo, que está en la trasera (como en
+    // projection.spec.ts): su control se oculta (y deja de recibir el foco). La rueda asoma por el
+    // canto derecho y se ve.
     await orbit.press('Home');
-    for (let i = 0; i < 6; i++) await orbit.press('ArrowRight');
-    for (let i = 0; i < 6; i++) await orbit.press('ArrowDown');
-    await expect(orbit).toHaveAttribute('aria-valuenow', '60');
+    await expect(orbit).toHaveAttribute('aria-valuetext', /De frente/);
+    await expect(zone(page, 'standby')).toBeHidden();
+    await expect(zone(page, 'volume')).toBeVisible();
+    // Desde la izquierda y bajo (80° y 10°), el cuerpo tapa la rueda.
+    for (let i = 0; i < 8; i++) await orbit.press('ArrowLeft');
+    for (let i = 0; i < 3; i++) await orbit.press('ArrowDown');
+    await expect(orbit).toHaveAttribute('aria-valuenow', '-80');
     await expect(orbit).toHaveAttribute('aria-valuetext', /10° de altura/);
-    await expect(orbit).toHaveAttribute('aria-valuetext', /a la derecha/);
-    // Desde la derecha y bajo, la base del brazo tapa la rueda (como en projection.spec.ts): su
-    // control se oculta (y deja de recibir el foco).
+    await expect(orbit).toHaveAttribute('aria-valuetext', /a la izquierda/);
     await expect(zone(page, 'volume')).toBeHidden();
+    // Desde detrás (150° a la derecha, lo más que gira), el reposo se ve.
+    for (let i = 0; i < 23; i++) await orbit.press('ArrowRight');
+    await orbit.press('ArrowUp');
+    await expect(orbit).toHaveAttribute('aria-valuenow', '150');
+    await expect(zone(page, 'standby')).toBeVisible();
     await orbit.press('Home');
     await expect(orbit).toHaveAttribute('aria-valuetext', /De frente/);
     await expect(zone(page, 'volume')).toBeVisible();
