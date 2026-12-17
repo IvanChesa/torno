@@ -174,8 +174,8 @@ async function captureStage(browser, context, base, viewport) {
   for (const [shot, shotName] of STAGE_SHOTS) {
     const { stats } = await openStage(page, base, { encuadre: shot });
     const file = path.join(outDir, `instrumento3d-${shot}-${viewport}.jpg`);
-    // El instrumento entero: el espejo, la caja (en el móvil, más ancha que él: de borde a borde) y
-    // la barra. Con la página ya quieta.
+    // El instrumento entero: el sitio del espejo (en las capturas no se ve), la caja (en el móvil,
+    // más ancha que él: de borde a borde) y la barra. Con la página ya quieta.
     await page.locator('trn-instrument-stage').scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     const clip = await page.evaluate(() => {

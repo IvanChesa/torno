@@ -89,7 +89,7 @@ const IMAGES = [
 const WEBP_QUALITY = 0.8;
 const SHARE = { file: 'public/img/og.jpg', width: 1200, height: 630, quality: 86 };
 
-/** El lienzo del escenario en `?captura=1`, sin el espejo de la pantalla que va encima. */
+/** El lienzo del escenario en `?captura=1` (en las capturas, la página esconde el espejo). */
 async function renderStage(browser, base, { viewport, mobile = false, params = {}, scale = 2 }) {
   const page = await browser.newPage({
     viewport,
@@ -103,7 +103,6 @@ async function renderStage(browser, base, { viewport, mobile = false, params = {
   const stage = page.locator('.stage3d[data-listo]');
   await stage.waitFor({ timeout: 120_000 });
   await stage.scrollIntoViewIfNeeded();
-  await page.addStyleTag({ content: '.mirror { visibility: hidden; }' });
   // Sin el fondo de la página detrás del lienzo: el póster sale con su transparencia.
   await stage.locator('canvas').evaluate((canvas) => {
     for (let node = canvas.parentElement; node; node = node.parentElement) {

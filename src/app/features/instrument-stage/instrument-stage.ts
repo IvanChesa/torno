@@ -205,6 +205,15 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     }
 
     /*
+     * En las capturas (?captura=1: los pósteres, la imagen para compartir y las de los
+     * informes), sin el espejo: el estado ya se lee en la pantalla del aparato (revisión de
+     * estrategia, punto 8). Sigue ocupando su sitio, para que nada se mueva.
+     */
+    :host-context(:root[data-captura]) .mirror {
+      visibility: hidden;
+    }
+
+    /*
      * En el escritorio, la pantalla del 3D se lee (10 px de cuerpo): el espejo pasa a ser una
      * lectura pequeña en la esquina de arriba a la izquierda de la caja, que el aparato, redondo,
      * deja libre (propuesta 2 de la fase 6, decidida en la maqueta de la fase 7). Deja pasar el
