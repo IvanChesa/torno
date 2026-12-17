@@ -98,7 +98,7 @@ export const SPEC_SHEET_CONTENT = {
     src: '/img/despiece.webp',
     width: 1120,
     height: 895,
-    alt: 'Torno despiezado en capas, de abajo arriba: la base grafito, la placa interior oscura, la tapa marfil, el disco, el brazo, los diales y las teclas, separados en el aire.',
+    alt: 'Torno despiezado en capas, de abajo arriba: el zócalo grafito con sus patas, el cuerpo marfil, el plato oscuro, el disco, el brazo, los diales y las teclas, separados en el aire.',
   },
   rows: ROWS,
   /** El enlace a cada informe, en el repositorio. */
