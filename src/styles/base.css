@@ -17,8 +17,12 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* Al saltar a un ancla, lo de arriba no queda debajo de la cabecera fija. */
-  scroll-padding-block-start: calc(var(--header-height) + var(--space-3));
+  /*
+   * Al saltar a un ancla o al llevar el foco con el tabulador, nada queda debajo de la cabecera fija
+   * ni de «Pausar movimiento», fijo abajo.
+   */
+  scroll-padding-block: calc(var(--header-height) + var(--space-3))
+    calc(var(--target-min) + 2 * var(--space-4));
   /* El pulgar, con 3:1 frente al carril (WCAG 1.4.11). */
   scrollbar-color: var(--color-ink-faint) var(--color-bg);
 }
