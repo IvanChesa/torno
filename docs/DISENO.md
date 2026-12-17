@@ -13,7 +13,7 @@ Desde la fase 11, la web y el aparato siguen la dirección **«Marfil»**, decid
 Torno es **un aparato de estudio sobre una mesa**: aluminio lacado en marfil, un disco negro con su etiqueta, teclas cobalto y diales moleteados. La web es **su catálogo**: mucho marfil, titulares condensados en mayúsculas, rótulos de máquina en monoespaciada, un solo azul y bandas de color que marcan el ritmo de la página (la idea, la vista cenital en azul hondo, los controles, los detalles, la noche, la anatomía, la ficha, las preguntas y el cierre cobalto).
 
 - **El aparato manda.** La portada lo pone junto al titular, y es el de verdad: el escenario 3D (o el plato HTML), no una imagen.
-- **Imágenes:** la noche (`public/img/noche.webp`, generada con Gemini por Iván) y tres vistas del aparato que serán renders del propio motor (de momento, de relleno: `docs/FUENTES.md`).
+- **Imágenes:** la noche (`public/img/noche.webp`, generada con Gemini por Iván) y tres vistas del aparato renderizadas con el propio motor (`scripts/render-poster.mjs`): desde arriba en la banda azul, de cerca en la guía y despiezado en la ficha técnica, cada una sobre el fondo de su sección.
 - **El cobalto es poco y significa algo:** la acción principal, los enlaces, la última línea de cada titular y lo elegido.
 
 **Lo que no es** (anti-referencias): nada de la web de TAPE (ni sus textos, ni sus imágenes, ni su maquetación calcada); nada del aspecto genérico de las páginas generadas: sin degradados de adorno ni texto con degradado, sin tarjetas con icono en fila, sin sombras en reposo y sin monoespaciada de adorno (la mono es para rótulos de máquina, datos y teclas).
@@ -114,11 +114,13 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--instrument-key-ink` #f4f0e6 | `--instrument-key` #2544db | ✅ 6,30:1 | 4,50:1 | Iconos y rótulos de las teclas |
 | `--instrument-recess` #1a1815 | `--instrument-plate` #e4ddcc | ✅ 13,09:1 | 3,00:1 | El pozo de los diales sobre la cubierta (WCAG 1.4.11) |
 | `--instrument-aluminium` #c8cbcf | `--instrument-recess` #1a1815 | ✅ 10,88:1 | 3,00:1 | Diales de aluminio en su pozo |
-| `--instrument-focus` #2544db | `--instrument-plate` #e4ddcc | ✅ 5,30:1 | 3,00:1 | Foco y capa elegida sobre el plato HTML |
-| `--instrument-focus` #2544db | `--instrument-body` #e4ddcc | ✅ 5,30:1 | 3,00:1 | Foco y anillo de luz sobre la cubierta del 3D |
+| `--instrument-focus` #2544db | `--instrument-plate` #e4ddcc | ✅ 5,30:1 | 3,00:1 | Foco sobre el plato HTML |
+| `--instrument-focus` #2544db | `--instrument-body` #e4ddcc | ✅ 5,30:1 | 3,00:1 | Foco y su anillo de luz sobre la cubierta del 3D |
 | `--instrument-focus` #2544db | `--color-bg` #eee9dc | ✅ 5,92:1 | 3,00:1 | Foco del 3D sobre el fondo de la página |
 | `--instrument-focus` #2544db | `--instrument-focus-halo` #f4f0e6 | ✅ 6,30:1 | 3,00:1 | Las dos bandas del foco (técnica C40) |
 | `--instrument-focus-halo` #f4f0e6 | `--instrument-vinyl` #121211 | ✅ 16,47:1 | 3,00:1 | El halo del foco sobre el disco |
+| `--instrument-focus-halo` #f4f0e6 | `--instrument-key` #2544db | ✅ 6,30:1 | 3,00:1 | El halo del foco sobre las teclas cobalto |
+| `--color-phosphor` #ffab40 | `--instrument-recess` #1a1815 | ✅ 9,41:1 | 3,00:1 | El anillo ámbar de la capa elegida, entre su perfil oscuro (WCAG 1.4.11) |
 | `--instrument-led-on` #5ee08a | `--instrument-graphite` #2c2c2a | ✅ 8,33:1 | 3,00:1 | Piloto de una capa con sonido |
 | `--instrument-led-rec` #f23a2a | `--instrument-graphite` #2c2c2a | ✅ 3,61:1 | 3,00:1 | Piloto grabando |
 | `--instrument-led-pending` #eec469 | `--instrument-graphite` #2c2c2a | ✅ 8,49:1 | 3,00:1 | Piloto de un sonido en cola |
@@ -128,6 +130,8 @@ Una combinación nueva se añade a `WEB_PAIRS` (o a `INSTRUMENT_PAIRS`) en `scri
 ### 2.2 Lo de antes: «Barro» y «Yeso» (hasta la v1.1)
 
 De la fase 0 a la 10, la web fue «Barro» (el olivar de noche) y después su tono claro «Yeso» (piedra clara, tinta de barro y oliva), con Fraunces y Geist Mono. Sus valores están en la etiqueta `v1.1` del repositorio, y las razones, en los informes de las fases 0 y 10 (`docs/informes/`).
+
+**Por qué se deja «Yeso».** No por un fallo: era AA, ligera y estaba publicada (v1.1.0). Se deja porque Iván eligió otra idea del objeto: aprobó la maqueta «Marfil» el 08-12 («Me gusta así», `docs/maqueta/marfil/LEEME.md`) y mandó llevarla a la web el 17-12 (D23). «Yeso» aclaraba «Barro» sin cambiar su idea, una pieza de cerámica redonda, de barro y latón, con letra de libro; «Marfil» cambia la idea, y con ella todo lo visual: un aparato de estudio rectangular sobre una mesa y una web que es su catálogo (§1). Las dos cosas a la vez, el aparato y la web, porque en la portada van juntos: un aparato de aluminio y cobalto no casaba con la piedra y el oliva de «Yeso». Lo que no cambia: el fondo claro, la tinta casi negra, el AA medido en cada par (§2.1), el movimiento que se pausa y se apaga con `prefers-reduced-motion`, y todo lo funcional.
 
 ---
 
