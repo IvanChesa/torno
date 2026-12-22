@@ -22,3 +22,23 @@ Veredicto: CAMBIOS NECESARIOS (sin Bloqueantes). Hay tres Importantes: en el esc
 **Mirado.** Las cuatro parejas principales del modelo con la maqueta, los encuadres de escritorio y móvil, las vistas de escritorio, el aparato sonando en el móvil, el plato a 375 y 1440, la portada a 1440, 375 y 320, «Sobre el proyecto», la noche y la imagen para compartir. El conjunto sigue la maqueta y no he visto texto cortado.
 
 **Sin comprobar.** El e2e entero, Lighthouse y `--medir` (pendientes a propósito), los fps, móviles de verdad, Safari y Firefox, y un lector de pantalla. En «Inspeccionar» solo he mirado la vista inicial; el giro lo cubren las pruebas de `projection.spec.ts`. No he recorrido con el tabulador el 3D ni las otras dos páginas, ni he medido por mi cuenta las zonas del plato HTML. El código lo he leído en su mayor parte, pero no entero: faltan los shaders y texturas, algunos componentes de las secciones y `render-poster.mjs` completo.
+
+## Comprobación de las correcciones
+2026-12-22, sobre `253d972..fd05ca5`, el informe del árbol de trabajo y el build de HEAD.
+
+Veredicto: APROBADA CON CAMBIOS MENORES. Los tres Importantes están resueltos y no he visto nada roto. Quedan tres detalles Menores, marcados con «Queda».
+
+1. **Resuelto.** De 768 a 1920 px de ancho, con altura normal, la tira no pisa ningún control en ningún encuadre, y a 1024×768 el foco del reposo se ve entero. **Queda:** en ventanas de poca altura, en «Controles», sí pisa: a 1024×515 y 1280×515, 14 px de deshacer y 5 de reproducir; a 540 de alto, 9 px de deshacer; desde 560, nada. Se siguen pudiendo pulsar, pero el anillo de foco de deshacer sale cortado. El informe (línea 98) dice «a ningún tamaño ni en ningún encuadre de «Tocar»»: o se sube el corte de altura de 32.01rem a unos 35rem en los cuatro sitios que lo usan (`instrument-stage.ts`, `stage-placeholder.ts`, `instrument-screen.ts` y `tokens.css`), con la disposición baja a juego, o se corrige la frase.
+2. **Resuelto.** Un clic en la esquina ya no hace nada; reproducir y la barra espaciadora salen del reposo y la pantalla pasa a «EN MARCHA» (el sonido no lo he medido); el aviso dice «Reproducir». Grabar sigue sin despertar, y D-11.22 explica por qué. **Queda:** `src/app/state/session.content.ts:15` sigue con `reviewed: true` aunque el aviso es nuevo: pasarlo a `false` o anotarlo en PENDIENTES.
+3. **Resuelto.** El halo crema se ve sobre el cobalto (captura propia), y las siete parejas están en `contrast.mjs`.
+4. **Resuelto.** La frase se limita al móvil en vertical, que es donde lo medí.
+5. **Resuelto.**
+6. **Resuelto.**
+7. **Resuelto.** Triángulos y llamadas en alta coinciden con lo que medí (54 994 y 58). README y ficha llevan 533 kB y 1,36 MB. La peor generación, 155 ms, pasa de los 150 del presupuesto en una de 15 cargas; está dicho en el informe y en el README, y la mediana cumple.
+8. **Resuelto.** La fila dice «en curso» hasta que pase el e2e.
+9. **Resuelto** en «Sobre el proyecto» y el README, a la espera de Iván. **Queda:** la respuesta del informe dice que el pie también explica qué viene de TAPE, y el pie solo dice «Inspirado en TAPE, de Ethan. Código, sonidos y modelo 3D propios» (`src/app/app.content.ts:42`). El pie está bien; sobra en la respuesta.
+10. **Resuelto.**
+
+**Lo que no pedí.** Con el móvil tumbado (932×430 y 667×375), la página no se sale y la lectura queda al lado del aparato. El cambio del arranque del 3D (`968d6b0`) está leído y carga sin errores; su mejora de tiempos no la he medido.
+
+**Sin comprobar.** La pantalla completa a 667×375, el giro en «Inspeccionar» con la tira delante, y lo que queda para después: `npm run check`, las pruebas nuevas, el e2e entero y Lighthouse.
