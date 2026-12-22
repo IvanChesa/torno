@@ -660,11 +660,18 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await expect(zone(page, 'play')).toHaveAttribute('aria-pressed', 'true');
     await hold(page, zone(page, 'play'));
     await expect(zone(page, 'play')).toHaveAttribute('aria-pressed', 'false');
-    // Con el reposo, parar el audio (y volver de él).
-    await zone(page, 'standby').click();
-    await expect(zone(page, 'standby')).toHaveAttribute('aria-pressed', 'true');
-    await zone(page, 'standby').click();
-    await expect(zone(page, 'standby')).toHaveAttribute('aria-pressed', 'false');
+    // El reposo va en la trasera: desde delante no se ve, y pulsar en su esquina no lo toca (con el
+    // teclado, sí). De él se vuelve reproduciendo (revisión de la fase 11, #2).
+    const standby = zone(page, 'standby');
+    const corner = (await standby.boundingBox())!;
+    await page.mouse.click(corner.x + corner.width / 2, corner.y + corner.height / 2);
+    await page.waitForTimeout(300);
+    await expect(standby).toHaveAttribute('aria-pressed', 'false');
+    await standby.press('Enter');
+    await expect(standby).toHaveAttribute('aria-pressed', 'true');
+    await zone(page, 'play').click();
+    await expect(standby).toHaveAttribute('aria-pressed', 'false');
+    await expect(zone(page, 'play')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('con el teclado: el orden de siempre, las teclas de cada control y lo de §0.1', async ({
@@ -819,6 +826,11 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     for (let i = 0; i < 2; i++) await orbit.press('ArrowUp');
     await expect(orbit).toHaveAttribute('aria-valuenow', '150');
     await expect(zone(page, 'standby')).toBeVisible();
+    // Y ahí se pulsa con el ratón, para entrar y para salir.
+    for (const pressed of ['true', 'false']) {
+      await zone(page, 'standby').click();
+      await expect(zone(page, 'standby')).toHaveAttribute('aria-pressed', pressed);
+    }
     await orbit.press('Home');
     await expect(orbit).toHaveAttribute('aria-valuetext', /De frente/);
     await expect(zone(page, 'volume')).toBeVisible();
@@ -985,18 +997,6 @@ test.describe('el instrumento 3D en el móvil', () => {
     });
   }
 
-  // Revisión de la fase 8, #5: en pantalla completa, en vertical la caja se salía por la derecha y
-  // en horizontal se quedaba en 208 × 166 px (y en 55 × 44 a 667 × 375, hasta la fase 11).
-  for (const [orientation, width, height] of [
-    ['vertical', 360, 740],
-    ['horizontal', 844, 390],
-  ] as const) {
-    test(`en pantalla completa, en ${orientation}, el aparato cabe y no se queda pequeño`, async ({
-      page,
-    }) => {
-      test.setTimeout(90_000);
-      await page.setViewportSize({ width, height });
-      await openInstrument(page);
   // Fase 11: con un móvil grande tumbado, la portada seguía en dos columnas y el escenario, que ahí
   // lleva la barra al lado, no cabía en la suya: a 932 × 430 la página se salía 249 px.
   for (const [width, height] of [
@@ -1024,12 +1024,24 @@ test.describe('el instrumento 3D en el móvil', () => {
     });
   }
 
+  // Revisión de la fase 8, #5: en pantalla completa, en vertical la caja se salía por la derecha y
+  // en horizontal se quedaba en 208 × 166 px (y en 55 × 44 a 667 × 375, hasta la fase 11).
+  for (const [orientation, width, height] of [
+    ['vertical', 360, 740],
+    ['horizontal', 844, 390],
+    ['horizontal (pequeño)', 667, 375],
+  ] as const) {
+    test(`en pantalla completa, en ${orientation}, el aparato cabe y no se queda pequeño`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height });
+      await openInstrument(page);
       await page.getByRole('button', { name: 'Pantalla completa' }).click();
       await page.waitForFunction(() => document.fullscreenElement !== null);
       await page.waitForTimeout(300);
       const box = (await stage(page).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(-0.5);
-    ['horizontal (pequeño)', 667, 375],
       expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(height + 0.5);
       // En vertical, casi todo el ancho; en horizontal, casi toda la altura (5:4 al lado de la barra).

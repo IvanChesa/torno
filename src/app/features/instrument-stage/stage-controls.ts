@@ -47,7 +47,8 @@ interface ZoneItem {
  * proyección no se ven. La capa recorta lo que se sale del lienzo (si no, la página se ensanchaba en
  * «Capas»), y se ocultan, y dejan de recibir el foco, los controles a los que no les quedan 44 px
  * dentro y los que tapa otra pieza en «Inspeccionar». En la órbita, el disco no se agarra con el
- * puntero: arrastrar encima gira el aparato (con el teclado, sí).
+ * puntero: arrastrar encima gira el aparato (con el teclado, sí). Y el reposo, que va en la trasera,
+ * se pulsa con el puntero solo cuando se ve su cara (`away`); con el teclado, siempre.
  *
  * Los controles no dejan desplazar la página (`touch-action: none`); el lienzo de debajo, sí.
  */
@@ -94,7 +95,8 @@ interface ZoneItem {
       pointer-events: none;
     }
 
-    :host(.is-orbit) .zone--disc {
+    :host(.is-orbit) .zone--disc,
+    .zone.is-away {
       pointer-events: none;
     }
 
@@ -225,6 +227,7 @@ export class StageControls {
         this.focusLost.emit();
       }
       element.style.visibility = hide ? 'hidden' : '';
+      element.classList.toggle('is-away', box.away);
       this.axes.set(box.id, box.axis);
     }
     this.host.nativeElement.classList.toggle('is-placed', boxes.length > 0);

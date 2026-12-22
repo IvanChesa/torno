@@ -48,5 +48,5 @@ export const LOOP_ANATOMY_CONTENT = {
   playing: (names: string) => `Suena: ${names}.`,
   stopped: 'Parado.',
   failed: 'No se ha podido escuchar. Toca otra vez.',
-  standby: 'El instrumento está en reposo: despiértalo con su botón de reposo para escuchar.',
+  standby: 'El instrumento está en reposo. Para escuchar, despiértalo con «Reproducir».',
 } as const;

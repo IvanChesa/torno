@@ -62,6 +62,11 @@ export interface ControlBox {
   /** Dirección de arrastre en la pantalla (x a la derecha, y hacia abajo), de largo 1. */
   readonly axis: { readonly x: number; readonly y: number };
   readonly visible: boolean;
+  /**
+   * Su cara mira hacia otro lado (el reposo, en la trasera, visto desde delante): con el teclado se
+   * usa igual, pero el puntero no lo alcanza (nadie pulsa sin querer lo que no se ve).
+   */
+  readonly away: boolean;
 }
 
 /**

@@ -92,7 +92,7 @@ export const SESSION_CONTENT = {
     loading: 'Preparando el audio…',
     needsGesture: 'Toca el instrumento para activar el sonido.',
     interrupted: 'El sistema ha pausado el audio. Toca el instrumento para reanudarlo.',
-    standby: 'En reposo: pulsa «Reposo» para volver.',
+    standby: 'En reposo: pulsa «Reproducir» para volver.',
     retry: 'Reintentar',
   },
 

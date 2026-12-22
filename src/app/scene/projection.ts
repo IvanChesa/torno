@@ -40,6 +40,8 @@ export interface ControlShape {
   readonly top: Vector3;
   /** De dónde a dónde sube su valor al arrastrarla, en la escena; `null`: hacia arriba. */
   readonly axis: readonly [Vector3, Vector3] | null;
+  /** Hacia dónde mira su cara, si solo se ve desde ese lado (el reposo, hacia atrás). */
+  readonly facing?: Vector3;
   readonly piece: Object3D;
 }
 
@@ -57,6 +59,8 @@ const CIRCLE_POINTS = 32;
  * arriba (lo más saliente, a la altura del centro, solo se ve de lado).
  */
 const WHEEL_RAY_ANGLE = Math.PI / 6;
+/** Hacia lo hondo: adonde mira la trasera del aparato. */
+const BACKWARD = new Vector3(0, 0, -1);
 
 const deckPoint = (x: number, z: number, height: number) =>
   new Vector3(x * MM, (DECK_HEIGHT + height) * MM, z * MM);
@@ -150,7 +154,8 @@ export function controlShapes(model: InstrumentModel, keys: KeySpacing = 'joined
     }
     if (id === 'standby') {
       // El reposo, en la trasera: su cara redonda, de pie, que mira hacia atrás.
-      return { id, points: standingCircle(x, z, footprint, height), top, axis: null, piece };
+      const points = standingCircle(x, z, footprint, height);
+      return { id, points, top, axis: null, facing: BACKWARD, piece };
     }
     return { id, points: circle(x, z, footprint, height), top, axis: null, piece };
   });
@@ -159,7 +164,7 @@ export function controlShapes(model: InstrumentModel, keys: KeySpacing = 'joined
 /** Puntos de la cabeza del brazo en cada muestra de su recorrido. */
 const HEAD_POINTS = 8;
 
-/** El brazo: la cabeza del fieltro en todo su recorrido, del reposo (sin filtro) hacia el disco. */
+/** El brazo: la cabeza del fieltro en todo su recorrido, del reposo (sin filtro) al centro. */
 function armShape(piece: Object3D): ControlShape {
   const points: Vector3[] = [];
   const { top: high, bottom: low } = armHeadHeight();
@@ -185,6 +190,7 @@ function armShape(piece: Object3D): ControlShape {
 }
 
 const ndc = new Vector3();
+const eye = new Vector3();
 const ray = new Vector2();
 
 /** Un punto de la escena en píxeles CSS del lienzo (y hacia abajo). */
@@ -253,6 +259,7 @@ export function projectControls(
       zoneHeight: maxY - minY,
       axis,
       visible: inside && (!occlusion || unobstructed(shape, camera, occlusion)),
+      away: facesAway(shape, camera),
     };
   });
   return separateZones(boxes, { width, height });
@@ -445,6 +452,11 @@ function trim(a: Zone, b: Zone): void {
   const secondStart = Math.max(middle + ZONE_GAP_PX / 2, second[axis] - second[size] / 2);
   [first[axis], first[size]] = [(start + firstEnd) / 2, firstEnd - start];
   [second[axis], second[size]] = [(secondStart + end) / 2, end - secondStart];
+}
+
+/** La cara de la pieza mira hacia otro lado que la cámara (solo las que se ven desde uno). */
+function facesAway({ facing, top }: ControlShape, camera: Camera): boolean {
+  return !!facing && eye.setFromMatrixPosition(camera.matrixWorld).sub(top).dot(facing) <= 0;
 }
 
 function unobstructed(

@@ -229,6 +229,18 @@ describe('los controles en la pantalla', () => {
     expect(seen(look(-80, 10), 'volume')).toBe(false);
   });
 
+  it('el puntero no alcanza el reposo desde delante (no se ve), y desde detrás, sí', () => {
+    const away = (list: ControlBox[]) => list.filter((box) => box.away).map((box) => box.id);
+    // En los encuadres de «Tocar», solo el teclado: el control sigue ahí.
+    for (const shot of ['completo', 'capas', 'controles'] as const) {
+      expect(away(boxes(shot, 900, 720)), shot).toEqual(['standby']);
+    }
+    const camera = new PerspectiveCamera(FOV, 1.25, 0.01, 10);
+    const { center, radius } = orbitSphere(outline);
+    place(camera, orbitPlacement(camera, { azimuth: 150, elevation: 20 }, center, radius));
+    expect(away(projectControls(shapes.joined, camera, 900, 720))).toEqual([]);
+  });
+
   it('al girar, cada tecla responde en su cara, aunque vayan juntas y en diagonal', () => {
     const sphere = orbitSphere(outline);
     const [width, height] = [637, 509];
@@ -302,6 +314,7 @@ describe('separateZones', () => {
     zoneHeight: 30,
     axis: { x: 0, y: -1 },
     visible: true,
+    away: false,
   });
 
   it('aparta dos zonas que se pisan, a medias y por el eje en el que se pisan menos', () => {
