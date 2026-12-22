@@ -84,5 +84,5 @@ Cada cifra publicada (la ficha técnica y `/sobre-el-proyecto`) es una **medici�
 - **Nombres accesibles** (`aria-label`) cortos y con el mismo verbo que el rótulo visible: si la tecla dice «Grabar», el nombre empieza por «Grabar».
 - **`aria-valuetext`** con la unidad y en palabras: «90 BPM», «Capa 2: 80 %, en silencio».
 - **Regiones en vivo** (`aria-live`): frases completas y sin ruido; solo lo que cambia.
-- **Texto alternativo** de las imágenes: lo que se ve y para qué está («Torno despiezado: el cuerpo de barro, la cubierta, el disco y las piezas de latón, separados»). Las decorativas, `alt=""`.
+- **Texto alternativo** de las imágenes: lo que se ve y para qué está («Torno despiezado en capas: el zócalo, el cuerpo marfil, el disco, el brazo y los diales, separados en el aire»). Las decorativas, `alt=""`.
 - **Títulos** que se entiendan solos en la lista de títulos de un lector de pantalla: «Conoce tu instrumento», no «Más».

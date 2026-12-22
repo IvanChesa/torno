@@ -106,10 +106,6 @@ export const ABOUT_CONTENT = {
       ],
       license: 'Licencia OFL 1.1',
     },
-    /*
-     * TODO(fase 11.f): las vistas del aparato (cenital, detalle y despiece) son de relleno hasta
-     * que lleguen los renders del motor; hasta entonces, también son de Gemini.
-     */
     images: {
       title: 'Imágenes',
       text: 'El torno en la mesa, de noche, lo generó Iván con Gemini a partir de una descripción propia. Las demás vistas del aparato son renders del propio motor 3D.',
@@ -126,7 +122,7 @@ export const ABOUT_CONTENT = {
       name: 'TAPE, de Ethan',
       url: 'https://tape.ethanplus.ai',
       after:
-        '. Es cortesía: de él viene la idea de un instrumento de bucles que se toca en la web; el código, los sonidos, los textos y el diseño de Torno son propios.',
+        '. Es cortesía: de él vienen la idea de un instrumento de bucles que se toca en la web, la familia de colores y letras y el tipo de aparato. El código, los sonidos, los textos y el modelo 3D de Torno son propios.',
     },
   },
 } as const;

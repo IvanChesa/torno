@@ -144,7 +144,7 @@ export function silhouette(model: InstrumentModel): Vector3[] {
 /**
  * Lo que encuadra cada encuadre de «Tocar»: el aparato entero (`outline`); los diales de las capas
  * con sus pilotos; o las teclas, el disco y el brazo entero (su eje y todo el recorrido de la
- * costilla). Con un margen alrededor de cada pieza, para que los rótulos de la cubierta entren.
+ * cabeza). Con un margen alrededor de cada pieza, para que los rótulos de la cubierta entren.
  */
 export function shotPoints(
   model: InstrumentModel,

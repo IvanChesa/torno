@@ -21,7 +21,7 @@ export const DETAILS_CONTENT = {
     },
     {
       title: 'Un brazo con otro oficio.',
-      text: 'El brazo no lee surcos: filtra. Llévalo hacia el disco y la capa elegida suena más apagada; en el otro extremo, limpia. Acaba en un fieltro, no en una aguja.',
+      text: 'El brazo no lee surcos: filtra. Llévalo hacia el centro del disco y la capa elegida suena más apagada; en el otro extremo, limpia. Acaba en un fieltro, no en una aguja.',
       caption: 'Brazo · filtro',
     },
   ],

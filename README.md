@@ -136,4 +136,4 @@ Las fuentes (Barlow Condensed, DM Sans e IBM Plex Mono) son de sus autores, con 
 
 ## Inspiración
 
-Inspirado en [TAPE, de Ethan](https://tape.ethanplus.ai). De él viene la idea de un instrumento de bucles que se toca en la web; el código, los sonidos, los textos y el diseño de Torno son propios.
+Inspirado en [TAPE, de Ethan](https://tape.ethanplus.ai). De él vienen la idea de un instrumento de bucles que se toca en la web, la familia de colores y letras y el tipo de aparato. El código, los sonidos, los textos y el modelo 3D de Torno son propios.

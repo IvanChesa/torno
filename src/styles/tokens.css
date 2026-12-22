@@ -94,11 +94,11 @@
   --instrument-led-pending: #eec469;
   /*
    * La tinta del aparato: lo impreso en la cubierta y los rótulos del plato. Es suya y no cambia con
-   * el fondo de la página: sobre el marfil, 5,6:1.
+   * el fondo de la página: sobre el marfil, 6:1.
    */
   --instrument-ink: #57534c;
   /*
-   * El foco sobre el aparato: un anillo cobalto (5,3:1 sobre el marfil) con un halo crema por fuera,
+   * El foco sobre el aparato: un anillo cobalto (5,7:1 sobre el marfil) con un halo crema por fuera,
    * para que se vea también sobre el vinilo negro y sobre el fondo de la página (dos colores,
    * técnica C40 de la WCAG). Lo mismo en el plato HTML y en el anillo de luz del 3D.
    */

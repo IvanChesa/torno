@@ -4,7 +4,7 @@
  * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez. En la fase 11
  * («Marfil») llegan el titular, el enlace al repositorio y la imagen despiezada (pendientes de
  * revisar), y se miden otra vez, con el aparato, las fuentes y las imágenes nuevas, los FPS y el
- * peso de la primera visita (informe de la fase 11, §2).
+ * peso de la primera visita (informe de la fase 11, §6).
  */
 export interface SpecRow {
   readonly name: string;

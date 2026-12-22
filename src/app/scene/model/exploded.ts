@@ -1,6 +1,6 @@
 /**
  * La vista despiezada (PLAN fase 7, «Los detalles»): los niveles del aparato suben, cada uno lo
- * suyo (`EXPLODE_LIFT_MM`), para ver de qué está hecho. El cuerpo se queda en la mesa.
+ * suyo (`EXPLODE_LIFT_MM`), para ver de qué está hecho. El zócalo se queda en la mesa.
  */
 import type { Vector3 } from 'three';
 import { silhouette } from '../camera/shots';

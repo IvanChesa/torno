@@ -251,6 +251,10 @@ Luz y color: `RoomEnvironment` + PMREM (intensidad 0,4, girado 25° hacia el fon
 
 **Medidas** (`instrument/layout.ts`): deck de 420 × 330 mm con las esquinas de 20 mm, la cubierta a 45 mm de la mesa (30 de cuerpo sobre 9 de zócalo y 6 de patas) y un bisel de 2,5 mm. El panel derecho empieza a 60 mm del centro; la junta a lo ancho, a 20 mm detrás. El disco, de Ø 244 mm, a (−70, −18). En reposo, el fieltro del brazo descansa sobre el vinilo, abajo a la derecha (a un 80 % del radio). Lo que la maqueta no enseña casi no se ve desde delante (revisión de estrategia del 17-12, punto 4): la rueda de volumen asoma 4 mm por una ranura del canto derecho, a media altura del cuerpo (hacia arriba, más volumen), y el reposo, 2,5 mm por la trasera, cerca de la esquina de la izquierda. Las tres teclas (26 × 24 mm y 10 de alto; arriba, un 80 %) van bajo la pantalla, centradas con ella. En el escritorio y la tableta, juntas como en la maqueta: a 2 mm y en una sola cama, un bloque de 82 mm (la pantalla mide 84). En el móvil, de pie o tumbado, a 50 mm entre ejes, para que quepan sus zonas de 44 px (`KEY_ROW` y `keySpacing`, D-11.19).
 
+**El reposo**, en la trasera, no se ve desde delante. El ratón y el dedo solo lo alcanzan desde detrás, en «Inspeccionar»; el teclado, siempre, y su anillo dice dónde está. Para salir del reposo basta «Reproducir» (D-11.22).
+
+**La lectura de la pantalla** (`InstrumentScreen`, el texto legible de los puntos ámbar): en el escritorio y la tableta, una tira de 30 rem como mucho al pie de la caja del 3D, con dos líneas (tres con el menú) y creciendo hacia arriba. No tapa ningún control en ningún encuadre de «Tocar» (D-11.23, `e2e/stage.spec.ts`). En el móvil de pie va encima de la caja y, tumbado, a su derecha, con la barra.
+
 ### 7.1 El instrumento HTML (fases 2 y 5.b; rectangular desde la 11)
 
 La alternativa sin WebGL (`?sin3d=1`), y lo que se toca hasta que llega el 3D. Es la cubierta del aparato vista desde arriba, con sus colores:

@@ -39,7 +39,7 @@
   position: relative;
 }
 
-/* Los rótulos, en la tinta del aparato (5,6:1 sobre el marfil). */
+/* Los rótulos, en la tinta del aparato (6:1 sobre el marfil). */
 .label,
 .engraving {
   color: var(--instrument-ink);

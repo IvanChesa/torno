@@ -1,5 +1,5 @@
-// La vista despiezada (PLAN fase 7): cinco niveles que suben, del cuerpo (quieto) al latón de
-// arriba, y una silueta para encuadrarlos que deja el aparato como estaba.
+// La vista despiezada (PLAN fase 7): cinco niveles, del zócalo (quieto) a los mandos, y una silueta
+// para encuadrarlos que deja el aparato como estaba.
 import { Box3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createMaterials } from '../materials/materials';
@@ -12,7 +12,7 @@ describe('la vista despiezada', () => {
   const model = buildInstrument(createMaterials({ grainSize: 16 }), QUALITY.low);
   const top = (object = model.root) => new Box3().setFromObject(object).max.y;
 
-  it('reparte todas las piezas en cinco niveles; el cuerpo no sube', () => {
+  it('reparte todas las piezas en cinco niveles; el zócalo no sube', () => {
     expect(model.levels).toHaveLength(EXPLODE_LIFT_MM.length);
     expect(model.root.children).toEqual(model.levels.map((level) => level.group));
     expect(model.levels[0]!.lift).toBe(0);

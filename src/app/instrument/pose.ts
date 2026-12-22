@@ -4,7 +4,7 @@
  * la recibe entera y solo la pinta; no sabe nada del menú ni del audio.
  *
  * Los valores van de 0 a 1 en el recorrido de cada pieza: los diales, de su tope izquierdo al
- * derecho (como la aguja del instrumento HTML); el brazo, de fuera (sin filtro) hacia el disco.
+ * derecho (como la aguja del instrumento HTML); el brazo, del borde del disco (sin filtro) hacia su centro.
  */
 import { LAYER_COUNT, MAX_BPM, MIN_BPM } from './constants';
 import type { DisplayModel, LayerPilot } from './display';

@@ -280,7 +280,7 @@ export function polar(radius: number, angle: number, center: Point = { x: 0, z: 
   };
 }
 
-/** El ángulo de la barra del brazo para un valor de 0 (reposo) a 1 (girado hacia el disco). */
+/** El ángulo de la barra del brazo para un valor de 0 (reposo) a 1 (hacia el centro del disco). */
 export function armAngle(value: number): number {
   return ARM.restAngle - ARM.sweep * Math.min(1, Math.max(0, value));
 }

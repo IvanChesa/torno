@@ -78,7 +78,7 @@ export const GUIDE_CONTENT = {
     {
       title: 'Mezclar las capas',
       place: 'Los cuatro diales',
-      text: 'Cada capa tiene su dial: gíralo para subir o bajar su nivel, púlsalo para elegirla y mantenlo pulsado para silenciarla. El piloto de al lado dice si tiene sonido.',
+      text: 'Cada capa tiene su dial: gíralo para subir o bajar su nivel, púlsalo para elegirla y mantenlo pulsado para silenciarla. Su piloto dice si tiene sonido.',
       keys: [
         { keys: ['1–4'], text: 'eligen la capa' },
         { keys: ['↑', '↓'], text: 'en el dial, el nivel' },
@@ -106,7 +106,7 @@ export const GUIDE_CONTENT = {
     {
       title: 'El brazo',
       place: 'El brazo',
-      text: 'Desliza el brazo para filtrar la capa elegida: hacia el disco, más apagada. En el otro extremo, sin filtro.',
+      text: 'Desliza el brazo para filtrar la capa elegida: hacia el centro del disco, más apagada. En el otro extremo, sin filtro.',
       keys: [{ keys: ['←', '→'], text: 'en el brazo, moverlo' }],
       control: 'arm',
     },

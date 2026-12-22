@@ -39,5 +39,5 @@ export const APP_CONTENT = {
   legalLabel: 'Legal',
   /** La línea de abajo del pie: la pieza, su origen y el autor. */
   series: 'T—01 · Marfil',
-  credit: 'Inspirado en TAPE, de Ethan. Código, sonidos y diseño propios.',
+  credit: 'Inspirado en TAPE, de Ethan. Código, sonidos y modelo 3D propios.',
 } as const;
