@@ -47,6 +47,7 @@ import { STAGE_POSTER } from './stage-poster';
   `,
   styles: `
     :host {
+      --stage-width: min(100%, (100svh - 13rem) * 1.25);
       display: grid;
       justify-items: center;
       gap: var(--space-4);
@@ -60,21 +61,21 @@ import { STAGE_POSTER } from './stage-poster';
     }
 
     .box {
-      inline-size: min(100%, (100svh - 13rem) * 1.25);
+      inline-size: var(--stage-width);
       aspect-ratio: 5 / 4;
     }
 
-    /* En el escritorio, el espejo va dentro de la caja, como en el escenario (no ocupa fila). */
-    @media (min-width: 48rem) {
-      :host {
-        position: relative;
+    /* En el escritorio, el espejo va al pie de la caja, como en el escenario (no ocupa fila). */
+    @media (min-width: 48rem) and (min-height: 32.01rem) {
+      .mirror,
+      .box {
+        grid-area: 1 / 1;
       }
 
       .mirror {
-        position: absolute;
-        inset-block-start: 0;
-        inset-inline-start: calc((100% - min(100%, (100svh - 13rem) * 1.25)) / 2);
-        inline-size: var(--instrument-reading-width);
+        z-index: 1;
+        align-self: end;
+        inline-size: min(var(--stage-width), var(--instrument-reading-width));
       }
     }
 
@@ -135,7 +136,6 @@ import { STAGE_POSTER } from './stage-poster';
       }
 
       .mirror {
-        position: static;
         grid-column: 2;
         inline-size: 100%;
       }

@@ -196,12 +196,13 @@
   --instrument-focus-halo-shadow: 0 0 0 calc(var(--focus-offset) + 6px) var(--instrument-focus-halo);
   --target-min: 2.75rem;
   /*
-   * El espejo de la pantalla encima del 3D: cuatro líneas de --text-xs (1,5 de interlínea) con sus
-   * huecos y su relleno. Lo usan el espejo y el marcador de la portada (sin saltos al cargar).
+   * El espejo de la pantalla del 3D, encima de él en el móvil: cuatro líneas de --text-xs (1,5 de
+   * interlínea) con sus huecos y su relleno. Lo usan el espejo y el marcador de la portada (sin
+   * saltos al cargar).
    */
   --instrument-mirror-height: 7.25rem;
-  /* En el escritorio, el espejo es una lectura en la esquina de la caja del 3D (fase 7). */
-  --instrument-reading-width: 15rem;
+  /* En el escritorio, una tira de dos líneas al pie de la caja del 3D (fase 11; más abajo). */
+  --instrument-reading-width: 30rem;
   /* La barra del 3D: una fila de botones en el escritorio y tres en el móvil (fase 8). */
   --stage-toolbar-height: var(--target-min);
   /* En el móvil en horizontal, la columna del espejo y la barra, al lado de la caja (fase 8). */
@@ -225,5 +226,12 @@
 @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {
   :root {
     --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
+  }
+}
+
+/* La tira de lectura: dos líneas de --text-xs, 2 px entre ellas y su relleno (InstrumentScreen). */
+@media (min-width: 48rem) and (min-height: 32.01rem) {
+  :root {
+    --instrument-mirror-height: calc(2 * 1.5 * var(--text-xs) + 2px + 2 * var(--space-2));
   }
 }

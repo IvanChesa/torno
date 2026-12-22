@@ -91,6 +91,8 @@ test.describe('escenario 3D', () => {
   for (const [width, height] of [
     [1024, 768],
     [1440, 900],
+    // Un móvil grande tumbado (fase 11): el espejo y la barra, al lado de la caja.
+    [932, 430],
   ] as const) {
     test(`a ${width} × ${height}, el marcador mide lo mismo que el 3D y la página no se ensancha`, async ({
       page,
@@ -103,12 +105,22 @@ test.describe('escenario 3D', () => {
       await page.setViewportSize({ width, height });
       await page.goto('/');
       await page.waitForLoadState('networkidle');
-      const before = (await page.locator('#instrumento').boundingBox())!;
+      // La página se puede desplazar al acercarse: el espejo, medido desde el instrumento. El de la
+      // reserva (.stage__reserve, escondida) no cuenta.
+      const boxes = async () => {
+        const all = (await page.locator('#instrumento').boundingBox())!;
+        const mirror = (await page.locator('#instrumento .mirror:visible').boundingBox())!;
+        return { all, mirror: { ...mirror, x: mirror.x - all.x, y: mirror.y - all.y } };
+      };
+      const before = await boxes();
       await approach(page);
       await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
-      const after = (await page.locator('#instrumento').boundingBox())!;
-      expect(after.width).toBeCloseTo(before.width, 0);
-      expect(after.height).toBeCloseTo(before.height, 0);
+      const { all: after, mirror } = await boxes();
+      expect(after.width).toBeCloseTo(before.all.width, 0);
+      expect(after.height).toBeCloseTo(before.all.height, 0);
+      for (const side of ['x', 'y', 'width', 'height'] as const) {
+        expect(mirror[side], `el espejo, ${side}`).toBeCloseTo(before.mirror[side], 0);
+      }
       const toolbar = (await page.locator('trn-stage-toolbar').boundingBox())!;
       expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(after.x + after.width + 0.5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -116,6 +128,56 @@ test.describe('escenario 3D', () => {
       );
     });
   }
+
+  // Revisión de la fase 11, #1: en la esquina de arriba, el espejo tapaba la del aparato y el reposo.
+  test('el espejo de la pantalla no tapa ningún control, ni con el menú abierto', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    await openInstrument(page);
+    const covered = () =>
+      page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const mirror = box('trn-instrument-stage .mirror');
+        const canvas = box('.stage3d');
+        const zones = [...document.querySelectorAll<HTMLElement>('trn-stage-controls .zone')];
+        return {
+          inside: mirror.top >= canvas.top && mirror.bottom <= canvas.bottom + 1,
+          zones: zones
+            .filter((zone) => getComputedStyle(zone).visibility !== 'hidden')
+            .filter((zone) => {
+              const { left, right, top, bottom } = zone.getBoundingClientRect();
+              return (
+                Math.min(right, mirror.right) - Math.max(left, mirror.left) > 0.5 &&
+                Math.min(bottom, mirror.bottom) - Math.max(top, mirror.top) > 0.5
+              );
+            })
+            .map((zone) => zone.dataset['control']),
+        };
+      });
+    for (const [width, height] of [
+      [768, 1024],
+      [860, 700],
+      [1024, 768],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const [name, camera] of [
+        ['Capas', 'capas'],
+        ['Controles', 'controles'],
+        ['Completo', 'completo'],
+      ] as const) {
+        await page.getByRole('button', { name, exact: true }).click();
+        await expect(stage(page)).toHaveAttribute('data-camara', camera);
+        await page.waitForTimeout(700);
+        expect(await covered(), `${name} a ${width} px`).toEqual({ inside: true, zones: [] });
+      }
+      await zone(page, 'main').press('Enter');
+      await expect(page.locator('trn-instrument-screen')).toContainText('SONIDO');
+      expect(await covered(), `el menú a ${width} px`).toEqual({ inside: true, zones: [] });
+      await zone(page, 'main').press('Escape');
+    }
+  });
 
   test('sin ningún gesto, el 3D llega igual cuando la página lleva unos segundos quieta', async ({
     page,

@@ -79,6 +79,34 @@ const keepSeparator = (text: string) => text.replaceAll(' · ', '\u00a0· ');
       overflow: hidden;
     }
 
+    /*
+     * En el escritorio, una tira al pie del 3D: dos líneas, con el estado a la derecha de la primera.
+     * El menú pide tres: crece hacia arriba y no mueve nada (va encima de la caja, InstrumentStage).
+     */
+    @media (min-width: 48rem) and (min-height: 32.01rem) {
+      :host(.is-compact) .screen {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px var(--space-5);
+        min-block-size: var(--instrument-mirror-height);
+        block-size: auto;
+        padding-block: var(--space-2);
+      }
+
+      :host(.is-compact) .screen > * {
+        grid-column: 1 / -1;
+      }
+
+      :host(.is-compact) .screen > :first-child {
+        grid-area: 1 / 1;
+      }
+
+      :host(.is-compact) .screen > .screen__status {
+        grid-area: 1 / 2;
+        margin: 0;
+        padding: 0;
+      }
+    }
+
     p {
       margin: 0;
     }

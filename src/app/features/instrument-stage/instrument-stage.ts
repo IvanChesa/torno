@@ -78,7 +78,8 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
  * plato HTML queda para `?sin3d=1` y para cuando no hay WebGL o se pierde el contexto y no vuelve en
  * unos segundos (lo dice `failed`, con el motivo).
  *
- * - Encima, el espejo de la pantalla en HTML: la del 3D no se lee a todos los tamaños.
+ * - El espejo de la pantalla en HTML, porque la del 3D no se lee a todos los tamaños: encima en el
+ *   móvil y, en el escritorio, una tira al pie de la caja.
  * - La caja: 5:4 en el escritorio y 1:1, de borde a borde, en el móvil (su encuadre).
  * - Debajo, la barra: los encuadres de «Tocar», «Inspeccionar», la pantalla completa, «Pausar
  *   movimiento» y los atajos.
@@ -214,22 +215,22 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     }
 
     /*
-     * En el escritorio, el espejo es una lectura pequeña en la esquina de arriba a la izquierda de la
-     * caja, que el aparato deja libre (propuesta 2 de la fase 6, decidida en la maqueta de la fase
-     * 7). Desde «Marfil», el estado solo se lee ahí: en la pantalla del 3D mide unos 6 px. Deja pasar
-     * el puntero: debajo puede haber un control en los encuadres de cerca. En el móvil, encima.
+     * En el escritorio, el espejo es una tira al pie de la caja, la franja que el aparato deja libre
+     * en todos los encuadres. Hasta la fase 11 iba en la esquina de arriba a la izquierda: con el
+     * aparato rectangular, tapaba la suya y el reposo (revisión, #1). Desde «Marfil», el estado solo
+     * se lee ahí: en la pantalla del 3D mide unos 6 px. Deja pasar el puntero, que puede estar girando
+     * el aparato.
      */
-    @media (min-width: 48rem) {
-      .frame {
-        position: relative;
+    @media (min-width: 48rem) and (min-height: 32.01rem) {
+      .mirror,
+      .stage3d {
+        grid-area: 1 / 1;
       }
 
       .mirror {
-        position: absolute;
         z-index: 1;
-        inset-block-start: 0;
-        inset-inline-start: calc((100% - var(--stage-width)) / 2);
-        inline-size: var(--instrument-reading-width);
+        align-self: end;
+        inline-size: min(var(--stage-width), var(--instrument-reading-width));
         pointer-events: none;
       }
     }
@@ -364,10 +365,8 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
       }
 
       .mirror {
-        position: static;
         grid-column: 2;
         inline-size: 100%;
-        pointer-events: auto;
       }
 
       trn-stage-toolbar {
