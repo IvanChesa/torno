@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-11-marfil` (desde `main`, `e49f73b`)
 - **Fecha:** del 2026-12-17 al 2026-12-22
-- **Estado:** terminada, sin fusionar: a la espera del OK de Iván. Con las dos revisiones de estrategia (17-12 y 22-12), su decisión sobre las teclas y las dos revisiones independientes aplicadas, y todo medido y probado sobre el código final (`84b71d1`)
+- **Estado:** publicada como v1.2.0 el 2026-12-22, con el OK de Iván («Publícalo»): fusión `44081ae`. Al publicar, dos retoques para la letra de Linux (`d71e18d`, D-11.28). Con las dos revisiones de estrategia (17-12 y 22-12), su decisión sobre las teclas y las dos revisiones independientes aplicadas, y todo medido y probado sobre el código con el que se cerró la fase (`84b71d1`); con los retoques se han repetido el check y los e2e («Publicación»)
 
 ## 0. Plan de la fase
 
@@ -145,13 +145,18 @@ La web y el aparato pasan a «Marfil», la maqueta que aprobó Iván. El aparato
   - **Los lectores de pantalla** oyen lo mismo que antes: la franja no es una región viva, y el resumen con antirrebote va aparte.
   - *Alternativas:* al pie de la caja, como hasta ese día, que tapaba el aparato en «Inspeccionar»; o solo dentro de la pantalla del 3D, donde el estado se queda en 5 px.
 - **D-11.24 · El contexto de WebGL y las texturas del 3D, en dos tareas.** Crear el `WebGLRenderer` y generar las texturas de los materiales iban seguidos, y en la rama eran la tarea más larga de la carga: 120 ms de mediana y, en una carga suelta, 172. Ahora `create()` cede el hilo entre los dos (`engine.ts`), como ya hacía `#rebuild` entre sus tramos desde la fase 8. En cinco cargas por build, alternadas y con el PC tranquilo, la del 3D baja de 120 a 90 ms (107 en `main`) y la más larga de la carga, de 120 a 99 (107 en `main`). *Alternativa:* dejarlo, porque entraba en los 200 ms de §5; en un equipo más lento quedaba menos margen.
-- **D-11.25 · «Pausar movimiento», en la cabecera** (segunda revisión de estrategia, punto 5). Es un botón de icono de 44 px en la cabecera de todas las páginas, con su nombre en una etiqueta al pasar por encima o con el foco. En el móvil, donde la cabecera no es fija, hay otro en la barra del instrumento, junto a lo que se mueve; los dos son el mismo ajuste. Entre 560 y 980 px, donde la navegación baja a su fila, se queda en la de la llamada; en el móvil va al final de la de la navegación. El tabulador sigue las filas que se ven (`reading-flow`), y en los navegadores que aún no lo admiten sigue el HTML y sube una sola vez. Su etiqueta sale donde no tapa ningún enlace de la cabecera, de 320 a 1920 px (salvo la larga, la del movimiento reducido por el sistema, por debajo de 360 px: §10). La maqueta lo tiene fijo en una esquina: ahí tapa texto en algún punto de la página, esté donde esté. Sobran el foco de dos bandas de ese botón y sus siete pares de contraste (de 79 a 72), el hueco del pie y el `scroll-padding` de abajo. *Alternativas:* esconderlo al desplazarse, que lo quita de la vista mientras algo se mueve (WCAG 2.2.2); o dejarle un margen a todas las secciones.
+- **D-11.25 · «Pausar movimiento», en la cabecera** (segunda revisión de estrategia, punto 5). Es un botón de icono de 44 px en la cabecera de todas las páginas, con su nombre en una etiqueta al pasar por encima o con el foco. En el móvil, donde la cabecera no es fija, hay otro en la barra del instrumento, junto a lo que se mueve; los dos son el mismo ajuste. Entre 600 y 980 px (560 hasta D-11.28), donde la navegación baja a su fila, se queda en la de la llamada; en el móvil va al final de la de la navegación. El tabulador sigue las filas que se ven (`reading-flow`), y en los navegadores que aún no lo admiten sigue el HTML y sube una sola vez. Su etiqueta sale donde no tapa ningún enlace de la cabecera, de 320 a 1920 px (salvo la larga, la del movimiento reducido por el sistema, por debajo de 360 px: §10). La maqueta lo tiene fijo en una esquina: ahí tapa texto en algún punto de la página, esté donde esté. Sobran el foco de dos bandas de ese botón y sus siete pares de contraste (de 79 a 72), el hueco del pie y el `scroll-padding` de abajo. *Alternativas:* esconderlo al desplazarse, que lo quita de la vista mientras algo se mueve (WCAG 2.2.2); o dejarle un margen a todas las secciones.
 - **D-11.26 · La noche, con la imagen a la derecha** (punto 4). La imagen se ancla a la derecha con su proporción, su lado izquierdo (la mesa) se funde con el color de la noche y el párrafo es más estrecho (24 letras por línea). Entre el texto y el aparato quedan siempre más de 24 px, de 861 a 2560 px de ancho (e2e con seis anchos). La imagen es la misma.
 - **D-11.27 · La caja del 3D, nunca tan pequeña que falle una zona.** En el móvil mide 21 rem de ancho como poco (`--stage-min-width`), o toda la pantalla si es más estrecha: con eso la tecla de reproducir pasa de 24 px.
   - **Tumbado,** la columna de la barra se queda en lo que mide su fila más larga (16 rem; antes, 18) y la caja llega al borde izquierdo de la pantalla si le hace falta. Con menos de 40 rem de ancho no caben las dos cosas, y la página va como de pie.
   - **En pantalla completa** se ve todo a la vez: la caja deja sitio a la lectura y a la barra. En un móvil mide lo mismo que en la página o más. En una pantalla de pie casi cuadrada mide menos, porque en la página la barra queda más abajo: en un plegable abierto (673 × 841), de 673 a 581 px, con todas las zonas en su medida. Si no cabe todo, se desplaza: solo pasa en tres de los 17 tamaños medidos, los de 320 px de alto o menos.
   - **El póster** de un móvil pequeño tumbado es el del escritorio, con la proporción de su caja. Antes salía el cuadrado en una caja de 5:4, también en la v1.1.
   - *Alternativas:* dejar la barra en iconos, que quita los nombres de los encuadres; o, en pantalla completa, la caja siempre como en la página, que en esas pantallas deja la barra fuera de la vista.
+- **D-11.28 · Lo que depende del ancho de la letra** (al publicar, con el primer CI de la rama). En Linux la letra se coloca en píxeles enteros y sale algo más ancha: la línea del autoguardado mide 592 px, y no 580. Dos sitios no tenían margen para eso:
+  - **Esa línea** iba centrada bajo la lectura, y las dos empezaban a la vez solo porque medían casi lo mismo (la franja, 576 px): en Linux empezaba 8 px antes. Ahora empieza donde la franja, mida lo que mida su texto.
+  - **La etiqueta de «Pausar movimiento»,** a 560 px de ancho, pasaba a 1 px de «Sobre el proyecto», y en Linux lo tapaba. El reparto del móvil llega ahora hasta 600 px, donde quedan 38 px.
+  - **Los dos e2e** piden el margen de verdad: 1 px de desvío (antes, 3) y 8 px de aire (antes, ninguno). Medido también con 0,2 y 0,4 px más por letra: la línea, en 13 tamaños de ventana; la etiqueta, de 320 a 1100 px.
+  - *Alternativa:* subir la tolerancia de las pruebas, que deja el defecto a quien use Linux.
 
 ## 6. Salida de los checks
 
@@ -317,7 +322,7 @@ Salen `@fontsource-variable/fraunces` y `@fontsource-variable/geist-mono`. Sus l
 ## 9. Pendientes y `TODO(ivan)`
 
 También en `docs/PENDIENTES.md`.
-- **TODO(ivan): ver «Marfil» y dar el OK** a la rama y a la versión 1.2.0 (§10). Con él: fusionar con `--no-ff`, la fila de «Fases» del DIARIO, el push y la etiqueta `v1.2.0`. El primer CI escribirá las 14 referencias visuales de Linux y fallará hasta que se suban: hay que descargarlas del artefacto «referencias-visuales», mirarlas y commitearlas.
+- **«Marfil» y la versión 1.2.0: hecho.** Iván dio el OK el 22-12 («Publícalo»). El CI de la rama (run 51155400582) escribió las 14 referencias visuales de Linux, miradas una a una y subidas en `a7a6c5d`; en ese mismo CI, Lighthouse da 98 · 100 · 100 en `/`, con LCP de 2,03 s, y 99 · 100 · 100 en `/sobre-el-proyecto`, con 1,68 s.
 - **Las teclas:** decidido por Iván el 22-12, juntas en todos los tamaños (D-11.19). Queda verlo en un móvil de verdad: la de reproducir mide de 25 a 37 px de ancho, según el móvil (`docs/PRUEBAS-MOVIL.md`, prueba 17).
 - **TODO(ivan): los créditos** (revisión, #9): de TAPE vienen la idea, la familia de colores y letras y el tipo de aparato. La frase, en PENDIENTES; la decide Iván.
 - **Opcional: el botón de reposo a la vista** (revisión, #2). «Reproducir» ya despierta el aparato. Si además se quiere ver desde delante, un icono pequeño impreso en la cubierta, que cambia el punto 4 de la revisión de estrategia.
@@ -329,7 +334,7 @@ También en `docs/PENDIENTES.md`.
 
 ### La versión: 1.2.0
 
-Se propone **1.2.0** (menor, como pide el plan): todo lo visible cambia, pero no los controles, los atajos ni lo que se guarda (los proyectos `.torno` y el autoguardado siguen igual). Solo el reposo se comporta distinto: «Reproducir» lo quita. **No está aplicada:** ni `package.json` ni `CHANGELOG.md` cambian hasta el OK de Iván. La entrada propuesta:
+Se propone **1.2.0** (menor, como pide el plan): todo lo visible cambia, pero no los controles, los atajos ni lo que se guarda (los proyectos `.torno` y el autoguardado siguen igual). Solo el reposo se comporta distinto: «Reproducir» lo quita. Aplicada el 22-12, con el OK de Iván (`f0ff483`). La entrada propuesta, que es la del CHANGELOG salvo la fecha y un título («Arreglado», como en las otras versiones):
 
 ```markdown
 ## [1.2.0] - AAAA-MM-DD
@@ -363,13 +368,14 @@ Un rediseño entero, «Marfil»: la web y el aparato, con los mismos controles y
 - **El vinilo, más gris en el encuadre del móvil** que en el del escritorio, y el reflejo blanquecino del cristal sobre el principio de «torno» en «Controles», también en el móvil. Parece la luz del estudio desde ese ángulo: habría que probar a mover el foco o a bajar el barniz, y comparar otra vez con la maqueta.
 - **Los bordes del 3D en pantallas a 1,5× o más** (Windows al 150 %, por ejemplo): desde la fase 5, el suavizado se apaga a partir de esa densidad (`antialiasFor`, en `scene/quality.ts`), y los cantos del aparato se ven algo dentados. En la v1.1 pasa igual. Encenderlo hasta 2× cuesta memoria de vídeo: hay que medirlo antes.
 - **Las etiquetas de los botones de icono** (la barra del 3D, desde la fase 8, y ahora la cabecera): salen con el puntero o con el foco, pero no se cierran con Escape ni se puede pasar el puntero por encima. WCAG 1.4.13 pide las dos cosas cuando tapan algo. Dejar que el puntero pase por encima choca con los botones de al lado (la etiqueta se quedaría delante de «Despiezar» en el móvil), así que es un cambio de diseño: por ejemplo, `popover="hint"` cuando lo admitan todos los navegadores. Y a menos de 360 px, con el movimiento reducido por el sistema, la etiqueta larga de «Pausar movimiento» tapa media llamada mientras el botón tiene el foco.
+- **«Grabar» nada más salir del reposo se pierde** (también en la 1.1.1; medido en «Publicación»): `record()` solo espera al primer arranque del motor, y si el audio se está reanudando descarta la pulsación. Lo suyo es que espere también a ese `resume()`, con un e2e que pulse en el mismo instante.
 
 **Hechas en esta fase, para tacharlas de §9:** la 9 (el espejo de la pantalla, lo más oscuro del móvil: ahora es una franja clara, D-11.23), la 10 (en el plato HTML, un foco distinto del anillo de la capa elegida, D-11.5) y la 12 (las capturas, en JPEG). No se ha tocado `docs/PLAN.md` por ellas: la rama `plan-fase-12` también lo edita.
 
 ## 11. Cómo probarlo
 
 ```powershell
-git switch fase-11-marfil
+git switch --detach v1.2.0
 npm ci
 npm run build
 node scripts/serve-pages.mjs --port 4300
@@ -464,6 +470,20 @@ La sesión de estrategia miró la web a 1440 y a 375 px, en `7138075`, y pidió 
 **Lo que salió al corregirlos.** Con la pausa en la fila de arriba, su etiqueta caía sobre la navegación mientras el botón tenía el foco. Por debajo de 360 px ya caía sobre la llamada. Ahora sale hacia la derecha o, en esos móviles, entre la marca y el botón, y no tapa ningún enlace en 194 anchos, de 320 a 1920 px (`d9383c2`). Queda un caso, y va al backlog con lo demás de las etiquetas (§10).
 
 **Lo que el revisor dejó sin comprobar,** y dónde está comprobado: el e2e entero, Lighthouse, los tiempos y los fps, en §6; el contraste de la noche sobre la imagen, en §2 (medido en cinco anchos); y la lectura con preguntas, ayuda y el texto más largo, en D-11.23. El GIF, mirado después por fotogramas (88, 7,9 s): enseña el aparato final. El zum se prueba con ventanas equivalentes también en el e2e (`a11y.spec.ts`); el del navegador, no.
+
+## Publicación (22-12)
+
+Iván dio el OK el 22-12 («Publícalo»). Como en la fase 10, la rama pasó antes por su propio CI: así `main` no se queda en rojo mientras faltan las referencias visuales.
+
+1. **La versión:** 1.2.0 en `package.json` y su entrada del CHANGELOG (`f0ff483`). El build salió idéntico, byte a byte, al que había pasado los e2e.
+2. **El primer CI de la rama** (run 51151398176), y la primera vez que «Marfil» corre en Linux: lint, tests, banco, build y Lighthouse, en verde. De los e2e, 218 pasaron, 10 se saltaron a propósito y fallaron dos: la línea del autoguardado (en `escena-dev` y en `escena-estatico`) y la etiqueta de «Pausar movimiento» a 560 px. Los dos, corregidos en `d71e18d` (D-11.28).
+3. **Las referencias visuales,** miradas una a una. En la de la ficha técnica en el móvil faltaba la imagen del aparato: la sección es más alta que la ventana, la imagen se crea al verse y la captura salía con su hueco. En la web aparece bien al bajar; el fallo era de la prueba, que ahora baja hasta la imagen y espera a que esté lista (`3247e89`).
+4. **Otra vez todo, con los retoques:** `npm run check`, en verde y con las mismas cifras de §6; el e2e entero en este PC (pasan las 221: 218 a la primera, y tres que miden tiempos, al repetirlas solas, porque otra sesión cargaba el PC) y en el CI de la rama (run 51155400582: 221 pasan, 10 se saltan a propósito y ninguno falla). Lighthouse en ese CI: `/`, 98 · 100 · 100, con LCP de 2,03 s (2,32 en la primera vuelta); `/sobre-el-proyecto`, 99 · 100 · 100, con 1,68 s. Las 14 referencias, en `a7a6c5d`.
+5. **La fusión** en `main` con `--no-ff` (`44081ae`), el CI de `main`, staging y la etiqueta `v1.2.0`.
+
+**Una de esas tres destapó un fallo pequeño del motor de audio, que ya está en la 1.1.1.** `microphone.spec.ts:123` falló dos veces y luego pasó cinco seguidas. Al salir del reposo, el motor queda en «cargando» hasta que el navegador reanuda el audio (de 14 a 108 ms en este PC), y si se pulsa «Grabar» en ese hueco, no graba ni avisa. Medido igual en la 1.2.0 y en la 1.1.1 de producción, cinco veces por retardo: a los 0 y a los 20 ms se pierde siempre; a los 50, una de cinco; desde los 100, ninguna. En un PC nadie pulsa tan rápido; en un móvil lento, el hueco puede ser mayor. No se ha tocado al publicar: va al backlog (§10).
+
+Las capturas del informe no se han repetido: con los retoques, en este PC la línea del autoguardado se mueve 2 px, y la cabecera solo cambia entre 560 y 600 px de ancho.
 
 ## Skills usadas
 
