@@ -600,6 +600,13 @@ const zoneBoxes = (page: Page): Promise<ZoneBox[]> =>
     }),
   );
 
+/**
+ * Lo menos que mide de ancho una zona (PLAN §4.7): 44 px (menos una décima de redondeo). Las tres
+ * teclas van juntas también en el móvil (decisión de Iván, 22-12): la de en medio, reproducir, mide
+ * lo que hay de una tecla a la siguiente, 25 px a 320 de ancho, y nunca menos de los 24 de WCAG 2.2.
+ */
+const leastWidth = (id: string): number => (id === 'play' ? 24 : 43.9);
+
 /** Dos zonas se pisan (la del disco es una elipse, también para el puntero). */
 function overlap(a: ZoneBox, b: ZoneBox): boolean {
   if (a.id === 'disc' || b.id === 'disc') {
@@ -978,9 +985,10 @@ test.describe('el instrumento 3D en el móvil', () => {
   });
 
   // También a 320 px, el ancho mínimo de WCAG 1.4.10: ahí la capa 1 y el volumen se apartan un poco
-  // para no pisarse (revisión de la fase 6, #13).
+  // para no pisarse (revisión de la fase 6, #13). La tecla de en medio, tan ancha como el paso entre
+  // teclas (`leastWidth`).
   for (const width of [360, 320]) {
-    test(`zonas táctiles de 44 px como poco, sin pisarse, en el encuadre del móvil (${width} px)`, async ({
+    test(`zonas táctiles de 44 px, sin pisarse, en el encuadre del móvil (${width} px)`, async ({
       page,
     }) => {
       test.setTimeout(90_000);
@@ -994,7 +1002,7 @@ test.describe('el instrumento 3D en el móvil', () => {
       expect(zones).toHaveLength(12);
       for (const zone of zones) {
         expect(zone.visible, zone.id).toBe(true);
-        expect(zone.width, zone.id).toBeGreaterThanOrEqual(43.9);
+        expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
         expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
       }
       // El brazo acaba sobre el vinilo (fase 11): su zona pisa la del disco a propósito y queda
@@ -1071,10 +1079,9 @@ test.describe('el instrumento 3D en el móvil', () => {
         await page.evaluate(() => document.exitFullscreen());
         return;
       }
-      // También tumbado, cada control con sus 44 px: las teclas, separadas como en vertical
-      // (`keySpacing`: en el escritorio van juntas y sus zonas se recortan).
+      // También a pantalla completa, cada control con su zona.
       for (const zone of await zoneBoxes(page)) {
-        expect(zone.width, zone.id).toBeGreaterThanOrEqual(43.9);
+        expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
         expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
       }
       await page.evaluate(() => document.exitFullscreen());

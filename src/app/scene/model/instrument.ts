@@ -42,7 +42,6 @@ import {
   FELT_CLEARANCE,
   KEY,
   KEY_ROW,
-  keyCenter,
   KEYS,
   LAYER_CONTROLS,
   LAYER_DIAL_SIZE,
@@ -53,7 +52,6 @@ import {
   STANDBY,
   WHEEL,
   type ControlId,
-  type KeySpacing,
   type PlacedControl,
   type TransportKey,
 } from '../../instrument';
@@ -84,8 +82,6 @@ export interface InstrumentModel {
   readonly pilots: readonly Mesh[];
   /** El piloto de grabar: el círculo del icono de su tecla, que se enciende en rojo. */
   readonly recordLed: Mesh;
-  /** La cama de las teclas, en la cubierta: una para las tres juntas, o una para cada una. */
-  readonly keyBeds: Readonly<Record<KeySpacing, Mesh>>;
   /** El anillo de luz que rodea el dial de la capa elegida. */
   readonly selection: Mesh;
   /** La pantalla, lo impreso en la cubierta y el plano de cada rótulo, para ponerles su textura. */
@@ -118,11 +114,11 @@ const TILE = CERAMIC_TILE_MM * MM;
 /** Estrías del moleteado por mm de vuelta (las de un dial de capa, unas 57). */
 const KNURL_RIDGES_PER_MM = 1 / 1.1;
 /**
- * El piloto de grabar, dentro del círculo del icono de su tecla (`labelTexture`: 62 px de radio en un
- * rótulo de 256 px y 11 mm): apagado, crema como el icono; grabando, rojo, con un aro crema alrededor
- * (3,4:1 sobre él).
+ * El rótulo de una tecla, y el piloto de grabar dentro del círculo de su icono (`labelTexture`: 62 px
+ * de radio en un rótulo de 256 px): apagado, crema como el icono; grabando, rojo, con un aro crema
+ * alrededor (3,4:1 sobre él). El icono mide algo más de un tercio de la cara, como en la maqueta.
  */
-const KEY_LABEL_MM = 11;
+const KEY_LABEL_MM = 18;
 const RECORD_LED_RADIUS = 0.64 * (62 / 256) * KEY_LABEL_MM;
 /** Lo que asoma la ranura de la rueda en el canto, a cada lado de su centro (donde corta su canto). */
 const WHEEL_SLOT_HALF =
@@ -263,13 +259,11 @@ export function buildInstrument(
   const print = mesh(printGeometry(), materials.print, 'cubierta impresa');
   print.position.y = (DECK_HEIGHT + 0.05) * MM;
   const screen = screenMesh(materials);
-  const keyBeds = keyBedMeshes(materials);
   cover.add(
     body(materials, options),
     print,
     deckRecesses(materials, options),
-    keyBeds.joined,
-    keyBeds.apart,
+    keyBed(materials),
     deckAluminium(materials, options),
     washer(materials, options),
     screen,
@@ -318,13 +312,12 @@ export function buildInstrument(
   top.add(arm);
 
   if (!recordLed) throw new Error('Sin el piloto de grabar');
-  const model: InstrumentModel = {
+  return {
     root,
     controls,
     wheel: wheel.pivot,
     pilots: pilotLights,
     recordLed,
-    keyBeds,
     selection,
     screen,
     print,
@@ -334,18 +327,6 @@ export function buildInstrument(
       lift: (EXPLODE_LIFT_MM[i] ?? 0) * MM,
     })),
   };
-  setKeySpacing(model, 'joined');
-  return model;
-}
-
-/** Pone las teclas juntas o separadas (`KEY_ROW`), con su cama. */
-export function setKeySpacing(
-  { controls, keyBeds }: Pick<InstrumentModel, 'controls' | 'keyBeds'>,
-  spacing: KeySpacing,
-): void {
-  for (const id of KEYS) controls.get(id)!.position.x = keyCenter(id, spacing).x * MM;
-  keyBeds.joined.visible = spacing === 'joined';
-  keyBeds.apart.visible = spacing === 'apart';
 }
 
 /**
@@ -581,29 +562,17 @@ function deckRecesses(materials: InstrumentMaterials, { smallSegments }: ModelOp
 const KEY_BED_MARGIN = 0.8;
 
 /**
- * Las camas de las teclas: el hueco oscuro que asoma alrededor. Juntas, una sola para las tres, que
- * se ve también entre ellas (como en la maqueta); separadas, una para cada una.
+ * La cama de las teclas: el hueco oscuro que asoma alrededor de las tres y entre ellas (como en la
+ * maqueta).
  */
-function keyBedMeshes(materials: InstrumentMaterials): Record<KeySpacing, Mesh> {
-  const bed = (x: number, width: number) => {
-    const [w, d] = [width + 2 * KEY_BED_MARGIN, KEY.depth + 2 * KEY_BED_MARGIN];
-    const shape = new ShapeGeometry(roundedRect(w * MM, d * MM, 3.6 * MM), 6);
-    shape.deleteAttribute('uv');
-    return onDeck(shape, x, KEY_ROW.z, DECK_HEIGHT + 0.04);
-  };
-  const { joined, apart } = KEY_ROW.x;
-  const block = joined[2] - joined[0] + KEY.width;
-  return {
-    joined: mesh(bed(joined[1], block), materials.recess, 'cama de las teclas juntas'),
-    apart: mesh(
-      merge(
-        apart.map((x) => bed(x, KEY.width)),
-        'camas de las teclas',
-      ),
-      materials.recess,
-      'camas de las teclas separadas',
-    ),
-  };
+function keyBed(materials: InstrumentMaterials): Mesh {
+  const [first, middle, last] = KEY_ROW.x;
+  const width = last - first + KEY.width + 2 * KEY_BED_MARGIN;
+  const depth = KEY.depth + 2 * KEY_BED_MARGIN;
+  const shape = new ShapeGeometry(roundedRect(width * MM, depth * MM, 3.6 * MM), 6);
+  shape.deleteAttribute('uv');
+  const bed = onDeck(shape, middle, KEY_ROW.z, DECK_HEIGHT + 0.04);
+  return mesh(bed, materials.recess, 'cama de las teclas');
 }
 
 /** El aluminio fijo al cuerpo: el bisel del reposo, en la trasera. */

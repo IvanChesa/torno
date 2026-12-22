@@ -249,7 +249,7 @@ scripts/              build-worklet, make-fake-mic, render-poster, demo-sounds, 
 ### 4.7 Interacción y accesibilidad (D10)
 - `control-layer`: un elemento enfocable por control (`button` nativo para teclas; `role="slider"` con `tabindex="0"`, `aria-valuenow` y `aria-valuetext` para diales, rueda, brazo y disco), colocado sobre la caja proyectada de su pieza. La posición se recalcula **solo** cuando cambian la cámara o el tamaño.
 - Los controles llevan `touch-action: none`; el resto del lienzo, `touch-action: pan-y` (la página se puede desplazar por encima del instrumento).
-- Zonas táctiles **≥ 44 × 44 px** en el encuadre de móvil (con test).
+- Zonas táctiles **≥ 44 × 44 px** en el encuadre de móvil (con test). **Única excepción, las tres teclas de transporte** (decisión de Iván del 22-12, «Juntas»): van en un bloque también en el móvil, y cada zona mide 44 px de alto y, de ancho, lo que hay de una tecla a la siguiente, nunca menos de 24 px (WCAG 2.2, 2.5.8) ni pisando otra; 44 × 44 en cuanto caben.
 - En «Inspeccionar», los controles que dan la espalda a la cámara se ocultan y se desactivan.
 - El foco y el *hover* del elemento HTML se reflejan en 3D (anillo de foco visible y con contraste).
 - **Instrumento HTML** (`html-instrument`): los mismos controles en una maqueta 2D en CSS. Es la alternativa sin WebGL (`?sin3d=1` o fallo de WebGL) y la base de los e2e del audio.

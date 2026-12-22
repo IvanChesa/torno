@@ -1,9 +1,10 @@
 /*
- * La fila de delante del plato: los cuatro diales a la izquierda y las teclas a la derecha, como en
- * el aparato. Si no cabe (el móvil), las teclas pasan a otra fila. Va en la segunda fila de la
+ * La fila de delante del plato: los cuatro diales a la izquierda y las tres teclas, juntas, a la
+ * derecha, como en el aparato. Si no cabe, las teclas pasan a otra fila. Va en la segunda fila de la
  * rejilla del plato (`html-instrument.css`), que le da `--mm`.
  */
 :host {
+  position: relative;
   grid-area: 2 / 1;
   display: flex;
   flex-wrap: wrap;
@@ -13,14 +14,33 @@
   padding: var(--space-2) calc(12 * var(--mm)) calc(12 * var(--mm));
 }
 
-.layers,
-.keys {
+.layers {
   display: flex;
   gap: var(--space-2);
 }
 
+/*
+ * Las teclas, un bloque a 2 mm en una sola cama oscura (como en el 3D). Cada columna da para su
+ * rótulo («REPRODUCIR» es el más largo).
+ */
 .keys {
+  position: relative;
+  display: grid;
+  grid-template: auto auto / repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  justify-items: center;
+  column-gap: calc(2 * var(--mm));
+  inline-size: min(100%, 16rem);
   margin-inline-start: auto;
+}
+
+.keys::before {
+  content: '';
+  position: absolute;
+  grid-area: 1 / 1 / 2 / -1;
+  inset: calc(-1.5 * var(--mm));
+  border-radius: calc(var(--radius-s) + 2px);
+  background: var(--instrument-recess);
 }
 
 .item {
@@ -28,6 +48,11 @@
   justify-items: center;
   align-content: start;
   min-inline-size: var(--target-min);
+}
+
+/* La tecla, en la fila de la cama; su rótulo, en la de debajo. */
+.keys .item {
+  display: contents;
 }
 
 /* El dial de una capa, con su medidor a la izquierda y su piloto delante a la derecha. */
@@ -55,11 +80,11 @@
   margin-block-start: 0.625rem;
 }
 
-/* «TORNO», grabado delante a la izquierda. */
+/* «TORNO», grabado delante a la izquierda, en el hueco que deja el disco encima del primer dial. */
 .engraving {
-  order: -1;
-  align-self: center;
-  margin-block-end: calc(var(--text-xs) * 1.5);
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: calc(12 * var(--mm));
   font-size: var(--text-s);
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -165,17 +190,16 @@
 
 /* Teclas cobalto, con su icono crema (el nombre, en el rótulo de debajo y en `aria-label`). */
 .key {
+  position: relative;
   display: grid;
   place-items: center;
-  inline-size: max(var(--target-min), calc(28 * var(--mm)));
-  block-size: max(var(--target-min), calc(24 * var(--mm)));
+  inline-size: 100%;
+  block-size: max(var(--target-min), calc(28 * var(--mm)));
   padding: 0;
   border: 0;
   border-radius: var(--radius-s);
   background: var(--instrument-key);
-  box-shadow:
-    inset 0 -3px 0 rgb(0 0 0 / 0.28),
-    0 0 0 1px var(--instrument-recess);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.28);
   color: var(--instrument-key-ink);
   cursor: pointer;
 }
@@ -193,9 +217,7 @@
 }
 
 .key[aria-pressed='true'] {
-  box-shadow:
-    inset 0 3px 0 rgb(0 0 0 / 0.3),
-    0 0 0 1px var(--instrument-recess);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.3);
   translate: 0 2px;
 }
 
@@ -206,21 +228,28 @@
   box-shadow: var(--instrument-focus-halo-shadow);
 }
 
-/* En el móvil, las dos filas de canto a canto; «TORNO», que no cabe, se queda en el aparato en 3D. */
+/* El de una tecla, por encima de la de al lado. */
+.key:focus-visible {
+  z-index: 1;
+}
+
+/* Si no caben en una fila: los diales, de canto a canto, y las teclas, debajo. */
+@container board (width < 35rem) {
+  .layers {
+    inline-size: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+}
+
+/* En el móvil, las teclas también, y «TORNO», que no cabe, se queda en el aparato en 3D. */
 @container board (width < 30rem) {
   .engraving {
     display: none;
   }
 
-  .layers,
   .keys {
     inline-size: 100%;
-    justify-content: space-between;
-    gap: 0;
-  }
-
-  .keys {
-    justify-content: space-around;
   }
 
   .layer {

@@ -16,7 +16,6 @@ import {
   FEET,
   isKey,
   KEY,
-  keyCenter,
   KEYS,
   onVinyl,
   PLACEMENTS,
@@ -44,9 +43,6 @@ function half(id: PlacedControl): { x: number; z: number } {
   // Los diales, con su pozo.
   return { x: placement.footprint + 1.4, z: placement.footprint + 1.4 };
 }
-
-/** Las teclas, de las dos maneras (`KEY_ROW`): juntas y separadas. */
-const SPACINGS = ['joined', 'apart'] as const;
 
 /** Dos rectángulos (centro y mitades) separados al menos `gap` mm en x o en z. */
 function apart(a: Point, ha: Point, b: Point, hb: Point, gap: number): boolean {
@@ -80,10 +76,9 @@ describe('medidas del aparato', () => {
     expect(right.z).toBeCloseTo(0);
   });
 
-  it.each(SPACINGS)('las piezas de la cubierta caben en su parte plana (teclas: %s)', (keys) => {
-    // A 5 mm del canto, y sin tocar el disco.
+  it('las piezas de la cubierta caben en su parte plana, a 5 mm del canto y sin tocar el disco', () => {
     for (const id of onTop) {
-      const center = controlCenter(id, 0, keys);
+      const center = controlCenter(id);
       const h = half(id);
       expect(Math.abs(center.x) + h.x, id).toBeLessThanOrEqual(FLAT.x - 5);
       expect(Math.abs(center.z) + h.z, id).toBeLessThanOrEqual(FLAT.z - 5);
@@ -96,15 +91,14 @@ describe('medidas del aparato', () => {
     }
   });
 
-  it.each(SPACINGS)('ninguna pieza se solapa con otra (teclas: %s)', (keys) => {
-    // Ni con la pantalla, y ninguna cruza una junta.
-    const at = (id: PlacedControl) => controlCenter(id, 0, keys);
+  it('ninguna pieza se solapa con otra ni con la pantalla, y ninguna cruza una junta', () => {
+    const at = (id: PlacedControl) => controlCenter(id);
     for (let i = 0; i < onTop.length; i++) {
       const a = onTop[i]!;
       for (let j = i + 1; j < onTop.length; j++) {
         const b = onTop[j]!;
-        // Las teclas juntas comparten cama: su hueco se mira aparte.
-        if (keys === 'joined' && isKey(a) && isKey(b)) continue;
+        // Las teclas comparten cama: su hueco se mira aparte.
+        if (isKey(a) && isKey(b)) continue;
         expect(apart(at(a), half(a), at(b), half(b), GAP), `${a}–${b}`).toBe(true);
       }
       expect(apart(at(a), half(a), SCREEN, SCREEN_FRAME, 4), `${a}–pantalla`).toBe(true);
@@ -117,18 +111,13 @@ describe('medidas del aparato', () => {
     }
   });
 
-  it('las teclas juntas son un bloque a 2 mm, centrado bajo la pantalla y tan ancho como ella', () => {
-    const [record, play, undo] = KEYS.map((id) => keyCenter(id, 'joined'));
+  it('las teclas son un bloque a 2 mm, centrado bajo la pantalla y tan ancho como ella', () => {
+    const [record, play, undo] = KEYS.map((id) => controlCenter(id));
     expect(play!.x).toBe(SCREEN.x);
     expect(play!.x - record!.x - KEY.width).toBe(2);
     expect(undo!.x - play!.x - KEY.width).toBe(2);
     const block = undo!.x - record!.x + KEY.width;
     expect(Math.abs(block - SCREEN.width)).toBeLessThanOrEqual(5);
-    // Separadas (el móvil), centradas igual y con hueco para sus zonas (`projection.spec.ts`).
-    const spread = KEYS.map((id) => keyCenter(id, 'apart').x);
-    expect(spread).toEqual([80, SCREEN.x, 180]);
-    // Las piezas del aparato, con las teclas como en la maqueta: juntas.
-    for (const id of KEYS) expect(PLACEMENTS[id]).toMatchObject(keyCenter(id, 'joined'));
   });
 
   it('la rueda asoma por el canto derecho y el reposo, por la trasera, a media altura del cuerpo', () => {

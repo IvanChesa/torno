@@ -10,7 +10,6 @@ import {
   ease,
   fit,
   FOV,
-  keySpacing,
   orbitPlacement,
   place,
   SHOT_ANGLES,
@@ -87,22 +86,6 @@ describe('la cámara', () => {
       last = ease(t);
     }
     expect(ease(0.2) + ease(0.8)).toBeCloseTo(1, 10);
-  });
-
-  it('las teclas van juntas en el escritorio y la tableta, y separadas en el móvil', () => {
-    // De pie, el lienzo es cuadrado (también en una ventana estrecha con ratón).
-    expect(keySpacing(390, 390, true)).toBe('apart');
-    expect(keySpacing(390, 700, true)).toBe('apart');
-    expect(keySpacing(500, 500, false)).toBe('apart');
-    // Tumbado (844 × 390), es de 5:4 pero pequeño; a pantalla completa, también.
-    expect(keySpacing(448, 358, true)).toBe('apart');
-    expect(keySpacing(844, 390, true)).toBe('apart');
-    // La tableta (1024 × 768) y el escritorio: 1440 × 900 y un portátil de 1280 × 590 útiles.
-    expect(keySpacing(531, 425, true)).toBe('joined');
-    expect(keySpacing(637, 509, false)).toBe('joined');
-    expect(keySpacing(477, 382, false)).toBe('joined');
-    // Con el ratón en una ventana diminuta, a cada tecla no le quedarían 24 px.
-    expect(keySpacing(400, 320, false)).toBe('apart');
   });
 
   it('el encuadre de cerca de un control (la guía) lo mira desde su lado, nunca desde detrás', () => {

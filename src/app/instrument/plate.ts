@@ -6,9 +6,9 @@
  * derecha y z hacia abajo (hacia quien toca, como en el aparato visto desde arriba). Las piezas de
  * los cantos van en su borde: la rueda, junto al canto derecho, y el reposo, en el de detrás.
  *
- * Delante, la fila de los cuatro diales y las tres teclas, en el mismo orden que en el aparato, va
- * en una fila flexible y no en milímetros: en un móvil de 320 px, las zonas de 44 px de siete piezas
- * no caben en los 420 mm de ancho (se pisarían) y la fila se parte en dos.
+ * Delante, los cuatro diales y las tres teclas, juntas, en el mismo orden que en el aparato, van en
+ * una fila flexible y no en milímetros: en un móvil de 320 px, las zonas de 44 px de siete piezas no
+ * caben en los 420 mm de ancho (se pisarían) y la fila se parte en dos.
  *
  * Quien toca sin WebGL encuentra cada control donde está en el aparato, y la guía (fase 7) puede
  * señalar el mismo sitio en los dos.

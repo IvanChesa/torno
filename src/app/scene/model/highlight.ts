@@ -4,7 +4,7 @@
  * dentro, cobalto (`--instrument-focus`), y uno crema por fuera, para que se vea igual sobre el
  * marfil que sobre el vinilo negro (DISENO.md §7). Va en la cubierta o, si la pieza está sobre el
  * disco (el fieltro del brazo, el propio disco), a la altura del vinilo. El de una tecla va encima de
- * ella, alrededor de su cara de arriba: juntas, en la cubierta lo taparía la de al lado. El de la
+ * ella, alrededor de su cara de arriba: en la cubierta lo taparía la de al lado. El de la
  * rueda y el del reposo van de pie, en su canto (el lateral derecho y la trasera).
  */
 import { Group, Mesh, MeshBasicMaterial, TorusGeometry, type BufferGeometry } from 'three';
@@ -24,7 +24,6 @@ import {
   STANDBY,
   WHEEL,
   type ControlId,
-  type KeySpacing,
   type PieceFace,
   type Point,
 } from '../../instrument';
@@ -71,10 +70,10 @@ export function highlightFace(id: ControlId): PieceFace {
  * El centro del aro en planta, en mm (el del brazo, donde está su fieltro). En un canto, en su cara,
  * algo por fuera de ella.
  */
-export function highlightCenter(id: ControlId, armValue: number, keys: KeySpacing): Point {
+export function highlightCenter(id: ControlId, armValue: number): Point {
   if (id === 'volume') return { x: DECK.width / 2 + LIFT, z: WHEEL.z };
   if (id === 'standby') return { x: STANDBY.x, z: -DECK.depth / 2 - LIFT };
-  return controlCenter(id, armValue, keys);
+  return controlCenter(id, armValue);
 }
 
 /**
@@ -124,7 +123,7 @@ export class Highlight {
   }
 
   /** Pone el aro en un control (o lo quita); dice si ha cambiado algo que se ve. */
-  set(id: ControlId | null, armValue = 0, keys: KeySpacing = 'joined'): boolean {
+  set(id: ControlId | null, armValue = 0): boolean {
     if (id === null) {
       const changed = this.mesh.visible;
       this.#id = null;
@@ -132,7 +131,7 @@ export class Highlight {
       return changed;
     }
     const radius = highlightRadius(id);
-    const center = highlightCenter(id, armValue, keys);
+    const center = highlightCenter(id, armValue);
     const x = center.x * MM;
     const z = center.z * MM;
     const y = highlightHeight(id, armValue) * MM;

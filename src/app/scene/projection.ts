@@ -22,11 +22,9 @@ import {
   DISC_TOP,
   isKey,
   KEY,
-  keyCenter,
   PLACEMENTS,
   WHEEL,
   type ControlId,
-  type KeySpacing,
 } from '../instrument';
 import { MM } from './model/geometry';
 import { armHeadHeight, type InstrumentModel } from './model/instrument';
@@ -46,8 +44,9 @@ export interface ControlShape {
 }
 
 /**
- * El lado mínimo de la zona de un control (PLAN §4.7: 44 × 44 px), lo que tiene que quedar dentro
- * del lienzo para que se vea: la capa de controles recorta lo de fuera.
+ * El lado mínimo de la zona de un control (PLAN §4.7: 44 × 44 px; las teclas, a lo ancho, lo que
+ * deja la de al lado), lo que tiene que quedar dentro del lienzo para que se vea: la capa de
+ * controles recorta lo de fuera.
  */
 export const MIN_ZONE_PX = 44;
 /** Valores del brazo en los que se toma la costilla para su zona. */
@@ -101,8 +100,8 @@ function rectangle(x: number, z: number, width: number, depth: number, height: n
   return points;
 }
 
-/** El contorno y el eje de cada control, en el orden del catálogo, con las teclas como estén. */
-export function controlShapes(model: InstrumentModel, keys: KeySpacing = 'joined'): ControlShape[] {
+/** El contorno y el eje de cada control, en el orden del catálogo. */
+export function controlShapes(model: InstrumentModel): ControlShape[] {
   return CONTROLS.map(({ id }) => {
     const piece = model.controls.get(id)!;
     if (id === 'arm') return armShape(piece);
@@ -118,7 +117,7 @@ export function controlShapes(model: InstrumentModel, keys: KeySpacing = 'joined
       };
     }
     if (isKey(id)) {
-      const { x, z } = keyCenter(id, keys);
+      const { x, z } = PLACEMENTS[id];
       return {
         id,
         points: rectangle(x, z, KEY.width, KEY.depth, KEY.height),
@@ -318,8 +317,9 @@ export interface ZoneBounds {
  * del lienzo): cada pareja se separa por el eje en el que se pisa menos, a medias, y, si una no
  * puede más, la otra pone el resto. El disco (una elipse del tamaño de su pieza) no se mueve: las
  * que lo pisan se apartan de él lo menos posible (salvo el brazo, que acaba encima del vinilo y va
- * por encima en la capa de controles). Lo que no se puede separar sin destapar una pieza (las teclas
- * juntas, en el escritorio) se recorta a medio camino entre las dos (`trim`).
+ * por encima en la capa de controles). Lo que no se puede separar sin destapar una pieza (las tres
+ * teclas, juntas, si no caben sus 44 px) se recorta a medio camino entre las dos (`trim`): la de en
+ * medio queda tan ancha como el paso entre teclas, y las de los lados se alargan hacia fuera.
  */
 export function separateZones(
   boxes: readonly ControlBox[],
@@ -406,6 +406,8 @@ export function separateZones(
       if (a.box.visible && b.box.visible && a !== disc && b !== disc) trim(a, b);
     }
   }
+  const zones = moving.filter((item) => item !== disc && item.box.visible);
+  for (const item of zones) widen(item, zones, bounds);
   return moving.map(({ box, x, y, width, height }) => ({
     ...box,
     zoneX: x,
@@ -429,10 +431,10 @@ const TRIM_LEAST = 0.25;
 
 /**
  * Dos zonas que aún se pisan, recortadas a medio camino entre sus piezas: ninguna se lleva un toque de
- * la otra. Las cajas de dos teclas juntas se pisan aunque ellas no se toquen (por la perspectiva y,
- * al girar en «Inspeccionar», porque van en diagonal): el corte cae igual entre las dos. Con el ratón
- * basta con lo que queda (WCAG 2.2, 2.5.8: 24 px); en el encuadre del móvil no hace falta, porque
- * allí las de 44 px caben todas (`projection.spec.ts`).
+ * la otra. Las cajas de dos teclas se pisan aunque ellas no se toquen (por la perspectiva y, al girar
+ * en «Inspeccionar», porque van en diagonal): el corte cae igual entre las dos. Lo que queda llega a
+ * los 24 px de WCAG 2.2 (2.5.8) también a 320 px de ancho, y es lo que Iván eligió para las tres
+ * teclas (22-12; PLAN §4.7). Lo demás no se recorta en ningún encuadre (`projection.spec.ts`).
  */
 function trim(a: Zone, b: Zone): void {
   if (Math.abs(b.x - a.x) >= (a.width + b.width) / 2) return;
@@ -452,6 +454,29 @@ function trim(a: Zone, b: Zone): void {
   const secondStart = Math.max(middle + ZONE_GAP_PX / 2, second[axis] - second[size] / 2);
   [first[axis], first[size]] = [(start + firstEnd) / 2, firstEnd - start];
   [second[axis], second[size]] = [(secondStart + end) / 2, end - secondStart];
+}
+
+/**
+ * Lo que un recorte le ha quitado de ancho a una zona, por el lado que tenga libre: las teclas de los
+ * lados llegan a sus 44 px en cualquier tamaño, y la de en medio, en cuanto le caben.
+ */
+function widen(zone: Zone, zones: readonly Zone[], bounds: ZoneBounds | null): void {
+  const missing = MIN_ZONE_PX - zone.width;
+  if (missing <= 0) return;
+  const side = [1, -1].find((sign) => {
+    const edge = zone.x + sign * (zone.width / 2 + missing);
+    if (bounds && (edge < 0 || edge > bounds.width)) return false;
+    // Hasta la primera zona que haya de ese lado, a su misma altura.
+    return zones.every((other) => {
+      const away = sign * (other.x - zone.x);
+      if (other === zone || away <= 0) return true;
+      if (Math.abs(other.y - zone.y) >= (other.height + zone.height) / 2) return true;
+      return away - (other.width + zone.width) / 2 >= missing + ZONE_GAP_PX;
+    });
+  });
+  if (side === undefined) return;
+  zone.x += (side * missing) / 2;
+  zone.width = MIN_ZONE_PX;
 }
 
 /** La cara de la pieza mira hacia otro lado que la cámara (solo las que se ven desde uno). */

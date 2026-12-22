@@ -195,11 +195,12 @@ describe('lo impreso en la cubierta', () => {
     }
   });
 
-  it('entre «TORNO» y el hueco del primer dial queda aire (fase 11: se tocaban)', () => {
+  it('entre «TORNO» y el primer dial queda aire, casi tanto como mide la palabra (la maqueta)', () => {
+    // Revisión de estrategia (22-12), punto 3: a unos 8 mm, el dial le tapaba el final.
     const { x, size, tracking } = ENGRAVING;
-    const end = x + size * (0.6 * 5 + tracking * 4);
+    const length = size * (0.6 * 5 + tracking * 4);
     const dial = PLACEMENTS['layer-0'];
-    expect(dial.x - dial.footprint - end).toBeGreaterThan(6);
+    expect(dial.x - dial.footprint - (x + length)).toBeGreaterThan(0.8 * length);
     // Y también hasta el canto izquierdo de la cubierta.
     expect(x + DECK.width / 2).toBeGreaterThan(10);
   });
