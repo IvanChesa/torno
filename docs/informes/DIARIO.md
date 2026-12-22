@@ -574,4 +574,5 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE G (fase 11, rediseño «Mar
 - Opcional: **un icono de reposo** impreso en la cubierta, para que se vea desde delante.
 - **Los textos nuevos** (`reviewed: false`) y la **ficha técnica**, con sus cifras medidas otra vez.
 - **La prueba 15 en tu móvil** con el aparato nuevo.
+- **El LCP de `/` en el primer CI:** 2,47 s en local, con 2,5 de límite.
 - Para la sesión de estrategia: **la ficha de Torno en ivanchesa.com** sigue con el aparato y la paleta de antes.
