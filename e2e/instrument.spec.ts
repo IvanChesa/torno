@@ -273,28 +273,29 @@ test.describe('instrumento HTML', () => {
     await driver.open();
     await driver.chooseSound(MENU.categories.bass);
     // Arrastrar hacia abajo un dial baja su nivel (4 px por paso). Despacio (5 px cada 20 ms): por
-    // encima de 0,35 px/ms, la aceleración de la fase 6 movería más (su test va en Node).
+    // encima de 0,35 px/ms, la aceleración de la fase 6 movería más (su test va en Node). El primer
+    // tramo cruza ya el umbral del giro: en dos, con la máquina cargada, pasaba antes medio segundo,
+    // que es mantener, y la capa se silenciaba.
     const layer = driver.control('layer-0');
     await layer.scrollIntoViewIfNeeded();
     const box = (await layer.boundingBox())!;
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await page.mouse.move(center.x, center.y);
     await page.mouse.down();
-    for (let i = 1; i <= 8; i++) {
-      await page.waitForTimeout(20);
-      await page.mouse.move(center.x, center.y + 5 * i);
+    for (let y = 10; y <= 40; y += 5) {
+      await page.waitForTimeout(y === 10 ? 40 : 20);
+      await page.mouse.move(center.x, center.y + y);
     }
     await page.mouse.up();
     await expect(layer).toHaveAttribute('aria-valuenow', '90');
-    // Una tecla se pulsa aunque el puntero se mueva unos píxeles (con el dedo, pasa).
+    // Una tecla se pulsa aunque el puntero se mueva unos píxeles (con el dedo, pasa). De un salto:
+    // con la máquina cargada, en varios pasos la pulsación pasaba de medio segundo, que es mantener.
     const play = driver.control('play');
     await play.scrollIntoViewIfNeeded();
     const playBox = (await play.boundingBox())!;
     await page.mouse.move(playBox.x + playBox.width / 2, playBox.y + playBox.height / 2);
     await page.mouse.down();
-    await page.mouse.move(playBox.x + playBox.width / 2 + 10, playBox.y + playBox.height / 2 + 6, {
-      steps: 4,
-    });
+    await page.mouse.move(playBox.x + playBox.width / 2 + 10, playBox.y + playBox.height / 2 + 6);
     await page.mouse.up();
     await driver.expectScreen('EN MARCHA');
     await play.click();
@@ -380,6 +381,8 @@ test.describe('instrumento HTML', () => {
     await driver.expectScreen('EN MARCHA');
     const disc = driver.control('disc');
     await disc.focus();
+    // El transporte puede arrancar antes de que el sonido elegido llegue a la capa: a partir de aquí.
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Capa 1, 8 pulsos');
     const values = new Set<string | null>();
     for (let i = 0; i < 20; i++) {
       values.add(await disc.getAttribute('aria-valuetext'));
