@@ -186,6 +186,18 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
       font-size: var(--text-s);
     }
 
+    /*
+     * Donde cabe en una línea, centrada: el aparato, la lectura y la barra van a su eje. Con el móvil
+     * en horizontal no: la caja va a la izquierda.
+     */
+    @media not ((orientation: landscape) and (max-height: 32rem)) {
+      @container instrumento (min-width: 37.5rem) {
+        .autosave {
+          justify-content: center;
+        }
+      }
+    }
+
     .link-button {
       min-block-size: var(--target-min);
       padding: 0;

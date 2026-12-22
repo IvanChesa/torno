@@ -149,11 +149,15 @@ test.describe('escenario 3D', () => {
         const stage = box('.stage3d');
         const strip = box('trn-instrument-screen .reading');
         const text = document.querySelector('trn-instrument-screen .reading')!;
+        const note = document.createRange();
+        note.selectNodeContents(document.querySelector('trn-instrument-notices .autosave')!);
         return {
           stage: [stage.width, stage.height].map(Math.round),
           bar: Math.round(box('trn-stage-toolbar').top - stage.top),
           below: strip.top >= stage.bottom,
           fits: strip.bottom <= box('trn-stage-toolbar').top,
+          // La línea del autoguardado empieza donde la lectura, a cualquier ancho.
+          aligned: Math.abs(note.getBoundingClientRect().left - strip.left) <= 3,
           lines: Math.floor(strip.height / parseFloat(getComputedStyle(text).lineHeight)),
         };
       });
@@ -167,7 +171,7 @@ test.describe('escenario 3D', () => {
       await page.setViewportSize({ width, height });
       const where = `a ${width} × ${height}`;
       const rest = await layout();
-      expect(rest, where).toMatchObject({ below: true, fits: true, lines });
+      expect(rest, where).toMatchObject({ below: true, fits: true, aligned: true, lines });
       await zone(page, 'main').press('Enter');
       await expect(screen).toContainText('SONIDO');
       // Una línea más, en el sitio que ya tenía.
