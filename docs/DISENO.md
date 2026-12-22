@@ -35,7 +35,7 @@ Proporciones: **marfil y sus escalones** en casi toda la página, tinta para el 
 | `--color-accent` / `--color-accent-hover` / `--color-accent-text` | `#2544db` / `#1a35b8` / `#2544db` | Cobalto: la tecla principal, los enlaces, lo destacado de los titulares y lo elegido. Texto blanco encima (`--color-on-accent`). |
 | `--color-focus` / `--color-focus-on-dark` | `#2544db` / `#f4f0e6` | El foco: cobalto sobre lo claro, crema sobre lo oscuro (las bandas lo cambian con la variable). |
 | `--color-deep` (+ `on-deep`, `on-deep-muted`, `on-deep-accent`) | `#093670` | La banda azul honda de la vista cenital, con su sello. |
-| `--color-night` (+ `on-night`, `on-night-muted`) | `#130e09` | La sección de la noche (la imagen y su degradado de lectura). |
+| `--color-night` (+ `on-night`, `on-night-muted`) | `#130e09` | La sección de la noche: la imagen, pegada a la derecha, se funde con ella por la izquierda, y ahí va el texto, sin pisar el aparato. |
 | `--color-on-ink` / `--color-on-ink-muted` | `#f4f0e6` / `#8f8a7e` | El pie, en tinta. |
 | `--color-panel` (+ `on-panel`, `on-panel-muted`, `panel-line`, `panel-line-strong`) | `#1e1d1b` | El panel oscuro de la anatomía de un bucle. |
 | `--color-wave` / `--color-playhead` | `#8fa2ff` / `#ff5a3c` | Las ondas de las capas (un solo color) y el cabezal. |

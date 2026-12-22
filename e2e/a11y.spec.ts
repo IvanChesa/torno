@@ -161,6 +161,37 @@ test.describe('accesibilidad (fase 8)', () => {
     await expect(toggle).toHaveCSS('box-shadow', 'rgb(244, 240, 230) 0px 0px 0px 9px');
   });
 
+  // Fase 11, segunda revisión de estrategia, punto 4: el titular y el párrafo pisaban la esquina del
+  // aparato. Su canto izquierdo, en la foto (1280 × 800), va de (640, 210) a (433, 455).
+  test('la noche: el texto no pisa el aparato a ningún ancho', async ({ page }) => {
+    await page.goto('/?sin3d=1');
+    for (const width of [861, 1024, 1280, 1440, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.locator('trn-night').scrollIntoViewIfNeeded();
+      await expect(page.locator('trn-night img')).toBeVisible();
+      const gap = await page.evaluate(() => {
+        const photo = document.querySelector('trn-night img')!.getBoundingClientRect();
+        // La foto cubre su caja (`object-fit: cover`), pegada a la derecha y con un 60 % de lo que
+        // sobra de alto por arriba (`object-position`).
+        const scale = Math.max(photo.width / 1280, photo.height / 800);
+        const left = photo.right - 1280 * scale;
+        const top = photo.top - (800 * scale - photo.height) * 0.6;
+        const edge = (y: number) => {
+          const row = Math.min(Math.max((y - top) / scale, 210), 455);
+          return left + scale * (640 - ((640 - 433) * (row - 210)) / (455 - 210));
+        };
+        const gaps: number[] = [];
+        for (const element of document.querySelectorAll('trn-night h2 .line, trn-night p')) {
+          const text = document.createRange();
+          text.selectNodeContents(element);
+          for (const line of text.getClientRects()) gaps.push(edge(line.bottom) - line.right);
+        }
+        return Math.min(...gaps);
+      });
+      expect(gap, `a ${width} px`).toBeGreaterThan(24);
+    }
+  });
+
   // WCAG 2.4.11: la cabecera es fija desde 48 rem (fase 11) y, hasta 61,24 rem, baja la navegación
   // a su fila. Ni el foco ni lo que se enseña al saltar a un ancla quedan debajo de ella ni de
   // «Pausar movimiento», fijo abajo (`scroll-padding`, en base.css y shell.css). Hacia atrás, el

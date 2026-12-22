@@ -2,9 +2,10 @@ import { Component } from '@angular/core';
 import { NIGHT_CONTENT } from './night.content';
 
 /**
- * La noche (fase 11, la maqueta): el aparato en una mesa, de noche, a todo el ancho, con el texto a
- * la izquierda sobre un degradado que lo deja leer (AA medido sobre el color de la noche). En el
- * móvil, la imagen arriba y el texto debajo, sin degradado.
+ * La noche (fase 11, la maqueta): el aparato en una mesa, de noche, con el texto a la izquierda. La
+ * imagen va pegada a la derecha y su lado izquierdo, que es mesa, se funde con la noche: el texto se
+ * lee ahí, sin pisar el aparato (segunda revisión de estrategia, punto 4). En el móvil, la imagen
+ * arriba y el texto debajo, sin degradado.
  */
 @Component({
   selector: 'trn-night',
@@ -35,33 +36,40 @@ import { NIGHT_CONTENT } from './night.content';
     </div>
   `,
   styles: `
+    /*
+     * El ancho de la imagen: con el 88 %, la esquina del aparato (a un tercio de la imagen) queda a la
+     * derecha del titular a cualquier ancho. El alto de la sección, el suyo (16:10): no se recorta.
+     */
     :host {
+      --night-image: max(62%, min(88%, 80rem));
       position: relative;
       display: flex;
       align-items: center;
-      min-block-size: clamp(28.75rem, 62.5vw, 48.75rem);
+      min-block-size: clamp(28.75rem, 55vw, 48.75rem);
       overflow: hidden;
     }
 
     .night__image {
       position: absolute;
-      inset: 0;
-      inline-size: 100%;
+      inset-block: 0;
+      inset-inline-end: 0;
+      inline-size: var(--night-image);
       block-size: 100%;
       object-fit: cover;
       object-position: 100% 60%;
     }
 
-    /* El texto se lee sobre la noche: el degradado la oscurece por la izquierda. */
+    /* El lado izquierdo de la imagen se funde con la noche, y acaba antes de llegar al aparato. */
     :host::after {
       content: '';
       position: absolute;
       inset: 0;
       background: linear-gradient(
         90deg,
-        color-mix(in srgb, var(--color-night) 95%, transparent) 0%,
-        color-mix(in srgb, var(--color-night) 80%, transparent) 30%,
-        transparent 52%
+        var(--color-night) calc(100% - var(--night-image)),
+        color-mix(in srgb, var(--color-night) 70%, transparent)
+          calc(100% - 0.8 * var(--night-image)),
+        transparent calc(100% - 0.6 * var(--night-image))
       );
     }
 
@@ -80,10 +88,11 @@ import { NIGHT_CONTENT } from './night.content';
     }
 
     p {
-      max-inline-size: 30ch;
+      max-inline-size: 24ch;
       margin-block-start: var(--space-5);
       color: var(--color-on-night-muted);
       font-size: var(--text-lead);
+      text-wrap: balance;
     }
 
     @media (max-width: 53.74rem) {
@@ -98,12 +107,17 @@ import { NIGHT_CONTENT } from './night.content';
 
       .night__image {
         position: static;
+        inline-size: 100%;
         block-size: auto;
         aspect-ratio: 16 / 10;
       }
 
       .night__copy {
         padding-block: var(--space-7) var(--space-8);
+      }
+
+      p {
+        max-inline-size: 30ch;
       }
     }
   `,
