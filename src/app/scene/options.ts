@@ -51,11 +51,14 @@ export interface ControlBox {
   readonly width: number;
   readonly height: number;
   /**
-   * El centro de su zona de toque (la pieza y nunca menos de 44 px): el de la pieza, salvo que la
-   * zona pise la de otro control y le sobre sitio para apartarse sin dejar de cubrir su pieza.
+   * El centro y el tamaño de su zona de toque: la pieza y nunca menos de 44 px. Si pisa la de otro
+   * control, se aparta lo que le sobra sin dejar de cubrir su pieza; y, si ni así (las teclas juntas
+   * del lienzo ancho), se recorta a medio camino de la pieza de al lado.
    */
   readonly zoneX: number;
   readonly zoneY: number;
+  readonly zoneWidth: number;
+  readonly zoneHeight: number;
   /** Dirección de arrastre en la pantalla (x a la derecha, y hacia abajo), de largo 1. */
   readonly axis: { readonly x: number; readonly y: number };
   readonly visible: boolean;

@@ -712,10 +712,10 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
   }) => {
     test.setTimeout(120_000);
     await openInstrument(page);
-    // El tamaño de la pieza proyectada (`--w`), no el de su zona, que nunca baja de 44 px.
+    // El tamaño de la pieza proyectada (`--ring-w`), no el de su zona, que nunca baja de 44 px.
     const layer = () =>
       zone(page, 'layer-0').evaluate((element) =>
-        parseFloat((element as HTMLElement).style.getPropertyValue('--w')),
+        parseFloat((element as HTMLElement).style.getPropertyValue('--ring-w')),
       );
     const before = await layer();
     // Ningún encuadre ensancha la página: lo que se sale del lienzo se recorta.
@@ -945,6 +945,12 @@ test.describe('el instrumento 3D en el móvil', () => {
       // En vertical, casi todo el ancho; en horizontal, casi toda la altura (5:4 al lado de la barra).
       if (orientation === 'vertical') expect(box.width).toBeGreaterThan(width * 0.85);
       else expect(box.height).toBeGreaterThan(height * 0.85);
+      // También tumbado, cada control con sus 44 px: las teclas, separadas como en vertical
+      // (`keySpacing`: en el escritorio van juntas y sus zonas se recortan).
+      for (const zone of await zoneBoxes(page)) {
+        expect(zone.width, zone.id).toBeGreaterThanOrEqual(43.9);
+        expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
+      }
       await page.evaluate(() => document.exitFullscreen());
     });
   }

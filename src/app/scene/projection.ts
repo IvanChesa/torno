@@ -20,10 +20,13 @@ import {
   DECK_HEIGHT,
   DISC,
   DISC_TOP,
+  isKey,
   KEY,
+  keyCenter,
   PLACEMENTS,
   WHEEL,
   type ControlId,
+  type KeySpacing,
 } from '../instrument';
 import { MM } from './model/geometry';
 import { armHeadHeight, type InstrumentModel } from './model/instrument';
@@ -94,8 +97,8 @@ function rectangle(x: number, z: number, width: number, depth: number, height: n
   return points;
 }
 
-/** El contorno y el eje de cada control, en el orden del catálogo. */
-export function controlShapes(model: InstrumentModel): ControlShape[] {
+/** El contorno y el eje de cada control, en el orden del catálogo, con las teclas como estén. */
+export function controlShapes(model: InstrumentModel, keys: KeySpacing = 'joined'): ControlShape[] {
   return CONTROLS.map(({ id }) => {
     const piece = model.controls.get(id)!;
     if (id === 'arm') return armShape(piece);
@@ -110,7 +113,17 @@ export function controlShapes(model: InstrumentModel): ControlShape[] {
         piece,
       };
     }
-    const { x, z, shape, footprint, height } = PLACEMENTS[id];
+    if (isKey(id)) {
+      const { x, z } = keyCenter(id, keys);
+      return {
+        id,
+        points: rectangle(x, z, KEY.width, KEY.depth, KEY.height),
+        top: deckPoint(x, z, KEY.height),
+        axis: null,
+        piece,
+      };
+    }
+    const { x, z, footprint, height } = PLACEMENTS[id];
     const top = deckPoint(x, z, height);
     if (id === 'volume') {
       // Lo que asoma la rueda por el canto derecho, de la cara del lateral a lo más saliente de su
@@ -139,11 +152,7 @@ export function controlShapes(model: InstrumentModel): ControlShape[] {
       // El reposo, en la trasera: su cara redonda, de pie, que mira hacia atrás.
       return { id, points: standingCircle(x, z, footprint, height), top, axis: null, piece };
     }
-    const points =
-      shape === 'key'
-        ? rectangle(x, z, KEY.width, KEY.depth, KEY.height)
-        : circle(x, z, footprint, height);
-    return { id, points, top, axis: null, piece };
+    return { id, points: circle(x, z, footprint, height), top, axis: null, piece };
   });
 }
 
@@ -240,6 +249,8 @@ export function projectControls(
       height: maxY - minY,
       zoneX: x,
       zoneY: y,
+      zoneWidth: maxX - minX,
+      zoneHeight: maxY - minY,
       axis,
       visible: inside && (!occlusion || unobstructed(shape, camera, occlusion)),
     };
@@ -300,8 +311,8 @@ export interface ZoneBounds {
  * del lienzo): cada pareja se separa por el eje en el que se pisa menos, a medias, y, si una no
  * puede más, la otra pone el resto. El disco (una elipse del tamaño de su pieza) no se mueve: las
  * que lo pisan se apartan de él lo menos posible (salvo el brazo, que acaba encima del vinilo y va
- * por encima en la capa de controles). Lo que no se puede separar sin destapar una pieza, se queda
- * como está.
+ * por encima en la capa de controles). Lo que no se puede separar sin destapar una pieza (las teclas
+ * juntas, en el escritorio) se recorta a medio camino entre las dos (`trim`).
  */
 export function separateZones(
   boxes: readonly ControlBox[],
@@ -382,7 +393,58 @@ export function separateZones(
     }
     if (!moved) break;
   }
-  return moving.map(({ box, x, y }) => ({ ...box, zoneX: x, zoneY: y }));
+  for (let i = 0; i < moving.length; i++) {
+    for (let j = i + 1; j < moving.length; j++) {
+      const [a, b] = [moving[i]!, moving[j]!];
+      if (a.box.visible && b.box.visible && a !== disc && b !== disc) trim(a, b);
+    }
+  }
+  return moving.map(({ box, x, y, width, height }) => ({
+    ...box,
+    zoneX: x,
+    zoneY: y,
+    zoneWidth: width,
+    zoneHeight: height,
+  }));
+}
+
+/** Una zona mientras se coloca: su control y su centro y tamaño de ahora. */
+interface Zone {
+  readonly box: ControlBox;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Lo menos que se separan dos piezas (fracción de su tamaño) para cortar entre ellas. */
+const TRIM_LEAST = 0.25;
+
+/**
+ * Dos zonas que aún se pisan, recortadas a medio camino entre sus piezas: ninguna se lleva un toque de
+ * la otra. Las cajas de dos teclas juntas se pisan aunque ellas no se toquen (por la perspectiva y,
+ * al girar en «Inspeccionar», porque van en diagonal): el corte cae igual entre las dos. Con el ratón
+ * basta con lo que queda (WCAG 2.2, 2.5.8: 24 px); en el encuadre del móvil no hace falta, porque
+ * allí las de 44 px caben todas (`projection.spec.ts`).
+ */
+function trim(a: Zone, b: Zone): void {
+  if (Math.abs(b.x - a.x) >= (a.width + b.width) / 2) return;
+  if (Math.abs(b.y - a.y) >= (a.height + b.height) / 2) return;
+  // Por el eje en el que las piezas están más separadas para lo que miden.
+  const apartX = (2 * Math.abs(b.box.x - a.box.x)) / (a.box.width + b.box.width);
+  const apartY = (2 * Math.abs(b.box.y - a.box.y)) / (a.box.height + b.box.height);
+  // Una pieza delante de la otra: no hay corte que valga.
+  if (Math.max(apartX, apartY) < TRIM_LEAST) return;
+  const [axis, size] = apartX >= apartY ? (['x', 'width'] as const) : (['y', 'height'] as const);
+  const [first, second] = a.box[axis] <= b.box[axis] ? [a, b] : [b, a];
+  const middle =
+    (first.box[axis] + first.box[size] / 2 + (second.box[axis] - second.box[size] / 2)) / 2;
+  const start = first[axis] - first[size] / 2;
+  const end = second[axis] + second[size] / 2;
+  const firstEnd = Math.min(middle - ZONE_GAP_PX / 2, first[axis] + first[size] / 2);
+  const secondStart = Math.max(middle + ZONE_GAP_PX / 2, second[axis] - second[size] / 2);
+  [first[axis], first[size]] = [(start + firstEnd) / 2, firstEnd - start];
+  [second[axis], second[size]] = [(secondStart + end) / 2, end - secondStart];
 }
 
 function unobstructed(

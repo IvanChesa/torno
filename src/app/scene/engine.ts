@@ -40,6 +40,7 @@ import {
   SCREEN,
   type ControlId,
   type InstrumentPose,
+  type KeySpacing,
 } from '../instrument';
 import {
   controlPoints,
@@ -55,6 +56,7 @@ import {
   ease,
   fit,
   FOV,
+  keySpacing,
   orbitPlacement,
   orbitSphere,
   place,
@@ -82,7 +84,7 @@ import {
 import { contactShadowTexture, labelTexture, loadScreenFont } from './materials/textures';
 import { MM, rad } from './model/geometry';
 import { Highlight } from './model/highlight';
-import { buildInstrument, type InstrumentModel } from './model/instrument';
+import { buildInstrument, setKeySpacing, type InstrumentModel } from './model/instrument';
 import { applyPose } from './model/pose';
 import {
   ORBIT_LIMITS,
@@ -195,8 +197,8 @@ interface Build {
   readonly screen: ScreenPainter;
   readonly overlay: ScreenOverlay;
   readonly shadow: Mesh;
-  /** Las piezas de los controles, para proyectarlas. */
-  readonly shapes: readonly ControlShape[];
+  /** Las piezas de los controles, para proyectarlas, con las teclas juntas y separadas. */
+  readonly shapes: Readonly<Record<KeySpacing, readonly ControlShape[]>>;
   /** Los puntos que encuadra cada encuadre de «Tocar» (y el aparato sin sombra, para el móvil). */
   readonly shots: Readonly<Record<Shot | 'aparato', readonly Vector3[]>>;
   /** La esfera que envuelve el aparato con su sombra (la órbita de «Inspeccionar»). */
@@ -253,6 +255,10 @@ export class SceneEngine {
   #occluded: ReadonlySet<ControlId> = new Set();
   readonly #raycaster = new Raycaster();
   #highlight: Highlight | null = null;
+  /** Se toca con el dedo (`pointer: coarse`). */
+  readonly #touch: boolean;
+  /** Las teclas, juntas o separadas, según el lienzo (`keySpacing`). */
+  #keys: KeySpacing = 'joined';
   #motion: SceneMotion | null = null;
   #motionTime = 0;
   /** De dónde sale el movimiento de cada fotograma mientras suena (o `null`: quieto). */
@@ -303,6 +309,7 @@ export class SceneEngine {
     this.#goal = options.camera ?? { kind: 'shot', shot: 'completo' };
     this.#explode = options.exploded ? 1 : 0;
     const hints = deviceHints();
+    this.#touch = hints.coarsePointer;
     // En las capturas, alta salvo que pidan otra (`?calidad=`), para medir cada nivel.
     this.#level = options.quality ?? (options.capture ? 'high' : initialQuality(hints));
     // El MSAA se decide al crear el contexto: con el nivel de partida.
@@ -395,7 +402,7 @@ export class SceneEngine {
     // Despiezado (o a medias), las piezas no están donde se tocan: ningún control.
     if (this.#explode > 0) {
       this.#boxes = projectControls(
-        build.shapes,
+        build.shapes[this.#keys],
         this.#camera,
         this.#width,
         this.#height,
@@ -404,7 +411,7 @@ export class SceneEngine {
       return this.#boxes;
     }
     let boxes = projectControls(
-      build.shapes,
+      build.shapes[this.#keys],
       this.#camera,
       this.#width,
       this.#height,
@@ -450,14 +457,14 @@ export class SceneEngine {
     const build = this.#build;
     if (build) applyExplode(build.model, amount);
     // El aro de luz es de la cubierta montada: despiezado, ninguno (los controles se ocultan).
-    if (amount > 0) this.#highlight?.set(null, 0);
+    if (amount > 0) this.#highlight?.set(null);
     this.#boxes = null;
     this.#onEvent?.({ type: 'camera' });
   }
 
   /** El anillo de luz en el control enfocado o bajo el puntero (o ninguno). */
   setHighlight(id: ControlId | null): void {
-    if (this.#highlight?.set(id, this.#pose.arm)) this.#invalidate();
+    if (this.#highlight?.set(id, this.#pose.arm, this.#keys)) this.#invalidate();
   }
 
   /**
@@ -639,7 +646,12 @@ export class SceneEngine {
     start = performance.now();
     const shadow = contactShadow();
     model.root.updateMatrixWorld(true);
-    const shapes = controlShapes(model);
+    const shapes = {
+      joined: controlShapes(model, 'joined'),
+      apart: controlShapes(model, 'apart'),
+    };
+    // Los encuadres, con las teclas separadas: lo que ocupan juntas queda dentro.
+    setKeySpacing(model, 'apart');
     const outline = [...silhouette(model), ...shadowRing()];
     const sphere = orbitSphere(outline);
     const build: Build = {
@@ -650,7 +662,7 @@ export class SceneEngine {
       overlay,
       shadow,
       shapes,
-      shots: shotPoints(model, shapes, outline),
+      shots: shotPoints(model, shapes.apart, outline),
       sphere,
       exploded: explodedSilhouette(model),
     };
@@ -712,7 +724,7 @@ export class SceneEngine {
     ];
     this.#paintScreen(build);
     if (this.#motion) this.#applyMotion(build, this.#motion);
-    if (this.#highlight?.id === 'arm') this.#highlight.set('arm', this.#pose.arm);
+    if (this.#highlight?.id === 'arm') this.#highlight.set('arm', this.#pose.arm, this.#keys);
   }
 
   /** La pantalla: el texto y, en la principal, los carriles de las capas. Dice si ha repintado. */
@@ -892,7 +904,11 @@ export class SceneEngine {
     this.#camera.updateProjectionMatrix();
     const build = this.#build;
     if (!build) return;
-    // Otro tamaño, otro encuadre (el del móvil, si el lienzo pasa a cuadrado): sin viaje.
+    // Otro tamaño, otro encuadre (el del móvil, si el lienzo pasa a cuadrado) y las teclas como
+    // tocan en él: sin viaje.
+    this.#keys = keySpacing(this.#width, this.#height, this.#touch);
+    setKeySpacing(build.model, this.#keys);
+    if (this.#highlight?.id) this.#highlight.set(this.#highlight.id, this.#pose.arm, this.#keys);
     this.#travel = null;
     this.#applyPlacement(this.#goalPlacement(build));
   }

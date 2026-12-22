@@ -5,7 +5,7 @@
  */
 import { PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { rad } from '../model/geometry';
-import { ARM, DECK, DISC, PLACEMENTS, type ControlId } from '../../instrument';
+import { ARM, DECK, DISC, PLACEMENTS, type ControlId, type KeySpacing } from '../../instrument';
 import type { Orbit, Shot, View } from '../options';
 
 /** Desde dónde mira la cámara: acimut (0° delante, positivo a la derecha) y elevación, en grados. */
@@ -35,6 +35,24 @@ export const SHOT_ANGLES: Readonly<Record<Shot, { wide: ViewAngles; square: View
 
 /** Un lienzo más estrecho que esto (alto contra ancho) es el del móvil: 1:1. */
 export const SQUARE_ASPECT = 1.1;
+
+/**
+ * El ancho del lienzo de 5:4 desde el que las teclas van juntas, en px. Con el dedo, a partir del de
+ * una tableta (531 px a 1024 de ventana: 32 px de ancho por tecla); el móvil tumbado se queda en unos
+ * 450. Con el ratón, mientras a cada una le queden 24 px (WCAG 2.2, 2.5.8).
+ */
+export const JOINED_MIN_WIDTH = { touch: 500, mouse: 420 } as const;
+
+/**
+ * Las teclas del aparato: juntas, como en la maqueta, o separadas en el móvil, de pie (el lienzo
+ * cuadrado) o tumbado, donde juntas no caben sus zonas de 44 px (PLAN §4.7; `KEY_ROW`, en
+ * `instrument/layout.ts`).
+ */
+export function keySpacing(width: number, height: number, touch: boolean): KeySpacing {
+  if (width / height < SQUARE_ASPECT) return 'apart';
+  const wide = Math.min(width, height * 1.25);
+  return wide < (touch ? JOINED_MIN_WIDTH.touch : JOINED_MIN_WIDTH.mouse) ? 'apart' : 'joined';
+}
 
 /**
  * El margen alrededor de lo encuadrado (fracción de media pantalla). En el completo del móvil, el

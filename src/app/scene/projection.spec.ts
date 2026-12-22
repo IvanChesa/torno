@@ -3,10 +3,12 @@
 // Node, es la geometría: las zonas de 44 px del móvil no se pisan y todo cae dentro del lienzo.
 import { PerspectiveCamera, Raycaster, Vector3, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONTROLS, type ControlId } from '../instrument';
+import { CONTROLS, DECK_HEIGHT, isKey, KEY, keyCenter, KEYS, type ControlId } from '../instrument';
 import { shadowRing, shotPoints, silhouette } from './camera/shots';
 import {
   FOV,
+  JOINED_MIN_WIDTH,
+  keySpacing,
   orbitPlacement,
   orbitSphere,
   place,
@@ -14,31 +16,33 @@ import {
   shotPlacement,
 } from './camera/views';
 import { createMaterials } from './materials/materials';
-import { buildInstrument } from './model/instrument';
+import { MM } from './model/geometry';
+import { buildInstrument, setKeySpacing } from './model/instrument';
 import type { ControlBox, Shot } from './options';
 import { controlShapes, projectControls, separateZones } from './projection';
 import { QUALITY } from './quality';
 
 const model = buildInstrument(createMaterials({ grainSize: 16 }), QUALITY.low);
-const shapes = controlShapes(model);
+const shapes = { joined: controlShapes(model, 'joined'), apart: controlShapes(model, 'apart') };
+// Como el motor: los encuadres, con las teclas separadas (lo que ocupan juntas queda dentro).
+setKeySpacing(model, 'apart');
 const outline = [...silhouette(model), ...shadowRing()];
-const shots = shotPoints(model, shapes, outline);
+const shots = shotPoints(model, shapes.apart, outline);
+setKeySpacing(model, 'joined');
 
-function boxes(shot: Shot, width: number, height: number): ControlBox[] {
+function boxes(shot: Shot, width: number, height: number, touch = false): ControlBox[] {
   const camera = new PerspectiveCamera(FOV, width / height, 0.01, 10);
   shotPlacement(camera, shot, shots);
-  return projectControls(shapes, camera, width, height);
+  return projectControls(shapes[keySpacing(width, height, touch)], camera, width, height);
 }
 
-/**
- * La zona de toque de la capa de controles: la caja de la pieza, y nunca menos de 44 px, en su
- * centro (el de la pieza, salvo que se haya apartado de otra).
- */
+/** El lado mínimo de una zona de toque (PLAN §4.7) y el que basta con el ratón (WCAG 2.2, 2.5.8). */
 const TARGET = 44;
+const TARGET_MOUSE = 24;
+
+/** La zona de toque de la capa de controles: la que ocupa el elemento HTML. */
 function zone(box: ControlBox) {
-  const width = Math.max(TARGET, box.width);
-  const height = Math.max(TARGET, box.height);
-  return { x: box.zoneX, y: box.zoneY, width, height };
+  return { x: box.zoneX, y: box.zoneY, width: box.zoneWidth, height: box.zoneHeight };
 }
 
 /** La zona cubre su pieza entera (con medio píxel de redondeo). */
@@ -93,7 +97,9 @@ function overlaps(list: readonly ControlBox[]): string[] {
 
 describe('los controles en la pantalla', () => {
   it('cada control tiene su pieza (en el orden del catálogo) y su eje de arrastre', () => {
-    expect(shapes.map((shape) => shape.id)).toEqual(CONTROLS.map((spec) => spec.id));
+    for (const list of [shapes.joined, shapes.apart]) {
+      expect(list.map((shape) => shape.id)).toEqual(CONTROLS.map((spec) => spec.id));
+    }
     const list = boxes('completo', 900, 720);
     const axis = (id: ControlId) => list.find((box) => box.id === id)!.axis;
     // Los diales, hacia arriba; el brazo, de fuera hacia el disco (en la pantalla: a la izquierda y
@@ -130,7 +136,11 @@ describe('los controles en la pantalla', () => {
       // Las doce, a la vista: la rueda, en el canto derecho, también (su zona se mete en el lienzo).
       expect(list.filter((box) => !box.visible).map((box) => box.id)).toEqual([]);
       expect(overlaps(list)).toEqual([]);
-      for (const box of list) expect(covers(box), box.id).toBe(true);
+      for (const box of list) {
+        expect(covers(box), box.id).toBe(true);
+        // Ninguna recortada: para eso las teclas van separadas en el móvil.
+        expect(Math.min(box.zoneWidth, box.zoneHeight), box.id).toBeGreaterThanOrEqual(TARGET);
+      }
     });
   }
 
@@ -167,9 +177,36 @@ describe('los controles en la pantalla', () => {
     });
   }
 
-  it('en el escritorio, ninguna zona se pisa tampoco', () => {
-    expect(overlaps(boxes('completo', 900, 720))).toEqual([]);
+  it('con el móvil tumbado (448×358), también: las teclas siguen separadas', () => {
+    const list = boxes('completo', 448, 358, true);
+    expect(overlaps(list)).toEqual([]);
+    for (const box of list) {
+      expect(covers(box), box.id).toBe(true);
+      expect(Math.min(box.zoneWidth, box.zoneHeight), box.id).toBeGreaterThanOrEqual(TARGET);
+    }
   });
+
+  // Lo menos con el ratón; a 1024, a 1440 y a pantalla completa.
+  for (const [width, height] of [
+    [JOINED_MIN_WIDTH.mouse, JOINED_MIN_WIDTH.mouse / 1.25],
+    [531, 425],
+    [637, 509],
+    [900, 720],
+  ] as const) {
+    it(`en el escritorio (${width}×${height}), con las teclas juntas, ninguna zona se pisa tampoco`, () => {
+      const list = boxes('completo', width, height);
+      expect(overlaps(list)).toEqual([]);
+      for (const box of list) {
+        // De una tecla, su cara de arriba: por la perspectiva, su caja pisa la de la vecina.
+        const face = { ...box, width: box.width * KEY.taper, height: box.height * KEY.taper };
+        expect(covers(isKey(box.id) ? face : box), box.id).toBe(true);
+        // Solo se recortan las teclas, y a lo ancho: les queda de sobra para el ratón.
+        const least = isKey(box.id) ? TARGET_MOUSE : TARGET;
+        expect(box.zoneWidth, box.id).toBeGreaterThanOrEqual(least);
+        expect(box.zoneHeight, box.id).toBeGreaterThanOrEqual(TARGET);
+      }
+    });
+  }
 
   it('al girar alrededor («Inspeccionar»), lo que tapa otra pieza no se ve', () => {
     const camera = new PerspectiveCamera(FOV, 1.25, 0.01, 10);
@@ -178,7 +215,7 @@ describe('los controles en la pantalla', () => {
     const look = (azimuth: number, elevation: number) => {
       place(camera, orbitPlacement(camera, { azimuth, elevation }, sphere.center, sphere.radius));
       camera.updateProjectionMatrix();
-      return projectControls(shapes, camera, 900, 720, occlusion);
+      return projectControls(shapes.joined, camera, 900, 720, occlusion);
     };
     const seen = (list: ControlBox[], id: ControlId) => list.find((box) => box.id === id)!.visible;
     // El reposo está en la trasera: desde delante lo tapa el cuerpo; desde detrás (lo más que se
@@ -190,6 +227,40 @@ describe('los controles en la pantalla', () => {
     // izquierda y bajo, el cuerpo la tapa.
     expect(seen(front, 'volume')).toBe(true);
     expect(seen(look(-80, 10), 'volume')).toBe(false);
+  });
+
+  it('al girar, cada tecla responde en su cara, aunque vayan juntas y en diagonal', () => {
+    const sphere = orbitSphere(outline);
+    const [width, height] = [637, 509];
+    const camera = new PerspectiveCamera(FOV, width / height, 0.01, 10);
+    const side = (size: number) => [-1, -0.5, 0, 0.5, 1].map((k) => (k * KEY.taper * size) / 2);
+    for (const elevation of [15, 30, 45, 60, 80]) {
+      for (const azimuth of [-90, -60, -38, -20, 0, 20, 38, 60, 90]) {
+        place(camera, orbitPlacement(camera, { azimuth, elevation }, sphere.center, sphere.radius));
+        const zones = projectControls(shapes.joined, camera, width, height).filter(
+          (box) => box.id !== 'disc' && box.id !== 'arm',
+        );
+        /** Los controles que reciben un toque en ese punto de la cara de arriba de una tecla. */
+        const hits = (x: number, z: number) => {
+          const point = new Vector3(x, DECK_HEIGHT + KEY.height, z).multiplyScalar(MM);
+          point.project(camera);
+          const [px, py] = [((point.x + 1) / 2) * width, ((1 - point.y) / 2) * height];
+          return zones
+            .filter((box) => Math.abs(px - box.zoneX) <= box.zoneWidth / 2)
+            .filter((box) => Math.abs(py - box.zoneY) <= box.zoneHeight / 2)
+            .map((box) => box.id);
+        };
+        for (const id of KEYS) {
+          const { x, z } = keyCenter(id, 'joined');
+          const where = `${id} a ${azimuth}°, ${elevation}°`;
+          expect(hits(x, z), where).toEqual([id]);
+          // Y casi toda la cara: solo las esquinas, en diagonal, pueden caer en la de al lado.
+          const points = side(KEY.width).flatMap((dx) => side(KEY.depth).map((dz) => [dx, dz]));
+          const own = points.filter(([dx, dz]) => hits(x + dx!, z + dz!).join() === id);
+          expect(own.length / points.length, where).toBeGreaterThanOrEqual(0.75);
+        }
+      }
+    }
   });
 
   it('la silueta, de unos 8000 puntos, encuadra el aparato entero (fase 10)', () => {
@@ -227,6 +298,8 @@ describe('separateZones', () => {
     height: 30,
     zoneX: x,
     zoneY: 100,
+    zoneWidth: width,
+    zoneHeight: 30,
     axis: { x: 0, y: -1 },
     visible: true,
   });
@@ -246,9 +319,35 @@ describe('separateZones', () => {
     expect(b!.zoneX).toBeCloseTo(144.5, 6);
   });
 
-  it('no destapa ninguna pieza: lo que no se puede separar, se queda', () => {
+  it('si se pisan las propias piezas, el corte cae a medio camino; si una va delante, no hay', () => {
+    // Dos piezas de 44 px a 20 entre centros: cada una se queda con su lado de los 110.
     const [a, b] = separateZones([box('layer-0', 100, 44), box('volume', 120, 44)]);
-    expect([a!.zoneX, b!.zoneX]).toEqual([100, 120]);
+    expect(a!.zoneX + a!.zoneWidth / 2).toBeCloseTo(109.75, 6);
+    expect(b!.zoneX - b!.zoneWidth / 2).toBeCloseTo(110.25, 6);
+    // A 8 px, una tapa casi toda la otra: se quedan como están.
+    const [c, d] = separateZones([box('layer-0', 100, 44), box('volume', 108, 44)]);
+    expect([c!.zoneX, d!.zoneX]).toEqual([100, 108]);
+    expect([c!.zoneWidth, d!.zoneWidth]).toEqual([44, 44]);
+  });
+
+  it('lo que no se puede separar (tres teclas juntas), se recorta a medio camino de cada pareja', () => {
+    // Teclas de 34 px a 37 entre ejes, 3 px de hueco: les sobran 5 px por lado y piden 7.
+    const list = separateZones([box('record', 63, 34), box('play', 100, 34), box('undo', 137, 34)]);
+    const [record, play, undo] = list.map((item) => ({
+      start: item.zoneX - item.zoneWidth / 2,
+      end: item.zoneX + item.zoneWidth / 2,
+    }));
+    // Entre dos piezas (de 80 a 83 y de 117 a 120), el corte cae en su hueco.
+    expect(record!.end).toBeLessThan(play!.start);
+    expect(play!.end).toBeLessThan(undo!.start);
+    expect(play!.start).toBeLessThanOrEqual(83);
+    expect(play!.end).toBeGreaterThanOrEqual(117);
+    for (const item of list) {
+      expect(covers(item), item.id).toBe(true);
+      // Ninguna baja del paso entre teclas menos el hueco, y a lo alto siguen con sus 44 px.
+      expect(item.zoneWidth, item.id).toBeGreaterThanOrEqual(34);
+      expect(item.zoneHeight).toBe(44);
+    }
   });
 
   it('ni mueve el disco, ni los controles que no se ven', () => {

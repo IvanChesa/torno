@@ -1,5 +1,5 @@
 import { Component, ElementRef, inject, input, output, viewChildren } from '@angular/core';
-import { control, type ControlId, type ControlKind } from '../../instrument';
+import { control, isKey, type ControlId, type ControlKind } from '../../instrument';
 import type { ControlBox } from '../../scene';
 import { ControlDirective, type ScreenAxis } from '../instrument-common/control.directive';
 import { controlHintId } from '../instrument-common/instrument-shell';
@@ -107,8 +107,9 @@ interface ZoneItem {
       inset-inline-start: var(--x, 0);
       inset-block-start: var(--y, 0);
       box-sizing: border-box;
-      inline-size: max(var(--target-min), var(--w, 0px));
-      block-size: max(var(--target-min), var(--h, 0px));
+      /* Los 44 px como poco los pone la proyección (scene/projection.ts). */
+      inline-size: var(--w, 0);
+      block-size: var(--h, 0);
       margin: 0;
       padding: 0;
       border: 0;
@@ -147,20 +148,36 @@ interface ZoneItem {
 
     /*
      * El foco, encima del 3D: el anillo cobalto con un halo crema por fuera. Sobre el marfil se ve el
-     * cobalto; sobre el vinilo y donde la zona asoma por encima del fondo de la página, el crema
-     * (técnica C40).
+     * cobalto; sobre el vinilo y sobre las teclas, el crema (técnica C40). Rodea la pieza y no su
+     * zona, que no se ve: la de una tecla, de 44 px, llega a la pantalla, y el anillo la tapaba.
      */
     .zone:focus-visible {
+      outline: none;
+    }
+
+    .zone:focus-visible::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: calc(50% + var(--ring-x, 0px));
+      inset-block-start: calc(50% + var(--ring-y, 0px));
+      inline-size: max(1.5rem, var(--ring-w, 0px));
+      block-size: max(1.5rem, var(--ring-h, 0px));
+      translate: -50% -50%;
+      border-radius: inherit;
       outline: var(--instrument-focus-ring);
       outline-offset: 2px;
       box-shadow: 0 0 0 7px var(--instrument-focus-halo);
+      pointer-events: none;
     }
   `,
 })
 export class StageControls {
   /** En «Inspeccionar»: el disco no se agarra con el puntero (arrastrar gira el aparato). */
   readonly orbit = input(false);
-  /** El control enfocado con el teclado o bajo el puntero (el anillo de luz del 3D), o ninguno. */
+  /**
+   * El control del anillo de luz del 3D: el enfocado con el teclado (salvo una tecla: le basta el
+   * anillo del elemento) o el que está bajo el puntero, o ninguno.
+   */
   readonly highlight = output<ControlId | null>();
   /** El control enfocado ha quedado tapado (en «Inspeccionar»): el foco tiene que ir a otro sitio. */
   readonly focusLost = output<void>();
@@ -192,10 +209,17 @@ export class StageControls {
       const element = zone.nativeElement;
       const box = byId.get(element.dataset['control'] as ControlId);
       if (!box) continue;
-      element.style.setProperty('--x', `${box.zoneX.toFixed(1)}px`);
-      element.style.setProperty('--y', `${box.zoneY.toFixed(1)}px`);
-      element.style.setProperty('--w', `${box.width.toFixed(1)}px`);
-      element.style.setProperty('--h', `${box.height.toFixed(1)}px`);
+      const px = (name: string, value: number) =>
+        element.style.setProperty(name, `${value.toFixed(1)}px`);
+      px('--x', box.zoneX);
+      px('--y', box.zoneY);
+      px('--w', box.zoneWidth);
+      px('--h', box.zoneHeight);
+      // La pieza dentro de su zona, para el anillo de foco.
+      px('--ring-x', box.x - box.zoneX);
+      px('--ring-y', box.y - box.zoneY);
+      px('--ring-w', box.width);
+      px('--ring-h', box.height);
       const hide = !box.visible;
       if (hide && element.style.visibility !== 'hidden' && element === document.activeElement) {
         this.focusLost.emit();
@@ -229,7 +253,9 @@ export class StageControls {
   }
 
   private update(): void {
-    const next = this.focused ?? this.hovered;
+    // Con el teclado, el anillo del elemento rodea la cara de la tecla: el del 3D, que va por el
+    // mismo sitio, sobra.
+    const next = this.focused && isKey(this.focused) ? null : (this.focused ?? this.hovered);
     if (next === this.shown) return;
     this.shown = next;
     this.highlight.emit(next);

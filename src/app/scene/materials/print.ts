@@ -99,7 +99,7 @@ export function deckPrint(): PrintMark[] {
     size: ENGRAVING.size,
     align: 'left',
     weight: 600,
-    tracking: 0.12,
+    tracking: ENGRAVING.tracking,
   });
   return marks;
 }

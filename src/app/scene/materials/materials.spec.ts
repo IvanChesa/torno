@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   controlCenter,
+  DECK,
   DISC,
+  ENGRAVING,
   onVinyl,
   PLACEMENTS,
   type DisplayModel,
@@ -145,8 +147,16 @@ describe('lo impreso en la cubierta', () => {
     switch (mark.kind) {
       case 'line':
         return [mark.from, mark.to];
-      case 'text':
-        return [mark.at];
+      case 'text': {
+        // De punta a punta: cada letra de Plex Mono avanza 0,6 de su tamaño, más el espaciado.
+        const letters = mark.text.length;
+        const width = mark.size * (0.6 * letters + (mark.tracking ?? 0) * (letters - 1));
+        const left = mark.align === 'left' ? mark.at.x : mark.at.x - width / 2;
+        return [
+          { x: left, z: mark.at.z },
+          { x: left + width, z: mark.at.z },
+        ];
+      }
     }
   });
 
@@ -170,6 +180,15 @@ describe('lo impreso en la cubierta', () => {
         expect(distance, `${id} en (${point.x}, ${point.z})`).toBeGreaterThan(placement.footprint);
       }
     }
+  });
+
+  it('entre «TORNO» y el hueco del primer dial queda aire (fase 11: se tocaban)', () => {
+    const { x, size, tracking } = ENGRAVING;
+    const end = x + size * (0.6 * 5 + tracking * 4);
+    const dial = PLACEMENTS['layer-0'];
+    expect(dial.x - dial.footprint - end).toBeGreaterThan(6);
+    // Y también hasta el canto izquierdo de la cubierta.
+    expect(x + DECK.width / 2).toBeGreaterThan(10);
   });
 
   it('el número de cada capa, «TORNO» y la escala de 11 marcas del tempo, y nada más', () => {

@@ -130,16 +130,33 @@ export const MAIN_DIAL_SIZE = 52;
 export const LAYER_ROW = { z: 140, x: [-156, -108, -60, -12], height: 16 } as const;
 
 /**
- * Las teclas de transporte, cobalto, con perfil de tecla de teclado (más estrechas arriba), en fila
- * bajo la pantalla: grabar, reproducir y deshacer. La maqueta las junta en un bloque, a 1 o 2 mm;
- * aquí van a 50 mm entre ejes (24 de hueco) por el criterio de las zonas de 44 px en el móvil
- * (PLAN §4.7): a 320 px (unos 0,75 px/mm), dos zonas de 44 px que cubren cada una su tecla piden
- * `22/0,75 + ancho/2` ≈ 43 mm entre ejes, y la de deshacer no puede salirse del lienzo ni la de
- * grabar pisar la de la capa 4 (`projection.spec.ts`). Juntarlas pide cambiar ese criterio: lo
- * decide Iván (`docs/PENDIENTES.md`).
+ * Las teclas de transporte, cobalto, con perfil de tecla de teclado: arriba miden `taper` de lo que
+ * miden abajo.
  */
-export const KEY = { width: 26, depth: 24, height: 10 } as const;
-export const KEY_ROW = { z: 135, x: [80, 130, 180] } as const;
+export const KEY = { width: 26, depth: 24, height: 10, taper: 0.8 } as const;
+
+/** De izquierda a derecha: grabar, reproducir y deshacer. */
+export const KEYS = ['record', 'play', 'undo'] as const;
+export type TransportKey = (typeof KEYS)[number];
+
+/** Cómo van las teclas: juntas o separadas (`KEY_ROW`). */
+export type KeySpacing = 'joined' | 'apart';
+
+/**
+ * La fila de las teclas, bajo la pantalla y centrada con ella, de dos maneras:
+ * - **juntas**, a 2 mm y en una sola cama, un bloque tan ancho como la pantalla: como en la maqueta
+ *   (revisión de estrategia, punto 1);
+ * - **separadas**, a 50 mm entre ejes, solo en el móvil (`keySpacing`, en
+ *   `scene/camera/views.ts`). Allí cada una necesita su zona de 44 px (PLAN §4.7): a 320 px (unos
+ *   0,75 px/mm), dos zonas que cubren cada una su tecla piden `22/0,75 + ancho/2` ≈ 43 mm entre ejes,
+ *   y la de deshacer no puede salirse del lienzo ni la de grabar pisar la de la capa 4
+ *   (`projection.spec.ts`).
+ */
+export const KEY_ROW = {
+  z: 135,
+  x: { joined: [102, 130, 158], apart: [80, 130, 180] },
+} as const satisfies { z: number; x: Record<KeySpacing, readonly number[]> };
+
 /**
  * El botón de reposo, en la trasera, cerca de la esquina de la izquierda: redondo, asoma `exposed`
  * mm de la cara de atrás, a media altura del cuerpo. Desde delante no se ve; su control sigue en su
@@ -154,9 +171,16 @@ export const STANDBY = { size: 12, exposed: 2.5, x: -176 } as const;
  */
 export const WHEEL = { diameter: 26, width: 8, exposed: 4, z: -40 } as const;
 
-const key = (x: number): Placement => ({
-  x,
-  z: KEY_ROW.z,
+export const isKey = (id: ControlId): id is TransportKey =>
+  (KEYS as readonly ControlId[]).includes(id);
+
+/** El centro de una tecla en planta, con las tres juntas o separadas. */
+export function keyCenter(id: TransportKey, spacing: KeySpacing): Point {
+  return { x: KEY_ROW.x[spacing][KEYS.indexOf(id)]!, z: KEY_ROW.z };
+}
+
+const key = (id: TransportKey): Placement => ({
+  ...keyCenter(id, 'joined'),
   angle: 0,
   shape: 'key',
   face: 'top',
@@ -164,10 +188,11 @@ const key = (x: number): Placement => ({
   height: KEY.height,
 });
 
+/** Cada pieza en su sitio (las teclas, juntas; separadas, en `keyCenter`). */
 export const PLACEMENTS: Readonly<Record<PlacedControl, Placement>> = {
-  record: key(KEY_ROW.x[0]),
-  play: key(KEY_ROW.x[1]),
-  undo: key(KEY_ROW.x[2]),
+  record: key('record'),
+  play: key('play'),
+  undo: key('undo'),
   'layer-0': dial(LAYER_ROW.x[0], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
   'layer-1': dial(LAYER_ROW.x[1], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
   'layer-2': dial(LAYER_ROW.x[2], LAYER_ROW.z, LAYER_DIAL_SIZE, LAYER_ROW.height),
@@ -204,8 +229,11 @@ export const DIAL_PILOT = { radius: 1, socket: 1.45 } as const;
 /** El número de cada capa, impreso arriba a la derecha de su dial. */
 export const LAYER_NUMBER = { dx: 15, dz: -7 } as const;
 
-/** «TORNO», grabado delante a la izquierda, a la altura de los diales. */
-export const ENGRAVING = { x: -192, z: 140, size: 7 } as const;
+/**
+ * «TORNO», grabado delante a la izquierda, a la altura de los diales: desde `x`, unos 21 mm de largo,
+ * con aire hasta el hueco del primer dial (como en la maqueta).
+ */
+export const ENGRAVING = { x: -197, z: 140, size: 6, tracking: 0.12 } as const;
 
 /**
  * El brazo de aluminio, con su base arriba a la derecha y el contrapeso detrás: la barra, larga,
@@ -267,10 +295,11 @@ export function armHead(value: number): Point {
   return polar(ARM.length, armAngle(value), ARM.pivot);
 }
 
-/** El centro de un control sobre la cubierta (el del brazo, en ese valor). */
-export function controlCenter(id: ControlId, armValue = 0): Point {
+/** El centro de un control en planta (el del brazo, en ese valor; las teclas, juntas o separadas). */
+export function controlCenter(id: ControlId, armValue = 0, keys: KeySpacing = 'joined'): Point {
   if (id === 'disc') return DISC.center;
   if (id === 'arm') return armHead(armValue);
+  if (isKey(id)) return keyCenter(id, keys);
   const { x, z } = PLACEMENTS[id];
   return { x, z };
 }

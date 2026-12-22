@@ -3,25 +3,28 @@
  * elemento HTML se ven también en 3D). Son dos aros finos alrededor de la huella de la pieza: el de
  * dentro, cobalto (`--instrument-focus`), y uno crema por fuera, para que se vea igual sobre el
  * marfil que sobre el vinilo negro (DISENO.md §7). Va en la cubierta o, si la pieza está sobre el
- * disco (el fieltro del brazo, el propio disco), a la altura del vinilo. El de la rueda y el del
- * reposo van de pie, en su canto (el lateral derecho y la trasera).
+ * disco (el fieltro del brazo, el propio disco), a la altura del vinilo. El de una tecla va encima de
+ * ella, alrededor de su cara de arriba: juntas, en la cubierta lo taparía la de al lado. El de la
+ * rueda y el del reposo van de pie, en su canto (el lateral derecho y la trasera).
  */
 import { Group, Mesh, MeshBasicMaterial, TorusGeometry, type BufferGeometry } from 'three';
 import {
   ARM,
   armHead,
+  controlCenter,
   DECK,
   DECK_HEIGHT,
-  DISC,
   DISC_OUTER_RADIUS,
   DISC_TOP,
   EDGE_HEIGHT,
+  isKey,
   KEY,
   onVinyl,
   PLACEMENTS,
   STANDBY,
   WHEEL,
   type ControlId,
+  type KeySpacing,
   type PieceFace,
   type Point,
 } from '../../instrument';
@@ -47,7 +50,8 @@ export function highlightRadius(id: ControlId): number {
     case 'play':
     case 'record':
     case 'undo':
-      return Math.hypot(KEY.width / 2, KEY.depth / 2) + 2;
+      // Por las esquinas de su cara de arriba: no llega a la de la tecla de al lado.
+      return KEY.taper * Math.hypot(KEY.width / 2, KEY.depth / 2);
     case 'volume':
       // Alrededor de lo que asoma de la rueda por su ranura, no de toda la rueda.
       return Math.hypot(WHEEL.width / 2, WHEEL.diameter / 2 - WHEEL.exposed) + 2;
@@ -67,18 +71,19 @@ export function highlightFace(id: ControlId): PieceFace {
  * El centro del aro en planta, en mm (el del brazo, donde está su fieltro). En un canto, en su cara,
  * algo por fuera de ella.
  */
-export function highlightCenter(id: ControlId, armValue: number): Point {
-  if (id === 'disc') return DISC.center;
-  if (id === 'arm') return armHead(armValue);
+export function highlightCenter(id: ControlId, armValue: number, keys: KeySpacing): Point {
   if (id === 'volume') return { x: DECK.width / 2 + LIFT, z: WHEEL.z };
   if (id === 'standby') return { x: STANDBY.x, z: -DECK.depth / 2 - LIFT };
-  const { x, z } = PLACEMENTS[id];
-  return { x, z };
+  return controlCenter(id, armValue, keys);
 }
 
-/** La altura del aro sobre la mesa, en mm: la del vinilo si va sobre él; en un canto, la de su pieza. */
+/**
+ * La altura del aro sobre la mesa, en mm: la del vinilo si va sobre él; la de arriba de la tecla; en
+ * un canto, la de su pieza.
+ */
 export function highlightHeight(id: ControlId, armValue: number): number {
   if (highlightFace(id) !== 'top') return EDGE_HEIGHT;
+  if (isKey(id)) return DECK_HEIGHT + KEY.height + LIFT;
   const onDisc = id === 'arm' && onVinyl(armHead(armValue));
   return DECK_HEIGHT + (onDisc ? DISC_TOP : 0) + LIFT;
 }
@@ -119,7 +124,7 @@ export class Highlight {
   }
 
   /** Pone el aro en un control (o lo quita); dice si ha cambiado algo que se ve. */
-  set(id: ControlId | null, armValue: number): boolean {
+  set(id: ControlId | null, armValue = 0, keys: KeySpacing = 'joined'): boolean {
     if (id === null) {
       const changed = this.mesh.visible;
       this.#id = null;
@@ -127,7 +132,7 @@ export class Highlight {
       return changed;
     }
     const radius = highlightRadius(id);
-    const center = highlightCenter(id, armValue);
+    const center = highlightCenter(id, armValue, keys);
     const x = center.x * MM;
     const z = center.z * MM;
     const y = highlightHeight(id, armValue) * MM;

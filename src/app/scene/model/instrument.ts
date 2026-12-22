@@ -41,6 +41,9 @@ import {
   FEET,
   FELT_CLEARANCE,
   KEY,
+  KEY_ROW,
+  keyCenter,
+  KEYS,
   LAYER_CONTROLS,
   LAYER_DIAL_SIZE,
   PLACEMENTS,
@@ -50,7 +53,9 @@ import {
   STANDBY,
   WHEEL,
   type ControlId,
+  type KeySpacing,
   type PlacedControl,
+  type TransportKey,
 } from '../../instrument';
 import type { InstrumentMaterials } from '../materials/materials';
 import { PRINT_AREA } from '../materials/print';
@@ -64,8 +69,6 @@ export interface ModelOptions {
   /** Alrededor de las pequeñas: diales, pilotos, el brazo. */
   readonly smallSegments: number;
 }
-
-export type KeyId = 'play' | 'record' | 'undo' | 'standby';
 
 /** Lo que el montaje de la escena necesita tocar después de construir el aparato. */
 export interface InstrumentModel {
@@ -81,6 +84,8 @@ export interface InstrumentModel {
   readonly pilots: readonly Mesh[];
   /** El piloto de grabar: el círculo del icono de su tecla, que se enciende en rojo. */
   readonly recordLed: Mesh;
+  /** La cama de las teclas, en la cubierta: una para las tres juntas, o una para cada una. */
+  readonly keyBeds: Readonly<Record<KeySpacing, Mesh>>;
   /** El anillo de luz que rodea el dial de la capa elegida. */
   readonly selection: Mesh;
   /** La pantalla, lo impreso en la cubierta y el plano de cada rótulo, para ponerles su textura. */
@@ -255,10 +260,13 @@ export function buildInstrument(
   const print = mesh(printGeometry(), materials.print, 'cubierta impresa');
   print.position.y = (DECK_HEIGHT + 0.05) * MM;
   const screen = screenMesh(materials);
+  const keyBeds = keyBedMeshes(materials);
   cover.add(
     body(materials, options),
     print,
     deckRecesses(materials, options),
+    keyBeds.joined,
+    keyBeds.apart,
     deckAluminium(materials, options),
     washer(materials, options),
     screen,
@@ -278,7 +286,7 @@ export function buildInstrument(
 
   const labels = new Map<LabelIcon, Mesh>();
   let recordLed: Mesh | null = null;
-  for (const id of ['play', 'record', 'undo'] as const) {
+  for (const id of KEYS) {
     const key = keyGroup(materials, id);
     controls.set(id, key.group);
     labels.set(id, key.label);
@@ -307,12 +315,13 @@ export function buildInstrument(
   top.add(arm);
 
   if (!recordLed) throw new Error('Sin el piloto de grabar');
-  return {
+  const model: InstrumentModel = {
     root,
     controls,
     wheel: wheel.pivot,
     pilots: pilotLights,
     recordLed,
+    keyBeds,
     selection,
     screen,
     print,
@@ -322,6 +331,18 @@ export function buildInstrument(
       lift: (EXPLODE_LIFT_MM[i] ?? 0) * MM,
     })),
   };
+  setKeySpacing(model, 'joined');
+  return model;
+}
+
+/** Pone las teclas juntas o separadas (`KEY_ROW`), con su cama. */
+export function setKeySpacing(
+  { controls, keyBeds }: Pick<InstrumentModel, 'controls' | 'keyBeds'>,
+  spacing: KeySpacing,
+): void {
+  for (const id of KEYS) controls.get(id)!.position.x = keyCenter(id, spacing).x * MM;
+  keyBeds.joined.visible = spacing === 'joined';
+  keyBeds.apart.visible = spacing === 'apart';
 }
 
 /**
@@ -503,11 +524,6 @@ function deckRecesses(materials: InstrumentMaterials, { smallSegments }: ModelOp
     );
   // El marco de la pantalla.
   plate(SCREEN.x, SCREEN.z, SCREEN.width + 5, SCREEN.depth + 5, 3);
-  // Las camas de las teclas: la sombra de un milímetro que deja cada tecla alrededor.
-  for (const id of ['play', 'record', 'undo'] as const) {
-    const { x, z } = PLACEMENTS[id];
-    plate(x, z, KEY.width + 1.6, KEY.depth + 1.6, 3.6);
-  }
   // Los pozos de los diales: un aro oscuro alrededor de la base de cada uno.
   for (const id of [...LAYER_CONTROLS, 'main'] as PlacedControl[]) {
     const { x, z, footprint } = PLACEMENTS[id];
@@ -541,6 +557,35 @@ function deckRecesses(materials: InstrumentMaterials, { smallSegments }: ModelOp
     if (part.getAttribute('uv')) part.deleteAttribute('uv');
   }
   return mesh(merge(parts, 'huecos del cuerpo'), materials.recess, 'huecos del cuerpo');
+}
+
+/** Lo que asoma la cama de las teclas alrededor de ellas, en mm. */
+const KEY_BED_MARGIN = 0.8;
+
+/**
+ * Las camas de las teclas: el hueco oscuro que asoma alrededor. Juntas, una sola para las tres, que
+ * se ve también entre ellas (como en la maqueta); separadas, una para cada una.
+ */
+function keyBedMeshes(materials: InstrumentMaterials): Record<KeySpacing, Mesh> {
+  const bed = (x: number, width: number) => {
+    const [w, d] = [width + 2 * KEY_BED_MARGIN, KEY.depth + 2 * KEY_BED_MARGIN];
+    const shape = new ShapeGeometry(roundedRect(w * MM, d * MM, 3.6 * MM), 6);
+    shape.deleteAttribute('uv');
+    return onDeck(shape, x, KEY_ROW.z, DECK_HEIGHT + 0.04);
+  };
+  const { joined, apart } = KEY_ROW.x;
+  const block = joined[2] - joined[0] + KEY.width;
+  return {
+    joined: mesh(bed(joined[1], block), materials.recess, 'cama de las teclas juntas'),
+    apart: mesh(
+      merge(
+        apart.map((x) => bed(x, KEY.width)),
+        'camas de las teclas',
+      ),
+      materials.recess,
+      'camas de las teclas separadas',
+    ),
+  };
 }
 
 /** El aluminio fijo al cuerpo: el bisel del reposo, en la trasera. */
@@ -708,12 +753,12 @@ function discGroup(
 
 /**
  * Una tecla cobalto, con forma de tecla de teclado: más estrecha arriba que abajo y con los cantos
- * redondeados, con su icono encima. Su cama oscura va en la cubierta (`deckRecesses`). La de grabar
+ * redondeados, con su icono encima. Su cama oscura va en la cubierta (`keyBedMeshes`). La de grabar
  * lleva su piloto: el círculo de su icono, que se enciende en rojo.
  */
 function keyGroup(
   materials: InstrumentMaterials,
-  id: 'play' | 'record' | 'undo',
+  id: TransportKey,
 ): { group: Group; label: Mesh; led: Mesh | null } {
   const key = group(`tecla ${id}`);
   const bevel = 1.6;
@@ -730,10 +775,10 @@ function keyGroup(
   );
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, bevel * MM, 0);
-  // Perfil de tecla: se estrecha hacia arriba (arriba mide un 80 % de abajo).
+  // Perfil de tecla: se estrecha hacia arriba.
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
-    const k = 1 - 0.2 * smoothstep(0, KEY.height * MM, position.getY(i));
+    const k = 1 - (1 - KEY.taper) * smoothstep(0, KEY.height * MM, position.getY(i));
     position.setX(i, position.getX(i) * k);
     position.setZ(i, position.getZ(i) * k);
   }

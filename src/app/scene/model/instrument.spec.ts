@@ -17,12 +17,15 @@ import {
   DECK_HEIGHT,
   DISC,
   DISC_TOP,
+  displayModel,
   EDGE_HEIGHT,
   initialState,
   instrumentPose,
+  KEY,
+  keyCenter,
+  KEYS,
   LAYER_CONTROLS,
   PLACEMENTS,
-  displayModel,
   type InstrumentPose,
   type PlacedControl,
 } from '../../instrument';
@@ -31,7 +34,13 @@ import { createMaterials, materialList, materialTextures } from '../materials/ma
 import { PALETTE } from '../materials/palette';
 import { QUALITY } from '../quality';
 import { latheSector, MM, profilePoints, rad } from './geometry';
-import { buildInstrument, CERAMIC_TILE_MM, type InstrumentModel } from './instrument';
+import {
+  buildInstrument,
+  CERAMIC_TILE_MM,
+  setKeySpacing,
+  type InstrumentModel,
+} from './instrument';
+import { highlightCenter, highlightHeight, highlightRadius } from './highlight';
 import { applyPose, dialAngle, KEY_TRAVEL, STANDBY_TRAVEL } from './pose';
 
 const meshes = (root: Object3D) => {
@@ -390,6 +399,51 @@ describe('la pose en el modelo', () => {
     applyPose(model, materials, pose({ recordLight: 'off' }));
     expect(materials.ledRecord.emissiveIntensity).toBe(0);
     expect(`#${materials.ledRecord.color.getHexString()}`).toBe(PALETTE.keyInk);
+  });
+
+  it('las teclas, juntas en una sola cama o separadas, cada una en la suya', () => {
+    const model = buildInstrument(createMaterials({ grainSize: 16 }), QUALITY.low);
+    const flat = (object: Object3D) => {
+      const { min, max } = new Box3().setFromObject(object);
+      return { left: min.x / MM, right: max.x / MM, back: min.z / MM, front: max.z / MM };
+    };
+    for (const spacing of ['joined', 'apart'] as const) {
+      setKeySpacing(model, spacing);
+      expect(model.keyBeds.joined.visible).toBe(spacing === 'joined');
+      expect(model.keyBeds.apart.visible).toBe(spacing === 'apart');
+      const keys = KEYS.map((id) => flat(model.controls.get(id)!));
+      const bed = flat(model.keyBeds[spacing]);
+      // La cama asoma cerca de 1 mm alrededor de la fila, por los cuatro lados.
+      const margins = [
+        keys[0]!.left - bed.left,
+        bed.right - keys[2]!.right,
+        keys[0]!.back - bed.back,
+        bed.front - keys[0]!.front,
+      ];
+      for (const margin of margins) {
+        expect(margin).toBeGreaterThan(0.7);
+        expect(margin).toBeLessThan(1.3);
+      }
+      // Entre dos teclas, el hueco de `KEY_ROW` y lo poco que estrecha el bisel (menos de 0,5 mm).
+      const gap = spacing === 'joined' ? 2 : 24;
+      for (const i of [0, 1]) {
+        const between = keys[i + 1]!.left - keys[i]!.right;
+        expect(between).toBeGreaterThanOrEqual(gap - 1e-6);
+        expect(between).toBeLessThan(gap + 0.5);
+      }
+    }
+  });
+
+  it('el anillo de luz de una tecla va encima de ella y no llega a la de al lado', () => {
+    const top = DECK_HEIGHT + KEY.height;
+    const pitch = keyCenter('undo', 'joined').x - keyCenter('play', 'joined').x;
+    for (const id of KEYS) {
+      expect(highlightHeight(id, 0)).toBeGreaterThan(top);
+      expect(highlightCenter(id, 0, 'joined')).toEqual(keyCenter(id, 'joined'));
+      expect(highlightCenter(id, 0, 'apart')).toEqual(keyCenter(id, 'apart'));
+      // Con el aro crema de fuera (2 mm más), hasta donde empieza la cara de arriba de la vecina.
+      expect(highlightRadius(id) + 2).toBeLessThan(pitch - (KEY.taper * KEY.width) / 2);
+    }
   });
 
   it('cada piloto va en su sitio: en la raya de su dial y en la tecla de grabar', () => {
