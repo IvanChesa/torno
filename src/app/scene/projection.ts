@@ -192,8 +192,9 @@ export interface Occlusion {
 
 /**
  * Las cajas de los controles con esta cámara. No se ve un control al que no le quedan 44 px de zona
- * dentro del lienzo (en «Capas» y «Controles», lo que queda fuera del encuadre), ni, con
- * `occlusion`, uno que tapa otra pieza (el primer choque del rayo no es suyo).
+ * dentro del lienzo, ni metiéndola en él lo que le sobra a su pieza (en «Capas» y «Controles», lo
+ * que queda fuera del encuadre), ni, con `occlusion`, uno que tapa otra pieza (el primer choque del
+ * rayo no es suyo).
  */
 export function projectControls(
   shapes: readonly ControlShape[],
@@ -224,18 +225,13 @@ export function projectControls(
     }
     const x = (minX + maxX) / 2;
     const y = (minY + maxY) / 2;
-    // Lo que queda de su zona (la pieza y nunca menos de 44 px) dentro del lienzo.
-    const halfWidth = Math.max(MIN_ZONE_PX, maxX - minX) / 2;
-    const halfHeight = Math.max(MIN_ZONE_PX, maxY - minY) / 2;
-    const keptWidth = Math.min(width, x + halfWidth) - Math.max(0, x - halfWidth);
-    const keptHeight = Math.min(height, y + halfHeight) - Math.max(0, y - halfHeight);
     const inside =
       x >= 0 &&
       x <= width &&
       y >= 0 &&
       y <= height &&
-      keptWidth >= MIN_ZONE_PX - 0.5 &&
-      keptHeight >= MIN_ZONE_PX - 0.5;
+      keptZone(x, maxX - minX, width) >= MIN_ZONE_PX - 0.5 &&
+      keptZone(y, maxY - minY, height) >= MIN_ZONE_PX - 0.5;
     return {
       id: shape.id,
       x,
@@ -249,6 +245,38 @@ export function projectControls(
     };
   });
   return separateZones(boxes, { width, height });
+}
+
+const clampTo = (value: number, { low, high }: { low: number; high: number }): number =>
+  Math.min(high, Math.max(low, value));
+
+/**
+ * Entre dónde y dónde puede ir el centro de una zona en un eje, sin dejar de cubrir su pieza: una
+ * zona de 44 px es más grande que la suya y le sobra un poco por cada lado. Con `limit` (el tamaño
+ * del lienzo), solo los sitios en los que cabe entera; si en ninguno cabe (la pieza misma se sale),
+ * el que menos se sale.
+ */
+function zoneRange(
+  center: number,
+  piece: number,
+  limit?: number,
+): { low: number; high: number; size: number } {
+  const size = Math.max(MIN_ZONE_PX, piece);
+  const slack = (size - piece) / 2;
+  const covers = { low: center - slack, high: center + slack };
+  if (limit === undefined) return { ...covers, size };
+  const low = Math.max(covers.low, size / 2);
+  const high = Math.min(covers.high, limit - size / 2);
+  if (low <= high) return { low, high, size };
+  const nearest = clampTo(clampTo(center, { low: size / 2, high: limit - size / 2 }), covers);
+  return { low: nearest, high: nearest, size };
+}
+
+/** Lo que queda de una zona dentro del lienzo, en un eje, metida en él lo que le sobra a su pieza. */
+function keptZone(center: number, piece: number, limit: number): number {
+  const { low, high, size } = zoneRange(center, piece, limit);
+  const at = clampTo(center, { low, high });
+  return Math.min(limit, at + size / 2) - Math.max(0, at - size / 2);
 }
 
 /** Lo que se aparta de más una zona de otra al separarlas (para no quedarse rozando). */
@@ -269,8 +297,8 @@ export interface ZoneBounds {
  * Aparta las zonas de toque que se pisan (PLAN §4.7; revisión de la fase 6, #13): a 320 px de
  * ancho, las de 44 px de las capas y de las teclas se pisan. Una zona de 44 px es más grande que su
  * pieza, así que se puede mover lo que le sobra sin dejar de cubrirla (y, con `bounds`, sin salirse
- * del lienzo; antes, la que asoma por un borde entra lo que puede): cada pareja se separa por el
- * eje en el que se pisa menos, a medias, y, si una no puede más, la otra pone el resto. El disco (una elipse del tamaño de su pieza) no se mueve: las
+ * del lienzo): cada pareja se separa por el eje en el que se pisa menos, a medias, y, si una no
+ * puede más, la otra pone el resto. El disco (una elipse del tamaño de su pieza) no se mueve: las
  * que lo pisan se apartan de él lo menos posible (salvo el brazo, que acaba encima del vinilo y va
  * por encima en la capa de controles). Lo que no se puede separar sin destapar una pieza, se queda
  * como está.
@@ -279,46 +307,20 @@ export function separateZones(
   boxes: readonly ControlBox[],
   bounds: ZoneBounds | null = null,
 ): ControlBox[] {
-  const range = (center: number, size: number, piece: number, limit: number | undefined) => {
-    const slack = Math.max(0, (MIN_ZONE_PX - piece) / 2);
-    let low = center - slack;
-    let high = center + slack;
-    if (limit !== undefined) {
-      low = Math.min(center, Math.max(low, size / 2));
-      high = Math.max(center, Math.min(high, limit - size / 2));
-    }
-    return { low, high };
-  };
   const moving = boxes.map((box) => {
-    const fixed = box.id === 'disc';
-    // El disco es su pieza (una elipse); las demás, al menos 44 px.
-    const width = fixed ? box.width : Math.max(MIN_ZONE_PX, box.width);
-    const height = fixed ? box.height : Math.max(MIN_ZONE_PX, box.height);
-    return {
-      box,
-      width,
-      height,
-      x: box.x,
-      y: box.y,
-      rangeX: fixed ? { low: box.x, high: box.x } : range(box.x, width, box.width, bounds?.width),
-      rangeY: fixed
-        ? { low: box.y, high: box.y }
-        : range(box.y, height, box.height, bounds?.height),
-    };
+    // El disco es su pieza (una elipse) y no se mueve; las demás, al menos 44 px.
+    if (box.id === 'disc') {
+      const { x, y, width, height } = box;
+      return { box, x, y, width, height, rangeX: { low: x, high: x }, rangeY: { low: y, high: y } };
+    }
+    const rangeX = zoneRange(box.x, box.width, bounds?.width);
+    const rangeY = zoneRange(box.y, box.height, bounds?.height);
+    // La que asoma por un borde del lienzo (la rueda, en el canto) empieza ya metida en él.
+    const x = clampTo(box.x, rangeX);
+    const y = clampTo(box.y, rangeY);
+    return { box, x, y, width: rangeX.size, height: rangeY.size, rangeX, rangeY };
   });
   type Moving = (typeof moving)[number];
-  const clampTo = (value: number, { low, high }: { low: number; high: number }) =>
-    Math.min(high, Math.max(low, value));
-  // Lo que asoma por el borde del lienzo (la rueda, en el canto) entra lo que le sobra de zona.
-  if (bounds) {
-    const inside = (value: number, size: number, limit: number) =>
-      Math.min(Math.max(value, size / 2), limit - size / 2);
-    for (const item of moving) {
-      if (item.box.id === 'disc') continue;
-      item.x = clampTo(inside(item.x, item.width, bounds.width), item.rangeX);
-      item.y = clampTo(inside(item.y, item.height, bounds.height), item.rangeY);
-    }
-  }
   const rangeOf = (item: Moving, axis: 'x' | 'y') => (axis === 'x' ? item.rangeX : item.rangeY);
   const disc = moving.find((item) => item.box.id === 'disc' && item.box.visible);
   /** La zona de `item`, en (x, y), pisa la elipse del disco. */

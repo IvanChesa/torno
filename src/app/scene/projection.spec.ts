@@ -127,6 +127,8 @@ describe('los controles en la pantalla', () => {
   for (const width of [320, 360, 390]) {
     it(`en el móvil (${width}×${width}, el aparato entero): las zonas de 44 px no se pisan y cubren su pieza`, () => {
       const list = boxes('completo', width, width);
+      // Las doce, a la vista: la rueda, en el canto derecho, también (su zona se mete en el lienzo).
+      expect(list.filter((box) => !box.visible).map((box) => box.id)).toEqual([]);
       expect(overlaps(list)).toEqual([]);
       for (const box of list) expect(covers(box), box.id).toBe(true);
     });

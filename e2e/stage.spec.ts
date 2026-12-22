@@ -744,16 +744,17 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await expect(orbit).toHaveAttribute('aria-valuetext', /De frente/);
     await expect(zone(page, 'standby')).toBeHidden();
     await expect(zone(page, 'volume')).toBeVisible();
-    // Desde la izquierda y bajo (80° y 10°), el cuerpo tapa la rueda.
+    // Desde la izquierda y bajo (80° y 10°), el cuerpo tapa la rueda. Las flechas giran de 10 en 10
+    // grados y suben y bajan de 5 en 5.
     for (let i = 0; i < 8; i++) await orbit.press('ArrowLeft');
-    for (let i = 0; i < 3; i++) await orbit.press('ArrowDown');
+    for (let i = 0; i < 6; i++) await orbit.press('ArrowDown');
     await expect(orbit).toHaveAttribute('aria-valuenow', '-80');
     await expect(orbit).toHaveAttribute('aria-valuetext', /10° de altura/);
     await expect(orbit).toHaveAttribute('aria-valuetext', /a la izquierda/);
     await expect(zone(page, 'volume')).toBeHidden();
-    // Desde detrás (150° a la derecha, lo más que gira), el reposo se ve.
+    // Desde detrás (150° a la derecha, lo más que gira, y a 20° de altura), el reposo se ve.
     for (let i = 0; i < 23; i++) await orbit.press('ArrowRight');
-    await orbit.press('ArrowUp');
+    for (let i = 0; i < 2; i++) await orbit.press('ArrowUp');
     await expect(orbit).toHaveAttribute('aria-valuenow', '150');
     await expect(zone(page, 'standby')).toBeVisible();
     await orbit.press('Home');
