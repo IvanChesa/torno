@@ -132,6 +132,8 @@ const MODULE_TIMEOUT_MS = 5000;
  */
 const LIKELY_SAMPLE_RATE = 48_000;
 const REQUEST_TIMEOUT_MS = 10_000;
+/** Lo que «Grabar» espera a un audio que carga o se reanuda: más de lo que puede tardar el módulo. */
+const RECORD_WAIT_MS = 10_000;
 /** Antirrebote del autoguardado tras una edición. */
 const AUTOSAVE_DELAY_MS = 1500;
 /** Tras pedir el reposo, se espera a que la salida se apague antes de suspender el contexto. */
@@ -168,6 +170,8 @@ export class AudioEngine {
   #micState: MicState = 'off';
   /** Capa que se graba con el micrófono abierto (−1 si ninguna). */
   #micLayer = -1;
+  /** Cambia con cada «Grabar»: una petición cancelada no revive si después se hace otra. */
+  #recordRequest = 0;
   #latency: LatencySetting = loadLatency();
 
   #synth: Worker | null = null;
@@ -455,10 +459,12 @@ export class AudioEngine {
     }
     setAudioSessionType('play-and-record');
     this.#setMic('requesting');
-    // Con el audio aún cargando (recién tocado), grabar espera, como reproducir espera en la cola.
-    if (this.#starting) await this.#starting;
-    // Cancelada mientras tanto: `#closeMic` ya lo ha dejado en «off».
-    if (!this.#requestingMic()) return;
+    const request = ++this.#recordRequest;
+    // Con el audio aún cargando (recién tocado) o reanudándose (recién salido del reposo), grabar
+    // espera, como reproducir espera en la cola.
+    if (this.#state === 'loading') await this.#loaded(RECORD_WAIT_MS);
+    // Cancelada mientras tanto: `#closeMic` ya lo ha dejado en «off» (o lo ha vuelto a pedir otra).
+    if (!this.#requestingMic() || request !== this.#recordRequest) return;
     const context = this.#context;
     const node = this.#node;
     if (!context || !node || this.#state !== 'ready') {
@@ -478,6 +484,25 @@ export class AudioEngine {
     this.#setMic('on');
     this.send({ type: 'set-latency', frames: this.#latencyFrames() });
     this.send({ type: 'record', ...options });
+  }
+
+  /**
+   * Espera a que el motor salga de «cargando»: a que arranque o a que el navegador reanude el audio;
+   * como mucho, `ms`. Mira el estado y no la promesa de `resume()`, que puede quedarse pendiente
+   * aunque el audio vuelva con otro gesto (unlock.ts).
+   */
+  #loaded(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        unsubscribe();
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      const unsubscribe = this.subscribe((event) => {
+        if (event.type === 'state' && event.state !== 'loading') done();
+      });
+    });
   }
 
   /** Cancelar la toma (o la cuenta previa, o la petición del micrófono). */
