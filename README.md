@@ -102,7 +102,7 @@ Por fases, con un plan escrito antes de programar y una revisión independiente 
 - `npm run lint`: tipos de cada capa, ESLint (con las capas de la arquitectura) y Prettier.
 - `npm run build`: build estático con prerenderizado en `dist/torno/browser`, preparado para Cloudflare Pages (rutas como `ruta.html`, `404.html` y `_headers` con la CSP).
 - `node scripts/serve-pages.mjs`: el build en `http://localhost:4300`, servido por `wrangler pages dev` como en Cloudflare Pages (`npm run build` antes).
-- `npm run e2e`: Playwright (Chromium y WebKit) contra `ng serve` y contra el build servido como en Pages (`npm run build` antes).
+- `npm run e2e`: Playwright (Chromium y WebKit) contra `ng serve` y contra el build servido como en Pages (`npm run build` antes). Usa los puertos 4317 y 4318; con dos copias del repositorio a la vez, cada una los suyos: `E2E_DEV_PORT` y `E2E_STATIC_PORT` (y `LIGHTHOUSE_PORT`, el de `npm run lighthouse`).
 - `npm run check`: lint, tests, build, presupuestos de tamaño y límites de Pages. Obligatorio antes de cerrar una fase.
 - `npm run capturas -- --fase=N`: capturas deterministas (`?captura=1`) en `docs/informes/img/fase-N/` (`npm run build` antes).
 - `node scripts/readme-gif.mjs`: el GIF de este README, grabado del build con la GPU (`npm run build` antes).

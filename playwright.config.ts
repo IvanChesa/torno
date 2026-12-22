@@ -17,8 +17,10 @@ import path from 'node:path';
 // pero no suena por los altavoces. Su micrófono es un archivo propio (scripts/make-fake-mic.mjs).
 // Puertos poco comunes y sin reutilizar un servidor que ya escuche en ellos: en local puede haber
 // otro proyecto en el 4200 o el 4300, y un servidor ajeno con «fallback» de SPA responde 200 a todo.
-const DEV_PORT = 4317;
-const STATIC_PORT = 4318;
+// Con dos copias del repositorio trabajando a la vez (dos worktrees), cada una lleva los suyos (fase
+// 13): E2E_DEV_PORT=4417 E2E_STATIC_PORT=4418 npm run e2e.
+const DEV_PORT = Number(process.env['E2E_DEV_PORT'] || 4317);
+const STATIC_PORT = Number(process.env['E2E_STATIC_PORT'] || 4318);
 const CI = !!process.env['CI'];
 // La regresión visual (e2e/visual.spec.ts): sus referencias son de Linux y se generan en el CI; en
 // local, solo con VISUAL=1 (en Windows, las fuentes se pintan distinto y no casarían).
