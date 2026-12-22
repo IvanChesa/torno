@@ -559,16 +559,19 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE G (fase 11, rediseño «Mar
 - **El aparato 3D nuevo**, rectangular y procedural, y **el plato HTML** con su forma y sus colores.
 - **La revisión de estrategia del 17-12** sobre el aparato, aplicada entera: las teclas juntas en un bloque (en el móvil, separadas), «torno» en grande en la pantalla en reposo, surcos finos con brillo en anillos, la rueda y el reposo en los cantos, los pilotos en la raya de los diales y dentro de la tecla de grabar, un marfil casi neutro con luz blanca, zócalo con línea y patas, el fieltro sobre el vinilo y el espejo de la pantalla fuera de las capturas.
 - **Las imágenes**, del propio motor: pósteres, vistas de la portada, imagen para compartir y GIF. Antes y después, parejas del modelo junto a la maqueta y capturas del 3D.
+- **Con la revisión independiente:** la lectura de la pantalla, en una tira al pie de la caja, sin tapar ningún control (D-11.23); «Reproducir» despierta el aparato, porque su botón de reposo va en la trasera (D-11.22); el móvil tumbado, sin salirse por la derecha y con la pantalla completa a su tamaño; el foco de «Pausar movimiento», visible sobre todas las bandas; y los créditos, que dicen qué viene de TAPE.
 
 **Métricas:** ⏳
 
-**Desviaciones** (informe, §4): en el móvil, las teclas van separadas (allí las zonas de 44 px no dejan juntarlas); la pantalla, algo más pequeña que en la maqueta; la web se separa de la maqueta en tres detalles con su porqué; el detalle de la guía es un recorte; los e2e del 3D sacaron la cabecera que tapaba el foco (D-11.14), arreglada.
+**Desviaciones** (informe, §4): en el móvil, las teclas van separadas (allí las zonas de 44 px no dejan juntarlas); la pantalla, algo más pequeña que en la maqueta; la web se separa de la maqueta en tres detalles con su porqué; el detalle de la guía es un recorte; los e2e del 3D sacaron la cabecera que tapaba el foco (D-11.14), arreglada; el arranque del 3D va en una tarea más (el contexto de WebGL, aparte de las texturas).
 
-**Revisión del subagente** (`docs/revisiones/fase-11.md`): ⏳
+**Revisión del subagente** (`docs/revisiones/fase-11.md`): CAMBIOS NECESARIOS, sin Bloqueantes. Los 3 Importantes (la lectura tapaba el aparato; el reposo no se veía desde delante y era la única salida que se anunciaba; el foco de «Pausar movimiento», invisible sobre el cobalto), los 6 Menores y la Sugerencia, corregidos (informe, «Respuesta a la revisión»).
 
 **Para Iván** (`docs/PENDIENTES.md`, «Fase 11»):
 - **El OK** a «Marfil» y a la versión 1.2.0. Con él: fusionar con `--no-ff`, la fila de «Fases», el push (el primer CI escribe las 14 referencias visuales de Linux, que hay que mirar y commitear) y la etiqueta `v1.2.0`.
 - **Las teclas:** juntas en el escritorio y la tableta, separadas en el móvil. Si las prefieres iguales en los dos, dilo.
+- **La frase de los créditos:** qué viene de TAPE y qué es propio. La decides tú.
+- Opcional: **un icono de reposo** impreso en la cubierta, para que se vea desde delante.
 - **Los textos nuevos** (`reviewed: false`) y la **ficha técnica**, con sus cifras medidas otra vez.
 - **La prueba 15 en tu móvil** con el aparato nuevo.
 - Para la sesión de estrategia: **la ficha de Torno en ivanchesa.com** sigue con el aparato y la paleta de antes.

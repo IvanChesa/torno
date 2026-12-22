@@ -253,7 +253,7 @@ Luz y color: `RoomEnvironment` + PMREM (intensidad 0,4, girado 25° hacia el fon
 
 **El reposo**, en la trasera, no se ve desde delante. El ratón y el dedo solo lo alcanzan desde detrás, en «Inspeccionar»; el teclado, siempre, y su anillo dice dónde está. Para salir del reposo basta «Reproducir» (D-11.22).
 
-**La lectura de la pantalla** (`InstrumentScreen`, el texto legible de los puntos ámbar): en el escritorio y la tableta, una tira de 30 rem como mucho al pie de la caja del 3D, con dos líneas (tres con el menú) y creciendo hacia arriba. No tapa ningún control en ningún encuadre de «Tocar» (D-11.23, `e2e/stage.spec.ts`). En el móvil de pie va encima de la caja y, tumbado, a su derecha, con la barra.
+**La lectura de la pantalla** (`InstrumentScreen`, el texto legible de los puntos ámbar): en el escritorio y la tableta, una tira de 30 rem como mucho al pie de la caja del 3D, con dos líneas. El menú pone sus dos filas en la segunda, una al lado de la otra: la tira no crece. No tapa ningún control en ningún encuadre de «Tocar» (D-11.23, `e2e/stage.spec.ts`); para eso, la caja del 3D no baja de 27,5 rem de ancho en el escritorio (`--stage-min-width`). En el móvil de pie va encima de la caja y, tumbado, a su derecha, con la barra.
 
 ### 7.1 El instrumento HTML (fases 2 y 5.b; rectangular desde la 11)
 
