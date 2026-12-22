@@ -74,7 +74,7 @@ const ROWS: readonly SpecRow[] = [
     // Medida otra vez en la fase 11, con el aparato «Marfil», sus fuentes y sus imágenes (en la
     // fase 10, 579 kB · 1,39 MB; antes, 565 kB · 1,37 MB).
     name: 'Peso de la primera visita',
-    value: '532\u00a0kB · 1,35\u00a0MB',
+    value: '533\u00a0kB · 1,35\u00a0MB',
     how: 'Todo lo que se descarga para ver la portada, en bruto: sin el 3D y con él. El 3D se genera con código, sin modelos ni texturas que descargar.',
     phase: 11,
   },
