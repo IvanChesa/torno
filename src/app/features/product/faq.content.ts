@@ -31,7 +31,7 @@ export const FAQ_CONTENT = {
     {
       question: '¿Funciona en el móvil?',
       answer:
-        'Sí. Con el móvil en vertical, el aparato se encuadra para la pantalla pequeña y la zona de toque de cada control mide 44\u00a0píxeles como poco. La página se desplaza por encima de él con el dedo. En un iPhone todavía no se ha probado a fondo.',
+        'Sí. El aparato se encuadra para la pantalla pequeña y la zona de toque de cada control mide 44\u00a0píxeles como poco, salvo la de la tecla de reproducir: va entre las otras dos y es más estrecha. La página se desplaza por encima de él con el dedo. En un iPhone todavía no se ha probado a fondo.',
     },
     {
       question: '¿Y sin 3D, o con un lector de pantalla?',
