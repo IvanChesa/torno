@@ -13,7 +13,7 @@ export const APP_CONTENT = {
   by: 'Hecho por',
   byName: 'Iván',
   cta: 'Aprende los controles',
-  /** El botón fijo de toda la web (CLAUDE.md: «Pausar movimiento» en todas las animaciones). */
+  /** El de la cabecera de toda la web (CLAUDE.md: «Pausar movimiento» en todas las animaciones). */
   pauseMotion: 'Pausar movimiento',
   reducedBySystem: 'Tu sistema ya pide menos movimiento: nada se mueve solo.',
   /** El lema del pie, en dos líneas. */

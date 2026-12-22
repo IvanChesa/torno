@@ -19,10 +19,9 @@ html {
   text-size-adjust: 100%;
   /*
    * Al saltar a un ancla o al llevar el foco con el tabulador, nada queda debajo de la cabecera fija
-   * ni de «Pausar movimiento», fijo abajo.
+   * ni pegado al borde de abajo.
    */
-  scroll-padding-block: calc(var(--header-height) + var(--space-3))
-    calc(var(--target-min) + 2 * var(--space-4));
+  scroll-padding-block: calc(var(--header-height) + var(--space-3)) var(--space-4);
   /* El pulgar, con 3:1 frente al carril (WCAG 1.4.11). */
   scrollbar-color: var(--color-ink-faint) var(--color-bg);
 }
@@ -399,72 +398,6 @@ kbd {
     padding-inline: var(--space-3);
     letter-spacing: 0;
   }
-}
-
-/*
- * --- «Pausar movimiento»: una píldora de tinta fija abajo a la izquierda (a la derecha en el móvil,
- * lejos del pulgar que desplaza). Pulsada, en negativo. Es del armazón de la app (app.ts), pero va
- * aquí: los estilos de un componente no pasan de 4 kB (angular.json). ---
- */
-.motion-toggle {
-  position: fixed;
-  inset-block-end: var(--space-4);
-  inset-inline-start: var(--space-4);
-  z-index: 30;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--target-min);
-  padding-inline: var(--space-4);
-  border: 1px solid var(--color-ink);
-  border-radius: var(--radius-pill);
-  background: var(--color-ink);
-  color: var(--color-on-ink);
-  font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-  transition:
-    background-color var(--duration) var(--ease-out),
-    color var(--duration) var(--ease-out);
-}
-
-/*
- * Pasa por encima de todas las secciones, también del cobalto, el azul hondo y la tinta: su foco lleva
- * las dos bandas del instrumento (cobalto con halo crema, técnica C40) y no el color de la sección.
- */
-.motion-toggle:focus-visible {
-  outline: var(--instrument-focus-ring);
-  box-shadow: var(--instrument-focus-halo-shadow);
-}
-
-.motion-toggle svg {
-  inline-size: 1rem;
-  block-size: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.motion-toggle[aria-pressed='true'] {
-  background: var(--color-cream);
-  color: var(--color-ink);
-}
-
-@media (max-width: 34.99rem) {
-  .motion-toggle {
-    inset-block-end: var(--space-3);
-    inset-inline: auto var(--space-3);
-    padding-inline: var(--space-3);
-  }
-}
-
-/*
- * «Pausar movimiento» va una sola vez a la vista: el de la web (fijo, app.ts) y, en pantalla
- * completa, que tapa lo demás, el del instrumento (InstrumentTools).
- */
-:root:has(:fullscreen) .motion-toggle {
-  display: none;
 }
 
 /* --- Utilidades --- */

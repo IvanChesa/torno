@@ -30,9 +30,9 @@ async function axe(page: Page): Promise<string[]> {
 }
 
 /**
- * El foco, si lo tapa la cabecera fija o «Pausar movimiento» (WCAG 2.4.11): lo que hay más arriba
- * en su centro o junto a sus bordes de arriba y de abajo. Lo que está dentro de ellos no cuenta.
- * `null` si el foco ha salido de la página.
+ * El foco, si lo tapa la cabecera fija (WCAG 2.4.11): lo que hay más arriba en su centro o junto a
+ * sus bordes de arriba y de abajo. Lo que está dentro de ella no cuenta. `null` si el foco ha salido
+ * de la página.
  */
 async function focusCovered(page: Page): Promise<{ name: string; covered: boolean } | null> {
   return page.evaluate(() => {
@@ -40,19 +40,13 @@ async function focusCovered(page: Page): Promise<{ name: string; covered: boolea
     if (!(element instanceof HTMLElement) || element === document.body) return null;
     const label = element.getAttribute('aria-label') ?? element.textContent ?? '';
     const name = `${element.tagName.toLowerCase()} «${label.trim().slice(0, 40)}»`;
-    const fixed = [
-      document.querySelector('.site-header'),
-      document.querySelector('.motion-toggle'),
-    ];
+    const header = document.querySelector('.site-header')!;
     const box = element.getBoundingClientRect();
-    if (fixed.some((cover) => cover?.contains(element)) || box.width * box.height === 0) {
-      return { name, covered: false };
-    }
+    if (header.contains(element) || box.width * box.height === 0) return { name, covered: false };
     const x = box.left + box.width / 2;
-    const covered = [box.top + 2, box.top + box.height / 2, box.bottom - 2].some((y) => {
-      const hit = document.elementFromPoint(x, y);
-      return fixed.some((cover) => cover !== null && hit !== null && cover.contains(hit));
-    });
+    const covered = [box.top + 2, box.top + box.height / 2, box.bottom - 2].some((y) =>
+      header.contains(document.elementFromPoint(x, y)),
+    );
     return { name, covered };
   });
 }
@@ -131,34 +125,99 @@ test.describe('accesibilidad (fase 8)', () => {
       });
       await scrollThrough(page);
       expect(await overflow(page)).toBeNull();
-      // Ningún botón ni enlace con su texto recortado (más ancho o más alto que su caja).
-      const clipped = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('button, a.button')]
-          .filter((element) => element.offsetParent !== null)
-          .filter(
-            (element) =>
-              element.scrollWidth > element.clientWidth + 1 ||
-              element.scrollHeight > element.clientHeight + 1,
-          )
-          .map((element) => element.textContent?.trim().slice(0, 40)),
+      // Ningún botón ni enlace con su texto recortado (más ancho o más alto que su caja). El de un
+      // botón de icono va fuera de él, en su etiqueta.
+      const texts = 'button:not(.toggle--icon), .toggle__tip, a.button';
+      const clipped = await page.evaluate(
+        (selector) =>
+          [...document.querySelectorAll<HTMLElement>(selector)]
+            .filter((element) => element.offsetParent !== null)
+            .filter(
+              (element) =>
+                element.scrollWidth > element.clientWidth + 1 ||
+                element.scrollHeight > element.clientHeight + 1,
+            )
+            .map((element) => element.textContent?.trim().slice(0, 40)),
+        texts,
       );
       expect(clipped).toEqual([]);
     });
   }
 
-  // Revisión de la fase 11, #3: va fijo por encima de todas las secciones, y el anillo cobalto solo no
-  // se veía sobre el cierre (1:1), la banda azul, la noche ni el pie. Los colores, en contrast.mjs.
-  test('el foco de «Pausar movimiento» lleva dos bandas: cobalto y, alrededor, crema', async ({
+  // Fase 11, segunda revisión de estrategia, punto 5: fijo en una esquina, tapaba la franja de rasgos
+  // y el autoguardado. En la cabecera no tapa nada y, a cualquier ancho, cabe sin pisar lo de al lado.
+  test('«Pausar movimiento» va en la cabecera, sin pisar nada, y con su nombre a la vista con el foco', async ({
     page,
   }) => {
     await page.goto('/?sin3d=1');
-    const toggle = page.locator('.motion-toggle');
-    await toggle.focus();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Tab');
-    await expect(toggle).toBeFocused();
-    await expect(toggle).toHaveCSS('outline', 'rgb(37, 68, 219) solid 3px');
-    await expect(toggle).toHaveCSS('box-shadow', 'rgb(244, 240, 230) 0px 0px 0px 9px');
+    const pause = page.locator('.site-header').getByRole('button', { name: 'Pausar movimiento' });
+    for (const width of [320, 344, 360, 375, 600, 800, 980, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const where = `a ${width} px`;
+      // Nada va fijo sobre la página: solo la cabecera, que es `sticky`.
+      const { fixed, clashes, size } = await page.evaluate(() => {
+        const boxes = [...document.querySelectorAll('.site-header a, .site-header button')]
+          .map((element) => ({
+            name: element.textContent!.trim(),
+            box: element.getBoundingClientRect(),
+          }))
+          .filter(({ box }) => box.width > 0);
+        const button = document.querySelector('.site-header button')!.getBoundingClientRect();
+        return {
+          fixed: [...document.querySelectorAll('body *')]
+            .filter((element) => getComputedStyle(element).position === 'fixed')
+            .map((element) => element.className),
+          clashes: boxes.flatMap((a, i) =>
+            boxes
+              .slice(i + 1)
+              .filter(
+                (b) =>
+                  a.box.left < b.box.right &&
+                  b.box.left < a.box.right &&
+                  a.box.top < b.box.bottom &&
+                  b.box.top < a.box.bottom,
+              )
+              .map((b) => `${a.name} · ${b.name}`),
+          ),
+          size: [button.width, button.height],
+        };
+      });
+      expect(fixed, where).toEqual([]);
+      expect(clashes, where).toEqual([]);
+      expect(Math.min(...size), where).toBeGreaterThanOrEqual(44);
+      await pause.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(pause).toBeFocused();
+      const tip = pause.locator('.toggle__tip');
+      await expect(tip).toHaveCSS('opacity', '1');
+      const box = (await tip.boundingBox())!;
+      expect(box.x, where).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, where).toBeLessThanOrEqual(width);
+      expect(await overflow(page), where).toBeNull();
+    }
+  });
+
+  // En el móvil la cabecera se queda arriba al desplazarse: junto a lo que se mueve hay otro.
+  test('en el móvil, «Pausar movimiento» también está junto al instrumento, y es el mismo', async ({
+    page,
+  }) => {
+    await page.goto('/?sin3d=1');
+    const header = page.locator('.site-header').getByRole('button', { name: 'Pausar movimiento' });
+    const near = page.locator('#instrumento').getByRole('button', { name: 'Pausar movimiento' });
+    for (const [width, height, shown] of [
+      [1440, 900, false],
+      [768, 1024, false],
+      [375, 812, true],
+      [844, 390, true],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(near, `a ${width} × ${height}`).toBeVisible({ visible: shown });
+      await expect(page.locator('.site-header')).toHaveCSS('position', shown ? 'static' : 'sticky');
+    }
+    await near.click();
+    await expect(near).toHaveAttribute('aria-pressed', 'true');
+    await expect(header).toHaveAttribute('aria-pressed', 'true');
   });
 
   // Fase 11, segunda revisión de estrategia, punto 4: el titular y el párrafo pisaban la esquina del
@@ -193,13 +252,11 @@ test.describe('accesibilidad (fase 8)', () => {
   });
 
   // WCAG 2.4.11: la cabecera es fija desde 48 rem (fase 11) y, hasta 61,24 rem, baja la navegación
-  // a su fila. Ni el foco ni lo que se enseña al saltar a un ancla quedan debajo de ella ni de
-  // «Pausar movimiento», fijo abajo (`scroll-padding`, en base.css y shell.css). Hacia atrás, el
-  // navegador alinea cada foco arriba, junto a la cabecera; hacia delante, abajo, junto al botón.
+  // a su fila. Ni el foco ni lo que se enseña al saltar a un ancla quedan debajo de ella
+  // (`scroll-padding`, en base.css y shell.css). Hacia atrás, el navegador alinea cada foco arriba,
+  // junto a la cabecera; hacia delante, abajo.
   for (const width of [800, 1440]) {
-    test(`/: a ${width} px, la cabecera y «Pausar movimiento» no tapan el foco ni las anclas`, async ({
-      page,
-    }) => {
+    test(`/: a ${width} px, la cabecera no tapa el foco ni las anclas`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width, height: 700 });

@@ -84,8 +84,21 @@ trn-root {
   color: var(--color-ink);
 }
 
-.site-header__cta {
+.site-header__cta,
+.site-header__pause {
   flex: none;
+}
+
+/* La etiqueta de «Pausar movimiento»: debajo, y hacia la izquierda para no salirse de la pantalla. */
+.site-header .toggle__tip {
+  inset-block: calc(100% + var(--space-2)) auto;
+  inset-inline: auto 0;
+  translate: none;
+}
+
+/* En pantalla completa, que tapa la cabecera, queda solo el de la barra del 3D (InstrumentTools). */
+:root:has(:fullscreen) .site-header__pause {
+  display: none;
 }
 
 @media (max-width: 61.24rem) {
@@ -95,10 +108,15 @@ trn-root {
     padding-block: var(--space-2);
   }
 
+  /* La navegación, en su propia fila, con «Pausar movimiento» al final. */
   .site-nav {
     order: 4;
-    flex-basis: 100%;
+    flex-basis: calc(100% - var(--target-min) - var(--space-6));
     margin-inline: 0;
+  }
+
+  .site-header__pause {
+    order: 5;
   }
 
   .site-header__by {
@@ -126,12 +144,35 @@ trn-root {
 }
 
 @media (max-width: 34.99rem) {
+  .site-header__bar {
+    column-gap: var(--space-2);
+  }
+
   .site-header__by {
     display: none;
   }
 
+  .site-nav {
+    flex-basis: calc(100% - var(--target-min) - var(--space-2));
+  }
+
   .site-nav ul {
-    gap: 0 var(--space-5);
+    gap: 0 var(--space-4);
+  }
+}
+
+/* A menos de 360 px no cabe con la navegación: arriba, enfrente de la marca. */
+@media (max-width: 22.49rem) {
+  .site-header__pause {
+    order: 1;
+  }
+
+  .site-header__cta {
+    order: 2;
+  }
+
+  .site-nav {
+    flex-basis: 100%;
   }
 }
 
@@ -251,12 +292,5 @@ main:focus {
 
   .site-footer__legal {
     justify-content: start;
-  }
-}
-
-/* Abajo del todo, sitio para «Pausar movimiento» (fijo encima). */
-@media (max-width: 34.99rem) {
-  .site-footer {
-    padding-block-end: calc(var(--space-6) + var(--target-min) + var(--space-3));
   }
 }

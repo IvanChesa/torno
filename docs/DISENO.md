@@ -100,7 +100,7 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--color-on-deep-accent` #9db4ff | `--color-deep` #093670 | ✅ 5,87:1 | 4,50:1 | Lo destacado del titular de la banda azul |
 | `--color-on-night` #f4f0e6 | `--color-night` #130e09 | ✅ 16,86:1 | 7,00:1 | Titular de la noche |
 | `--color-on-night-muted` #d9cfbd | `--color-night` #130e09 | ✅ 12,44:1 | 4,50:1 | Texto de la noche |
-| `--color-on-ink` #f4f0e6 | `--color-ink` #20201e | ✅ 14,34:1 | 7,00:1 | Texto del pie y del botón «Pausar movimiento» |
+| `--color-on-ink` #f4f0e6 | `--color-ink` #20201e | ✅ 14,34:1 | 7,00:1 | Texto del pie y etiquetas de los botones de icono |
 | `--color-on-ink-muted` #8f8a7e | `--color-ink` #20201e | ✅ 4,74:1 | 4,50:1 | Rótulos del pie |
 | `--color-on-panel` #ece6d8 | `--color-panel` #1e1d1b | ✅ 13,54:1 | 7,00:1 | Texto del panel de la anatomía |
 | `--color-on-panel-muted` #a39d90 | `--color-panel` #1e1d1b | ✅ 6,24:1 | 4,50:1 | Rótulos y tiempos del panel de la anatomía |
@@ -120,13 +120,6 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--instrument-focus` #2544db | `--instrument-focus-halo` #f4f0e6 | ✅ 6,30:1 | 3,00:1 | Las dos bandas del foco (técnica C40) |
 | `--instrument-focus-halo` #f4f0e6 | `--instrument-vinyl` #121211 | ✅ 16,47:1 | 3,00:1 | El halo del foco sobre el disco |
 | `--instrument-focus-halo` #f4f0e6 | `--instrument-key` #2544db | ✅ 6,30:1 | 3,00:1 | El halo del foco sobre las teclas cobalto |
-| `--instrument-focus` #2544db | `--color-surface-soft` #eae5d9 | ✅ 5,71:1 | 3,00:1 | Foco de «Pausar movimiento» en los controles |
-| `--instrument-focus` #2544db | `--color-surface` #e4dfd1 | ✅ 5,39:1 | 3,00:1 | Foco de «Pausar movimiento» en la ficha |
-| `--instrument-focus` #2544db | `--color-surface-2` #dad4c4 | ✅ 4,85:1 | 3,00:1 | Foco de «Pausar movimiento» en los detalles |
-| `--instrument-focus-halo` #f4f0e6 | `--color-accent` #2544db | ✅ 6,30:1 | 3,00:1 | Su halo sobre el cobalto (el cierre) |
-| `--instrument-focus-halo` #f4f0e6 | `--color-deep` #093670 | ✅ 10,41:1 | 3,00:1 | Su halo sobre la banda azul |
-| `--instrument-focus-halo` #f4f0e6 | `--color-night` #130e09 | ✅ 16,86:1 | 3,00:1 | Su halo sobre la noche |
-| `--instrument-focus-halo` #f4f0e6 | `--color-ink` #20201e | ✅ 14,34:1 | 3,00:1 | Su halo sobre el pie |
 | `--color-phosphor` #ffab40 | `--instrument-recess` #1a1815 | ✅ 9,41:1 | 3,00:1 | El anillo ámbar de la capa elegida, entre su perfil oscuro (WCAG 1.4.11) |
 | `--instrument-led-on` #5ee08a | `--instrument-graphite` #2c2c2a | ✅ 8,33:1 | 3,00:1 | Piloto de una capa con sonido (plato HTML) |
 | `--instrument-led-rec` #f23a2a | `--instrument-graphite` #2c2c2a | ✅ 3,61:1 | 3,00:1 | Piloto grabando (plato HTML) |
@@ -187,9 +180,9 @@ Base de 4 px (`--space-1` 4 px … `--space-10` 128 px). Una sola retícula: `.w
 
 | Token | Valor | Uso |
 |---|---|---|
-| `--radius-pill` | `999px` | Fichas, conmutadores, «Pausar movimiento» y los botones de escuchar |
+| `--radius-pill` | `999px` | Fichas, conmutadores y los botones de escuchar |
 | `--radius-panel` | `0` | Botones rectangulares, paneles y bandas: esquinas rectas, como la maqueta |
-| `--focus-width` / `--focus-offset` | `3px` / `3px` | Foco visible con teclado (`:focus-visible`): cobalto sobre lo claro, crema sobre lo oscuro. «Pausar movimiento», que pasa por encima de todas las secciones, lleva las dos bandas del aparato |
+| `--focus-width` / `--focus-offset` | `3px` / `3px` | Foco visible con teclado (`:focus-visible`): cobalto sobre lo claro, crema sobre lo oscuro |
 | `--target-min` | `2.75rem` (44 px) | Altura mínima de todo lo que se pulsa |
 | `--duration-fast` / `--duration` / `--duration-slow` | 150 / 200 / 400 ms | Respuesta de los controles y transiciones |
 | `--duration-reveal` / `--reveal-distance` | 700 ms / `1.5rem` | La aparición escalonada |
@@ -201,7 +194,7 @@ Base de 4 px (`--space-1` 4 px … `--space-10` 128 px). Una sola retícula: `.w
 - **Aparición escalonada** (`core/reveal.ts`): al llegar a una sección, sus piezas suben y se funden, cada una 70 ms después de la anterior (como mucho, 420 ms). Lo que ya se ve al cargar no se esconde (ni parpadea ni retrasa el LCP); sin JS, todo se ve.
 - **Flotación** de la vista cenital y **sello que gira**: en bucle, decorativos.
 - **El cabezal de la anatomía** recorre el bucle solo mientras suena.
-- **«Pausar movimiento»** (`core/motion.ts`): un botón fijo abajo, en todas las páginas, que para todo (WCAG 2.2.2) y se recuerda (`localStorage`). Con `prefers-reduced-motion: reduce` o en `?captura=1`, nada se esconde ni se mueve (`base.css`). El lienzo 3D va aparte (bajo demanda, §7).
+- **«Pausar movimiento»** (`core/motion.ts`): un botón de icono en la cabecera de todas las páginas, con su nombre en una etiqueta al pasar o con el foco, que para todo (WCAG 2.2.2) y se recuerda (`localStorage`). No va fijo en una esquina, como en la maqueta, porque ahí tapaba texto al desplazarse (D-11.13). En el móvil, donde la cabecera no es fija, también está en la barra del instrumento. Con `prefers-reduced-motion: reduce` o en `?captura=1`, nada se esconde ni se mueve (`base.css`). El lienzo 3D va aparte (bajo demanda, §7).
 
 ---
 
@@ -219,7 +212,7 @@ Los compartidos, en `src/styles/base.css`; el armazón (cabecera y pie), en `src
 | **Enlace de texto** (`.text-link`) | Cobalto, peso 600, subrayado al pasar. |
 | **Pestañas de la guía** | Un grupo de opciones nativo (`fieldset` y `radio`): funciona sin JS y la selección sigue al foco. La elegida, cobalto con una raya encima. |
 | **Preguntas** | `details`/`summary` entre líneas, con un «+» que gira al abrir. |
-| **Cabecera** | Fija y translúcida sobre el marfil (en el móvil, no se fija): la marca, la navegación (el aparato, la idea, el caso de estudio), el autor y «Aprende los controles». |
+| **Cabecera** | Fija y translúcida sobre el marfil (en el móvil, no se fija): la marca, la navegación (el aparato, la idea, el caso de estudio), el autor, «Pausar movimiento» (un icono) y «Aprende los controles». Hasta 61,24 rem, la navegación y la pausa bajan a su propia fila. |
 | **Pie** | En tinta: el lema, tres columnas de enlaces, «TORNO» de borde a borde (decorativo, `aria-hidden`) y la línea legal. |
 | **Saltar al contenido** (`.skip-link`) | Píldora de tinta. Su `href` lleva la ruta actual (`/ruta#contenido`). |
 | **Tecla** (`kbd`) | Plex Mono sobre `--color-surface-2`. |

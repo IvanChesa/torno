@@ -123,10 +123,13 @@ export function focusPageHeading(document: Document): void {
 
 /**
  * El marco de la web «Marfil» (fase 11, la maqueta): la cabecera fija con la marca, la navegación,
- * el autor y la llamada a los controles; el contenido; el pie en tinta con el «TORNO» gigante, y
- * «Pausar movimiento», fijo en una esquina de todas las páginas (el sello que gira, la flotación,
- * la aparición escalonada y, en el instrumento, el disco y los medidores). Va en el DOM justo
- * después de la cabecera: con el teclado se llega a él enseguida, sin recorrer la página.
+ * el autor, «Pausar movimiento» y la llamada a los controles; el contenido, y el pie en tinta con el
+ * «TORNO» gigante.
+ *
+ * «Pausar movimiento» para el sello que gira, la flotación, la aparición escalonada y, en el
+ * instrumento, el disco y los medidores. Va en la cabecera de todas las páginas y no fijo en una
+ * esquina, como en la maqueta: ahí tapaba texto al desplazarse (segunda revisión de estrategia,
+ * punto 5). En el móvil, donde la cabecera no es fija, también está junto al instrumento.
  */
 @Component({
   selector: 'trn-root',
@@ -172,24 +175,25 @@ export function focusPageHeading(document: Document): void {
         <p class="site-header__by">
           {{ text.by }} <a [href]="site.author.url">{{ text.byName }}</a>
         </p>
+        <button
+          type="button"
+          class="toggle toggle--icon site-header__pause"
+          [attr.aria-pressed]="motion.paused()"
+          [attr.aria-describedby]="motion.reduced() ? 'trn-movimiento-web' : null"
+          (click)="motion.toggle()"
+        >
+          <!-- El mismo icono que en la barra del 3D (InstrumentTools). -->
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M4.2 13.2A6.5 6.5 0 0 1 13.2 4.2M15.8 6.8a6.5 6.5 0 0 1-9 9" />
+            <path d="M13 2.4l.4 2.2-2.2.4M7 17.6l-.4-2.2 2.2-.4" />
+            <path d="M8.5 8v4M11.5 8v4" />
+          </svg>
+          <span class="visually-hidden">{{ text.pauseMotion }}</span>
+          <span class="toggle__tip" aria-hidden="true">{{ pauseTip() }}</span>
+        </button>
         <a class="button site-header__cta" routerLink="/" fragment="guia">{{ text.cta }}</a>
       </div>
     </header>
-
-    <button
-      type="button"
-      class="motion-toggle"
-      [attr.aria-pressed]="motion.paused()"
-      [attr.aria-describedby]="motion.reduced() ? 'trn-movimiento-web' : null"
-      (click)="motion.toggle()"
-    >
-      <!-- Dos barras dentro de un giro: lo que se para es el movimiento, no la música. -->
-      <svg viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M4.2 13.2A6.5 6.5 0 0 1 13.2 4.2M15.8 6.8a6.5 6.5 0 0 1-9 9" />
-        <path d="M8.5 8v4M11.5 8v4" />
-      </svg>
-      {{ text.pauseMotion }}
-    </button>
     @if (motion.reduced()) {
       <span id="trn-movimiento-web" hidden>{{ text.reducedBySystem }}</span>
     }
@@ -278,6 +282,12 @@ export class App {
   protected readonly text = APP_CONTENT;
   protected readonly mainId = MAIN_ID;
   protected readonly motion = inject(MotionPreference);
+  /** La etiqueta de «Pausar movimiento»: su nombre y, si el sistema ya lo pide, el aviso. */
+  protected readonly pauseTip = computed(() =>
+    this.motion.reduced()
+      ? `${this.text.pauseMotion}. ${this.text.reducedBySystem}`
+      : this.text.pauseMotion,
+  );
   /** El enlace a la web del autor, con su dominio por texto (como en la maqueta). */
   protected readonly authorHost = new URL(SITE_CONFIG.author.url).host;
   protected readonly licenseUrl = `${SITE_CONFIG.repoUrl}/blob/main/LICENSE`;

@@ -65,7 +65,7 @@ export const WEB_PAIRS = [
   ['--color-on-deep-accent', '--color-deep', 4.5, 'Lo destacado del titular de la banda azul'],
   ['--color-on-night', '--color-night', 7, 'Titular de la noche'],
   ['--color-on-night-muted', '--color-night', 4.5, 'Texto de la noche'],
-  ['--color-on-ink', '--color-ink', 7, 'Texto del pie y del botón «Pausar movimiento»'],
+  ['--color-on-ink', '--color-ink', 7, 'Texto del pie y etiquetas de los botones de icono'],
   ['--color-on-ink-muted', '--color-ink', 4.5, 'Rótulos del pie'],
   ['--color-on-panel', '--color-panel', 7, 'Texto del panel de la anatomía'],
   ['--color-on-panel-muted', '--color-panel', 4.5, 'Rótulos y tiempos del panel de la anatomía'],
@@ -105,15 +105,6 @@ export const INSTRUMENT_PAIRS = [
   ['--instrument-focus', '--instrument-focus-halo', 3, 'Las dos bandas del foco (técnica C40)'],
   ['--instrument-focus-halo', '--instrument-vinyl', 3, 'El halo del foco sobre el disco'],
   ['--instrument-focus-halo', '--instrument-key', 3, 'El halo del foco sobre las teclas cobalto'],
-  // «Pausar movimiento» va fijo por encima de todas las secciones, con las dos bandas del foco: en
-  // las claras se ve el cobalto y, en las oscuras, el halo.
-  ['--instrument-focus', '--color-surface-soft', 3, 'Foco de «Pausar movimiento» en los controles'],
-  ['--instrument-focus', '--color-surface', 3, 'Foco de «Pausar movimiento» en la ficha'],
-  ['--instrument-focus', '--color-surface-2', 3, 'Foco de «Pausar movimiento» en los detalles'],
-  ['--instrument-focus-halo', '--color-accent', 3, 'Su halo sobre el cobalto (el cierre)'],
-  ['--instrument-focus-halo', '--color-deep', 3, 'Su halo sobre la banda azul'],
-  ['--instrument-focus-halo', '--color-night', 3, 'Su halo sobre la noche'],
-  ['--instrument-focus-halo', '--color-ink', 3, 'Su halo sobre el pie'],
   [
     '--color-phosphor',
     '--instrument-recess',
