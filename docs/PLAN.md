@@ -313,6 +313,7 @@ Todo se trabaja en **modo autónomo por bloques**, con el ciclo de `CLAUDE.md`: 
 | F | 9 | `high` | Lanzamiento, con Iván |
 | G | 11 | `max` | Rediseño «Marfil» (después de la v1.1). Para antes de fusionar: Iván lo ve en local y decide la versión |
 | H | 12 | `max` | Canciones (después de la v1.2). **Parada prevista tras la 12.a** para que Iván escuche las canciones, y otra antes de fusionar |
+| I | 13 | `max` | Mejoras tras probar la 1.2.0: la guía «Tu primer bucle», el aparato más nítido, instalable y sin conexión, y accesibilidad. En paralelo con el bloque H; para antes de fusionar |
 
 **Capturas:** toda fase con cambios visuales aporta capturas deterministas (`?captura=1`) en escritorio y móvil en `docs/informes/img/fase-N/`.
 
@@ -622,7 +623,7 @@ Criterios de aceptación:
 
 ### Fase 12: Canciones (bloque H, después de la v1.2)
 
-**Encargo** (Iván, 22-12): «me gustaría tener la opción de poner alguna canción»; entera, no un trozo en bucle, «y pon unas cuantas para que jueguen». No empieza hasta que la fase 11 esté fusionada.
+**Encargo** (Iván, 22-12): «me gustaría tener la opción de poner alguna canción»; entera, no un trozo en bucle, «y pon unas cuantas para que jueguen». Empieza el 22-12, con la fase 11 ya publicada («empieza con las canciones»), en paralelo con la fase 13: ver «En paralelo» en esa fase.
 
 **Qué es:** una **pista de canción**, aparte de las cuatro capas. Se pone un disco (una canción incluida o un archivo propio), suena entera, se arrastra con el disco, se filtra con el brazo y encima se tocan los bucles.
 
@@ -646,7 +647,7 @@ Tareas:
    - una entrada visible junto a la barra de vistas, **«Poner una canción»**, para que se encuentre sin saber usar el menú.
 6. **12.f · Sesiones.** El `.torno` guarda la canción incluida por su id; de un archivo propio, solo el nombre, la duración y los ajustes, y al abrirlo lo vuelve a pedir (el audio de otros no se copia en un archivo que se comparte). El autoguardado sí conserva el archivo original en IndexedDB, en este equipo, con la cuota controlada y borrado con «Borrar autoguardado». Los `.torno` de versiones anteriores se abren igual. Exportar: solo los bucles por defecto, con la opción de incluir la canción.
 7. **12.g · Textos:** guía de controles, preguntas («¿Puedo poner mi música?», «¿Se sube a algún sitio?»), «¿De dónde salen los sonidos?», créditos y README, con `reviewed: false`.
-8. **12.h · Cierre:** el ciclo de siempre, con revisión independiente. **Sin fusionar, sin push y sin etiqueta** hasta el OK de Iván. Versión propuesta: **1.3.0**.
+8. **12.h · Cierre:** el ciclo de siempre, con revisión independiente. **Sin fusionar, sin push y sin etiqueta** hasta el OK de Iván. Versión propuesta: la siguiente menor libre (**1.3.0**, o **1.4.0** si la fase 13 se publica antes).
 
 Riesgos:
 - **La memoria en el móvil.** Seis minutos en estéreo e Int16 a 48 kHz son 69 MB, y decodificados en float, otros 138 MB durante un momento. Se mide en la 12.b antes de seguir; si no cabe, mono o un límite menor en el nivel bajo. No se sube el presupuesto sin decirlo en el informe.
@@ -662,6 +663,45 @@ Criterios de aceptación:
 - [ ] Los `.torno` antiguos se abren igual (test con archivos de la v1.1 y la v1.2).
 - [ ] Presupuesto de JS de la primera visita sin cambios: las canciones, fuera del bundle inicial.
 - [ ] axe sin violaciones; todo con teclado y sin WebGL.
+
+### Fase 13: Mejoras (bloque I, después de la v1.2, en paralelo con la fase 12)
+
+**Encargo** (Iván, 22-12): «empieza con las canciones y haz mejoras en la aplicación». Las mejoras las elige la sesión de estrategia, tras probar la 1.2.0 publicada y con lo que dejaron apuntado la fase 11 y §9. Nada del audio cambia: esta fase no toca `audio/` ni el menú del dial, que son de la fase 12.
+
+**Lo que se vio al probar la 1.2.0:** quien llega pulsa reproducir, suena la batería, la lectura dice «CAPA 2 · VACÍA» y nada le dice qué hacer después; en pantallas a 1,5× o más (Windows al 150 %), los cantos del aparato se ven dentados; no se puede instalar ni usar sin conexión.
+
+Tareas:
+1. **13.a · «Tu primer bucle».** Una guía corta dentro del instrumento, para la primera visita: cuatro o cinco pasos (reproducir; elegir la capa 2 y ponerle un sonido; subir y bajar su dial; mover el brazo o el disco; grabar, opcional), uno cada vez, en la franja de lectura o junto a ella, con el control del paso resaltado (el resalte de «Ver en el instrumento»). Avanza sola cuando el visitante hace el gesto; se puede saltar y cerrar, y no vuelve a salir (preferencia en `localStorage`, con `try/catch`); se relanza desde la chuleta de atajos. No inicia el audio ni pide el micrófono por su cuenta, no tapa ningún control, se anuncia sin ruido al lector de pantalla y funciona igual en el plato HTML y con teclado. Textos con `reviewed: false`.
+2. **13.b · El aparato, más nítido.**
+   - Suavizado también entre 1,5× y 2× de densidad (`antialiasFor`), midiendo antes la memoria de vídeo y los FPS por nivel de calidad: si no cabe en §5, un suavizado más barato o el límite más alto que quepa, con las cifras en el informe.
+   - El vinilo, igual de negro en el encuadre del móvil que en el del escritorio, y sin el reflejo blanquecino sobre la pantalla en «Controles».
+   - El estado, legible en la pantalla del aparato en la vista «Controles» (hoy, letra de 5 px a 1440).
+   - Las imágenes de detalle, renderizadas con un encuadre de cerca del propio motor, sin recortes.
+3. **13.c · Instalable y sin conexión** (§9, n.º 5). Manifiesto, iconos y un *service worker* (`@angular/service-worker`, dentro de la lista cerrada: es `@angular/*`), para instalar Torno y tocarlo sin red: la portada, el 3D, el motor, el worklet, los workers y las fuentes. Con aviso de versión nueva («Hay una versión nueva: recargar»), sin contenido rancio tras publicar (se prueba con dos builds seguidos) y sin romper `_headers`, la CSP, `verify-pages` ni el e2e de privacidad. El `noindex` y las cabeceras, como están. **Si no se puede garantizar que una publicación llega a quien ya lo tenía instalado, es condición de parada:** se deja documentado y fuera.
+4. **13.d · Accesibilidad pendiente.** Las etiquetas de los botones de icono se cierran con Escape y aguantan el puntero encima (WCAG 1.4.13); `forced-colors` (§9, n.º 7); el diagrama de las capas sin depender del color (§9, n.º 8, si sigue valiendo con «Marfil»); y la franja de lectura, que en ventanas de poca altura pisa las teclas en «Controles» (lo que dejó «Queda» la revisión de la fase 11).
+5. **13.e · Cabos sueltos.** Los nombres de `/img/*` con hash, o revalidados siempre, para no depender de `?v=` (D-11.29), y `verify-pages` comparándolos con el build. §9 al día: fuera lo ya hecho (9, 10 y 12) y dentro las ideas de la fase 11 que no entren aquí. Los puertos del e2e, configurables por variable de entorno (ver «En paralelo»).
+6. **13.f · Cierre:** el ciclo de siempre, con capturas antes y después, revisión independiente, `npm run check`, el e2e entero y Lighthouse frente a `main`. **Sin fusionar, sin push y sin etiqueta** hasta el OK de Iván.
+
+**En paralelo con la fase 12** (y con cualquier otra sesión que esté en el repo):
+- Cada sesión trabaja en **su propio `git worktree`** y en su rama, desde `main`. La carpeta `torno/` es de la fase 12; la fase 13 crea su worktree fuera de ella.
+- La fase 13 no toca `src/app/audio/`, `src/app/instrument/menu.ts` ni el formato `.torno`. Si necesita algo de ahí, lo apunta en el informe y lo pide.
+- El e2e usa los puertos 4317 y 4318: antes de lanzarlo, se comprueba que están libres; la fase 13 los hace configurables y usa otros.
+- La que se fusione segunda trae antes `main` a su rama y resuelve los conflictos (lo previsible: `DIARIO.md`, `PLAN.md`, `PENDIENTES.md`, la barra del escenario y los textos).
+- **Versión:** la siguiente menor libre al fusionar. Si esta fase sale antes, es la **1.3.0**, y la fase 12, la 1.4.0.
+
+Riesgos:
+- **El *service worker* es lo único de esta fase que puede dejar a alguien con una versión vieja:** por eso va con su prueba de dos builds y su condición de parada.
+- **El suavizado a 2×** puede no caber en la memoria de vídeo de §5 en el nivel bajo.
+- **La guía, pesada:** si molesta más que ayuda, sobra. Pasos cortos, que se salten con una pulsación.
+
+Skills: `taste-skill`, `frontend-design`, `design:ux-copy`, `micro-interaction`, `accessible-animation`, `web-design-guidelines`, `design:accessibility-review`, `threejs-performance`, `threejs-materials`, `threejs-lighting`, `modern-web-guidance`, `cloudflare:web-perf` y `webapp-testing`.
+
+Criterios de aceptación:
+- [ ] La guía: se completa con ratón, con dedo y con teclado; se salta y no vuelve; nunca suena nada sin un gesto (e2e); axe sin violaciones.
+- [ ] El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5.
+- [ ] Instalado y sin red: la portada carga, el 3D sale y se puede tocar y grabar (e2e sin conexión). Tras un build nuevo, la versión instalada se actualiza.
+- [ ] 0 cookies y 0 peticiones a terceros; los presupuestos de §5, sin cambios.
+- [ ] `npm run check` y el e2e entero, en verde.
 
 ---
 

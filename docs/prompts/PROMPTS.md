@@ -14,6 +14,7 @@ El ciclo, las paradas y las decisiones ya tomadas están en `CLAUDE.md`: los pro
 | F | 9 (`fase-9-lanzamiento`) | `/effort high` | Parte sin el dominio, hecha (05-11). Para el lanzamiento, solo falta ivanchesa.com (las pruebas del móvil, los textos y las decisiones, hechos el 05-11) |
 | G | 11 (`fase-11-marfil`) | `/effort max` | Nada: la maqueta está en `docs/maqueta/marfil/` y las fuentes, aprobadas (17-12) |
 | H | 12 (`fase-12-canciones`) | `/effort max` | La fase 11, fusionada. Tras la 12.a, escuchar las canciones |
+| I | 13 (`fase-13-mejoras`) | `/effort max` | Nada. En su propio worktree: el bloque H va a la vez |
 
 ## Empezar el proyecto
 ```
@@ -60,6 +61,11 @@ Haz la entrega 12.a del BLOQUE H (fase 12, canciones) en modo autónomo, según 
 Cuando las haya escuchado:
 ```
 Canciones: <se quedan todas | fuera estas: … | cambia esto: …>. Sigue con el resto del bloque H y para antes de fusionar.
+```
+
+## Mejoras (bloque I)
+```
+Haz el BLOQUE I (fase 13, mejoras) en modo autónomo, según docs/PLAN.md §6, en tu propio worktree. Para antes de fusionar y avísame.
 ```
 
 ## Retomar en una sesión nueva
