@@ -1058,8 +1058,8 @@ test.describe('el instrumento 3D en el móvil', () => {
   }
 
   // Revisión de la fase 8, #5: en pantalla completa, en vertical la caja se salía por la derecha y
-  // en horizontal se quedaba en 208 × 166 px (y en 55 × 44 a 667 × 375). Desde la fase 11, nunca es
-  // más pequeña que en la página: a 320 px, la tecla de reproducir bajaba de 24.
+  // en horizontal se quedaba en 208 × 166 px (y en 55 × 44 a 667 × 375). Desde la fase 11, en un
+  // móvil nunca es más pequeña que en la página: a 320 px, la tecla de reproducir bajaba de 24.
   for (const [orientation, width, height] of [
     ['vertical', 360, 740],
     ['vertical (pequeño)', 320, 640],
@@ -1091,6 +1091,36 @@ test.describe('el instrumento 3D en el móvil', () => {
       await page.evaluate(() => document.exitFullscreen());
     });
   }
+
+  // Una pantalla de pie casi cuadrada (un plegable abierto): ahí la caja sí mide menos que en la
+  // página, para que se vea todo a la vez (segunda revisión de la fase 11, #11).
+  test('en pantalla completa y casi cuadrada, se ven a la vez el aparato, la lectura y la barra', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const [width, height] = [600, 800];
+    await page.setViewportSize({ width, height });
+    await openInstrument(page);
+    await page.getByRole('button', { name: 'Pantalla completa' }).click();
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await page.waitForTimeout(300);
+    let bottom = 0;
+    for (const part of [
+      stage(page),
+      page.locator('trn-instrument-screen'),
+      page.locator('trn-stage-toolbar'),
+    ]) {
+      const box = (await part.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(bottom - 0.5);
+      bottom = box.y + box.height;
+    }
+    expect(bottom).toBeLessThanOrEqual(height + 0.5);
+    for (const zone of await zoneBoxes(page)) {
+      expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
+      expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
+    }
+    await page.evaluate(() => document.exitFullscreen());
+  });
 
   test('en el móvil, ningún encuadre ensancha la página', async ({ page }) => {
     test.setTimeout(90_000);

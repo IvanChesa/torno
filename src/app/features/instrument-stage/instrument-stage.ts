@@ -232,8 +232,10 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     }
 
     /*
-     * En pantalla completa, lo mismo, con sitio para la lectura y la barra (revisión de la fase 8,
-     * #5): nunca más pequeña que en la página. Si no cabe todo (una pantalla muy baja), se desplaza.
+     * En pantalla completa se ve todo a la vez: la caja deja sitio a la lectura y a la barra
+     * (revisión de la fase 8, #5), y en una pantalla de pie casi cuadrada (600 × 800) mide algo menos
+     * que en la página, donde la barra queda más abajo. Nunca menos de --stage-min-width: si no cabe
+     * todo (una pantalla muy baja), se desplaza.
      */
     .frame:fullscreen {
       --stage-edge: var(--space-4);
