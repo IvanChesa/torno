@@ -237,11 +237,12 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
 
     /*
      * La caja del póster, del lienzo y de los controles: la misma que la del marcador de la
-     * portada. En el escritorio, 5:4 y nunca más alta que la pantalla (con el espejo y la barra);
-     * en el móvil, cuadrada y de borde a borde (su encuadre, con las zonas de 44 px).
+     * portada. En el escritorio, 5:4 y nunca más alta que la pantalla (con la barra), pero no más
+     * pequeña que --stage-min-width; en el móvil, cuadrada y de borde a borde (su encuadre, con
+     * las zonas de 44 px).
      */
     .frame {
-      --stage-width: min(100%, (100svh - 13rem) * 1.25);
+      --stage-width: min(100%, max(var(--stage-min-width), (100svh - 13rem) * 1.25));
     }
 
     .stage3d {
@@ -265,7 +266,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     }
 
     .frame:fullscreen {
-      --stage-width: min(100%, (100dvh - 14rem) * 1.25);
+      --stage-width: min(100%, max(var(--stage-min-width), (100dvh - 14rem) * 1.25));
     }
 
     .frame:fullscreen .stage3d {

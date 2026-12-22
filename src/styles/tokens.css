@@ -203,6 +203,11 @@
   --instrument-mirror-height: 7.25rem;
   /* En el escritorio, una tira de dos líneas al pie de la caja del 3D (fase 11; más abajo). */
   --instrument-reading-width: 30rem;
+  /*
+   * Lo menos que mide de ancho la caja del 3D en el escritorio: en una ventana baja (de 32 a 35 rem
+   * de alto), más pequeña, la tira pisaba el pie de las teclas en «Controles». Cabe con su barra.
+   */
+  --stage-min-width: 27.5rem;
   /* La barra del 3D: una fila de botones en el escritorio y tres en el móvil (fase 8). */
   --stage-toolbar-height: var(--target-min);
   /* En el móvil en horizontal, la columna del espejo y la barra, al lado de la caja (fase 8). */

@@ -47,7 +47,7 @@ import { STAGE_POSTER } from './stage-poster';
   `,
   styles: `
     :host {
-      --stage-width: min(100%, (100svh - 13rem) * 1.25);
+      --stage-width: min(100%, max(var(--stage-min-width), (100svh - 13rem) * 1.25));
       display: grid;
       justify-items: center;
       gap: var(--space-4);

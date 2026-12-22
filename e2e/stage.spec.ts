@@ -91,6 +91,8 @@ test.describe('escenario 3D', () => {
   for (const [width, height] of [
     [1024, 768],
     [1440, 900],
+    // Una ventana baja (un portátil con el zum al 175 %): la caja, en su tamaño mínimo.
+    [1280, 540],
     // Un móvil grande tumbado (fase 11): el espejo y la barra, al lado de la caja.
     [932, 430],
   ] as const) {
@@ -130,6 +132,7 @@ test.describe('escenario 3D', () => {
   }
 
   // Revisión de la fase 11, #1: en la esquina de arriba, el espejo tapaba la del aparato y el reposo.
+  // Y al comprobarla, en una ventana baja o con el menú abierto, el pie de las teclas («Controles»).
   test('el espejo de la pantalla no tapa ningún control, ni con el menú abierto', async ({
     page,
   }) => {
@@ -142,6 +145,7 @@ test.describe('escenario 3D', () => {
         const canvas = box('.stage3d');
         const zones = [...document.querySelectorAll<HTMLElement>('trn-stage-controls .zone')];
         return {
+          height: Math.round(mirror.height),
           inside: mirror.top >= canvas.top && mirror.bottom <= canvas.bottom + 1,
           zones: zones
             .filter((zone) => getComputedStyle(zone).visibility !== 'hidden')
@@ -159,23 +163,36 @@ test.describe('escenario 3D', () => {
       [768, 1024],
       [860, 700],
       [1024, 768],
+      [1280, 540],
       [1440, 900],
     ] as const) {
       await page.setViewportSize({ width, height });
-      for (const [name, camera] of [
-        ['Capas', 'capas'],
-        ['Controles', 'controles'],
-        ['Completo', 'completo'],
-      ] as const) {
-        await page.getByRole('button', { name, exact: true }).click();
-        await expect(stage(page)).toHaveAttribute('data-camara', camera);
-        await page.waitForTimeout(700);
-        expect(await covered(), `${name} a ${width} px`).toEqual({ inside: true, zones: [] });
+      let line = 0;
+      for (const menu of [false, true]) {
+        // El menú se abre con el aparato entero a la vista y sigue abierto en los otros encuadres.
+        if (menu) {
+          await zone(page, 'main').press('Enter');
+          await expect(page.locator('trn-instrument-screen')).toContainText('SONIDO');
+        }
+        for (const [name, camera] of [
+          ['Capas', 'capas'],
+          ['Controles', 'controles'],
+          ['Completo', 'completo'],
+        ] as const) {
+          await page.getByRole('button', { name, exact: true }).click();
+          await expect(stage(page)).toHaveAttribute('data-camara', camera);
+          await page.waitForTimeout(700);
+          const { height: tall, ...rest } = await covered();
+          expect(rest, `${name} a ${width} × ${height}${menu ? ', con el menú' : ''}`).toEqual({
+            inside: true,
+            zones: [],
+          });
+          // El menú cabe en las mismas dos líneas: la tira no crece encima del aparato.
+          line ||= tall;
+          expect(tall, `el alto de la tira a ${width} × ${height}`).toBe(line);
+        }
+        if (menu) await zone(page, 'main').press('Escape');
       }
-      await zone(page, 'main').press('Enter');
-      await expect(page.locator('trn-instrument-screen')).toContainText('SONIDO');
-      expect(await covered(), `el menú a ${width} px`).toEqual({ inside: true, zones: [] });
-      await zone(page, 'main').press('Escape');
     }
   });
 

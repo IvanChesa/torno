@@ -81,7 +81,8 @@ const keepSeparator = (text: string) => text.replaceAll(' · ', '\u00a0· ');
 
     /*
      * En el escritorio, una tira al pie del 3D: dos líneas, con el estado a la derecha de la primera.
-     * El menú pide tres: crece hacia arriba y no mueve nada (va encima de la caja, InstrumentStage).
+     * El menú pone sus dos filas una al lado de la otra, y la ayuda, sus dos frases: con la tira más
+     * alta, en «Controles» tapaba el pie de las teclas. Solo crece, hacia arriba, si algo no cabe.
      */
     @media (min-width: 48rem) and (min-height: 32.01rem) {
       :host(.is-compact) .screen {
@@ -104,6 +105,15 @@ const keepSeparator = (text: string) => text.replaceAll(' · ', '\u00a0· ');
         grid-area: 1 / 2;
         margin: 0;
         padding: 0;
+      }
+
+      :host(.is-compact) .screen__rows {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-5);
+      }
+
+      :host(.is-compact) [data-mode='text'] > .screen__line {
+        grid-column: auto;
       }
     }
 
