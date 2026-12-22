@@ -467,7 +467,8 @@ export class AudioEngine {
     if (!this.#requestingMic() || request !== this.#recordRequest) return;
     const context = this.#context;
     const node = this.#node;
-    if (!context || !node || this.#state !== 'ready') {
+    // Ni sin audio ni con la pestaña oculta (se puede ocultar mientras carga): nadie vería que graba.
+    if (!context || !node || this.#state !== 'ready' || document.visibilityState === 'hidden') {
       this.#closeMic();
       return;
     }

@@ -163,6 +163,27 @@ test.describe('micrófono', () => {
     expect(await streamCount(page)).toBe(2);
   });
 
+  test('con la pestaña oculta mientras carga el audio, la toma que esperaba no abre el micrófono', async ({
+    page,
+  }) => {
+    await instrumentAudio(page, { moduleDelayMs: 1500 });
+    const driver = new InstrumentDriver(page);
+    await driver.open();
+    await withoutCountIn(driver);
+    await driver.control('record').click();
+    await hideTab(page);
+    // El audio acaba de cargar con la pestaña oculta.
+    await page.waitForTimeout(3000);
+    expect(await streamCount(page)).toBe(0);
+
+    // Al volver, no empieza sola; y con el audio ya cargado, se graba como siempre.
+    await page.evaluate(() => Reflect.deleteProperty(document, 'visibilityState'));
+    await driver.expectScreen('PAUSA');
+    await driver.control('record').click();
+    await driver.expectScreen('GRABANDO');
+    expect(await streamCount(page)).toBe(1);
+  });
+
   test('el reposo durante la calibración la cancela sin aviso de error y suelta el micrófono', async ({
     page,
   }) => {
