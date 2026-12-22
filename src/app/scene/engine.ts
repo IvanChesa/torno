@@ -292,6 +292,8 @@ export class SceneEngine {
     await loadScreenFont();
     const engine = new SceneEngine(options);
     try {
+      // El contexto de WebGL y las texturas, en dos tareas: juntos llegaban a pasar de 150 ms.
+      await yieldToMain();
       await engine.#rebuild(engine.#level);
     } catch (error) {
       engine.dispose();
