@@ -2,6 +2,29 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
+## [1.2.0] - 2026-12-22
+
+Un rediseño entero, «Marfil»: la web y el aparato, con los mismos controles y atajos.
+
+### Cambiado
+- Dirección visual «Marfil» en toda la web: fondo marfil, tinta casi negra, un solo azul cobalto para la acción y bandas de color (azul hondo, noche y cobalto). Contraste AA medido en 72 combinaciones (docs/DISENO.md §2.1).
+- Tipografías nuevas, autoalojadas: Barlow Condensed para los titulares, DM Sans para el texto e IBM Plex Mono para los rótulos (74 kB en total; antes, 144).
+- Aparato 3D nuevo, rectangular: aluminio lacado en marfil sobre un zócalo grafito con patas, el disco de vinilo a la izquierda, el brazo arriba a la derecha (acaba en un fieltro que descansa sobre el disco y sigue siendo el filtro), el dial del tempo, la pantalla ámbar (en reposo, «torno» en grande), tres teclas cobalto y cuatro diales delante, con los pilotos en su raya. El volumen asoma por el canto derecho y el reposo, por detrás. Los controles y sus atajos no cambian. Las tres teclas van juntas, también en el móvil: su zona de toque mide 44 px de alto y, de ancho, lo que hay de una a otra, 24 px como poco; los demás controles siguen en 44 × 44.
+- En reposo, «Reproducir» despierta el aparato. El botón de reposo va en la trasera: con el ratón o el dedo se pulsa desde detrás («Inspeccionar»), y con el teclado, siempre.
+- La lectura de la pantalla, en una franja fina debajo del aparato, en el 3D y en el plato HTML (antes, un recuadro oscuro encima). No tapa nada, y al abrir el menú no se mueve nada.
+- «Pausar movimiento», también en la cabecera de todas las páginas (antes, solo junto al instrumento).
+- El instrumento sin WebGL, con la misma forma rectangular y los mismos colores.
+- La portada, como un catálogo del aparato: guía de los nueve controles con pestañas, los detalles, la noche, la anatomía de un bucle, la ficha técnica, las preguntas y el cierre. «Sobre el proyecto» y la 404, con el sistema nuevo.
+- El foco del teclado sobre el aparato, en dos bandas (cobalto y crema), visible sobre el marfil, el vinilo y las teclas.
+- Pósteres, imágenes del aparato e imagen para compartir, renderizados con el propio motor; favicon nuevo.
+- La ficha técnica: los FPS y el peso de la primera visita, medidos otra vez (536 kB · 1,36 MB).
+- Los créditos dicen también qué viene de TAPE en el diseño: la familia de colores y letras y el tipo de aparato.
+
+### Arreglado
+- «Pantalla completa» en un móvil pequeño tumbado encogía el aparato (55 × 44 px a 667 × 375). Ahora mide ahí lo mismo que en la página o más.
+- El aparato no se queda en nada en una ventana muy baja ni con el zum al 400 %.
+- En una ventana baja y apaisada de 1024 a 1366 px de ancho, la portada se salía por la derecha.
+
 ## [1.1.1] - 2026-12-04
 
 Un texto al día, sin cambios en el instrumento.
@@ -76,6 +99,7 @@ La primera versión: todas las funciones del instrumento que lo inspira (TAPE) y
 - Flujo de producción: una etiqueta `v*` publica en producción el build del CI de `main`, con prueba en seco.
 - README de portfolio, este registro de cambios y la ficha técnica con el primer toque por red.
 
+[1.2.0]: https://github.com/IvanChesa/torno/releases/tag/v1.2.0
 [1.1.1]: https://github.com/IvanChesa/torno/releases/tag/v1.1.1
 [1.1.0]: https://github.com/IvanChesa/torno/releases/tag/v1.1.0
 [1.0.1]: https://github.com/IvanChesa/torno/releases/tag/v1.0.1
