@@ -1,6 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ACCENT_CLICK, NORMAL_CLICK } from '../src/app/audio/core/metronome';
-import { instrumentAudio, streamCount, tracksEnded, workletCommands } from './support/audio';
+import {
+  contextStates,
+  instrumentAudio,
+  streamCount,
+  tracksEnded,
+  workletCommands,
+} from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
 import { clickOnsetOffset, hideTab, onsets, saveSession } from './support/torno';
 
@@ -10,6 +16,40 @@ import { clickOnsetOffset, hideTab, onsets, saveSession } from './support/torno'
 /** BUCLE → CUENTA PREVIA: de SÍ a NO (para que las tomas empiecen ya). */
 async function withoutCountIn(driver: InstrumentDriver): Promise<void> {
   await driver.adjust([MENU.loop, MENU.loopItems.countIn], -1);
+}
+
+/** La portada sin cuenta previa y con el motor ya en marcha (tras una toma que se cancela). */
+async function openRunning(page: Page): Promise<InstrumentDriver> {
+  await instrumentAudio(page);
+  const driver = new InstrumentDriver(page);
+  await driver.open();
+  await withoutCountIn(driver);
+  await driver.control('record').click();
+  await driver.expectScreen('GRABANDO');
+  await driver.key('record', 'Shift+Enter');
+  await expect.poll(() => tracksEnded(page)).toBe(true);
+  await driver.expectScreen('CAPA 1 · VACÍA');
+  expect(await streamCount(page)).toBe(1);
+  return driver;
+}
+
+/**
+ * Entra en reposo y, ya con el contexto suspendido, sale y pulsa esos controles en el mismo instante:
+ * todo en una tarea, así que el navegador no ha podido reanudar el audio entre medias. Con un dedo
+ * rápido y un móvil lento pasa lo mismo.
+ */
+async function wakeAndPress(driver: InstrumentDriver, ...controls: string[]): Promise<void> {
+  const { page } = driver;
+  await driver.control('standby').click();
+  await expect.poll(() => contextStates(page)).toEqual(['suspended']);
+  await page.evaluate(
+    (ids) => {
+      for (const id of ids) {
+        document.querySelector<HTMLElement>(`[data-control="${id}"]`)!.click();
+      }
+    },
+    ['standby', ...controls],
+  );
 }
 
 test.describe('micrófono', () => {
@@ -63,6 +103,84 @@ test.describe('micrófono', () => {
     await page.waitForTimeout(1000);
     await driver.control('record').click();
     await driver.expectScreen('CAPA 2 · GRABACIÓN');
+    expect(await streamCount(page)).toBe(1);
+  });
+
+  test('grabar nada más salir del reposo: la toma espera a que vuelva el audio y no se pierde', async ({
+    page,
+  }) => {
+    const driver = await openRunning(page);
+    await wakeAndPress(driver, 'record');
+    await driver.expectScreen('GRABANDO');
+    await page.waitForTimeout(1000);
+    await driver.control('record').click();
+    await driver.expectScreen('CAPA 1 · GRABACIÓN');
+    await expect.poll(() => tracksEnded(page)).toBe(true);
+    expect(await streamCount(page)).toBe(2);
+  });
+
+  test('también si el navegador deja sin resolver esa reanudación, aunque el audio haya vuelto', async ({
+    page,
+  }) => {
+    const driver = await openRunning(page);
+    // Pasa con un `resume()` que el sistema no toma como parte de un gesto (unlock.ts).
+    await page.evaluate(() => {
+      const resume = AudioContext.prototype.resume;
+      AudioContext.prototype.resume = function (this: AudioContext) {
+        void resume.call(this);
+        return new Promise<void>(() => undefined);
+      };
+    });
+    await wakeAndPress(driver, 'record');
+    await driver.expectScreen('GRABANDO');
+    expect(await streamCount(page)).toBe(2);
+  });
+
+  test('y si se cancela mientras espera (grabar otra vez, o el reposo), no graba después', async ({
+    page,
+  }) => {
+    const driver = await openRunning(page);
+
+    await wakeAndPress(driver, 'record', 'record');
+    await expect.poll(() => contextStates(page)).toEqual(['running']);
+    await driver.expectScreen('PAUSA');
+
+    await wakeAndPress(driver, 'record', 'standby');
+    await driver.expectScreen('REPOSO');
+    await expect.poll(() => contextStates(page)).toEqual(['suspended']);
+
+    // Con el audio de vuelta, no empieza ninguna de las dos: el micrófono no se ha vuelto a pedir.
+    await driver.control('standby').click();
+    await expect.poll(() => contextStates(page)).toEqual(['running']);
+    await page.waitForTimeout(500);
+    await driver.expectScreen('PAUSA');
+    await driver.expectScreen('CAPA 1 · VACÍA');
+    expect(await streamCount(page)).toBe(1);
+
+    // Y si tras cancelar se vuelve a pulsar, es una sola toma: el micrófono se pide una vez más.
+    await wakeAndPress(driver, 'record', 'record', 'record');
+    await driver.expectScreen('GRABANDO');
+    expect(await streamCount(page)).toBe(2);
+  });
+
+  test('con la pestaña oculta mientras carga el audio, la toma que esperaba no abre el micrófono', async ({
+    page,
+  }) => {
+    await instrumentAudio(page, { moduleDelayMs: 1500 });
+    const driver = new InstrumentDriver(page);
+    await driver.open();
+    await withoutCountIn(driver);
+    await driver.control('record').click();
+    await hideTab(page);
+    // El audio acaba de cargar con la pestaña oculta.
+    await page.waitForTimeout(3000);
+    expect(await streamCount(page)).toBe(0);
+
+    // Al volver, no empieza sola; y con el audio ya cargado, se graba como siempre.
+    await page.evaluate(() => Reflect.deleteProperty(document, 'visibilityState'));
+    await driver.expectScreen('PAUSA');
+    await driver.control('record').click();
+    await driver.expectScreen('GRABANDO');
     expect(await streamCount(page)).toBe(1);
   });
 

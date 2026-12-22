@@ -12,8 +12,10 @@
 // `wrangler pages dev` (e2e/headers.spec.ts). Solo hace GET y HEAD, sin datos ni credenciales.
 //
 // Uso: node scripts/verify-pages.mjs https://staging.torno.pages.dev [--build dist/torno/browser]
-//        [--esperar 120]   (con --build: espera hasta 120 s a que la portada sea la del build)
-// Sale con código 1 si alguna comprobación falla.
+//        [--esperar 120]   (un despliegue recién hecho no llega a la vez a todos los servidores: si
+//        algo falla, lo repite todo mientras no pasen 120 s; con --build, antes espera a que la
+//        portada sea la del build, y desde entonces da al menos 30 s a lo demás)
+// Sale con código 1 si alguna comprobación falla (en la última vuelta).
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -42,6 +44,10 @@ const TIMEOUT_MS = 20_000;
 /** Intentos de cada petición ante un corte de red o de TLS, con 3, 6, 9… s de espera. */
 const FETCH_ATTEMPTS = 5;
 const RETRY_DELAY_MS = 3000;
+/** Entre una vuelta y la siguiente, y entre dos miradas a la portada (`--esperar`). */
+const ROUND_DELAY_MS = 5000;
+/** Lo que se da a lo demás desde que llega la portada, aunque ella apure el plazo. */
+const SETTLE_MS = 30_000;
 
 /** El tipo MIME que tiene que llevar cada clase de archivo con hash. */
 const TYPES = [
@@ -302,19 +308,50 @@ export async function verifyPages(base, { build } = {}) {
 }
 
 /**
- * Espera a que la portada servida sea la del build: un alias como `staging` puede tardar un poco en
- * apuntar al despliegue nuevo. Devuelve si lo ha conseguido.
+ * La comprobación entera, repetida mientras algo falle y no se pase `deadline` (de `Date.now()`; con
+ * uno ya pasado, una sola vuelta). Con la portada ya nueva, la 404 o un chunk pueden ser todavía los
+ * de antes, y una sola vuelta daba la alarma sin motivo: 62 de 63 en la 1.1.1 y 64 de 67 en staging
+ * con la 1.2.0. Devuelve la última vuelta y qué número hace.
+ * @param {() => Promise<Check[]>} verify
+ * @param {number} deadline
  */
-async function waitForBuild(base, build, seconds) {
+export async function verifyUntil(verify, deadline) {
+  for (let round = 1; ; round++) {
+    let problem;
+    try {
+      const checks = await verify();
+      const failed = checks.filter((item) => !item.ok).map((item) => item.name);
+      if (failed.length === 0 || Date.now() >= deadline) return { checks, round };
+      problem = `${failed.length} sin pasar (${failed.join(' · ')})`;
+    } catch (error) {
+      // Sin respuesta ni con los reintentos: mientras quede plazo, es otra vuelta fallida.
+      if (Date.now() >= deadline) throw error;
+      problem = reason(error);
+    }
+    console.error(`Vuelta ${round}: ${problem}; se repite`);
+    await new Promise((resolve) => setTimeout(resolve, ROUND_DELAY_MS));
+  }
+}
+
+/** Por qué ha fallado una petición (Node guarda el motivo en `cause`). */
+function reason(error) {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+/**
+ * Espera a que la portada servida sea la del build: un alias como `staging` puede tardar un poco en
+ * apuntar al despliegue nuevo. Devuelve si lo ha conseguido antes de `deadline`.
+ */
+async function waitForBuild(base, build, deadline) {
   const local = await readFile(path.join(build, 'index.html'), 'utf8');
-  const deadline = Date.now() + seconds * 1000;
   for (;;) {
     const served = await fetch(new URL('/', base), { signal: AbortSignal.timeout(TIMEOUT_MS) })
       .then((response) => response.text())
       .catch(() => '');
     if (served === local) return true;
     if (Date.now() > deadline) return false;
-    await new Promise((resolve) => setTimeout(resolve, 5000));
+    await new Promise((resolve) => setTimeout(resolve, ROUND_DELAY_MS));
   }
 }
 
@@ -329,27 +366,30 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     else positional.push(arg);
   }
   const [base] = positional;
-  if (!base || !/^https?:\/\//.test(base)) {
+  const wait = Number(options['esperar'] ?? 0);
+  if (!base || !/^https?:\/\//.test(base) || !(wait >= 0)) {
     console.error(
       'Uso: node scripts/verify-pages.mjs https://staging.torno.pages.dev [--build dist/torno/browser] [--esperar 120]',
     );
     process.exit(2);
   }
   const build = options['build'];
-  const wait = Number(options['esperar'] ?? 0);
-  if (build && wait > 0 && !(await waitForBuild(base, build, wait))) {
-    console.error(`✖ ${base} no sirve todavía el build de ${build} (tras ${wait} s)`);
+  let deadline = Date.now() + wait * 1000;
+  if (build && wait > 0) {
+    if (await waitForBuild(base, build, deadline)) {
+      deadline = Math.max(deadline, Date.now() + SETTLE_MS);
+    } else {
+      console.error(`✖ ${base} no sirve todavía el build de ${build} (tras ${wait} s)`);
+    }
   }
   /** @type {Check[]} */
   let checks;
+  let round;
   try {
-    checks = await verifyPages(base, { build });
+    ({ checks, round } = await verifyUntil(() => verifyPages(base, { build }), deadline));
   } catch (error) {
     // Ni con los reintentos: se dice qué ha pasado y la comprobación falla.
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    console.error(
-      `✖ No se ha podido comprobar ${base}: ${cause instanceof Error ? cause.message : String(cause)}`,
-    );
+    console.error(`✖ No se ha podido comprobar ${base}: ${reason(error)}`);
     process.exit(1);
   }
   console.log(`Comprobaciones de ${base}${build ? `, con el build de ${build}` : ''}:\n`);
@@ -357,6 +397,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.log(`${ok ? '✔' : '✖'} ${name}${detail ? `: ${detail}` : ''}`);
   }
   const failed = checks.filter((item) => !item.ok).length;
-  console.log(`\n${checks.length - failed} de ${checks.length} bien`);
+  const late = round > 1 ? `, a la ${round}.ª vuelta` : '';
+  console.log(`\n${checks.length - failed} de ${checks.length} bien${late}`);
   if (failed > 0) process.exitCode = 1;
 }

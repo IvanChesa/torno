@@ -2,6 +2,14 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
+## [1.2.1] - 2026-12-22
+
+Dos arreglos de «Grabar», sin cambios en cómo se toca.
+
+### Arreglado
+- «Grabar» nada más salir del reposo se perdía: ni grababa ni avisaba. Ahora la toma espera a que vuelva el audio.
+- Si se pulsaba «Grabar» con el audio aún cargando y se cambiaba de pestaña, el micrófono se abría con la pestaña oculta. Ahora no se abre: al volver, se pulsa otra vez.
+
 ## [1.2.0] - 2026-12-22
 
 Un rediseño entero, «Marfil»: la web y el aparato, con los mismos controles y atajos.
@@ -99,6 +107,7 @@ La primera versión: todas las funciones del instrumento que lo inspira (TAPE) y
 - Flujo de producción: una etiqueta `v*` publica en producción el build del CI de `main`, con prueba en seco.
 - README de portfolio, este registro de cambios y la ficha técnica con el primer toque por red.
 
+[1.2.1]: https://github.com/IvanChesa/torno/releases/tag/v1.2.1
 [1.2.0]: https://github.com/IvanChesa/torno/releases/tag/v1.2.0
 [1.1.1]: https://github.com/IvanChesa/torno/releases/tag/v1.1.1
 [1.1.0]: https://github.com/IvanChesa/torno/releases/tag/v1.1.0
