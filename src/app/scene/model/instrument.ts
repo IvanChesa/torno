@@ -187,6 +187,9 @@ export function roundedRect(width: number, depth: number, radius: number): Shape
   return shape;
 }
 
+/** Los tramos de un canto redondeado (`slab`). Las juntas doblan por él con los mismos. */
+const BEVEL_SEGMENTS = 4;
+
 /**
  * Un bloque de esquinas redondeadas en planta y con los cantos de arriba y de abajo redondeados
  * (`bevel`), de `bottom` a `bottom + height` (todo en mm). Las coordenadas de textura, en planta y
@@ -207,7 +210,7 @@ function slab(
     bevelThickness: bevel * MM,
     bevelSize: bevel * MM,
     bevelOffset: -bevel * MM,
-    bevelSegments: 4,
+    bevelSegments: BEVEL_SEGMENTS,
     curveSegments,
   });
   // De pie en el plano (x, y) a tumbada: la extrusión pasa a ir hacia arriba (y), y la y del
@@ -490,28 +493,43 @@ function board(materials: InstrumentMaterials, { smallSegments }: ModelOptions):
 }
 
 /**
- * Lo oscuro del cuerpo, en una sola malla: las juntas del panel (arriba y por el canto), el marco de
- * la pantalla, las camas de las teclas, los pozos de los diales, la ranura de la rueda en el canto
- * derecho y la sombra alrededor del reposo, en la trasera.
+ * Lo oscuro del cuerpo, en una sola malla: las juntas del panel por los cantos (en la cubierta van
+ * pintadas: `deckSeams`), el marco de la pantalla, los pozos de los diales, la ranura de la rueda en
+ * el canto derecho y la sombra alrededor del reposo, en la trasera.
  */
 function deckRecesses(materials: InstrumentMaterials, { smallSegments }: ModelOptions): Mesh {
   const D = DECK_HEIGHT;
-  const flat = DECK.width / 2 - BODY.bevel;
   const parts: BufferGeometry[] = [];
-  const strip = (x: number, z: number, width: number, depth: number, height = 0.12, y = D) => {
-    const geometry = new BoxGeometry(width * MM, height * MM, depth * MM);
-    geometry.translate(x * MM, (y + height / 2 - 0.06) * MM, z * MM);
-    parts.push(geometry);
+  // Las juntas siguen por los cantos: doblan con el redondeo, a una décima de él y con sus mismos
+  // tramos, y bajan por la cara. A lo hondo, delante y detrás; a lo ancho, a la derecha.
+  const proud = 0.1;
+  const seamBottom = FEET.height + PLINTH.height + 0.4;
+  const seamTop = D - BODY.bevel;
+  const edgeSeam = (turn: number, x: number, z: number) => {
+    // De frente, mirando a +z: el cuarto de vuelta (el eje, a lo ancho) y la tira de debajo.
+    const bend = new CylinderGeometry(
+      (BODY.bevel + proud) * MM,
+      (BODY.bevel + proud) * MM,
+      SEAMS.width * MM,
+      BEVEL_SEGMENTS,
+      1,
+      true,
+      0,
+      Math.PI / 2,
+    );
+    bend.rotateZ(Math.PI / 2);
+    bend.translate(0, seamTop * MM, -BODY.bevel * MM);
+    const drop = new PlaneGeometry(SEAMS.width * MM, (seamTop - seamBottom) * MM);
+    drop.translate(0, ((seamTop + seamBottom) / 2) * MM, proud * MM);
+    for (const part of [bend, drop]) {
+      part.rotateY(turn);
+      part.translate(x * MM, 0, z * MM);
+      parts.push(part);
+    }
   };
-  // Las juntas: a lo hondo, de canto a canto; a lo ancho, de la primera al canto derecho.
-  const depthFlat = DECK.depth - 2 * BODY.bevel;
-  strip(SEAMS.x, 0, SEAMS.width, depthFlat);
-  strip((SEAMS.x + flat) / 2, SEAMS.z, flat - SEAMS.x, SEAMS.width);
-  // Y bajan por el canto: la de delante y la de la derecha.
-  const sideBottom = FEET.height + PLINTH.height + 0.4;
-  const sideHeight = BODY.height - BODY.bevel - 0.8;
-  strip(SEAMS.x, DECK.depth / 2, SEAMS.width, 0.2, sideHeight, sideBottom);
-  strip(DECK.width / 2, SEAMS.z, 0.2, SEAMS.width, sideHeight, sideBottom);
+  edgeSeam(0, SEAMS.x, DECK.depth / 2);
+  edgeSeam(Math.PI, SEAMS.x, -DECK.depth / 2);
+  edgeSeam(Math.PI / 2, DECK.width / 2, SEAMS.z);
 
   const plate = (x: number, z: number, width: number, depth: number, radius: number) =>
     parts.push(

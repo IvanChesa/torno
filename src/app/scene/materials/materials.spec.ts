@@ -11,7 +11,7 @@ import {
   type DisplayModel,
   type PlacedControl,
 } from '../../instrument';
-import { deckPrint, needleDirection, PRINT_AREA, PRINT_MARGIN } from './print';
+import { deckPrint, deckSeams, needleDirection, PRINT_AREA, PRINT_MARGIN } from './print';
 import {
   ceramicMaps,
   COLOR_MEAN,
@@ -178,6 +178,19 @@ describe('lo impreso en la cubierta', () => {
         const center = controlCenter(id as PlacedControl);
         const distance = Math.hypot(point.x - center.x, point.z - center.z);
         expect(distance, `${id} en (${point.x}, ${point.z})`).toBeGreaterThan(placement.footprint);
+      }
+    }
+  });
+
+  it('las juntas van de canto a canto y se juntan; nada impreso las toca', () => {
+    const [deep, wide] = deckSeams();
+    expect([deep!.from.z, deep!.to.z]).toEqual([-PRINT_AREA.depth / 2, PRINT_AREA.depth / 2]);
+    expect(wide!.from.x).toBe(deep!.from.x);
+    expect(wide!.to.x).toBe(PRINT_AREA.width / 2);
+    for (const point of points) {
+      expect(Math.abs(point.x - deep!.from.x)).toBeGreaterThan(PRINT_MARGIN);
+      if (point.x > deep!.from.x) {
+        expect(Math.abs(point.z - wide!.from.z)).toBeGreaterThan(PRINT_MARGIN);
       }
     }
   });

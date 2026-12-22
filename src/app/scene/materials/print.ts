@@ -3,7 +3,7 @@
  * escala del dial del tempo y «TORNO» grabado delante a la izquierda, en tinta gris sobre el marfil.
  * La rueda está en el canto y el brazo, sobre el vinilo: no llevan nada impreso. Las marcas se
  * calculan en mm (sin DOM, se prueban en Node) y se pintan una vez en una textura de canvas que
- * cubre la parte plana de la cubierta.
+ * cubre la parte plana de la cubierta. Con ellas van las juntas del panel.
  */
 import type { CanvasTexture } from 'three';
 import {
@@ -14,6 +14,7 @@ import {
   LAYER_NUMBER,
   LAYER_ROW,
   PLACEMENTS,
+  SEAMS,
   type Point,
 } from '../../instrument';
 import { rad } from '../model/geometry';
@@ -29,8 +30,15 @@ export const PRINT_AREA = {
 /** Lo más cerca del canto que llega lo impreso. */
 export const PRINT_MARGIN = 6;
 
+export interface PrintLine {
+  readonly kind: 'line';
+  readonly from: Point;
+  readonly to: Point;
+  readonly width: number;
+}
+
 export type PrintMark =
-  | { readonly kind: 'line'; readonly from: Point; readonly to: Point; readonly width: number }
+  | PrintLine
   | {
       readonly kind: 'text';
       readonly at: Point;
@@ -105,8 +113,24 @@ export function deckPrint(): PrintMark[] {
 }
 
 /**
- * Pinta lo impreso en una textura de `size` px de ancho que cubre la parte plana de la cubierta (el
- * alto, en proporción).
+ * Las juntas del panel en la cubierta, de canto a canto de la parte plana: a lo hondo y, desde ella,
+ * a lo ancho hasta la derecha. Pintadas y no en relieve: miden 0,8 mm y, con el aparato entero en
+ * pantalla, menos de un píxel; en relieve se veían a trazos, y la textura las suaviza a cualquier
+ * distancia. Por los cantos siguen en relieve (`deckRecesses`).
+ */
+export function deckSeams(): PrintLine[] {
+  const x = PRINT_AREA.width / 2;
+  const z = PRINT_AREA.depth / 2;
+  const { width } = SEAMS;
+  return [
+    { kind: 'line', from: { x: SEAMS.x, z: -z }, to: { x: SEAMS.x, z }, width },
+    { kind: 'line', from: { x: SEAMS.x, z: SEAMS.z }, to: { x, z: SEAMS.z }, width },
+  ];
+}
+
+/**
+ * Pinta lo impreso y las juntas en una textura de `size` px de ancho que cubre la parte plana de la
+ * cubierta (el alto, en proporción).
  */
 export function printTexture(size: number): CanvasTexture {
   const height = Math.round((size * PRINT_AREA.depth) / PRINT_AREA.width);
@@ -116,22 +140,26 @@ export function printTexture(size: number): CanvasTexture {
     x: (point.x + PRINT_AREA.width / 2) * scale,
     y: (point.z + PRINT_AREA.depth / 2) * scale,
   });
+  const line = (mark: PrintLine) => {
+    const from = px(mark.from);
+    const to = px(mark.to);
+    context.lineWidth = mark.width * scale;
+    context.beginPath();
+    context.moveTo(from.x, from.y);
+    context.lineTo(to.x, to.y);
+    context.stroke();
+  };
+  context.strokeStyle = PALETTE.recess;
+  deckSeams().forEach(line);
   context.fillStyle = PALETTE.ink;
   context.strokeStyle = PALETTE.ink;
   context.lineCap = 'round';
   context.textBaseline = 'middle';
   for (const mark of deckPrint()) {
     switch (mark.kind) {
-      case 'line': {
-        const from = px(mark.from);
-        const to = px(mark.to);
-        context.lineWidth = mark.width * scale;
-        context.beginPath();
-        context.moveTo(from.x, from.y);
-        context.lineTo(to.x, to.y);
-        context.stroke();
+      case 'line':
+        line(mark);
         break;
-      }
       case 'text': {
         const at = px(mark.at);
         context.textAlign = mark.align ?? 'center';

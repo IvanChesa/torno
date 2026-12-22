@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ARM,
   armHead,
+  BODY,
   CONTROLS,
   DECK,
   DECK_HEIGHT,
@@ -26,6 +27,7 @@ import {
   KEYS,
   LAYER_CONTROLS,
   PLACEMENTS,
+  SEAMS,
   type InstrumentPose,
   type PlacedControl,
 } from '../../instrument';
@@ -164,6 +166,30 @@ describe('el aparato', () => {
     const arm = new Box3().setFromObject(model.controls.get('arm')!);
     expect(arm.max.y).toBeCloseTo(bounds.max.y, 6);
     expect(bounds.max.y).toBeLessThan((DECK_HEIGHT + ARM.barHeight + 10) * MM);
+  });
+
+  it('las juntas doblan por el canto redondeado, a una décima de él, y bajan por la cara', () => {
+    const position = named(model, 'huecos del cuerpo').geometry.getAttribute('position');
+    const point = new Vector3();
+    const [cz, cy] = [DECK.depth / 2 - BODY.bevel, DECK_HEIGHT - BODY.bevel];
+    const seen = { front: 0, back: 0, lowest: Infinity };
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).divideScalar(MM);
+      const outward = Math.abs(point.z) - cz;
+      // Solo las de la junta a lo hondo, del redondeo hacia fuera.
+      if (Math.abs(point.x - SEAMS.x) > SEAMS.width || outward < -1e-3) continue;
+      if (point.y >= cy - 1e-3) {
+        expect(Math.hypot(outward, point.y - cy)).toBeCloseTo(BODY.bevel + 0.1, 3);
+        seen[point.z > 0 ? 'front' : 'back'] += 1;
+      } else {
+        expect(outward).toBeCloseTo(BODY.bevel + 0.1, 3);
+        seen.lowest = Math.min(seen.lowest, point.y);
+      }
+    }
+    expect(seen.front).toBeGreaterThan(8);
+    expect(seen.back).toBe(seen.front);
+    // Hasta abajo: la tira de la cara llega casi al zócalo.
+    expect(seen.lowest).toBeLessThan(DECK_HEIGHT - BODY.height + 1);
   });
 
   /** Los triángulos del cuerpo (sin índice) con sus tres vértices cumpliendo una condición. */
