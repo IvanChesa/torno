@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-11-marfil` (desde `main`, `e49f73b`)
 - **Fecha:** del 2026-12-17 al 2026-12-22
-- **Estado:** en revisión (con la revisión de estrategia del 17-12 aplicada). El e2e entero, Lighthouse y `--medir` se pasan otra vez sobre el commit final, después de la revisión: las marcas ⏳ son eso
+- **Estado:** terminada, sin fusionar: a la espera del OK de Iván. Con la revisión de estrategia del 17-12 y la independiente aplicadas, y todo medido y probado sobre el código final (`e468436`)
 
 ## 0. Plan de la fase
 
@@ -29,7 +29,7 @@
 
 ## 1. Resumen
 
-La web y el aparato pasan a «Marfil», la maqueta que aprobó Iván. El aparato 3D es nuevo y sigue siendo procedural: tiene la mitad de triángulos que el de la fase 10 y se genera en el mismo tiempo. El plato HTML (sin WebGL) tiene su misma forma y sus colores. La web sigue la maqueta sección a sección. Usa tres tipografías autoalojadas que suman 74,3 kB, y su contraste es AA en 79 pares medidos. Las tres vistas del aparato que enseña la web son renders del propio motor; solo la de la noche es de Gemini. Nada de lo que hace el instrumento cambia, con una excepción que salió en la revisión: en reposo, «Reproducir» lo despierta (D-11.22). `npm run check` está en verde, el e2e completo pasa (⏳ sobre el commit final) y los presupuestos de §5 se cumplen (§6).
+La web y el aparato pasan a «Marfil», la maqueta que aprobó Iván. El aparato 3D es nuevo y sigue siendo procedural: tiene la mitad de triángulos que el de la fase 10 y se genera en el mismo tiempo. El plato HTML (sin WebGL) tiene su misma forma y sus colores. La web sigue la maqueta sección a sección. Usa tres tipografías autoalojadas que suman 74,3 kB, y su contraste es AA en 79 pares medidos. Las tres vistas del aparato que enseña la web son renders del propio motor; solo la de la noche es de Gemini. Nada de lo que hace el instrumento cambia, con una excepción que salió en la revisión: en reposo, «Reproducir» lo despierta (D-11.22). `npm run check` está en verde, el e2e completo pasa y los presupuestos de §5 se cumplen; solo una carga de 27 tuvo una tarea de más de 200 ms (§6).
 
 **El aparato «Marfil» (11.c, con la revisión de estrategia del 17-12).** Un deck rectangular de 420 × 330 mm, lacado en un marfil casi neutro (`#e9e4d6`) con grano fino, con las esquinas redondeadas (20 mm) y un panel derecho separado por dos juntas finas, sobre un zócalo grafito de 9 mm con su línea de separación y cuatro patas de goma:
 - a la izquierda, el disco: plato grafito, vinilo con surcos finos y apretados y cuatro pausas entre pistas (textura procedural de 1 × 2048, sin geometría) que dan un brillo suave en anillos, etiqueta marfil con su marca casi invisible y eje de acero;
@@ -50,10 +50,10 @@ La web y el aparato pasan a «Marfil», la maqueta que aprobó Iván. El aparato
 | Criterio | ✅/❌ | Evidencia |
 |---|---|---|
 | Capturas antes/después y del modelo junto a la referencia, coherentes con la maqueta | ✅ | Antes y después, las mismas 24 capturas cada una (1440, 375 y 320 px, con el foco del teclado y las páginas enteras): `img/fase-11/antes/` y `despues/`. El modelo junto a la maqueta: `img/fase-11/modelo/` (5 parejas). Vistas y encuadres del 3D, en escritorio y móvil: `img/fase-11/`. La lectura de la pantalla, que las demás capturas esconden, con el aparato en siete tamaños de ventana: `lectura-escritorio.jpg` y `lectura-tumbado.jpg`. Lista en §7 |
-| §5 medido y cumplido | ✅ | §6: fuentes 74,3 kB; primera visita a `/` 533,0 kB sin el 3D y 1,36 MB con él; chunk 3D 669,6 kB; JS inicial 328,0 kB; generación, de 78 a 120 ms de mediana según el nivel; tarea más larga, 140 ms de mediana en el peor caso; VRAM 44,4 MB (alta) y 23,2 MB (baja); 144 fps en los tres niveles; 0 fps en reposo (`e2e/stage.spec.ts`); Lighthouse, 95 · 100 · 100 en `/` y 97 · 100 · 100 en `/sobre-el-proyecto`; LCP 2,48 y 2,16 s; CLS ≤ 0,001 |
+| §5 medido y cumplido | ✅ | §6: fuentes 74,3 kB; primera visita a `/` 533,1 kB sin el 3D y 1,36 MB con él; chunk 3D 669,7 kB; JS inicial 328,0 kB; generación, de 90 a 114 ms de mediana según el nivel; tarea más larga, de 108 a 111 ms de mediana (una carga de 27 pasó de 200: §6); VRAM 44,4 MB (alta) y 23,2 MB (baja); 143–144 fps en los tres niveles; 0 fps en reposo (`e2e/stage.spec.ts`); Lighthouse, 95 · 100 · 100 en `/` y 97 · 100 · 100 en `/sobre-el-proyecto`; LCP 2,47 y 2,16 s; CLS ≤ 0,001 |
 | AA medido en todos los textos y controles; axe sin violaciones; teclado y sin WebGL | ✅ | `node scripts/contrast.mjs`: 79 de 79 pares AA (DISENO §2.1), con el foco de dos bandas sobre el marfil, el vinilo, las teclas y, en «Pausar movimiento», sobre cada sección de la web, y el anillo ámbar de la capa elegida frente a su perfil (9,4:1). axe: `e2e/static.spec.ts` (tres rutas y la portada recorrida entera) y `e2e/a11y.spec.ts` (320 px, zum al 200 % y espaciado 1.4.12). Teclado y sin WebGL: `e2e/instrument.spec.ts`, con el e2e nuevo de las zonas del plato |
 | 0 cookies y 0 peticiones a terceros, también con las fuentes nuevas | ✅ | `e2e/static.spec.ts`: «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas, y «las fuentes son solo las tres del subconjunto latino y no hay peticiones a terceros» |
-| e2e en verde; referencias visuales borradas para el CI | ⏳ | El 22-12, sobre `41bf6aa`: 198 pasan, 5 se saltan y 2 fallan. Los dos, por la prisa de la máquina (un gesto que tardó más de los 500 ms de «mantener» y una lectura antes de que llegara el sonido): arreglados en `48bd6f9` y repetidos 20 veces sin fallos. ⏳ Entero, sobre el commit final. Las 14 referencias de Linux, borradas (`70cd803`); el primer CI las escribe (PENDIENTES) |
+| e2e en verde; referencias visuales borradas para el CI | ✅ | Entero, el 22-12, sobre `e468436`: 213 pasan, 7 se saltan a propósito y ninguno falla (§6). Las 14 referencias de Linux, borradas (`70cd803`); el primer CI las escribe (PENDIENTES) |
 
 ## 3. Tareas del plan
 
@@ -68,7 +68,7 @@ La web y el aparato pasan a «Marfil», la maqueta que aprobó Iván. El aparato
 | 11.g · El después y la documentación | hecha | `c3ecfc2` (capturas y ficha), `199e42d` y `0ea9914` (DISENO), `96240b7` (D23), `a4bad29` (cifras del modelo) |
 | Revisión de estrategia del 17-12 | hecha | `bd0b655` (el aparato), `59eec39` (el espejo fuera de las capturas), `fb92a80` (la rueda, en el móvil), `41bf6aa` (las teclas), `cbca252` (DISENO y PENDIENTES), `7138075` (las parejas del modelo); «Respuesta a la revisión de estrategia» |
 | Revisión independiente | hecha | `98a2562` (la lectura), `3fbc6cb` (el móvil tumbado), `3c51ad9` (el reposo), `3cc99fc` (el foco), `61e2655` (textos y comentarios), `7537c0c` (el peso); tras la comprobación, `cca097a` (la tira) y `e468436`; «Respuesta a la revisión» |
-| 11.h · Cierre | en curso | `npm run check`, e2e, Lighthouse, revisión, DIARIO y la propuesta de 1.2.0 (§10) |
+| 11.h · Cierre | hecha | `npm run check`, e2e, Lighthouse y `--medir` sobre el código final (§6), revisión, DIARIO y la propuesta de 1.2.0 (§10) |
 
 ## 4. Desviaciones del plan y motivo
 
@@ -151,17 +151,17 @@ All matched files use Prettier code style!
 ✔ Worker export.worker.ts                    41.9 kB  (error > 60.0 kB)
 ✔ Worker synth.worker.ts                     17.4 kB  (error > 60.0 kB)
 ✔ Worklet                                    41.0 kB  (error > 60.0 kB)
-✔ Chunk 3D (three + escena)                 669.6 kB  (aviso > 800.0 kB)
+✔ Chunk 3D (three + escena)                 669.7 kB  (aviso > 800.0 kB)
 ✔ Fuentes                                    74.3 kB  (error > 150.0 kB)  3 archivos
-✔ Primera visita a /                        533.0 kB  (error > 650.0 kB)  HTML, 4 JS, 3 más y 3 fuentes
-✔ Primera visita a /404                     421.1 kB  (error > 650.0 kB)
+✔ Primera visita a /                        533.1 kB  (error > 650.0 kB)  HTML, 4 JS, 3 más y 3 fuentes
+✔ Primera visita a /404                     421.2 kB  (error > 650.0 kB)
 ✔ Primera visita a /sobre-el-proyecto       456.4 kB  (error > 650.0 kB)
 ✔ Archivo más grande (Pages)                0.61 MiB  (error > 25.00 MiB)
 ✔ Archivos del despliegue (Pages)        47 archivos  (error > 20000 archivos)
 ✔ Bundle inicial sin motor de audio, síntesis, worklet ni 3D.
 ```
 
-`npm run e2e` (todos los proyectos: `dev`, `estatico`, `webkit`, `escena-dev` y `escena-estatico`): ⏳ sobre el commit final. El de `41bf6aa`, en los criterios (§2).
+`npm run e2e` (todos los proyectos: `dev`, `estatico`, `webkit`, `escena-dev` y `escena-estatico`), el 22-12 sobre `e468436`: **213 pasan, 7 se saltan a propósito y ninguno falla.** De los que se saltan, cuatro comparan el marcador, que solo está en el build, y tres usan el panel de desarrollo: cada uno se pasa en el otro proyecto. Por partes: primero `dev`, `estatico` y `webkit`, solos, porque miden tiempos de audio; después, los dos del 3D a la vez. La pasada anterior, sobre `41bf6aa`, dio dos fallos por la prisa de la máquina (un gesto que tardó más de los 500 ms de «mantener» y una lectura antes de que llegara el sonido), arreglados en `48bd6f9`.
 
 ### Los presupuestos de §5
 
@@ -169,40 +169,38 @@ All matched files use Prettier code style!
 |---|---|---|---|
 | Fuentes | ≤ 150 kB | 74,3 kB (Barlow 22,4 · DM Sans 36,9 · Plex Mono 14,9) | `check-bundles` |
 | JS inicial de cada ruta | aviso > 330 kB | 328,0 · 325,3 · 307,8 kB | ídem |
-| Primera visita, sin el 3D | ≤ 650 kB | `/` 533,0 kB · `/sobre-el-proyecto` 456,4 · `/404` 421,1 | ídem (sin la precarga del audio, como dice §5) |
-| Primera visita, con el 3D | ≤ 1,5 MB | 1356,4 kB (las tres cargas en frío) | `npm run capturas -- --medir` |
-| Chunk 3D | aviso > 800 kB | 669,6 kB (663,3 en `main`) | `check-bundles` |
-| Generación del modelo | ≤ 150 ms | 107,6–124,4 ms en frío (alta); 101,3 (media) y 70,7 (baja) | `--medir`; y la tabla del modelo, debajo, con una carga suelta de 154,8 |
-| Tarea más larga | < 200 ms | 95–122 ms en frío; 97 · 104 · 57 ms por nivel | `--medir` |
+| Primera visita, sin el 3D | ≤ 650 kB | `/` 533,1 kB · `/sobre-el-proyecto` 456,4 · `/404` 421,2 | ídem (sin la precarga del audio, como dice §5) |
+| Primera visita, con el 3D | ≤ 1,5 MB | 1356,9 kB (las tres cargas en frío) | `npm run capturas -- --medir` |
+| Chunk 3D | aviso > 800 kB | 669,7 kB (663,3 en `main`) | `check-bundles` |
+| Generación del modelo | ≤ 150 ms | 114,6–117,4 ms en frío (alta); 103,2 (media) y 76 (baja) | `--medir`; y la tabla del modelo, debajo: la peor de sus 15 cargas, 147,4 |
+| Tarea más larga | < 200 ms | 120 ms como mucho en frío; 125 · 116 · 105 ms por nivel | `--medir`; y la tabla del modelo, debajo, con una carga suelta de 223 |
 | VRAM | ≤ 96 MB alta · ≤ 48 MB baja | 44,4 MB (alta) · 26,7 (media) · 23,2 (baja) | `--medir`, a 1440 × 900 |
-| FPS | la frecuencia de la pantalla | 144 fps en alta, media y baja (p95 7 ms, 720 fotogramas) | `--medir`, panel de la escena, «Medir 5 s» |
+| FPS | la frecuencia de la pantalla | 144 · 143,4 · 143,8 fps en alta, media y baja (p95 7,1 ms; pantalla de 144 Hz) | `--medir`, panel de la escena, «Medir 5 s» |
 | Reposo | 0 fps | 0 fotogramas en reposo | `e2e/stage.spec.ts` («el 3D sigue lo que se toca (pose) sin pintar en reposo») |
 | Lighthouse (móvil), rendimiento · accesibilidad · buenas prácticas | ≥ 90 · 95 · 95 en `/`; ≥ 95 en rendimiento en `/sobre-el-proyecto` | 95 · 100 · 100 en `/`; 97 · 100 · 100 en `/sobre-el-proyecto` | `npm run lighthouse`, abajo |
-| LCP · CLS | ≤ 2,5 s · ≤ 0,05 | 2,48 s · 0,0010 en `/`; 2,16 s · 0,0003 en `/sobre-el-proyecto`; aparte, CLS 0,0002–0,0011 en las tres rutas (el subagente, Chromium a 1440 y a 375 con la CPU ×4) | ídem |
+| LCP · CLS | ≤ 2,5 s · ≤ 0,05 | 2,47 s · 0,0010 en `/`; 2,16 s · 0,0003 en `/sobre-el-proyecto`; aparte, CLS 0,0002–0,0011 en las tres rutas (el subagente, Chromium a 1440 y a 375 con la CPU ×4) | ídem |
 | Estilos de cada componente | aviso > 4 kB | sin avisos (D-11.7) | `ng build` |
 
 Salida de `npm run capturas -- --medir` (RTX 3060, D3D11), sobre el build final, el 22-12:
 
 ```
-En frío 1: primer fotograma a los 3286 ms; tarea más larga, 95 ms; generación 120.2 ms; VRAM 44.4 MB; con el 3D, 1356.4 kB
-En frío 2: primer fotograma a los 2689 ms; tarea más larga, 122 ms; generación 110.1 ms; VRAM 44.4 MB; con el 3D, 1356.4 kB
-En frío 3: primer fotograma a los 2676 ms; tarea más larga, 117 ms; generación 107.6 ms; VRAM 44.4 MB; con el 3D, 1356.4 kB
-Nivel high, en frío: generación 124.4 ms; VRAM 44.4 MB; tarea más larga, 97 ms
-Nivel medium, en frío: generación 101.3 ms; VRAM 26.7 MB; tarea más larga, 104 ms
-Nivel low, en frío: generación 70.7 ms; VRAM 23.2 MB; tarea más larga, 57 ms
-Sin el 3D (?sin3d=1): 705.2 kB
-FPS en alta (lienzo de 637×509 px): 144 fps · p95 7 ms · 720 fotogramas
-FPS en media (lienzo de 637×509 px): 144 fps · p95 7 ms · 720 fotogramas
-FPS en baja (lienzo de 637×509 px): 144 fps · p95 7 ms · 720 fotogramas
+En frío 1: primer fotograma a los 2649 ms; tarea más larga, 120 ms; generación 114.6 ms; VRAM 44.4 MB; con el 3D, 1356.9 kB
+En frío 2: primer fotograma a los 2713 ms; tarea más larga, 0 ms; generación 115.5 ms; VRAM 44.4 MB; con el 3D, 1356.9 kB
+En frío 3: primer fotograma a los 2715 ms; tarea más larga, 54 ms; generación 117 ms; VRAM 44.4 MB; con el 3D, 1356.9 kB
+Nivel high, en frío: generación 117.4 ms; VRAM 44.4 MB; tarea más larga, 125 ms
+Nivel medium, en frío: generación 103.2 ms; VRAM 26.7 MB; tarea más larga, 116 ms
+Nivel low, en frío: generación 76 ms; VRAM 23.2 MB; tarea más larga, 105 ms
+Sin el 3D (?sin3d=1): 705.6 kB
+FPS en alta (lienzo de 637×509 px): 144 fps · p95 7.1 ms · 720 fotogramas
+FPS en media (lienzo de 637×509 px): 143.4 fps · p95 7.1 ms · 717 fotogramas
+FPS en baja (lienzo de 637×509 px): 143.8 fps · p95 7.1 ms · 719 fotogramas
 ```
 
-Es la segunda pasada. En la primera, con otro proceso arrancando a la vez, la primera carga dio una tarea de 244 ms; las otras cinco, de 76 a 129. El resto, igual.
-
-**Los 705,2 kB «sin el 3D» de esa salida no son la cifra de §5.** Esa línea suma todo lo que ha bajado la página con `?sin3d=1` al quedarse quieta. Eso incluye la precarga del audio, que §5 deja fuera: la síntesis, el worklet, el worker y su chunk, 259 kB que se preparan en silencio con el instrumento a la vista. También incluye el plato HTML. En `main`, medido igual (todo lo que baja `?sin3d=1` hasta quedarse quieta), son 744,8 kB. La cifra de §5 es la de `check-bundles`: 533,0 kB.
+**Los 705,6 kB «sin el 3D» de esa salida no son la cifra de §5.** Esa línea suma todo lo que ha bajado la página con `?sin3d=1` al quedarse quieta. Eso incluye la precarga del audio, que §5 deja fuera: la síntesis, el worklet, el worker y su chunk, 259 kB que se preparan en silencio con el instrumento a la vista. También incluye el plato HTML. En `main`, medido igual (todo lo que baja `?sin3d=1` hasta quedarse quieta), son 744,8 kB. La cifra de §5 es la de `check-bundles`: 533,1 kB.
 
 ### El modelo frente a `main`
 
-Medido el 22-12 en el PC de desarrollo (RTX 3060, D3D11), sobre el build final. `main` es `e49f73b`, servido desde su propio build en un *worktree* con el mismo `serve-pages.mjs`. Cada carga, en un navegador nuevo, alternando `main` y la rama, cinco por nivel, a 1440 × 1100.
+Medido el 22-12 en el PC de desarrollo (RTX 3060, D3D11), sobre el build final. `main` es `e49f73b`, servido desde su propio build en un *worktree* con el mismo `serve-pages.mjs`. Cada carga, en un navegador nuevo, alternando `main` y la rama, cinco por nivel, a 1440 × 1100, y con la CPU por debajo del 20 % antes de cargar.
 
 | Medida | `main` | Rama | Cómo |
 |---|---|---|---|
@@ -210,16 +208,18 @@ Medido el 22-12 en el PC de desarrollo (RTX 3060, D3D11), sobre el build final. 
 | Llamadas de dibujo · geometrías | 61 · 61 | 58 · 58 | ídem |
 | Texturas · programas | 13 · 10 | 14 · 10 | ídem (una más: los surcos del vinilo) |
 | VRAM estimada (alta · media · baja) | 59,5 · 37,8 · 32,8 MB | 44,4 · 26,7 · 23,2 MB | ídem; presupuesto ≤ 96 MB (alto) y ≤ 48 MB (bajo) |
-| Generación en frío (alta · media · baja), mediana de 5 | 120,8 · 121,3 · 89,4 ms | 109,6 · 120,1 · 77,6 ms | presupuesto ≤ 150 ms. La peor de 15 cargas: 154,8 ms en la rama (alta) y 146,2 en `main` (alta) |
-| Tarea más larga (alta · media · baja), mediana de 5 | 103 · 106 · 81 ms | 139 · 140 · 125 ms | presupuesto < 200 ms. La peor de la rama, 157 ms; de `main`, 133 |
-| Chunk 3D (three y la escena) | 663,3 kB | 669,6 kB | `check-bundles`; aviso > 800 kB |
-| Primera visita a `/`, sin el 3D | 579,2 kB | 533,0 kB | ídem |
+| Generación en frío (alta · media · baja), mediana de 5 | 115,7 · 118,6 · 83,1 ms | 104,2 · 113,8 · 89,7 ms | presupuesto ≤ 150 ms. La peor de 15 cargas: 147,4 ms en la rama (alta) y 124,4 en `main` (alta) |
+| Tarea más larga (alta · media · baja), mediana de 5 | 99 · 105 · 81 ms | 109 · 108 · 111 ms | presupuesto < 200 ms. Una carga de la rama, 223 ms (abajo); las otras 14, 126 como mucho. La peor de `main`, 128 |
+| Chunk 3D (three y la escena) | 663,3 kB | 669,7 kB | `check-bundles`; aviso > 800 kB |
+| Primera visita a `/`, sin el 3D | 579,2 kB | 533,1 kB | ídem |
 | Letra de la pantalla en el lienzo (a 1440 px) | 9,1 px | 14 px en reposo («torno»); 5,6 px el estado | `screenFontPx` (§4: la pantalla es más pequeña; el estado se lee en el espejo HTML) |
-| FPS (alta · media · baja) | 144 · 144 · 144 | 144 · 144 · 144 | panel de la escena, `--medir` (arriba) |
+| FPS (alta · media · baja) | 144 · 144 · 144 | 144 · 143,4 · 143,8 | panel de la escena, `--medir` (arriba) |
 
-**La mitad de triángulos, y la generación, igual o algo más rápida:** el deck es una extrusión y no un torneado de muchos tramos, y el moleteado, los surcos y el grano van en texturas. Una carga de 15 pasó en 4,8 ms el límite de 150; con la máquina así, a `main` le quedaron 3,8 para pasarlo.
+**La mitad de triángulos, y la generación, parecida:** el deck es una extrusión y no un torneado de muchos tramos, y el moleteado, los surcos y el grano van en texturas. Sale algo más rápida en alta y en media, y algo más lenta en baja. En otra tanda de 15 cargas, con el build de antes de D-11.24, una pasó en 4,8 ms el límite de 150.
 
-**La tarea más larga sube unos 35 ms, y es la web, no el aparato.** Con `long-animation-frame`, cada carga tiene dos tareas largas: el arranque de la página (leer el HTML, estilos y arrancar Angular), de 81 a 85 ms en `main` y de 109 a 120 en la rama, porque la portada nueva es más larga; y la generación del aparato, que según cómo caiga repartida va de 58 a 172 ms en la rama y de 104 a 105 en `main` (tres cargas de la rama y dos de `main`). Las dos, por debajo de 200.
+**La tarea más larga sube de 3 a 30 ms, según el nivel, y es el arranque de la página.** Cada carga tiene dos: el arranque (leer el HTML, estilos y arrancar Angular), de 80 a 84 ms de mediana en `main` y de 108 a 111 en la rama, porque la portada nueva es más larga; y la primera del 3D, de 80 a 105 en `main` y de 71 a 91 en la rama desde que va en dos (D-11.24).
+
+**Una carga de 27 pasó de 200 ms.** Con el build final se midieron las 15 de la tabla, 6 con `--medir` y 6 sueltas. En una, el arranque de la página tardó 223 ms, antes de pedir el 3D; las otras 26 no pasan de 126, y no se ha repetido. Con un build anterior salió una de 244 ms, con otro proceso arrancando a la vez.
 
 **El peso baja** aunque la portada sea más larga: las fuentes pesan 74,3 kB, frente a los 144,1 kB de Fraunces y Geist Mono, y el póster, 27,2 kB frente a 51,6. El JS inicial sube a 328,0 kB (320,2 en la fase 10) por la portada nueva.
 
@@ -228,19 +228,19 @@ Medido el 22-12 en el PC de desarrollo (RTX 3060, D3D11), sobre el build final. 
 | Ruta | Medida | `main` | Rama |
 |---|---|---|---|
 | `/` | Rendimiento · accesibilidad · buenas prácticas | 93 · 100 · 100 | 95 · 100 · 100 |
-| `/` | FCP · LCP | 2,45 · 2,61 s | 2,28 · 2,48 s |
-| `/` | TBT · CLS | 0 ms · 0,0005 | 18 ms · 0,0010 |
+| `/` | FCP · LCP | 2,45 · 2,61 s | 2,28 · 2,47 s |
+| `/` | TBT · CLS | 0 ms · 0,0005 | 16 ms · 0,0010 |
 | `/` | Peso total | 301,6 KiB | 231,5 KiB |
 | `/sobre-el-proyecto` | Rendimiento · accesibilidad · buenas prácticas | 96 · 100 · 100 | 97 · 100 · 100 |
 | `/sobre-el-proyecto` | FCP · LCP | 2,29 · 2,29 s | 2,13 · 2,16 s |
-| `/sobre-el-proyecto` | TBT · CLS | 0 ms · 0,0002 | 17 ms · 0,0003 |
+| `/sobre-el-proyecto` | TBT · CLS | 0 ms · 0,0002 | 18 ms · 0,0003 |
 | `/sobre-el-proyecto` | Peso total | 237,3 KiB | 200,1 KiB |
 
-`npm run lighthouse` en los dos el 22-12, uno detrás de otro y en el mismo PC (Lighthouse 12.6.1 de `@lhci/cli`, Chrome 159). `main`, con su build y el mismo `serve-pages.mjs`. Las tres pasadas de cada ruta se separan 0,02 s como mucho.
+`npm run lighthouse` en los dos el 22-12 y en el mismo PC (Lighthouse 12.6.1 de `@lhci/cli`, Chrome 159). La rama, sobre el build final; `main`, con su build y el mismo `serve-pages.mjs`. Las tres pasadas de cada ruta se separan 0,02 s como mucho.
 
 **La rama pasa los umbrales y `main`, no.** `lhci assert` sale en verde en la rama; en `main` falla, como en la fase 10, por el LCP de `/` (2,61 s, con 2,5 de límite). Lo que se gana son 70 KiB menos de descarga: las fuentes nuevas y el póster.
 
-**El margen del LCP de `/` es de 0,02 s.** El LCP ya no es el póster, sino un párrafo de la portada (`.hero__note`), y el 81 % es el retraso hasta el primer pintado, igual que en `main`. En el CI, con otra máquina, puede salir algo distinto: hay que mirar ese job en el primer push (PENDIENTES).
+**El margen del LCP de `/` es de 0,03 s.** El LCP ya no es el póster, sino un párrafo de la portada (`.hero__note`), y el 81 % es el retraso hasta el primer pintado, igual que en `main`. En el CI, con otra máquina, puede salir algo distinto: hay que mirar ese job en el primer push (PENDIENTES).
 
 ## 7. Capturas
 
@@ -376,7 +376,7 @@ Lo demás que tocó la revisión: la leyenda del plato HTML en el móvil dice d�
 **Lo que salió al corregirlos.** Un barrido de 252 tamaños de ventana (de 320 a 1920 px de ancho y de 320 a 1180 de alto) encontró los dos fallos del móvil tumbado de §4: la portada que se salía por la derecha y la pantalla completa que encogía el aparato (`3fbc6cb`). Con el build final, ningún tamaño se sale. Otro, de la portada con el plato HTML, «Sobre el proyecto» y la 404 (408 combinaciones), no encontró nada que se salga ni texto cortado.
 
 **La comprobación del revisor** (el 22-12, al final de `docs/revisiones/fase-11.md`): los diez, resueltos, y tres detalles Menores, también corregidos.
-- **La tira, en una ventana baja.** De 512 a 560 px de alto aún pisaba el pie de deshacer y de reproducir en «Controles» (14 px como mucho). Al medirlo salió otro caso: con el menú abierto crecía a tres líneas y, hasta unos 640 px de alto, tapaba más (36 px de deshacer en el peor caso). Ahora la caja del 3D tiene un ancho mínimo y el menú cabe en las dos líneas (`cca097a`). No se ha subido el corte de altura, como proponía: a 1280 × 540, la portada pasaba a una columna y el aparato se iba del primer pantallazo.
+- **La tira, en una ventana baja.** De 512 a 560 px de alto aún pisaba el pie de deshacer y de reproducir en «Controles» (14 px como mucho). Al medirlo salió otro caso: con el menú abierto crecía a tres líneas y, hasta unos 640 px de alto, tapaba más (36 px de deshacer en el peor caso). Ahora la caja del 3D tiene un ancho mínimo y el menú cabe en las dos líneas (`cca097a`). No se ha subido el corte de altura, como proponía: a 1280 × 540, la portada pasaba a una columna y el aparato se iba del primer pantallazo. El e2e de la tira cubre estos casos: falla con el build de antes y pasa con el de ahora.
 - **`session.content.ts`,** con el aviso nuevo del reposo, vuelve a `reviewed: false` (`e468436`).
 - **La respuesta al #9** decía que el pie explica qué viene de TAPE. Solo lo nombra: corregida, arriba.
 
