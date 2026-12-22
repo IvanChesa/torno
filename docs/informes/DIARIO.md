@@ -549,3 +549,26 @@ Encargo de la sesión de estrategia, de parte de Iván: «cambia todo el tono vi
   - El CI regeneró las dos referencias visuales de la 404, las únicas que enseñan el pie.
   - `CLAUDE.md:4` no cambia hasta que lo pida Iván.
   - Publicado como v1.1.1 por la sesión de estrategia, por decisión de Iván («Sí, iguálalo»).
+
+### Fase 11, rediseño «Marfil» (bloque G) · 2026-12-22 · parada de fin de bloque, sin fusionar
+
+Encargo de la sesión de estrategia: «Haz el BLOQUE G (fase 11, rediseño «Marfil») en modo autónomo […] Para antes de fusionar y avísame.» Rama `fase-11-marfil`, solo en local: sin fusionar, sin push y sin etiqueta. Informe: `docs/informes/fase-11.md`. Al fusionar, su fila en «Fases».
+
+**Hecho.**
+- **La web, en «Marfil»** (el subagente de la web, rama `fase-11-web`, fusionada aquí): paleta y tres tipografías autoalojadas (74,3 kB), armazón, portada según la maqueta, «Sobre el proyecto» y la 404.
+- **El aparato 3D nuevo**, rectangular y procedural, y **el plato HTML** con su forma y sus colores.
+- **La revisión de estrategia del 17-12** sobre el aparato, aplicada entera: las teclas juntas en un bloque (en el móvil, separadas), «torno» en grande en la pantalla en reposo, surcos finos con brillo en anillos, la rueda y el reposo en los cantos, los pilotos en la raya de los diales y dentro de la tecla de grabar, un marfil casi neutro con luz blanca, zócalo con línea y patas, el fieltro sobre el vinilo y el espejo de la pantalla fuera de las capturas.
+- **Las imágenes**, del propio motor: pósteres, vistas de la portada, imagen para compartir y GIF. Antes y después, parejas del modelo junto a la maqueta y capturas del 3D.
+
+**Métricas:** ⏳
+
+**Desviaciones** (informe, §4): en el móvil, las teclas van separadas (allí las zonas de 44 px no dejan juntarlas); la pantalla, algo más pequeña que en la maqueta; la web se separa de la maqueta en tres detalles con su porqué; el detalle de la guía es un recorte; los e2e del 3D sacaron la cabecera que tapaba el foco (D-11.14), arreglada.
+
+**Revisión del subagente** (`docs/revisiones/fase-11.md`): ⏳
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 11»):
+- **El OK** a «Marfil» y a la versión 1.2.0. Con él: fusionar con `--no-ff`, la fila de «Fases», el push (el primer CI escribe las 14 referencias visuales de Linux, que hay que mirar y commitear) y la etiqueta `v1.2.0`.
+- **Las teclas:** juntas en el escritorio y la tableta, separadas en el móvil. Si las prefieres iguales en los dos, dilo.
+- **Los textos nuevos** (`reviewed: false`) y la **ficha técnica**, con sus cifras medidas otra vez.
+- **La prueba 15 en tu móvil** con el aparato nuevo.
+- Para la sesión de estrategia: **la ficha de Torno en ivanchesa.com** sigue con el aparato y la paleta de antes.
