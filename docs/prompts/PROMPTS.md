@@ -13,6 +13,7 @@ El ciclo, las paradas y las decisiones ya tomadas están en `CLAUDE.md`: los pro
 | E | 8 (`fase-8-pulido`) | `/effort max` | Nada para empezar (`@lhci/cli` aprobado el 01-11); tus pruebas en el móvil y el iPhone, al final |
 | F | 9 (`fase-9-lanzamiento`) | `/effort high` | Parte sin el dominio, hecha (05-11). Para el lanzamiento, solo falta ivanchesa.com (las pruebas del móvil, los textos y las decisiones, hechos el 05-11) |
 | G | 11 (`fase-11-marfil`) | `/effort max` | Nada: la maqueta está en `docs/maqueta/marfil/` y las fuentes, aprobadas (17-12) |
+| H | 12 (`fase-12-canciones`) | `/effort max` | La fase 11, fusionada. Tras la 12.a, escuchar las canciones |
 
 ## Empezar el proyecto
 ```
@@ -50,6 +51,15 @@ torno.ivanchesa.com ya está activo. Sigue con los pasos que faltan y cierra el 
 ## Rediseño «Marfil» (bloque G)
 ```
 Haz el BLOQUE G (fase 11, rediseño «Marfil») en modo autónomo, según docs/PLAN.md §6. Para antes de fusionar y avísame.
+```
+
+## Canciones (bloque H)
+```
+Haz la entrega 12.a del BLOQUE H (fase 12, canciones) en modo autónomo, según docs/PLAN.md §6. Para al terminarla: Iván tiene que escuchar las canciones.
+```
+Cuando las haya escuchado:
+```
+Canciones: <se quedan todas | fuera estas: … | cambia esto: …>. Sigue con el resto del bloque H y para antes de fusionar.
 ```
 
 ## Retomar en una sesión nueva

@@ -66,7 +66,7 @@ Se inspira en **TAPE** (`ethanplusai/tape`, tape.ethanplus.ai) y tiene **todas s
 ### 0.3 Fuera del alcance de la v1
 - El estudio de hardware del original (costes, precio, unidades, proveedores) y su boletín. Torno se presenta como **concepto de diseño + instrumento web que funciona**, sin precio ni promesas de fabricación.
 - Backend, cuentas o compartir sesiones por URL.
-- Muestras de audio, importar archivos de audio y audio generado por IA.
+- Muestras de audio de terceros y audio generado por IA. Importar archivos de audio quedó fuera de la v1 y entra en la fase 12, por decisión de Iván (22-12).
 - Monitorización del micrófono en directo (riesgo de acoples) y estiramiento de tiempo sin cambio de tono.
 
 ---
@@ -312,6 +312,7 @@ Todo se trabaja en **modo autónomo por bloques**, con el ciclo de `CLAUDE.md`: 
 | E | 8 | `max` | Pulido y calidad final |
 | F | 9 | `high` | Lanzamiento, con Iván |
 | G | 11 | `max` | Rediseño «Marfil» (después de la v1.1). Para antes de fusionar: Iván lo ve en local y decide la versión |
+| H | 12 | `max` | Canciones (después de la v1.2). **Parada prevista tras la 12.a** para que Iván escuche las canciones, y otra antes de fusionar |
 
 **Capturas:** toda fase con cambios visuales aporta capturas deterministas (`?captura=1`) en escritorio y móvil en `docs/informes/img/fase-N/`.
 
@@ -618,6 +619,49 @@ Criterios de aceptación:
 - [ ] AA medido en todos los textos y controles; axe sin violaciones; todo usable con teclado y sin WebGL.
 - [ ] 0 cookies y 0 peticiones a terceros (e2e), también con las fuentes nuevas.
 - [ ] e2e en verde; las referencias visuales, borradas para el CI.
+
+### Fase 12: Canciones (bloque H, después de la v1.2)
+
+**Encargo** (Iván, 22-12): «me gustaría tener la opción de poner alguna canción»; entera, no un trozo en bucle, «y pon unas cuantas para que jueguen». No empieza hasta que la fase 11 esté fusionada.
+
+**Qué es:** una **pista de canción**, aparte de las cuatro capas. Se pone un disco (una canción incluida o un archivo propio), suena entera, se arrastra con el disco, se filtra con el brazo y encima se tocan los bucles.
+
+**Decisiones de la sesión de estrategia** (Iván puede cambiarlas; las que afectan a lo que se oye se confirman en la parada de la 12.a):
+- **Canciones incluidas: seis, de entre 1 y 2 minutos.** Tres originales y tres clásicos de dominio público que se reconozcan enseguida (propuesta: el Preludio en do mayor de Bach, «Para Elisa» de Beethoven y la «Gymnopédie n.º 1» de Satie), con arreglo propio. Nada de canciones comerciales ni de melodías que las imiten.
+- **Hechas con la síntesis de Torno**, en el navegador: la regla de «Sonidos» del `CLAUDE.md` no cambia (ni muestras de terceros, ni grabaciones, ni audio generado por IA). No se descarga audio.
+- **Archivo propio:** MP3, WAV, M4A u OGG, lo que decodifique cada navegador. Se lee en el equipo y no se sube nunca. Ni Spotify, ni YouTube, ni URL externas.
+- **Sin detección automática del tempo** (al backlog): el tempo de un archivo propio se marca con pulsaciones.
+
+Tareas:
+1. **12.a · Las canciones.** Partituras como datos en `audio/synth/songs/`, deterministas, con BPM, tono, duración y estructura (inicio, desarrollo y final, no un bucle largo). Se renderizan en `synth.worker` al elegirlas, en un chunk aparte y con aviso de carga. En los clásicos, la obra y la edición consultada (de dominio público), en `docs/FUENTES.md`, junto con la fecha de muerte del autor. Un script las exporta a WAV en una carpeta fuera de git. **PARADA: Iván las escucha y dice cuáles se quedan.**
+2. **12.b · El núcleo** (`audio/core/`). Una pista estéreo con cabezal propio, sin asignaciones en `process()`: volumen, filtro, *varispeed* con el tempo, congelar y arrastrar con el disco, parar al final (o repetir) y volver al inicio al mantener reproducir. Se guarda en Int16 y va delante del limitador. Poner, cambiar y quitar la canción, con fundido y sin clics. Mensajes nuevos en `protocol.ts` y `PROTOCOL_VERSION` + 1.
+3. **12.c · Tempo.** Las canciones incluidas traen su BPM: al ponerlas con las capas vacías, el transporte lo toma; con capas llenas, la canción se adapta al tempo que hay. Un archivo propio entra a velocidad normal; «Tempo por pulsaciones» le asigna su BPM sin cambiar cómo suena, y «Marcar el 1» lo alinea con el compás. A partir de ahí, el dial de tempo mueve la canción y los bucles a la vez.
+4. **12.d · El archivo propio** (`audio/engine/`). La duración se comprueba **antes** de decodificar, para no agotar la memoria; límite de 6 minutos, con un mensaje claro si se pasa. `decodeAudioData` a la frecuencia del contexto. Errores visibles: formato no compatible, archivo dañado, demasiado largo o sin memoria. Si hace falta `blob:` en la CSP, solo en `media-src` y con su e2e.
+5. **12.e · El instrumento.** Sin controles físicos nuevos:
+   - menú **CANCIÓN**, el primero: las seis, TU ARCHIVO, volumen, repetir, marcar el 1 y quitar;
+   - al poner una canción, pasa a ser el destino del disco y del brazo; las teclas 1–4 y los diales vuelven a su capa, y la tecla `0` y el menú, a la canción;
+   - la pantalla enseña el título, el tiempo y el destino; la etiqueta del disco cambia de color con la canción puesta;
+   - bloqueada durante una toma, como el tempo; durante una toma con micrófono, el aviso de usar auriculares;
+   - lo mismo en el plato HTML, con teclado y con lector de pantalla;
+   - una entrada visible junto a la barra de vistas, **«Poner una canción»**, para que se encuentre sin saber usar el menú.
+6. **12.f · Sesiones.** El `.torno` guarda la canción incluida por su id; de un archivo propio, solo el nombre, la duración y los ajustes, y al abrirlo lo vuelve a pedir (el audio de otros no se copia en un archivo que se comparte). El autoguardado sí conserva el archivo original en IndexedDB, en este equipo, con la cuota controlada y borrado con «Borrar autoguardado». Los `.torno` de versiones anteriores se abren igual. Exportar: solo los bucles por defecto, con la opción de incluir la canción.
+7. **12.g · Textos:** guía de controles, preguntas («¿Puedo poner mi música?», «¿Se sube a algún sitio?»), «¿De dónde salen los sonidos?», créditos y README, con `reviewed: false`.
+8. **12.h · Cierre:** el ciclo de siempre, con revisión independiente. **Sin fusionar, sin push y sin etiqueta** hasta el OK de Iván. Versión propuesta: **1.3.0**.
+
+Riesgos:
+- **La memoria en el móvil.** Seis minutos en estéreo e Int16 a 48 kHz son 69 MB, y decodificados en float, otros 138 MB durante un momento. Se mide en la 12.b antes de seguir; si no cabe, mono o un límite menor en el nivel bajo. No se sube el presupuesto sin decirlo en el informe.
+- **Que las canciones suenen a demo.** Es la parte que más se nota y la que no se arregla con código: por eso la parada va lo primero.
+- **La canción y el micrófono:** sin auriculares, la toma graba también la canción.
+
+Criterios de aceptación:
+- [ ] Iván ha elegido las canciones tras escucharlas.
+- [ ] Poner una canción incluida cuesta como mucho dos pulsaciones desde la portada, y nada suena antes de una acción.
+- [ ] Disco, brazo y tempo actúan sobre la canción sin clics (criterio de §5) y sin deriva frente a los bucles en 10 min.
+- [ ] 0 peticiones de red al poner un archivo propio (e2e).
+- [ ] CPU ≥ 100× con 4 capas y canción; memoria medida en régimen y en el pico, en escritorio y en el móvil.
+- [ ] Los `.torno` antiguos se abren igual (test con archivos de la v1.1 y la v1.2).
+- [ ] Presupuesto de JS de la primera visita sin cambios: las canciones, fuera del bundle inicial.
+- [ ] axe sin violaciones; todo con teclado y sin WebGL.
 
 ---
 
