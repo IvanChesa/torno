@@ -1,11 +1,21 @@
-/** Textos de la portada (fase 7). Revisados por Iván (05-11; docs/ESTILO.md). */
+/**
+ * Textos de la portada. Los del instrumento (su región, el póster y los avisos sin 3D) son los
+ * revisados por Iván (05-11; docs/ESTILO.md). El titular, el rótulo, la nota y la franja son de
+ * «Marfil» (fase 11, adaptados de la maqueta) y esperan su revisión.
+ */
 export const HOME_CONTENT = {
-  reviewed: true,
-  title: 'Torno',
-  lead: 'Un instrumento de bucles de cuatro capas, de barro y latón, que se toca en el navegador.',
-  play: 'Tocar',
+  reviewed: false,
+  /** La marca, delante del titular solo para los lectores de pantalla (no se traduce). */
+  brand: 'Torno',
+  eyebrow: 'T—01 / El torno de bucles',
+  /** El titular, una frase por renglón; la última, en cobalto. */
+  title: ['Modela.', 'Toca.', 'Repite.'],
+  lead: 'Un instrumento de bucles de cuatro capas. Y este se toca de verdad.',
+  play: 'Tocar el torno',
   guide: 'Cómo se toca',
-  /** La nota de debajo: nada suena solo, y el teclado. Las teclas van en `kbd`. */
+  /** Los rótulos de debajo de los botones. */
+  notes: ['Doce bucles propios', 'Micrófono opcional', 'Nada sale de tu equipo'],
+  /** La nota del teclado: nada suena solo. Las teclas van en `kbd`. */
   note: {
     before: 'Nada suena hasta que tocas. Con el foco en el instrumento,',
     play: 'Espacio',
@@ -13,6 +23,13 @@ export const HOME_CONTENT = {
     help: '?',
     after: 'enseña los atajos.',
   },
+  /** La franja de debajo de la portada: lo esencial, en cuatro rótulos. */
+  strip: [
+    'Hecho para las manos',
+    'Cuatro capas, un solo reloj',
+    'Un disco para el tiempo',
+    'Un brazo para el timbre',
+  ],
   instrument: {
     /** El nombre de la región del instrumento (no se ve: el titular está al lado). */
     label: 'El instrumento',

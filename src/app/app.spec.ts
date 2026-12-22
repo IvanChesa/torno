@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { App, routeFragment, routePath, skipLinkHref } from './app';
+import { anchorOffset, App, routeFragment, routePath, skipLinkHref } from './app';
 import { APP_CONTENT } from './app.content';
 import { routes } from './app.routes';
 import { SITE_CONFIG } from './core/site.config';
@@ -43,14 +43,27 @@ describe('App', () => {
     expect(root.querySelector('.wordmark')?.textContent?.trim()).toBe(SITE_CONFIG.name);
     const nav = root.querySelector('header nav');
     expect(nav?.getAttribute('aria-label')).toBe(APP_CONTENT.navLabel);
-    expect(nav?.querySelectorAll('a')).toHaveLength(2);
+    // El aparato, la idea y el caso de estudio (fase 11, la maqueta).
+    expect(nav?.querySelectorAll('a')).toHaveLength(3);
   });
 
-  it('el pie enlaza con el autor y las páginas legales, y dice que el audio no sale del navegador', async () => {
+  it('el pie enlaza con el aparato, cómo está hecho, el autor y las páginas legales, y dice que el audio no sale del navegador', async () => {
     const root = await render();
     const footer = root.querySelector('footer');
     const links = [...(footer?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'));
-    expect(links).toEqual([SITE_CONFIG.author.url, ...SITE_CONFIG.legal.map((link) => link.url)]);
+    expect(links).toEqual([
+      '/#instrumento',
+      '/#guia',
+      '/#detalles',
+      '/#ficha-tecnica',
+      '/sobre-el-proyecto',
+      '/#preguntas',
+      SITE_CONFIG.author.url,
+      SITE_CONFIG.repoUrl,
+      `${SITE_CONFIG.repoUrl}/blob/main/LICENSE`,
+      SITE_CONFIG.author.url,
+      ...SITE_CONFIG.legal.map((link) => link.url),
+    ]);
     expect(footer?.textContent).toContain('Tu audio no sale de tu navegador.');
   });
 
@@ -95,6 +108,14 @@ describe('App', () => {
   it('el fragmento de una URL', () => {
     expect(routeFragment('/#ficha-tecnica')).toBe('ficha-tecnica');
     expect(routeFragment('/sobre-el-proyecto')).toBeNull();
+  });
+
+  it('el router deja encima de un ancla el scroll-padding de la página (la cabecera fija)', () => {
+    const root = document.documentElement;
+    root.style.scrollPaddingTop = '76px';
+    expect(anchorOffset(document)).toEqual([0, 76]);
+    root.style.scrollPaddingTop = '';
+    expect(anchorOffset(document)[1]).toBeGreaterThanOrEqual(0);
   });
 
   it('la ruta de una URL, sin consulta ni fragmento', () => {

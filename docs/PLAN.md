@@ -97,7 +97,7 @@ Se inspira en **TAPE** (`ethanplusai/tape`, tape.ethanplus.ai) y tiene **todas s
 | D20 | **Tests:** Vitest (núcleo, síntesis, archivos y modelo) + Playwright (Chromium con micrófono sintético y AudioWorklet real; WebKit de escritorio) + axe + regresión visual | — |
 | D21 | **Solo español en la v1** | — |
 | D22 | **Frecuencia de muestreo: la del dispositivo** (`latencyHint: "interactive"`), sin forzar 48 kHz | Si no coincide con la del hardware, el navegador remuestrea: más CPU y más latencia. |
-| D23 | **Diseño propio: dirección visual B «Barro»** (§10), elegida por Iván el 24-10 | Ni la paleta, ni las fuentes, ni la distribución del original. |
+| D23 | **Diseño propio: dirección «Marfil»** desde la fase 11 (maqueta `docs/maqueta/marfil/`, aprobada por Iván el 08-12 y el 17-12): marfil y azul cobalto, Barlow Condensed, DM Sans e IBM Plex Mono autoalojadas y un aparato rectangular (disco a la izquierda, brazo arriba a la derecha, dial del tempo, teclas cobalto y cuatro diales delante), procedural. Hasta la v1.1, la dirección B «Barro» (§10, elegida el 24-10), en tono claro «Yeso» desde la fase 10 | La paleta, las fuentes y el tipo de aparato, de la misma familia que el original (excepción del `CLAUDE.md`); su web, sus textos, sus imágenes y su código, no: la referencia es nuestra maqueta. |
 
 ### Dependencias permitidas (lista cerrada)
 Cualquier otro paquete → **preguntar a Iván antes de instalarlo**.
@@ -249,7 +249,7 @@ scripts/              build-worklet, make-fake-mic, render-poster, demo-sounds, 
 ### 4.7 Interacción y accesibilidad (D10)
 - `control-layer`: un elemento enfocable por control (`button` nativo para teclas; `role="slider"` con `tabindex="0"`, `aria-valuenow` y `aria-valuetext` para diales, rueda, brazo y disco), colocado sobre la caja proyectada de su pieza. La posición se recalcula **solo** cuando cambian la cámara o el tamaño.
 - Los controles llevan `touch-action: none`; el resto del lienzo, `touch-action: pan-y` (la página se puede desplazar por encima del instrumento).
-- Zonas táctiles **≥ 44 × 44 px** en el encuadre de móvil (con test).
+- Zonas táctiles **≥ 44 × 44 px** en el encuadre de móvil (con test). **Única excepción, las tres teclas de transporte** (decisión de Iván del 22-12, «Juntas»): van en un bloque también en el móvil, y cada zona mide 44 px de alto y, de ancho, lo que hay de una tecla a la siguiente, nunca menos de 24 px (WCAG 2.2, 2.5.8) ni pisando otra; 44 × 44 en cuanto caben.
 - En «Inspeccionar», los controles que dan la espalda a la cámara se ocultan y se desactivan.
 - El foco y el *hover* del elemento HTML se reflejan en 3D (anillo de foco visible y con contraste).
 - **Instrumento HTML** (`html-instrument`): los mismos controles en una maqueta 2D en CSS. Es la alternativa sin WebGL (`?sin3d=1` o fallo de WebGL) y la base de los e2e del audio.

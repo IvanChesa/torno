@@ -1,15 +1,32 @@
 /*
- * Tipografías autoalojadas, solo el subconjunto latino (docs/DISENO.md §3, docs/FUENTES.md):
- * - Fraunces variable (ejes wght, opsz, SOFT y WONK), 121 kB. Sin cursiva: no cabe en el presupuesto.
- * - Geist Mono variable (eje wght), 23 kB.
- * Total: 144 kB ≤ 150 kB (PLAN §5). El rango Unicode es el del subconjunto latino de Fontsource.
+ * Tipografías autoalojadas de «Marfil» (fase 11), solo el subconjunto latino (docs/DISENO.md §3,
+ * docs/FUENTES.md):
+ * - Barlow Condensed 700, los titulares en mayúsculas: un solo peso (22 kB), también para la marca.
+ * - DM Sans variable (eje wght), el texto: 37 kB por los pesos 400, 500 y 600 (los tres estáticos
+ *   pesarían 43 kB y serían tres peticiones).
+ * - IBM Plex Mono 500, los rótulos, las cifras y la pantalla del aparato (15 kB).
+ * Total: 74 kB ≤ 150 kB (PLAN §5). El rango Unicode es el del subconjunto latino de Fontsource.
+ * Los nombres de las familias son los de siempre, sin sufijos: la pantalla del 3D pide
+ * «IBM Plex Mono» por su nombre (scene/materials/textures.ts).
  */
 @font-face {
-  font-family: 'Fraunces Variable';
+  font-family: 'Barlow Condensed';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url('@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2')
+  font-weight: 700;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 1000;
+  src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2')
     format('woff2-variations');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
@@ -17,57 +34,93 @@
 }
 
 @font-face {
-  font-family: 'Geist Mono Variable';
+  font-family: 'IBM Plex Mono';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url('@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2')
-    format('woff2-variations');
+  font-weight: 500;
+  src: url('@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /*
- * Las reservas de Fraunces con sus métricas ajustadas (DISENO.md §3, fase 8): mientras llega
- * Fraunces, el texto ocupa casi lo mismo, no cambia de líneas al llegar y no mueve la página (en
- * Linux, DejaVu Serif es un 11 % más ancha: CLS de 0,098 en el CI). Medido con
- * `node scripts/font-fallbacks.mjs` (los textos de la portada a 17 y 20 px, SOFT 0). En el iPhone y
- * en el Mac vale la de Georgia; Iowan Old Style, sin ajustar (no está en el PC donde se mide), va
- * detrás de todas (tokens.css).
+ * Las reservas con sus métricas ajustadas (DISENO.md §3, fases 8 y 11): mientras llegan DM Sans,
+ * Barlow Condensed e IBM Plex Mono, el texto ocupa casi lo mismo, no cambia de líneas al llegar y
+ * no mueve la página. Medido con `node scripts/font-fallbacks.mjs` (los textos de la portada; DM
+ * Sans a 16, 17 y 19 px, los titulares de Barlow Condensed a 64 y 108 px y los rótulos de Plex
+ * Mono a 12 px, en mayúsculas). Arial vale en Windows, el Mac y el iPhone (Helvetica, detrás, sin
+ * ajustar); Liberation y DejaVu, en Linux. De las monoespaciadas, solo Cascadia Mono y Consolas
+ * (Windows) no miden los 0,6 em por letra de Plex Mono.
  */
 @font-face {
-  font-family: 'Fraunces reserva Palatino';
-  src: local('Palatino Linotype');
-  size-adjust: 104.24%;
-  ascent-override: 94.01%;
-  descent-override: 24.94%;
+  font-family: 'DM Sans reserva Arial';
+  src: local('Arial');
+  size-adjust: 103.68%;
+  ascent-override: 95.49%;
+  descent-override: 29.9%;
   line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: 'Fraunces reserva Georgia';
-  src: local('Georgia');
-  size-adjust: 104.8%;
-  ascent-override: 93.51%;
-  descent-override: 24.81%;
+  font-family: 'DM Sans reserva Liberation';
+  src: local('Liberation Sans');
+  size-adjust: 103.68%;
+  ascent-override: 95.49%;
+  descent-override: 29.9%;
   line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: 'Fraunces reserva DejaVu';
-  src: local('DejaVu Serif');
-  size-adjust: 89.57%;
-  ascent-override: 109.41%;
-  descent-override: 29.03%;
+  font-family: 'DM Sans reserva DejaVu';
+  src: local('DejaVu Sans');
+  size-adjust: 91.54%;
+  ascent-override: 108.15%;
+  descent-override: 33.86%;
   line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: 'Fraunces reserva Liberation';
-  src: local('Liberation Serif');
-  size-adjust: 115.26%;
-  ascent-override: 85.02%;
-  descent-override: 22.56%;
+  font-family: 'Barlow Condensed reserva Arial';
+  src: local('Arial');
+  size-adjust: 67.42%;
+  ascent-override: 148.32%;
+  descent-override: 29.66%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed reserva Liberation';
+  src: local('Liberation Sans');
+  size-adjust: 67.42%;
+  ascent-override: 148.32%;
+  descent-override: 29.66%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed reserva DejaVu';
+  src: local('DejaVu Sans');
+  size-adjust: 61.19%;
+  ascent-override: 163.43%;
+  descent-override: 32.69%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono reserva Cascadia';
+  src: local('Cascadia Mono');
+  size-adjust: 102.4%;
+  ascent-override: 100.59%;
+  descent-override: 27.34%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono reserva Consolas';
+  src: local('Consolas');
+  size-adjust: 109.13%;
+  ascent-override: 94.39%;
+  descent-override: 25.66%;
   line-gap-override: 0%;
 }

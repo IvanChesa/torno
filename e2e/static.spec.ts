@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { settleReveal } from './support/reveal';
 
 // Solo contra el build estático: el HTML prerenderizado, la accesibilidad y la privacidad de las tres
 // rutas.
@@ -12,10 +13,12 @@ async function scrollThrough(page: Page): Promise<void> {
     await page.waitForTimeout(60);
   }
   await page.waitForLoadState('networkidle');
+  await settleReveal(page);
 }
 
 const ROUTES = [
-  { path: '/', h1: 'Torno', title: 'Torno' },
+  // El h1 de la portada: la marca (oculta) y el titular de «Marfil» (fase 11).
+  { path: '/', h1: 'Torno: Modela. Toca. Repite.', title: 'Torno' },
   { path: '/sobre-el-proyecto', h1: 'Sobre el proyecto', title: 'Sobre el proyecto · Torno' },
   { path: '/404', h1: 'Página no encontrada', title: 'Página no encontrada · Torno' },
 ];
@@ -31,7 +34,14 @@ test.describe('build estático', () => {
       expect(response.status()).toBe(200);
       const html = await response.text();
       expect(html).toContain(`<title>${route.title}</title>`);
-      expect(html).toMatch(new RegExp(`<h1[^>]*>\\s*${route.h1}\\s*</h1>`));
+      // El texto del h1, sin sus etiquetas (los renglones del titular van en su span).
+      const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '';
+      expect(
+        h1
+          .replace(/<[^>]*>/g, '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      ).toBe(route.h1);
       expect(html).toContain('<html lang="es"');
       // Desde el lanzamiento (indexable: true), solo la 404 se queda fuera de los buscadores.
       expect(html).toContain(
@@ -86,6 +96,7 @@ test.describe('build estático', () => {
     // La anatomía llega al verse: al bajar deprisa puede no haberse visto (revisión de la fase 7, #2).
     await page.locator('section[aria-labelledby="anatomia"]').scrollIntoViewIfNeeded();
     await expect(page.getByRole('button', { name: 'Escuchar las cuatro' })).toBeVisible();
+    await settleReveal(page);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
       .analyze();
@@ -119,7 +130,7 @@ test.describe('build estático', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Página no encontrada');
   });
 
-  test('las fuentes son solo las dos del subconjunto latino y no hay peticiones a terceros', async ({
+  test('las fuentes son solo las tres del subconjunto latino y no hay peticiones a terceros', async ({
     page,
   }) => {
     const external: string[] = [];
@@ -135,11 +146,12 @@ test.describe('build estático', () => {
     expect(external).toEqual([]);
     expect(fonts.map((font) => font.replace(/-[A-Z0-9]+\.woff2$/, ''))).toEqual(
       expect.arrayContaining([
-        '/media/fraunces-latin-full-normal',
-        '/media/geist-mono-latin-wght-normal',
+        '/media/barlow-condensed-latin-700-normal',
+        '/media/dm-sans-latin-wght-normal',
+        '/media/ibm-plex-mono-latin-500-normal',
       ]),
     );
-    expect(fonts).toHaveLength(2);
+    expect(fonts).toHaveLength(3);
     expect(await page.context().cookies()).toEqual([]);
   });
 
@@ -147,7 +159,7 @@ test.describe('build estático', () => {
     const thirdParty = await request.get('/licencias/terceros.txt');
     expect(thirdParty.status()).toBe(200);
     expect(await thirdParty.text()).toContain('@angular/core');
-    for (const font of ['fraunces', 'geist-mono']) {
+    for (const font of ['barlow-condensed', 'dm-sans', 'ibm-plex-mono']) {
       const license = await request.get(`/licencias/${font}-OFL.txt`);
       expect(license.status()).toBe(200);
       expect(await license.text()).toContain('SIL Open Font License, Version 1.1');

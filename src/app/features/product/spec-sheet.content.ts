@@ -1,7 +1,10 @@
 /**
  * La ficha técnica (PLAN fase 7): solo cifras **medidas**, cada una con cómo se midió y el informe
  * donde está el detalle (docs/ESTILO.md §5). Todas se han medido en el PC de desarrollo. Revisados
- * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez.
+ * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez. En la fase 11
+ * («Marfil») llegan el titular, el enlace al repositorio y la imagen despiezada (pendientes de
+ * revisar), y se miden otra vez, con el aparato, las fuentes y las imágenes nuevas, los FPS y el
+ * peso de la primera visita (informe de la fase 11, §6).
  */
 export interface SpecRow {
   readonly name: string;
@@ -65,23 +68,34 @@ const ROWS: readonly SpecRow[] = [
     name: 'Fotogramas por segundo',
     value: '144\u00a0fps',
     how: 'El 3D en el escritorio (RTX 3060), en los tres niveles de calidad: la frecuencia de la pantalla. Sin nada que mover, 0\u00a0fps.',
-    phase: 7,
+    phase: 11,
   },
   {
-    // Medida otra vez en la fase 10, con el modelo nuevo y sus pósteres (antes, 565 kB · 1,37 MB).
+    // Medida otra vez en la fase 11, con el aparato «Marfil», sus fuentes y sus imágenes (en la
+    // fase 10, 579 kB · 1,39 MB; antes, 565 kB · 1,37 MB).
     name: 'Peso de la primera visita',
-    value: '579\u00a0kB · 1,39\u00a0MB',
+    value: '536\u00a0kB · 1,36\u00a0MB',
     how: 'Todo lo que se descarga para ver la portada, en bruto: sin el 3D y con él. El 3D se genera con código, sin modelos ni texturas que descargar.',
-    phase: 10,
+    phase: 11,
   },
 ];
 
 export const SPEC_SHEET_CONTENT = {
-  reviewed: true,
+  reviewed: false,
+  /** El rótulo del titular: el nombre de la sección. */
   title: 'Ficha técnica',
+  /** El titular, una frase por renglón; la última, en cobalto. */
+  headline: ['Conoce', 'tu torno.'],
   intro:
     'Cifras medidas, no objetivos: cada una con cómo se midió y el informe donde está el detalle.',
-  headers: { name: 'Qué', value: 'Medido', how: 'Cómo' },
+  code: 'El código y los informes, en GitHub',
+  /** La imagen: un render del motor despiezado, sobre el fondo de la banda (render-poster.mjs). */
+  image: {
+    src: '/img/despiece.webp',
+    width: 1120,
+    height: 895,
+    alt: 'Torno despiezado en capas, de abajo arriba: el zócalo grafito, la placa verde, el cuerpo marfil y, separados en el aire, el disco con su plato, el brazo, los diales de aluminio y las tres teclas cobalto.',
+  },
   rows: ROWS,
   /** El enlace a cada informe, en el repositorio. */
   report: (phase: number) => `Informe de la fase ${phase}`,

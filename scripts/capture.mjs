@@ -174,7 +174,7 @@ async function captureStage(browser, context, base, viewport) {
   for (const [shot, shotName] of STAGE_SHOTS) {
     const { stats } = await openStage(page, base, { encuadre: shot });
     const file = path.join(outDir, `instrumento3d-${shot}-${viewport}.jpg`);
-    // El instrumento entero: el espejo, la caja (en el móvil, más ancha que él: de borde a borde) y
+    // El instrumento entero: la caja (en el móvil, más ancha que él: de borde a borde), la lectura y
     // la barra. Con la página ya quieta.
     await page.locator('trn-instrument-stage').scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
@@ -183,7 +183,7 @@ async function captureStage(browser, context, base, viewport) {
         document.querySelector(selector).getBoundingClientRect(),
       );
       // En coordenadas de la página (la captura es de la página entera): arriba, sin limitar a la
-      // ventana, para no cortar el espejo; a lo ancho, la caja del móvil llega al borde.
+      // ventana, para no cortar nada; a lo ancho, la caja del móvil llega al borde.
       const left = Math.max(0, Math.min(...boxes.map((box) => box.left)));
       const top = Math.min(...boxes.map((box) => box.top));
       const right = Math.min(innerWidth, Math.max(...boxes.map((box) => box.right)));
@@ -225,16 +225,16 @@ async function captureStage(browser, context, base, viewport) {
 async function captureStagePose(page, base, viewport) {
   const { stage } = await openStage(page, base, {});
   const main = page.locator('[data-control="main"]');
-  const screen = page.locator('trn-instrument-screen');
+  const says = (text) => page.locator('trn-instrument-screen').getByText(text).waitFor();
   await main.focus();
   await main.press('Home');
-  await screen.getByText('40 BPM').waitFor();
+  await says('40 BPM');
   // SONIDO → BATERÍA → ALFAR, y fuera del menú.
   for (let i = 0; i < 4; i++) await main.press('Enter');
   for (let i = 0; i < 5; i++) await main.press('Escape');
-  await screen.getByText('BATERÍA · ALFAR').waitFor();
+  await says('BATERÍA · ALFAR');
   await page.locator('[data-control="play"]').click();
-  await screen.getByText('EN MARCHA').waitFor();
+  await says('EN MARCHA');
   // La capa 2 y su bajo: espera al compás siguiente.
   await main.focus();
   await main.press('2');
@@ -244,7 +244,7 @@ async function captureStagePose(page, base, viewport) {
   await main.press('Enter');
   await main.press('Enter');
   for (let i = 0; i < 5; i++) await main.press('Escape');
-  await screen.getByText('EN COLA').waitFor();
+  await says('EN COLA');
   await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
   // El 3D se repinta con la pose nueva en el fotograma siguiente.
   await page.waitForTimeout(400);

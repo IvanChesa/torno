@@ -15,7 +15,7 @@ import {
 import { isCaptureMode } from '../../core/capture-mode';
 import { isDiagnosticsMode } from '../../core/diagnostics-mode';
 import { MotionPreference } from '../../core/motion';
-import { InstrumentMotion, instrumentPose, samePose } from '../../instrument';
+import { InstrumentMotion, instrumentPose, samePose, type ControlId } from '../../instrument';
 import {
   createSceneEngine,
   ORBIT_LIMITS,
@@ -56,6 +56,11 @@ const CAPTURE_ORBIT: Orbit = { azimuth: 35, elevation: 28 };
 /** Tras girar, otra mirada a qué controles tapa otra pieza (el motor la hace 10 veces por segundo). */
 const SETTLE_MS = 120;
 /**
+ * Lo que espera «Ver en el instrumento» a que su control asome mientras la cámara viaja (650 ms) o
+ * el aparato se monta (900 ms): sale de otro encuadre, en el que la pieza puede quedar fuera.
+ */
+const SPOTLIGHT_FOCUS_MS = 1200;
+/**
  * Lo que se espera a que vuelva un contexto perdido antes de pasar al plato HTML (PLAN fase 8,
  * tarea 2). Cuando la GPU se reinicia, el navegador lo devuelve en uno o dos segundos.
  */
@@ -73,10 +78,11 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
  * plato HTML queda para `?sin3d=1` y para cuando no hay WebGL o se pierde el contexto y no vuelve en
  * unos segundos (lo dice `failed`, con el motivo).
  *
- * - Encima, el espejo de la pantalla en HTML: la del 3D no se lee a todos los tamaños.
  * - La caja: 5:4 en el escritorio y 1:1, de borde a borde, en el móvil (su encuadre).
- * - Debajo, la barra: los encuadres de «Tocar», «Inspeccionar», la pantalla completa, «Pausar
- *   movimiento» y los atajos.
+ * - Debajo, la lectura de su pantalla (`InstrumentScreen`), porque la del 3D no se lee a todos los
+ *   tamaños: en su propia fila, sin tapar el aparato.
+ * - Y la barra: los encuadres de «Tocar», «Inspeccionar», la pantalla completa, «Pausar movimiento»
+ *   y los atajos.
  *
  * Lo común con el plato HTML (atajos, avisos, archivos y autoguardado) está en `InstrumentShell`.
  * Mientras llega el primer fotograma se ve el póster, en la misma caja. `three` se carga aquí, con
@@ -97,7 +103,6 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
   template: `
     <trn-instrument-shell>
       <div class="frame" #frame>
-        <trn-instrument-screen class="mirror" [compact]="true" [display]="store.display()" />
         <div
           class="stage3d"
           #box
@@ -160,6 +165,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
             <p class="stage3d__status" role="status">{{ text.contextLost }}</p>
           }
         </div>
+        <trn-instrument-screen [display]="store.display()" />
         <trn-stage-toolbar
           [camera]="camera()"
           [fullscreen]="fullscreen()"
@@ -191,42 +197,21 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     .frame {
       display: grid;
       justify-items: center;
-      gap: var(--space-4);
+      gap: var(--space-2);
       inline-size: 100%;
-    }
-
-    .mirror {
-      inline-size: min(100%, 38rem);
-    }
-
-    /*
-     * En el escritorio, la pantalla del 3D se lee (10 px de cuerpo): el espejo pasa a ser una
-     * lectura pequeña en la esquina de arriba a la izquierda de la caja, que el aparato, redondo,
-     * deja libre (propuesta 2 de la fase 6, decidida en la maqueta de la fase 7). Deja pasar el
-     * puntero: debajo puede haber un control en los encuadres de cerca. En el móvil, encima.
-     */
-    @media (min-width: 48rem) {
-      .frame {
-        position: relative;
-      }
-
-      .mirror {
-        position: absolute;
-        z-index: 1;
-        inset-block-start: 0;
-        inset-inline-start: calc((100% - var(--stage-width)) / 2);
-        inline-size: var(--instrument-reading-width);
-        pointer-events: none;
-      }
     }
 
     /*
      * La caja del póster, del lienzo y de los controles: la misma que la del marcador de la
-     * portada. En el escritorio, 5:4 y nunca más alta que la pantalla (con el espejo y la barra);
-     * en el móvil, cuadrada y de borde a borde (su encuadre, con las zonas de 44 px).
+     * portada. En el escritorio, 5:4 y nunca más alta que la pantalla (con la lectura y la barra
+     * debajo), pero no más pequeña que --stage-min-width; en el móvil, cuadrada, de borde a borde
+     * (su encuadre, con las zonas de 44 px) y tampoco más alta que la pantalla.
      */
     .frame {
-      --stage-width: min(100%, (100svh - 13rem) * 1.25);
+      --stage-width: min(100%, max(var(--stage-min-width), (100svh - 16rem) * 1.25));
+      /* Lo que la caja se puede salir por los lados, hasta el borde, y el alto que tiene. */
+      --stage-edge: var(--page-margin);
+      --stage-room: calc(100svh - 2 * var(--space-4));
     }
 
     .stage3d {
@@ -237,35 +222,33 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
 
     @media (max-width: 47.99rem) {
       .stage3d {
-        inline-size: calc(100% + 2 * var(--page-margin));
-        margin-inline: calc(-1 * var(--page-margin));
+        inline-size: min(
+          100% + 2 * var(--stage-edge),
+          max(var(--stage-min-width), var(--stage-room))
+        );
+        margin-inline: calc(-1 * var(--stage-edge));
         aspect-ratio: 1;
       }
     }
 
+    /*
+     * En pantalla completa se ve todo a la vez: la caja deja sitio a la lectura y a la barra
+     * (revisión de la fase 8, #5), y en una pantalla de pie casi cuadrada (600 × 800) mide algo menos
+     * que en la página, donde la barra queda más abajo. Nunca menos de --stage-min-width: si no cabe
+     * todo (una pantalla muy baja), se desplaza.
+     */
     .frame:fullscreen {
+      --stage-edge: var(--space-4);
+      --stage-room: calc(
+        100dvh - 2 * var(--space-4) - 2 *
+          var(--space-2) - var(--stage-reading-height) - var(--stage-toolbar-height)
+      );
+      --stage-width: min(100%, max(var(--stage-min-width), var(--stage-room) * 1.25));
       align-content: center;
+      align-content: safe center;
+      overflow: hidden auto;
       padding: var(--space-4);
       background: var(--color-bg);
-    }
-
-    .frame:fullscreen {
-      --stage-width: min(100%, (100dvh - 14rem) * 1.25);
-    }
-
-    .frame:fullscreen .stage3d {
-      margin-inline: 0;
-    }
-
-    /*
-     * En el móvil, en pantalla completa: la caja cuadrada cabe en el ancho (con el ancho de borde a
-     * borde de fuera, medía 424 px en una pantalla de 390) y deja sitio al espejo y a la barra
-     * (revisión de la fase 8, #5).
-     */
-    @media (max-width: 47.99rem) {
-      .frame:fullscreen .stage3d {
-        inline-size: min(100%, 100dvh - 20rem);
-      }
     }
 
     .stage3d__poster,
@@ -324,54 +307,46 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
 
     /*
      * El móvil en horizontal (poco alto, fase 8): la caja a la izquierda, tan alta como la pantalla,
-     * y a su derecha el espejo y la barra. Si no, la caja se quedaba en 228 × 182 px (844 × 390) con
-     * el espejo encima del aparato. El marcador (StagePlaceholder) hace lo mismo.
+     * y a su derecha la lectura y la barra. Si no, la caja se quedaba en 228 × 182 px (844 × 390). El
+     * marcador (StagePlaceholder) hace lo mismo. En uno pequeño, la caja llega al borde de la
+     * izquierda; y con menos de 40 rem no caben las dos cosas: como el móvil de pie.
      */
-    @media (orientation: landscape) and (max-height: 32rem) {
-      .frame {
-        /* En vw: el 100 % de la columna dependería de sí mismo. */
+    @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
+      .frame,
+      .frame:fullscreen {
         --stage-width: min(
-          100vw - 2 * var(--page-margin) - var(--stage-side-width) - var(--space-5),
-          (100svh - 2 * var(--space-4)) * 1.25
+          var(--stage-beside),
+          max(var(--stage-min-width), var(--stage-room) * 1.25)
         );
-        grid-template-columns: var(--stage-width) minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr);
         grid-template-rows: auto 1fr;
         justify-items: start;
         align-items: start;
-        column-gap: var(--space-5);
+        column-gap: var(--space-4);
       }
 
       .stage3d {
         grid-column: 1;
         grid-row: 1 / span 2;
-        inline-size: 100%;
-        margin-inline: 0;
+        inline-size: var(--stage-width);
+        margin-inline: min(0px, var(--stage-beside) - var(--stage-edge) - var(--stage-width)) 0;
         aspect-ratio: 5 / 4;
       }
 
-      .mirror {
-        position: static;
+      trn-instrument-screen,
+      trn-stage-toolbar {
         grid-column: 2;
-        inline-size: 100%;
-        pointer-events: auto;
       }
 
       trn-stage-toolbar {
-        grid-column: 2;
         justify-items: start;
       }
 
-      /*
-       * En pantalla completa, el mismo reparto, con la altura de la pantalla (dvh) y sin los
-       * márgenes de la página (la caja era de 208 × 166 px a 844 × 390: revisión, #5). Aquí el 100 %
-       * es el de la caja que hace de pantalla completa, sin ciclo.
-       */
+      /* En pantalla completa, el mismo reparto, sin los márgenes de la página y centrado. */
       .frame:fullscreen {
-        --stage-width: min(
-          100% - var(--stage-side-width) - var(--space-5),
-          (100dvh - 2 * var(--space-4)) * 1.25
-        );
-        align-content: center;
+        --stage-beside: calc(100vw - var(--stage-edge) - var(--stage-side-width) - var(--space-4));
+        --stage-room: calc(100dvh - 2 * var(--space-4));
+        padding-block-start: max(var(--space-4), 50dvh - var(--stage-width) * 0.4);
       }
     }
 
@@ -488,6 +463,9 @@ export class InstrumentStage {
   private drag: { x: number; y: number; touch: boolean } | null = null;
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private contextTimer: ReturnType<typeof setTimeout> | undefined;
+  /** El control que pidió «Ver en el instrumento», hasta que recibe el foco (o se deja de esperar). */
+  private spotlightFocus: ControlId | null = null;
+  private spotlightTimer: ReturnType<typeof setTimeout> | undefined;
   /** El navegador ya ha devuelto el contexto perdido (el motor aún rehace lo suyo). */
   private contextBack = false;
 
@@ -614,9 +592,12 @@ export class InstrumentStage {
           request.shot ? { kind: 'shot', shot: request.shot } : { kind: 'control', id: request.id },
           true,
         );
+        // El foco, en cuanto el control asome: la cámara sale de otro encuadre, en el que puede
+        // quedar fuera (de cerca del tempo a las capas), y cada fotograma del viaje lo recoloca.
+        this.spotlightFocus = request.id;
+        clearTimeout(this.spotlightTimer);
+        this.spotlightTimer = setTimeout(() => (this.spotlightFocus = null), SPOTLIGHT_FOCUS_MS);
         this.placeControls(engine);
-        const box = this.box()?.nativeElement;
-        if (box) focusControl(box, request.id);
       });
     });
     // «Despiezar» desde la sección de los detalles: como el botón de la barra, pero solo despieza
@@ -643,6 +624,7 @@ export class InstrumentStage {
       this.store.showWaveforms(false);
       clearTimeout(this.settleTimer);
       clearTimeout(this.contextTimer);
+      clearTimeout(this.spotlightTimer);
       observer?.disconnect();
       this.engine()?.dispose();
     });
@@ -813,9 +795,19 @@ export class InstrumentStage {
    */
   private placeControls(engine: SceneEngine): void {
     this.controls()?.place(engine.project());
+    this.focusSpotlight();
     if (engine.camera.kind !== 'orbit') return;
     clearTimeout(this.settleTimer);
     this.settleTimer = setTimeout(() => this.controls()?.place(engine.project()), SETTLE_MS);
+  }
+
+  /** El foco al control de «Ver en el instrumento», si lo espera y ya está a la vista. */
+  private focusSpotlight(): void {
+    const id = this.spotlightFocus;
+    const box = this.box()?.nativeElement;
+    if (!id || !box || !focusControl(box, id)) return;
+    this.spotlightFocus = null;
+    clearTimeout(this.spotlightTimer);
   }
 
   protected onHighlight(id: Parameters<SceneEngine['setHighlight']>[0]): void {

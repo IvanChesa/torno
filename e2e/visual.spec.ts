@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // Regresión visual (PLAN fase 8, tarea 6): capturas deterministas (`?captura=1`: sin animaciones,
 // sin cursor y con el 3D en un estado fijo) comparadas con sus referencias. Las referencias dependen
@@ -20,6 +20,22 @@ async function settle(page: Page): Promise<void> {
   if (await page.locator('trn-html-instrument').count()) {
     await page.locator('[data-control="main"]').waitFor();
   }
+}
+
+/**
+ * Las imágenes de las secciones se crean al verse (`@defer (on viewport)`), con su hueco mientras. En
+ * una sección más alta que la ventana, la suya puede no llegar a verse: se baja hasta ella, se espera
+ * a que esté lista para pintar y se vuelve a donde se estaba (ahí cae la cabecera en la captura).
+ */
+async function showImage(page: Page, section: Locator): Promise<void> {
+  const figure = section.locator('figure');
+  if ((await figure.count()) === 0) return;
+  const top = await page.evaluate(() => scrollY);
+  await figure.scrollIntoViewIfNeeded();
+  const image = figure.locator('img');
+  await image.waitFor();
+  await image.evaluate((element: HTMLImageElement) => element.decode());
+  await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top);
 }
 
 const PAGES = [
@@ -55,12 +71,12 @@ for (const [device, viewport] of [
       await settle(page);
       for (const [section, label] of [
         ['guia', 'guia-titulo'],
-        ['detalles', 'detalles'],
+        ['detalles', 'detalles-titulo'],
         ['ficha', 'ficha'],
       ] as const) {
         const locator = page.locator(`section[aria-labelledby="${label}"]`);
         await locator.scrollIntoViewIfNeeded();
-        await page.waitForLoadState('networkidle');
+        await showImage(page, locator);
         await expect(locator).toHaveScreenshot(`seccion-${section}-${device}.png`, {
           animations: 'disabled',
           caret: 'hide',

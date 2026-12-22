@@ -20,6 +20,14 @@ describe('contraste de la paleta (WCAG 2.1 AA)', () => {
     ]);
   });
 
+  it('lee los alias de otro color con el valor de ese color', () => {
+    const tokens = parseColorTokens(
+      ':root { --color-a: #abcdef; --color-c: var(--color-a); --color-d: var(--no-existe); }',
+    );
+    expect(tokens.get('--color-c')).toBe('#abcdef');
+    expect(tokens.has('--color-d')).toBe(false);
+  });
+
   it.each(PAIRS.map(([fg, bg, min, use]) => [use, fg, bg, min] as const))(
     '%s (%s sobre %s) llega a %s:1',
     async (_use, fg, bg) => {

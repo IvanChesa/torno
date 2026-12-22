@@ -3,8 +3,8 @@ import { INSTRUMENT_COMMON_CONTENT } from '../instrument-common/instrument-commo
 import { STAGE_POSTER } from './stage-poster';
 
 /**
- * El marcador del instrumento 3D: ocupa lo mismo que él (el espejo de la pantalla, la caja con el
- * póster, la barra y la línea del autoguardado), para que al llegar no se mueva nada. Lo usa la
+ * El marcador del instrumento 3D: ocupa lo mismo que él (la caja con el póster, la lectura de la
+ * pantalla, la barra y la línea del autoguardado), para que al llegar no se mueva nada. Lo usa la
  * portada mientras se cargan el instrumento y sus trozos (sin cargar nada del escenario: va en el
  * trozo de la portada). Desde la fase 8 el 3D llega tarde (con un gesto o con la página quieta), y
  * lo que no reservaba (esa línea: 60 px en el escritorio y 83 en el móvil) movía la página.
@@ -12,7 +12,6 @@ import { STAGE_POSTER } from './stage-poster';
 @Component({
   selector: 'trn-stage-placeholder',
   template: `
-    <div class="mirror"></div>
     <div class="box">
       <!--
         Un <img> sin NgOptimizedImage: la directiva entra en el trozo común del bundle inicial
@@ -35,6 +34,7 @@ import { STAGE_POSTER } from './stage-poster';
         />
       </picture>
     </div>
+    <div class="reading"></div>
     <div class="bar"></div>
     <!--
       El sitio de la línea del autoguardado (InstrumentNotices), con su mismo texto y sus mismos
@@ -47,35 +47,28 @@ import { STAGE_POSTER } from './stage-poster';
   `,
   styles: `
     :host {
+      --stage-width: min(100%, max(var(--stage-min-width), (100svh - 16rem) * 1.25));
       display: grid;
       justify-items: center;
-      gap: var(--space-4);
-    }
-
-    .mirror {
-      inline-size: min(100%, 38rem);
-      block-size: var(--instrument-mirror-height);
-      border-radius: var(--radius-s);
-      background: var(--color-screen);
+      gap: var(--space-2);
     }
 
     .box {
-      inline-size: min(100%, (100svh - 13rem) * 1.25);
+      inline-size: var(--stage-width);
       aspect-ratio: 5 / 4;
     }
 
-    /* En el escritorio, el espejo va dentro de la caja, como en el escenario (no ocupa fila). */
-    @media (min-width: 48rem) {
-      :host {
-        position: relative;
-      }
+    /* La lectura (InstrumentScreen): su sitio y sus dos líneas, con una fila de texto menos. */
+    .reading {
+      inline-size: min(100%, var(--stage-reading-width));
+      block-size: var(--stage-reading-height);
+    }
 
-      .mirror {
-        position: absolute;
-        inset-block-start: 0;
-        inset-inline-start: calc((100% - min(100%, (100svh - 13rem) * 1.25)) / 2);
-        inline-size: var(--instrument-reading-width);
-      }
+    .reading::before {
+      content: '';
+      display: block;
+      block-size: calc(100% - var(--stage-reading-line));
+      border-block: 1px solid var(--color-line-strong);
     }
 
     /*
@@ -88,7 +81,10 @@ import { STAGE_POSTER } from './stage-poster';
 
     @media (max-width: 47.99rem) {
       .box {
-        inline-size: calc(100% + 2 * var(--page-margin));
+        inline-size: min(
+          100% + 2 * var(--page-margin),
+          max(var(--stage-min-width), 100svh - 2 * var(--space-4))
+        );
         margin-inline: calc(-1 * var(--page-margin));
         aspect-ratio: 1;
       }
@@ -101,7 +97,7 @@ import { STAGE_POSTER } from './stage-poster';
       align-items: center;
       column-gap: 0.5ch;
       justify-self: stretch;
-      margin: 0;
+      margin-block: var(--space-2) 0;
       font-size: var(--text-s);
       visibility: hidden;
     }
@@ -112,34 +108,28 @@ import { STAGE_POSTER } from './stage-poster';
     }
 
     /* El móvil en horizontal: como el escenario (InstrumentStage), la caja a la izquierda. */
-    @media (orientation: landscape) and (max-height: 32rem) {
+    @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
       :host {
-        /* En vw: el 100 % de la columna dependería de sí mismo. */
         --stage-width: min(
-          100vw - 2 * var(--page-margin) - var(--stage-side-width) - var(--space-5),
-          (100svh - 2 * var(--space-4)) * 1.25
+          var(--stage-beside),
+          max(var(--stage-min-width), (100svh - 2 * var(--space-4)) * 1.25)
         );
-        grid-template-columns: var(--stage-width) minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr);
         grid-template-rows: auto 1fr auto;
         justify-items: start;
         align-items: start;
-        column-gap: var(--space-5);
+        column-gap: var(--space-4);
       }
 
       .box {
         grid-column: 1;
         grid-row: 1 / span 2;
-        inline-size: 100%;
-        margin-inline: 0;
+        inline-size: var(--stage-width);
+        margin-inline: min(0px, var(--stage-beside) - var(--page-margin) - var(--stage-width)) 0;
         aspect-ratio: 5 / 4;
       }
 
-      .mirror {
-        position: static;
-        grid-column: 2;
-        inline-size: 100%;
-      }
-
+      .reading,
       .bar {
         grid-column: 2;
       }

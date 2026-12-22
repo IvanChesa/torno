@@ -1,3 +1,7 @@
+// Las medidas del aparato «Marfil» (fase 11): cada pieza de la cubierta en su parte plana, sin tocar
+// el disco, las juntas, la pantalla ni a las demás; la rueda y el reposo, en la parte recta de su
+// canto; el brazo, del reposo sobre el vinilo hacia el centro del disco. Las zonas táctiles de 44 px
+// se prueban con la proyección de verdad (`scene/projection.spec.ts`).
 import { describe, expect, it } from 'vitest';
 import { CONTROLS, type ControlId } from './catalog';
 import {
@@ -5,54 +9,62 @@ import {
   armHead,
   BODY,
   controlCenter,
-  DISC_OUTER_RADIUS,
-  PILOTS,
+  DECK,
+  DECK_HEIGHT,
+  DISC,
+  EDGE_HEIGHT,
+  FEET,
+  isKey,
+  KEY,
+  KEYS,
+  onVinyl,
   PLACEMENTS,
+  PLINTH,
   polar,
-  TRAY,
+  SCREEN,
+  SEAMS,
+  STANDBY,
+  WHEEL,
   type PlacedControl,
   type Point,
 } from './layout';
 
 const placed = Object.keys(PLACEMENTS) as PlacedControl[];
+/** Las piezas de la cubierta (la rueda y el reposo van en los cantos). */
+const onTop = placed.filter((id) => PLACEMENTS[id].face === 'top');
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
-const radiusOf = (p: Point) => Math.hypot(p.x, p.z);
-/** El ángulo de un punto, de −180° a 180° (0° delante, positivo a la derecha). */
-const angleOf = (p: Point) => (Math.atan2(p.x, p.z) * 180) / Math.PI;
-
-/** La cubierta plana termina donde empieza el bisel del canto. */
-const DECK_RADIUS = BODY.radius - BODY.rim;
 /** Hueco mínimo entre dos piezas, en mm. */
 const GAP = 6;
 
-/**
- * Zonas táctiles en el móvil (PLAN §4.7): círculos de 44 px alrededor de cada control. Con el
- * aparato entero en una pantalla de 360 px de ancho, sus 300 mm ocupan unos 330 px (1,1 px/mm).
- * La cámara mira desde arriba con una elevación de 45° o más: lo que va hacia el fondo se acorta
- * por el seno de la elevación. El encuadre de verdad se prueba con la proyección en la fase 6.
- */
-const PX_PER_MM = 330 / (2 * BODY.radius);
-const TARGET_PX = 44;
-
-function projected(p: Point, elevation: number): Point {
-  const k = Math.sin((elevation * Math.PI) / 180);
-  return { x: p.x * PX_PER_MM, z: p.z * PX_PER_MM * k };
+/** La mitad de lo que ocupa una pieza en planta, en x y en z (las teclas, con su cama). */
+function half(id: PlacedControl): { x: number; z: number } {
+  const placement = PLACEMENTS[id];
+  if (placement.shape === 'key') return { x: KEY.width / 2 + 0.8, z: KEY.depth / 2 + 0.8 };
+  // Los diales, con su pozo.
+  return { x: placement.footprint + 1.4, z: placement.footprint + 1.4 };
 }
 
-/** Todos los sitios donde hay una zona táctil (el brazo, en sus dos extremos). */
-function targets(): { id: string; at: Point }[] {
-  return [
-    ...placed.map((id) => ({ id, at: controlCenter(id) })),
-    { id: 'arm@0', at: controlCenter('arm', 0) },
-    { id: 'arm@1', at: controlCenter('arm', 1) },
-  ];
+/** Dos rectángulos (centro y mitades) separados al menos `gap` mm en x o en z. */
+function apart(a: Point, ha: Point, b: Point, hb: Point, gap: number): boolean {
+  return Math.abs(a.x - b.x) >= ha.x + hb.x + gap || Math.abs(a.z - b.z) >= ha.z + hb.z + gap;
 }
+
+/** La distancia de un punto a un segmento. */
+function toSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(p.x - (a.x + t * dx), p.z - (a.z + t * dz));
+}
+
+const FLAT = { x: DECK.width / 2 - BODY.bevel, z: DECK.depth / 2 - BODY.bevel };
+const SCREEN_FRAME = { x: SCREEN.width / 2 + 2.5, z: SCREEN.depth / 2 + 2.5 };
 
 describe('medidas del aparato', () => {
   it('cada control del catálogo tiene su sitio: una pieza fija, el disco o el brazo', () => {
     const ids = CONTROLS.map((spec) => spec.id).sort();
     expect([...placed, 'disc', 'arm'].sort()).toEqual(ids);
-    expect(controlCenter('disc')).toEqual({ x: 0, z: 0 });
+    expect(controlCenter('disc')).toEqual(DISC.center);
   });
 
   it('las posiciones polares: 0° delante, 90° a la derecha', () => {
@@ -64,94 +76,107 @@ describe('medidas del aparato', () => {
     expect(right.z).toBeCloseTo(0);
   });
 
-  it('las piezas caben en la cubierta plana y no tocan el disco', () => {
-    for (const id of placed) {
-      const { radius, footprint } = PLACEMENTS[id];
-      expect(radius + footprint, id).toBeLessThanOrEqual(DECK_RADIUS);
-      expect(radius - footprint, id).toBeGreaterThanOrEqual(DISC_OUTER_RADIUS + GAP);
-    }
-  });
-
-  it('ninguna pieza se solapa con otra', () => {
-    for (let i = 0; i < placed.length; i++) {
-      for (let j = i + 1; j < placed.length; j++) {
-        const [a, b] = [placed[i]!, placed[j]!];
-        const gap = PLACEMENTS[a].footprint + PLACEMENTS[b].footprint + GAP;
-        expect(distance(controlCenter(a), controlCenter(b)), `${a} y ${b}`).toBeGreaterThan(gap);
-      }
-    }
-  });
-
-  it('los pilotos caben entre su dial y el disco', () => {
-    for (const id of ['layer-0', 'layer-1', 'layer-2', 'layer-3'] as const) {
-      const dial = PLACEMENTS[id];
-      const pilot = polar(PILOTS.radius, dial.angle);
-      expect(distance(pilot, controlCenter(id))).toBeGreaterThan(dial.footprint + PILOTS.size);
-      expect(PILOTS.radius - PILOTS.size / 2).toBeGreaterThan(DISC_OUTER_RADIUS + GAP / 2);
-    }
-    const key = PLACEMENTS.record;
-    expect(PILOTS.recordRadius + PILOTS.size / 2).toBeLessThan(key.radius - key.footprint + 6);
-  });
-
-  it('nada choca con la bandeja: lo que queda delante de ella deja un hueco', () => {
-    for (const id of placed) {
+  it('las piezas de la cubierta caben en su parte plana, a 5 mm del canto y sin tocar el disco', () => {
+    for (const id of onTop) {
       const center = controlCenter(id);
-      const { footprint } = PLACEMENTS[id];
-      // La bandeja, como una serie de puntos de su cara de dentro y de sus extremos.
-      for (let angle = 180 - TRAY.halfAngle; angle <= 180 + TRAY.halfAngle; angle += 1) {
-        for (const r of [TRAY.innerRadius, TRAY.innerRadius + TRAY.thickness]) {
-          expect(distance(center, polar(r, angle)), id).toBeGreaterThan(footprint + 2);
-        }
+      const h = half(id);
+      expect(Math.abs(center.x) + h.x, id).toBeLessThanOrEqual(FLAT.x - 5);
+      expect(Math.abs(center.z) + h.z, id).toBeLessThanOrEqual(FLAT.z - 5);
+      // La esquina más cerca del centro del disco, fuera de él con su hueco.
+      const near = {
+        x: Math.max(center.x - h.x, Math.min(DISC.center.x, center.x + h.x)),
+        z: Math.max(center.z - h.z, Math.min(DISC.center.z, center.z + h.z)),
+      };
+      expect(distance(near, DISC.center), id).toBeGreaterThanOrEqual(DISC.radius + GAP);
+    }
+  });
+
+  it('ninguna pieza se solapa con otra ni con la pantalla, y ninguna cruza una junta', () => {
+    const at = (id: PlacedControl) => controlCenter(id);
+    for (let i = 0; i < onTop.length; i++) {
+      const a = onTop[i]!;
+      for (let j = i + 1; j < onTop.length; j++) {
+        const b = onTop[j]!;
+        // Las teclas comparten cama: su hueco se mira aparte.
+        if (isKey(a) && isKey(b)) continue;
+        expect(apart(at(a), half(a), at(b), half(b), GAP), `${a}–${b}`).toBe(true);
+      }
+      expect(apart(at(a), half(a), SCREEN, SCREEN_FRAME, 4), `${a}–pantalla`).toBe(true);
+      const { x, z } = at(a);
+      const h = half(a);
+      expect(Math.abs(x - SEAMS.x), `${a} y la junta a lo hondo`).toBeGreaterThan(h.x + 2);
+      if (x > SEAMS.x) {
+        expect(Math.abs(z - SEAMS.z), `${a} y la junta a lo ancho`).toBeGreaterThan(h.z + 2);
       }
     }
   });
 
-  it('el brazo: en reposo mira hacia delante por fuera, y girado se acerca al disco sin tocarlo', () => {
+  it('las teclas son un bloque a 2 mm, centrado bajo la pantalla y tan ancho como ella', () => {
+    const [record, play, undo] = KEYS.map((id) => controlCenter(id));
+    expect(play!.x).toBe(SCREEN.x);
+    expect(play!.x - record!.x - KEY.width).toBe(2);
+    expect(undo!.x - play!.x - KEY.width).toBe(2);
+    const block = undo!.x - record!.x + KEY.width;
+    expect(Math.abs(block - SCREEN.width)).toBeLessThanOrEqual(5);
+  });
+
+  it('la rueda asoma por el canto derecho y el reposo, por la trasera, a media altura del cuerpo', () => {
+    const body = { bottom: FEET.height + PLINTH.height, top: DECK_HEIGHT };
+    // Rectos: lejos de las esquinas redondeadas.
+    const straight = {
+      x: DECK.width / 2 - DECK.cornerRadius,
+      z: DECK.depth / 2 - DECK.cornerRadius,
+    };
+    const wheel = PLACEMENTS.volume;
+    expect(wheel.face).toBe('right');
+    expect(wheel.x).toBe(DECK.width / 2 + WHEEL.exposed);
+    expect(Math.abs(wheel.z) + WHEEL.width / 2 + 2).toBeLessThan(straight.z);
+    // La rueda entera, dentro del cuerpo a lo alto; lo que asoma, en la parte recta del lateral.
+    expect(EDGE_HEIGHT - WHEEL.diameter / 2).toBeGreaterThan(body.bottom);
+    expect(EDGE_HEIGHT + WHEEL.diameter / 2).toBeLessThan(body.top - 1);
+    const radius = WHEEL.diameter / 2;
+    const out = Math.sqrt(radius ** 2 - (radius - WHEEL.exposed) ** 2);
+    expect(EDGE_HEIGHT - out - 1.5).toBeGreaterThan(body.bottom);
+    expect(EDGE_HEIGHT + out + 1.5).toBeLessThan(body.top - BODY.bevel);
+    expect(DECK_HEIGHT + wheel.height).toBe(EDGE_HEIGHT);
+    const standby = PLACEMENTS.standby;
+    expect(standby.face).toBe('back');
+    expect(standby.z).toBe(-DECK.depth / 2 - STANDBY.exposed);
+    expect(Math.abs(standby.x) + STANDBY.size / 2 + 2).toBeLessThan(straight.x);
+    expect(EDGE_HEIGHT - STANDBY.size / 2 - 1.5).toBeGreaterThan(body.bottom);
+    expect(EDGE_HEIGHT + STANDBY.size / 2 + 1.5).toBeLessThan(body.top - BODY.bevel);
+  });
+
+  it('el brazo: en reposo, el fieltro sobre el vinilo, abajo a la derecha; girado del todo, más dentro', () => {
     const rest = armHead(0);
-    const turned = armHead(1);
-    expect(radiusOf(rest)).toBeGreaterThan(radiusOf(turned) + 30);
-    expect(radiusOf(rest) + ARM.ribWidth / 2).toBeLessThanOrEqual(BODY.radius + 12);
-    expect(radiusOf(turned) - ARM.ribWidth / 2).toBeGreaterThan(DISC_OUTER_RADIUS + 4);
-    // Hacia delante: la costilla en reposo queda por delante del eje; los valores fuera de 0–1, en
-    // sus extremos.
-    expect(angleOf(rest)).toBeLessThan(ARM.pivotAngle);
-    expect(armHead(-1)).toEqual(rest);
-    expect(armHead(2)).toEqual(turned);
-    // En todo su recorrido, la barra y la costilla no pasan por encima de otra pieza.
-    for (let value = 0; value <= 1; value += 0.05) {
-      const pivot = polar(ARM.pivotRadius, ARM.pivotAngle);
-      const head = armHead(value);
-      for (let t = 0; t <= 1; t += 0.1) {
-        const point = { x: pivot.x + (head.x - pivot.x) * t, z: pivot.z + (head.z - pivot.z) * t };
-        for (const id of placed) {
-          const clearance = PLACEMENTS[id].footprint + (t === 1 ? ARM.ribWidth / 2 : 4);
-          expect(distance(point, controlCenter(id)), `${id} a ${value}`).toBeGreaterThan(clearance);
-        }
-      }
-    }
+    const full = armHead(1);
+    const from = (point: Point) => ({
+      x: point.x - DISC.center.x,
+      z: point.z - DISC.center.z,
+    });
+    // A unos 4/5 del radio, como en la maqueta, y todo el fieltro sobre el vinilo.
+    const restReach = distance(rest, DISC.center);
+    expect(restReach).toBeGreaterThan(0.75 * DISC.radius);
+    expect(restReach).toBeLessThan(DISC.radius - ARM.headRadius - 4);
+    expect(from(rest).x).toBeGreaterThan(0);
+    expect(from(rest).z).toBeGreaterThan(0);
+    // Girado del todo, más cerca del centro, sin llegar a la etiqueta.
+    const reach = distance(full, DISC.center);
+    expect(reach).toBeLessThan(restReach - 30);
+    expect(reach).toBeGreaterThan(DISC.labelRadius + ARM.headRadius);
+    for (const value of [0, 0.25, 0.5, 0.75, 1]) expect(onVinyl(armHead(value))).toBe(true);
   });
 
-  it.each([90, 60, 45])(
-    'zonas táctiles de 44 px sin solaparse en el móvil (elevación %i°)',
-    (elevation) => {
-      const all = targets();
-      for (let i = 0; i < all.length; i++) {
-        for (let j = i + 1; j < all.length; j++) {
-          const [a, b] = [all[i]!, all[j]!];
-          if (a.id.startsWith('arm') && b.id.startsWith('arm')) continue;
-          const apart = distance(projected(a.at, elevation), projected(b.at, elevation));
-          expect(apart, `${a.id} y ${b.id}`).toBeGreaterThanOrEqual(TARGET_PX);
-        }
-      }
-      // Y fuera de la zona del disco (su círculo, con el anillo), con medio círculo de margen.
-      const disc = DISC_OUTER_RADIUS * PX_PER_MM;
-      const k = Math.sin((elevation * Math.PI) / 180);
-      for (const { id, at } of all) {
-        const p = projected(at, elevation);
-        // Distancia al borde de la elipse del disco, medida en la dirección del centro.
-        const scale = Math.hypot(p.x / disc, p.z / (disc * k));
-        const toEdge = Math.hypot(p.x, p.z) * (1 - 1 / scale);
-        expect(toEdge, id).toBeGreaterThanOrEqual(TARGET_PX / 2);
+  it.each([0, 0.25, 0.5, 0.75, 1])(
+    'el brazo, en %s, no pasa por encima del dial del tempo, de la pantalla ni de las teclas',
+    (value) => {
+      const head = armHead(value);
+      const main = controlCenter('main');
+      const clear = PLACEMENTS.main.footprint + 4;
+      expect(toSegment(main, ARM.pivot, head), 'el dial y la barra').toBeGreaterThan(clear);
+      expect(distance(main, head), 'el dial y la cabeza').toBeGreaterThan(clear + ARM.headRadius);
+      for (const point of [SCREEN, controlCenter('record'), controlCenter('undo')]) {
+        expect(toSegment(point, ARM.pivot, head)).toBeGreaterThan(SCREEN.width / 2 + 4);
       }
     },
   );

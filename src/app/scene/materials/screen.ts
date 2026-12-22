@@ -1,12 +1,17 @@
 /**
  * La pantalla del aparato (PLAN §4.5, §4.6 y fase 6): el modelo de pantalla del instrumento pintado
- * en una textura de canvas, en fósforo sobre negro, como la del instrumento HTML.
+ * en una textura de canvas, en ámbar sobre negro, como la del instrumento HTML. Desde la fase 11
+ * («Marfil») es plana, de matriz de puntos: la rejilla la pone el *shader*.
  *
  * Ocupa todo el ancho (revisión del bloque C, hallazgo 1): arriba, el texto grande. En la pantalla
  * principal, debajo, un carril por capa con su forma de onda y su medidor (PLAN §0.2). El texto y
  * las formas de onda se pintan en la textura solo cuando cambian. Lo que se mueve con el audio (el
  * cabezal de cada carril y los medidores) lo pinta el *shader* de la pantalla con unos *uniforms*,
  * sin volver a subir la textura a cada fotograma.
+ *
+ * En reposo (`restingDisplay`: recién abierto, sin nada grabado), un rótulo: «torno» en grande, en
+ * una matriz de puntos gruesa de 9 filas, que se lee desde la portada (revisión de estrategia,
+ * punto 2). Al primer cambio, la lectura entera.
  */
 import {
   Color,
@@ -14,8 +19,13 @@ import {
   type Material,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { LAYER_COUNT, menuWindow, SCREEN, TRAY, type DisplayModel } from '../../instrument';
-import { rad } from '../model/geometry';
+import {
+  LAYER_COUNT,
+  menuWindow,
+  restingDisplay,
+  SCREEN,
+  type DisplayModel,
+} from '../../instrument';
 import type { Waveform } from '../options';
 import { PALETTE } from './palette';
 import { canvas, canvasTexture, MONO } from './textures';
@@ -130,14 +140,56 @@ export function screenText(display: DisplayModel): ScreenText {
   }
 }
 
-/** La proporción de la pantalla: su arco (a media altura) entre su alto (en la cara inclinada). */
+/** La proporción de la pantalla: su ancho entre su fondo (es plana). */
 export function screenAspect(): number {
-  const middle = (SCREEN.bottom + SCREEN.top) / 2;
-  const radius = TRAY.innerRadius + middle * Math.tan(rad(TRAY.lean));
-  const arc = radius * rad(2 * SCREEN.halfAngle);
-  const height = (SCREEN.top - SCREEN.bottom) / Math.cos(rad(TRAY.lean));
-  return arc / height;
+  return SCREEN.width / SCREEN.depth;
 }
+
+/** Los puntos de la matriz: uno cada `DOT_TEXELS` texels de la textura, en las dos direcciones. */
+export const DOT_TEXELS = 4;
+
+/**
+ * El rótulo de la pantalla en reposo: la palabra y las filas de puntos de la pantalla (las columnas
+ * salen de su proporción). Cada letra, de 5 × 7 puntos, con uno de separación.
+ */
+export const BANNER = { word: 'torno', rows: 9 } as const;
+const GLYPH = { width: 5, height: 7, gap: 1 } as const;
+/** Las letras de la palabra, de arriba abajo: `#`, punto encendido. Dibujo propio. */
+const GLYPHS: Readonly<Record<string, readonly string[]>> = {
+  t: ['.#...', '.#...', '####.', '.#...', '.#...', '.#..#', '..##.'],
+  o: ['.....', '.....', '.###.', '#...#', '#...#', '#...#', '.###.'],
+  r: ['.....', '.....', '#.##.', '##..#', '#....', '#....', '#....'],
+  n: ['.....', '.....', '#.##.', '##..#', '#...#', '#...#', '#...#'],
+};
+
+/** La rejilla del rótulo: sus columnas y filas de puntos, y los encendidos (columna, fila). */
+export interface BannerDots {
+  readonly columns: number;
+  readonly rows: number;
+  readonly lit: readonly (readonly [number, number])[];
+}
+
+/** El rótulo en la rejilla de la pantalla: la palabra, centrada. */
+export function bannerDots(aspect = screenAspect()): BannerDots {
+  const rows = BANNER.rows;
+  const columns = Math.round(rows * aspect);
+  const letters = [...BANNER.word];
+  const width = letters.length * (GLYPH.width + GLYPH.gap) - GLYPH.gap;
+  const left = Math.floor((columns - width) / 2);
+  const top = Math.floor((rows - GLYPH.height) / 2);
+  const lit: [number, number][] = [];
+  letters.forEach((letter, k) => {
+    (GLYPHS[letter] ?? []).forEach((line, y) => {
+      [...line].forEach((cell, x) => {
+        if (cell === '#') lit.push([left + k * (GLYPH.width + GLYPH.gap) + x, top + y]);
+      });
+    });
+  });
+  return { columns, rows, lit };
+}
+
+/** Lo que se ve del rótulo entre punto y punto, y de los puntos apagados (fracción de un encendido). */
+const BANNER_OFF = 0.1;
 
 /**
  * El alto de la letra de la primera fila, en fracción del alto de la pantalla (antes de encogerla
@@ -152,10 +204,10 @@ export function firstRowFont(text: ScreenText): number {
 }
 
 /** Lo que identifica lo que se pinta: si no cambia, no se repinta. */
-function signature(text: ScreenText, lanes: readonly ScreenLane[]): string {
+function signature(text: ScreenText, lanes: readonly ScreenLane[], banner: boolean): string {
   return JSON.stringify([
-    text,
-    text.lanes ? lanes.map((lane) => [lane.active, lane.muted, lane.selected]) : null,
+    banner || text,
+    !banner && text.lanes ? lanes.map((lane) => [lane.active, lane.muted, lane.selected]) : null,
   ]);
 }
 
@@ -169,6 +221,8 @@ export class ScreenPainter {
   #firstFont = 0;
   /** Lo último pintado lleva carriles. */
   #lanes = false;
+  /** Lo último pintado es el rótulo de reposo. */
+  #banner = false;
 
   constructor(height = 256) {
     const width = Math.round((height * screenAspect()) / 64) * 64;
@@ -188,22 +242,35 @@ export class ScreenPainter {
     return this.#lanes;
   }
 
+  /** Lo que se ve es el rótulo de reposo (con su matriz de puntos gruesa). */
+  get banner(): boolean {
+    return this.#banner;
+  }
+
   /** Pinta la pantalla si ha cambiado lo que dice o sus carriles; dice si lo ha hecho. */
   paint(display: DisplayModel, lanes: readonly ScreenLane[]): boolean {
+    const banner = restingDisplay(display);
     const text = screenText(display);
     const waveforms = lanes.map((lane) => lane.waveform);
     const sameWaves =
       waveforms.length === this.#waveforms.length &&
       waveforms.every((wave, i) => wave === this.#waveforms[i]);
-    const next = signature(text, lanes);
-    if (next === this.#signature && (sameWaves || !text.lanes)) return false;
+    const next = signature(text, lanes, banner);
+    if (next === this.#signature && (sameWaves || banner || !text.lanes)) return false;
     this.#signature = next;
     this.#waveforms = waveforms;
-    this.#lanes = text.lanes;
+    this.#banner = banner;
+    this.#lanes = !banner && text.lanes;
     const { width, height } = this.#canvas;
     const context = this.#context;
     context.fillStyle = PALETTE.screen;
     context.fillRect(0, 0, width, height);
+    if (banner) {
+      this.#paintBanner();
+      this.#firstFont = GLYPH.height / BANNER.rows;
+      this.texture.needsUpdate = true;
+      return true;
+    }
     const { padX, padY, textBottom } = SCREEN_LAYOUT;
     const top = padY * height;
     const bottom = (text.lanes ? textBottom : 1 - padY) * height;
@@ -218,6 +285,28 @@ export class ScreenPainter {
     if (text.lanes) lanes.forEach((lane, i) => this.#lane(lane, i));
     this.texture.needsUpdate = true;
     return true;
+  }
+
+  /** El rótulo: cada punto, una celda de la rejilla (el *shader* la pinta redonda). */
+  #paintBanner(): void {
+    const context = this.#context;
+    const { width, height } = this.#canvas;
+    const { columns, rows, lit } = bannerDots(width / height);
+    const cellX = width / columns;
+    const cellY = height / rows;
+    context.fillStyle = PALETTE.phosphor;
+    // Los apagados, a media luz: la matriz entera se adivina.
+    context.globalAlpha = BANNER_OFF;
+    context.fillRect(0, 0, width, height);
+    context.globalAlpha = 1;
+    for (const [x, y] of lit) {
+      context.fillRect(
+        Math.round(x * cellX),
+        Math.round(y * cellY),
+        Math.ceil(cellX),
+        Math.ceil(cellY),
+      );
+    }
   }
 
   #row(row: ScreenRow, x: number, y: number, width: number, height: number): void {
@@ -303,6 +392,8 @@ export class ScreenPainter {
 export interface ScreenOverlay {
   /** Los carriles se ven (la pantalla principal). */
   setLanes(on: boolean): void;
+  /** Se ve el rótulo de reposo: la matriz de puntos pasa a la gruesa de `bannerDots`. */
+  setBanner(on: boolean): void;
   /** Por dónde va cada capa (0–1; negativo: sin cabezal) y su nivel (0–1). */
   set(heads: readonly number[], levels: readonly number[]): boolean;
 }
@@ -310,11 +401,22 @@ export interface ScreenOverlay {
 /**
  * Añade al material de la pantalla lo que se mueve con el audio, en su *shader*: el cabezal de cada
  * carril (con lo ya sonado más vivo) y los medidores. Va detrás del mapa emisivo (`three` 0.186:
- * `#include <emissivemap_fragment>`). El ancho de la textura da el grosor del cabezal en texels.
+ * `#include <emissivemap_fragment>`). El ancho de la textura da el grosor del cabezal en texels. Al
+ * final, la rejilla de la matriz de puntos: cada texel de luz se ve como un punto redondo; de lejos,
+ * cuando los puntos ya no se distinguen, se funde en un gris parejo (sin muaré).
  */
-export function screenOverlay(material: Material, textureWidth: number): ScreenOverlay {
+export function screenOverlay(
+  material: Material,
+  textureWidth: number,
+  textureHeight: number,
+): ScreenOverlay {
+  const fine = { x: textureWidth / DOT_TEXELS, y: textureHeight / DOT_TEXELS };
+  const coarse = bannerDots(textureWidth / textureHeight);
   const uniforms = {
     uScreenLanes: { value: 0 },
+    /** Los puntos de la matriz a lo ancho y a lo alto, y lo que luce entre punto y punto. */
+    uScreenDots: { value: [fine.x, fine.y] },
+    uScreenGap: { value: 0.3 },
     uScreenHead: { value: Array.from({ length: LAYER_COUNT }, () => -1) },
     uScreenLevel: { value: Array.from({ length: LAYER_COUNT }, () => 0) },
     uScreenInk: { value: new Color(PALETTE.phosphor) },
@@ -328,6 +430,8 @@ export function screenOverlay(material: Material, textureWidth: number): ScreenO
       .replace(
         'void main() {',
         `uniform float uScreenLanes;
+uniform vec2 uScreenDots;
+uniform float uScreenGap;
 uniform float uScreenHead[ ${LAYER_COUNT} ];
 uniform float uScreenLevel[ ${LAYER_COUNT} ];
 uniform vec3 uScreenInk;
@@ -357,13 +461,24 @@ if ( uScreenLanes > 0.5 ) {
     }
   }
 }
+{
+  vec2 screenDots = vEmissiveMapUv * uScreenDots;
+  float screenDot = 1.0 - smoothstep( 0.3, 0.48, length( fract( screenDots ) - 0.5 ) );
+  float screenBlur = clamp( fwidth( screenDots.y ) * 2.0 - 0.6, 0.0, 1.0 );
+  totalEmissiveRadiance *= mix( mix( uScreenGap, 1.1, screenDot ), 0.82, screenBlur );
+}
 #endif`,
       );
   };
-  material.customProgramCacheKey = () => `pantalla-carriles-${textureWidth}`;
+  material.customProgramCacheKey = () => `pantalla-carriles-${textureWidth}x${textureHeight}`;
   return {
     setLanes(on) {
       uniforms.uScreenLanes.value = on ? 1 : 0;
+    },
+    setBanner(on) {
+      uniforms.uScreenDots.value = on ? [coarse.columns, coarse.rows] : [fine.x, fine.y];
+      // En el rótulo, entre punto y punto, casi negro: los puntos gruesos se ven sueltos.
+      uniforms.uScreenGap.value = on ? 0.05 : 0.3;
     },
     set(heads, levels) {
       let changed = false;

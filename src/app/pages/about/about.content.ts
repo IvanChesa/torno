@@ -1,9 +1,13 @@
 /**
  * Textos de /sobre-el-proyecto (PLAN fase 7): el caso de estudio y los créditos. Cada cifra es una
- * medición con su informe (docs/ESTILO.md §5). Revisados por Iván (05-11).
+ * medición con su informe (docs/ESTILO.md §5). Revisados por Iván (05-11). En la fase 11 cambian el
+ * rótulo de arriba, la decisión del 3D (los materiales del aparato nuevo), las tipografías y las
+ * imágenes de los créditos: pendientes de revisar.
  */
 export const ABOUT_CONTENT = {
-  reviewed: true,
+  reviewed: false,
+  /** El rótulo de encima del título. */
+  eyebrow: 'T—01 / Caso de estudio',
   title: 'Sobre el proyecto',
   lead: 'Torno es una pieza de portafolio: un instrumento de audio en tiempo real hecho desde cero, con el sonido, el 3D y la web escritos a mano.',
   intro: [
@@ -44,7 +48,7 @@ export const ABOUT_CONTENT = {
       },
       {
         title: 'Un 3D que se genera con código',
-        text: 'Sin modelos ni texturas que descargar: la geometría, el grano del barro y el cepillado del latón salen del código al cargar. Y solo se pinta cuando algo se mueve: quieto, 0 fotogramas por segundo.',
+        text: 'Sin modelos ni texturas que descargar: la geometría, los surcos del disco y el moleteado de los diales salen del código al cargar. Y solo se pinta cuando algo se mueve: quieto, 0 fotogramas por segundo.',
       },
       {
         title: 'Primero la página, luego el resto',
@@ -92,10 +96,19 @@ export const ABOUT_CONTENT = {
     fonts: {
       title: 'Tipografías',
       items: [
-        { name: 'Fraunces', author: 'Undercase Type', license: '/licencias/fraunces-OFL.txt' },
-        { name: 'Geist Mono', author: 'Vercel', license: '/licencias/geist-mono-OFL.txt' },
+        {
+          name: 'Barlow Condensed',
+          author: 'Jeremy Tribby',
+          license: '/licencias/barlow-condensed-OFL.txt',
+        },
+        { name: 'DM Sans', author: 'Colophon Foundry', license: '/licencias/dm-sans-OFL.txt' },
+        { name: 'IBM Plex Mono', author: 'IBM', license: '/licencias/ibm-plex-mono-OFL.txt' },
       ],
       license: 'Licencia OFL 1.1',
+    },
+    images: {
+      title: 'Imágenes',
+      text: 'El torno en la mesa, de noche, lo generó Iván con Gemini a partir de una descripción propia. Las demás vistas del aparato son renders del propio motor 3D.',
     },
     libraries: {
       title: 'Librerías',
@@ -109,7 +122,7 @@ export const ABOUT_CONTENT = {
       name: 'TAPE, de Ethan',
       url: 'https://tape.ethanplus.ai',
       after:
-        '. Es cortesía: de él viene la idea de un instrumento de bucles que se toca en la web; el código, los sonidos, los textos y el diseño de Torno son propios.',
+        '. Es cortesía: de él vienen la idea de un instrumento de bucles que se toca en la web, la familia de colores y letras y el tipo de aparato. El código, los sonidos, los textos y el modelo 3D de Torno son propios.',
     },
   },
 } as const;

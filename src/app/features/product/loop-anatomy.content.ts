@@ -1,10 +1,31 @@
-/** Textos de «Anatomía de un bucle» (PLAN fase 7). Revisados por Iván (05-11). */
+/**
+ * Textos de «Anatomía de un bucle» (PLAN fase 7). Las capas, los botones y los avisos son los
+ * revisados por Iván (05-11). En la fase 11 («Marfil») cambian la figura (cuatro filas en lugar de
+ * cuatro anillos), y llegan el titular, los párrafos y los rótulos del panel, adaptados de la
+ * maqueta: pendientes de revisar.
+ */
 export const LOOP_ANATOMY_CONTENT = {
-  reviewed: true,
-  title: 'Anatomía de un bucle',
+  reviewed: false,
+  /** El rótulo del titular: el nombre de la sección. */
+  kicker: 'Anatomía de un bucle',
+  /** El titular, una frase por renglón; la última, en cobalto. */
+  title: ['Tu sonido.', 'Tu manera.'],
   intro:
-    'Las cuatro capas suenan sobre el mismo reloj. Cada anillo es una capa, y una vuelta del anillo, su bucle entero: dos compases, algo más de cinco segundos a 90\u00a0BPM. Alrededor, la forma de onda de su sonido. Escúchalas una a una o juntas.',
-  /** Del anillo de fuera al de dentro, como las capas de la 1 a la 4. */
+    'Empieza con un ritmo. Tararea algo encima. Añade un bajo y luego una textura. Cada sonido se repite en su capa, y juntos se convierten en tu bucle.',
+  more: 'Elige los sonidos en el dial principal o graba con el micrófono: con la latencia calibrada, la toma cae a dos muestras de su sitio. Escucha las capas una a una o juntas.',
+  /** El enlace a la guía. */
+  controls: 'Ver los controles',
+  /** Los rótulos del panel. */
+  panel: {
+    title: 'Cuatro capas, un solo reloj',
+    meta: '2 compases · 90\u00a0BPM',
+    /** Los pulsos de los dos compases, encima de las ondas. */
+    beats: ['1', '2', '3', '4', '5', '6', '7', '8'],
+    together: 'Juntas',
+    loop: 'Tu bucle.',
+    foot: 'Una idea se repite. Cada capa nueva le da adónde ir.',
+  },
+  /** De la fila de arriba a la de abajo, como las capas de la 1 a la 4. */
   layers: [
     {
       id: 'alfar',
@@ -22,10 +43,10 @@ export const LOOP_ANATOMY_CONTENT = {
   stop: 'Parar',
   /** La figura, para los lectores de pantalla. */
   figure:
-    'Cuatro anillos concéntricos, uno por capa, con la forma de onda de cada sonido a su alrededor: los golpes de la batería en el de fuera, el bajo, los acordes y, dentro, el viento de la textura.',
+    'Las cuatro capas, una por fila, sobre los mismos dos compases: la forma de onda de cada sonido a lo largo del bucle. Los golpes de la batería, el bajo que sigue los acordes, los acordes sincopados y el viento continuo de la textura.',
   /** Lo que dice la región viva al sonar y al parar. */
   playing: (names: string) => `Suena: ${names}.`,
   stopped: 'Parado.',
   failed: 'No se ha podido escuchar. Toca otra vez.',
-  standby: 'El instrumento está en reposo: despiértalo con su botón de reposo para escuchar.',
+  standby: 'El instrumento está en reposo. Para escuchar, despiértalo con «Reproducir».',
 } as const;

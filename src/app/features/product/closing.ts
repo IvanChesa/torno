@@ -4,29 +4,46 @@ import { CLOSING_CONTENT } from './closing.content';
 import { INSTRUMENT_ANCHOR } from './guide-target';
 
 /**
- * El cierre de la portada (PLAN fase 7): volver a tocar, el caso de estudio, el contacto, el código
- * y compartir (D18). Compartir usa el menú del sistema si lo hay y, si no, copia el enlace; nada
- * sale a otro sitio que no elija quien comparte.
+ * El cierre de la portada (PLAN fase 7; «Marfil», fase 11): la banda cobalto de la maqueta, con el
+ * titular, tres cifras del instrumento, volver a tocar y el código; debajo, el caso de estudio, el
+ * contacto y compartir (D18). Compartir usa el menú del sistema si lo hay y, si no, copia el enlace;
+ * nada sale a otro sitio que no elija quien comparte.
  */
 @Component({
   selector: 'trn-closing',
   template: `
-    <h2 id="cierre">{{ text.title }}</h2>
-    <div class="actions">
-      <p>
-        <a class="button" [href]="anchor" data-audio-unlock (click)="playRequest.emit()">{{
-          text.play
-        }}</a>
+    <div class="closing wrap">
+      <h2 id="cierre" class="display" data-aparece>
+        <span class="kicker">{{ text.kicker }}<span class="visually-hidden">: </span></span>
+        <span class="line">{{ text.title[0] }} </span><span class="line">{{ text.title[1] }}</span>
+      </h2>
+      <p class="closing__text" data-aparece>{{ text.text }}</p>
+      <ul class="stats" role="list">
+        @for (stat of text.stats; track stat.label) {
+          <li data-aparece>
+            <strong class="stats__value">{{ stat.value }}</strong>
+            <span class="label"
+              >{{ stat.label }} <span class="stats__detail">{{ stat.detail }}</span></span
+            >
+          </li>
+        }
+      </ul>
+      <p class="actions" data-aparece>
+        <a
+          class="button button--cream"
+          [href]="anchor"
+          data-audio-unlock
+          (click)="playRequest.emit()"
+          >{{ text.play }}</a
+        >
+        <a class="button button--ghost" [href]="site.repoUrl">{{ text.code }}</a>
       </p>
-      <ul role="list">
+      <ul class="links" role="list">
         <li>
           <a href="/sobre-el-proyecto">{{ text.about }}</a>
         </li>
         <li>
           <a [href]="site.author.contactUrl">{{ text.contact }}</a>
-        </li>
-        <li>
-          <a [href]="site.repoUrl">{{ text.code }}</a>
         </li>
         <li>
           <button type="button" class="link" (click)="share()">{{ text.share }}</button>
@@ -37,36 +54,90 @@ import { INSTRUMENT_ANCHOR } from './guide-target';
   `,
   styles: `
     :host {
+      display: block;
+    }
+
+    .closing {
       display: grid;
-      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-      gap: var(--space-8);
-      align-items: end;
+      justify-items: center;
+      text-align: center;
     }
 
     h2 {
-      font-size: var(--text-display);
-      line-height: var(--leading-display);
-      letter-spacing: var(--tracking-display);
+      font-size: clamp(4rem, 2.1rem + 8.2vw, 8.75rem);
     }
 
-    .actions {
+    .kicker {
+      margin-block-end: var(--space-5);
+    }
+
+    .closing__text {
+      max-inline-size: 44ch;
+      margin-block-start: var(--space-5);
+      font-size: var(--text-lead);
+    }
+
+    .stats {
       display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--space-5);
-    }
-
-    ul {
-      display: grid;
-      gap: var(--space-1);
+      inline-size: 100%;
+      max-inline-size: 52.5rem;
+      margin-block: var(--space-8) var(--space-7);
       padding: 0;
       list-style: none;
     }
 
-    ul a,
+    .stats__value {
+      display: block;
+      font-family: var(--font-display);
+      font-size: var(--text-figure);
+      font-weight: var(--weight-display);
+      line-height: 1;
+    }
+
+    .stats__detail {
+      display: block;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--space-2);
+    }
+
+    /* Sobre el cobalto, la tecla principal es crema y la otra, un enlace blanco. */
+    .button--cream {
+      background: var(--color-cream);
+      color: var(--color-ink);
+    }
+
+    .button--cream:hover {
+      background: var(--color-bg);
+    }
+
+    .button--ghost {
+      color: var(--color-on-accent);
+    }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0 var(--space-6);
+      margin-block-start: var(--space-6);
+      padding: 0;
+      list-style: none;
+    }
+
+    .links a,
     .link {
       display: inline-flex;
       align-items: center;
       min-block-size: var(--target-min);
-      font-size: var(--text-l);
+      color: var(--color-on-accent);
+      text-decoration-color: currentColor;
     }
 
     /* Un botón que parece un enlace (compartir no lleva a ningún sitio). */
@@ -76,26 +147,20 @@ import { INSTRUMENT_ANCHOR } from './guide-target';
       background: none;
       cursor: pointer;
       text-decoration-line: underline;
-      text-decoration-color: var(--color-accent);
       text-decoration-thickness: 0.08em;
       text-underline-offset: 0.2em;
     }
 
-    .link:hover {
-      text-decoration-color: currentColor;
-    }
-
     .status {
       min-block-size: 1.5em;
-      color: var(--color-ink-muted);
+      margin-block-start: var(--space-2);
       font-size: var(--text-s);
       overflow-wrap: anywhere;
     }
 
-    @media (max-width: 47.99rem) {
-      :host {
+    @media (max-width: 34.99rem) {
+      .stats {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-6);
       }
     }
   `,

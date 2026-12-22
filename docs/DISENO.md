@@ -1,207 +1,178 @@
-# Diseño: dirección B «Barro», en tono claro «Yeso»
+# Diseño: dirección «Marfil» (desde la fase 11)
 
-Elegida por Iván el 24-10-2026 (`docs/PLAN.md` §10, D23). Desde la fase 10 (03-12-2026), la web va en un tono claro, **«Yeso»** (§2), y el aparato tiene un modelo nuevo, **«Torno»** (§7.2). La idea, las letras, los materiales y el aparato redondo siguen siendo los de «Barro». Este documento la desarrolla y es la referencia de todo lo visual: la web, el instrumento HTML (fase 2) y el aparato en 3D (fase 5). Los valores viven en un solo sitio, `src/styles/tokens.css`; aquí se explican.
+Desde la fase 11, la web y el aparato siguen la dirección **«Marfil»**, decidida por Iván el 08-12-2026 y el 17-12-2026 (`docs/PLAN.md` §1 y D23; `CLAUDE.md`, «Original: inspiración, no fuente»). Su referencia es **nuestra maqueta aprobada**, `docs/maqueta/marfil/` (con su `LEEME.md`), no la web de TAPE: medidas, detalles, textos e imágenes son propios. Hasta la v1.1, la dirección era «Barro» en su tono claro «Yeso» (§2.2). Este documento es la referencia de todo lo visual; los valores viven en un solo sitio, `src/styles/tokens.css`, y aquí se explican.
 
-- **Fuente única:** `src/styles/tokens.css`. Ningún componente escribe a mano un color, un tamaño de letra, un peso, un interlineado, un espaciado o una duración: usa un token. Las medidas propias de un componente (el ancho de una columna, el tamaño de una muestra de color) sí pueden ir en el componente.
-- **Comprobado por tests:** el contraste de cada combinación (`scripts/contrast.spec.ts`), el color de la barra del navegador frente al fondo (`site.config.spec.ts`) y la ausencia de violaciones de axe (`e2e/static.spec.ts`).
-- **Muestrario:** la portada de las fases 0 a 6 enseñaba los tokens (`features/design-sample`, quitado en la fase 7, cuando llegó la web de producto). Sus capturas siguen en `docs/informes/img/fase-0/`.
+- **Fuente única:** `src/styles/tokens.css`. Ningún componente escribe a mano un color, un tamaño de letra, un peso, un interlineado, un espaciado o una duración: usa un token. Las medidas propias de un componente (el ancho de una columna, la altura de una fila) sí pueden ir en el componente.
+- **Comprobado por tests:** el contraste de cada combinación (`scripts/contrast.spec.ts`), el color de la barra del navegador frente al fondo (`site.config.spec.ts`) y la ausencia de violaciones de axe (`e2e/static.spec.ts` y `e2e/a11y.spec.ts`).
+- **La web y el aparato, por separado:** §1–§6 y §8 son la web (la sesión de la web); §7, el aparato y el plato HTML (la sesión del aparato).
 
 ---
 
 ## 1. La idea
 
-Torno es un **torno de alfarero**: un disco que gira y barro que se moldea a mano, como las capas de sonido que se repiten y se van modelando. La dirección «Barro» lleva esa idea a la materia y al color:
+Torno es **un aparato de estudio sobre una mesa**: aluminio lacado en marfil, un disco negro con su etiqueta, teclas cobalto y diales moleteados. La web es **su catálogo**: mucho marfil, titulares condensados en mayúsculas, rótulos de máquina en monoespaciada, un solo azul y bandas de color que marcan el ritmo de la página (la idea, la vista cenital en azul hondo, los controles, los detalles, la noche, la anatomía, la ficha, las preguntas y el cierre cobalto).
 
-- **El objeto** es cálido y está hecho a mano: un cuerpo de **terracota mate** con textura de cerámica, metal de **latón envejecido**, teclas de **crema esmaltada**, un disco de **cerámica vidriada** con bisel de latón y una **pantalla de fósforo verde**.
-- **La web** es la placa de yeso del alfarero, donde se deja el barro a secar: un fondo de **piedra clara casi sin color**, tinta **de barro casi negra** y un único acento, el **oliva del esmalte** del disco. El aparato es lo único cálido de la página. Hasta la fase 10 era el olivar de noche (fondo verde oliva oscuro, tinta de hueso y acento de terracota): §2.2 cuenta por qué se dejó.
-- **Las letras** tienen la forma suave del barro: Fraunces con el eje `SOFT` al máximo en los títulos, como letras modeladas con los dedos; Geist Mono para lo que dice el aparato.
+- **El aparato manda.** La portada lo pone junto al titular, y es el de verdad: el escenario 3D (o el plato HTML), no una imagen.
+- **Imágenes:** la noche (`public/img/noche.webp`, generada con Gemini por Iván) y tres vistas del aparato renderizadas con el propio motor (`scripts/render-poster.mjs`): desde arriba en la banda azul, de cerca en la guía y despiezado en la ficha técnica, cada una sobre el fondo de su sección.
+- **El cobalto es poco y significa algo:** la acción principal, los enlaces, la última línea de cada titular y lo elegido.
 
-**Lo que no es** (anti-referencias):
-
-- Nada del original (TAPE): ni su marfil con azul cobalto, ni Barlow Condensed, DM Sans o IBM Plex Mono, ni su distribución (cuerpo casi cuadrado, disco grande a la izquierda, brazo plateado arriba a la derecha, columna de teclas azules y dial a la derecha, cuatro diales delante). La distribución propia se decidió en la fase 5.a, y la forma del modelo nuevo, en la fase 10 (§7.2). El fondo claro **no** es marfil ni crema: es una piedra casi neutra (`#ecebe8`: saturación del 10 % y luz del 92 %), y el acento es el oliva del esmalte, nunca un azul.
-- Nada del aspecto genérico de las páginas generadas: el fondo no es crema ni blanco puro, ni el gris frío de una aplicación; el acento se usa **poco** (la acción principal), sin etiquetas pequeñas encima de los títulos, sin degradados, sin texto con degradado, sin tarjetas con icono en fila, sin vidrio esmerilado y sin monoespaciada de adorno.
+**Lo que no es** (anti-referencias): nada de la web de TAPE (ni sus textos, ni sus imágenes, ni su maquetación calcada); nada del aspecto genérico de las páginas generadas: sin degradados de adorno ni texto con degradado, sin tarjetas con icono en fila, sin sombras en reposo y sin monoespaciada de adorno (la mono es para rótulos de máquina, datos y teclas).
 
 ---
 
 ## 2. Color de la web
 
-Proporciones: **fondo 70–90 %** de la pantalla, tinta para el texto, **acento por debajo del 5 %** (la acción principal y, como mucho, otra cosa recurrente). Las superficies se separan del fondo por un escalón de tono, nunca por una línea o una sombra.
+Proporciones: **marfil y sus escalones** en casi toda la página, tinta para el texto, **cobalto por debajo del 5 %** y bandas de color (azul hondo, noche, panel oscuro, cobalto y tinta) una vez cada una. Las secciones se separan por su tono o por una línea fina (`--color-line`), nunca por una sombra.
 
-| Token | Valor | Nombre | Uso |
-|---|---|---|---|
-| `--color-bg` | `#ecebe8` | Yeso | El suelo de todas las páginas. También `theme-color`. |
-| `--color-surface` | `#e0ded7` | Superficie | Paneles (la prueba técnica, la guía, el plato HTML…). Un escalón de tono sobre el fondo. |
-| `--color-surface-2` | `#d3d0c6` | Superficie elevada | Botón secundario, `kbd`. |
-| `--color-ink` | `#241e1a` | Tinta de barro | Todo el texto corrido y los títulos. Anillo de foco (`--color-focus`). |
-| `--color-ink-muted` | `#554c44` | Tinta suave | Texto secundario (notas, pie, estados). Teñida de barro, no gris. |
-| `--color-ink-faint` | `#8a8279` | Tinta tenue | **Solo texto grande** (≥ 24 px) sobre el fondo, el nombre del pie, el filo de las muestras de color y el pulgar de la barra de desplazamiento (3,17:1 frente al carril; con `--color-surface-2` se quedaba en 1,3:1). |
-| `--color-accent` | `#4d5a20` | Oliva del esmalte | Relleno del botón principal y de la selección de texto. |
-| `--color-accent-hover` | `#3e491a` | Oliva hondo | El botón principal con el puntero encima. |
-| `--color-on-accent` | `#f6f5ef` | — | Texto sobre el oliva. |
-| `--color-accent-text` | `#4d5a20` | Oliva para texto | Texto de acento sobre el fondo o un panel (cifra destacada, estado activo). |
-| `--color-warning` | `#765300` | Aviso | Avisos (p. ej., «usa auriculares»). |
-| `--color-error` | `#a3271d` | Error | Errores visibles del audio, del micrófono o de los archivos. |
-| `--color-screen` | `#0c1a0f` | Pantalla | Fondo de la pantalla del aparato, de su espejo HTML y de lo que la representa en los diagramas. |
-| `--color-phosphor` | `#79f481` | Fósforo | Texto de la pantalla y pilotos de capa. |
-| `--color-on-screen` | `#f1ece0` | Hueso | Texto sobre la pantalla en los diagramas (el hilo de audio) y cabezal del diagrama de las capas. |
-| `--color-on-screen-muted` | `#c5c2ac` | Hueso suave | Texto secundario sobre la pantalla. |
+| Token | Valor | Uso |
+|---|---|---|
+| `--color-bg` | `#eee9dc` | Marfil: el suelo de todas las páginas. También `theme-color`. |
+| `--color-surface-soft` / `--color-surface` / `--color-surface-2` | `#eae5d9` / `#e4dfd1` / `#dad4c4` | Los escalones de las secciones (la guía, la ficha, los detalles) y `kbd`. |
+| `--color-cream` | `#f4f0e6` | Crema: la tecla principal sobre el cobalto, el foco sobre lo oscuro, el texto de las bandas. |
+| `--color-ink` / `--color-ink-soft` / `--color-ink-muted` | `#20201e` / `#3b3a35` / `#5c5a52` | Texto principal; respuestas y valores; rótulos y texto secundario. |
+| `--color-ink-faint` | `#77716a` | Solo el pulgar de la barra de desplazamiento y lo decorativo grande. |
+| `--color-line` / `--color-line-strong` | `#c9c2b0` / `#b5ad99` | Líneas finas entre filas y columnas (decorativas: no separan controles). |
+| `--color-accent` / `--color-accent-hover` / `--color-accent-text` | `#2544db` / `#1a35b8` / `#2544db` | Cobalto: la tecla principal, los enlaces, lo destacado de los titulares y lo elegido. Texto blanco encima (`--color-on-accent`). |
+| `--color-focus` / `--color-focus-on-dark` | `#2544db` / `#f4f0e6` | El foco: cobalto sobre lo claro, crema sobre lo oscuro (las bandas lo cambian con la variable). |
+| `--color-deep` (+ `on-deep`, `on-deep-muted`, `on-deep-accent`) | `#093670` | La banda azul honda de la vista cenital, con su sello. |
+| `--color-night` (+ `on-night`, `on-night-muted`) | `#130e09` | La sección de la noche: la imagen, pegada a la derecha, se funde con ella por la izquierda, y ahí va el texto, sin pisar el aparato. |
+| `--color-on-ink` / `--color-on-ink-muted` | `#f4f0e6` / `#8f8a7e` | El pie, en tinta. |
+| `--color-panel` (+ `on-panel`, `on-panel-muted`, `panel-line`, `panel-line-strong`) | `#1e1d1b` | El panel oscuro de la anatomía de un bucle. |
+| `--color-wave` / `--color-playhead` | `#8fa2ff` / `#ff5a3c` | Las ondas de las capas (un solo color) y el cabezal. |
+| `--color-screen` / `--color-phosphor` | `#14100b` / `#ffab40` | La pantalla de puntos ámbar del aparato (iguales que en el 3D: lo comprueba un test de la escena) y las de los diagramas. |
+| `--color-on-screen` / `--color-on-screen-muted` | `#f4f0e6` / `#c9c0ae` | El texto sobre la pantalla en los diagramas. |
+| `--color-warning` / `--color-error` | `#765300` / `#a3271d` | Avisos y errores, siempre con texto. |
 
 Reglas:
 
-- **El texto corrido va en la tinta completa.** La tinta suave es para lo secundario; la tenue, solo para texto grande decorativo.
-- **El acento no es para títulos, iconos, viñetas ni bordes.** Un título es tinta. En los enlaces, el acento solo subraya (la palabra sigue en tinta).
-- **El estado nunca va solo en el color:** error, aviso y estados del aparato llevan siempre texto (WCAG 1.4.1).
-- **La pantalla es oscura en cualquier tono:** lo que representa la pantalla del aparato (su espejo HTML, la caja del hilo de audio del diagrama de los hilos y el plato del diagrama de las capas) va sobre `--color-screen`, con `--color-on-screen` para el texto.
-- **Tono claro único:** `color-scheme: light` y `<meta name="color-scheme" content="light">`; no hay tema oscuro (§2.2).
+- **El texto corrido va en la tinta completa;** la suave y la tenue, para lo secundario. Sobre una banda oscura, su crema.
+- **El estado nunca va solo en el color:** la pestaña elegida de la guía lleva además una raya encima; las capas que suenan, su nombre en la región viva; error y aviso, texto (WCAG 1.4.1).
+- **Las ondas de la anatomía son de un solo color.** Cada capa ya tiene su fila y su nombre; los cuatro colores de la maqueta no pasaban el validador de la skill `dataviz` (el verde y el tostado, ΔE 4,1 con deuteranopía).
+- **Tono claro único:** `color-scheme: light`; las bandas oscuras son secciones, no un tema.
 
 ### 2.1 Contraste comprobado (WCAG 2.1 AA)
 
-Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/contrast.spec.ts` falla si alguna combinación baja de su mínimo. Mínimos: 4,5:1 para texto, 3:1 para texto grande y para los componentes de la interfaz (WCAG 1.4.3 y 1.4.11). La tinta sobre el fondo se exige a 7:1 (AAA) por ser el texto de lectura.
+Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/contrast.spec.ts` falla si alguna combinación baja de su mínimo. Mínimos: 4,5:1 para texto, 3:1 para texto grande, para los componentes de la interfaz y para el foco (WCAG 1.4.3 y 1.4.11). La tinta sobre el marfil se exige a 7:1 (AAA) por ser el texto de lectura. Los pares del aparato (`--instrument-*`) son de la sesión del aparato (§7).
 
 | Texto o componente | Fondo | Contraste | Mínimo | Uso |
 |---|---|---|---|---|
-| `--color-ink` #241e1a | `--color-bg` #ecebe8 | ✅ 13,81:1 | 7,00:1 | Texto principal |
-| `--color-ink` #241e1a | `--color-surface` #e0ded7 | ✅ 12,23:1 | 7,00:1 | Texto en paneles |
-| `--color-ink` #241e1a | `--color-surface-2` #d3d0c6 | ✅ 10,67:1 | 4,50:1 | Botón secundario, teclas (`kbd`) |
-| `--color-ink-muted` #554c44 | `--color-bg` #ecebe8 | ✅ 7,04:1 | 4,50:1 | Texto secundario |
-| `--color-ink-muted` #554c44 | `--color-surface` #e0ded7 | ✅ 6,23:1 | 4,50:1 | Texto secundario en paneles |
-| `--color-ink-muted` #554c44 | `--color-surface-2` #d3d0c6 | ✅ 5,44:1 | 4,50:1 | Texto secundario en paneles elevados |
-| `--color-ink-faint` #8a8279 | `--color-bg` #ecebe8 | ✅ 3,17:1 | 3,00:1 | Solo texto grande (≥ 24 px): el nombre del pie |
-| `--color-accent-text` #4d5a20 | `--color-bg` #ecebe8 | ✅ 6,29:1 | 4,50:1 | Texto de acento |
-| `--color-accent-text` #4d5a20 | `--color-surface` #e0ded7 | ✅ 5,57:1 | 4,50:1 | Texto de acento en paneles |
-| `--color-on-accent` #f6f5ef | `--color-accent` #4d5a20 | ✅ 6,87:1 | 4,50:1 | Texto del botón principal y de la selección |
-| `--color-on-accent` #f6f5ef | `--color-accent-hover` #3e491a | ✅ 8,85:1 | 4,50:1 | Botón principal con el puntero encima |
-| `--color-accent` #4d5a20 | `--color-bg` #ecebe8 | ✅ 6,29:1 | 3,00:1 | Botón principal frente al fondo (WCAG 1.4.11) |
-| `--color-accent` #4d5a20 | `--color-surface` #e0ded7 | ✅ 5,57:1 | 3,00:1 | Botón principal frente a un panel |
-| `--color-focus` #241e1a | `--color-bg` #ecebe8 | ✅ 13,81:1 | 3,00:1 | Anillo de foco |
-| `--color-focus` #241e1a | `--color-surface` #e0ded7 | ✅ 12,23:1 | 3,00:1 | Anillo de foco sobre un panel |
-| `--color-bg` #ecebe8 | `--color-ink` #241e1a | ✅ 13,81:1 | 7,00:1 | Enlace «Saltar al contenido» (invertido) |
-| `--color-error` #a3271d | `--color-bg` #ecebe8 | ✅ 6,15:1 | 4,50:1 | Mensajes de error |
-| `--color-error` #a3271d | `--color-surface` #e0ded7 | ✅ 5,44:1 | 4,50:1 | Mensajes de error en paneles |
-| `--color-warning` #765300 | `--color-bg` #ecebe8 | ✅ 5,86:1 | 4,50:1 | Avisos |
-| `--color-warning` #765300 | `--color-surface` #e0ded7 | ✅ 5,19:1 | 4,50:1 | Avisos en paneles |
-| `--color-phosphor` #79f481 | `--color-screen` #0c1a0f | ✅ 12,88:1 | 7,00:1 | Pantalla del aparato |
-| `--color-on-screen` #f1ece0 | `--color-screen` #0c1a0f | ✅ 15,22:1 | 7,00:1 | Texto sobre la pantalla (diagrama de los hilos) |
-| `--color-on-screen-muted` #c5c2ac | `--color-screen` #0c1a0f | ✅ 9,99:1 | 4,50:1 | Texto secundario sobre la pantalla |
-| `--color-on-screen` #f1ece0 | `--color-screen` #0c1a0f | ✅ 15,22:1 | 3,00:1 | Cabezal del diagrama de las capas |
-| `--instrument-body` #aa5c40 | `--color-screen` #0c1a0f | ✅ 3,69:1 | 3,00:1 | Anillo del barro en el diagrama de las capas |
-| `--instrument-brass` #c4a269 | `--color-screen` #0c1a0f | ✅ 7,45:1 | 3,00:1 | Anillo del latón en el diagrama de las capas |
-| `--instrument-glaze` #626838 | `--color-screen` #0c1a0f | ✅ 3,04:1 | 3,00:1 | Anillo del esmalte en el diagrama de las capas |
-| `--instrument-key` #e7ddc8 | `--color-screen` #0c1a0f | ✅ 13,31:1 | 3,00:1 | Anillo de la crema en el diagrama de las capas |
-| `--color-ink-faint` #8a8279 | `--color-bg` #ecebe8 | ✅ 3,17:1 | 3,00:1 | Filo de las muestras de color |
-| `--color-ink-faint` #8a8279 | `--color-bg` #ecebe8 | ✅ 3,17:1 | 3,00:1 | Pulgar de la barra de desplazamiento |
-| `--instrument-brass` #c4a269 | `--instrument-plate` #864230 | ✅ 3,07:1 | 3,00:1 | Diales y anillo del disco sobre el cuerpo (WCAG 1.4.11) |
-| `--instrument-key` #e7ddc8 | `--instrument-plate` #864230 | ✅ 5,49:1 | 3,00:1 | Teclas sobre el cuerpo (WCAG 1.4.11) |
-| `--instrument-ink` #252712 | `--instrument-key` #e7ddc8 | ✅ 11,31:1 | 7,00:1 | Iconos y rótulos de las teclas |
-| `--instrument-ink` #252712 | `--instrument-brass` #c4a269 | ✅ 6,33:1 | 3,00:1 | Aguja de los diales |
-| `--instrument-focus` #f1ece0 | `--instrument-plate` #864230 | ✅ 6,28:1 | 3,00:1 | Foco y capa elegida sobre el plato HTML |
-| `--instrument-focus` #f1ece0 | `--instrument-body` #aa5c40 | ✅ 4,13:1 | 3,00:1 | Foco y anillo de luz sobre el barro del 3D |
-| `--instrument-ink` #252712 | `--color-bg` #ecebe8 | ✅ 12,79:1 | 3,00:1 | Halo del foco del 3D sobre el fondo de la página |
-| `--instrument-focus` #f1ece0 | `--instrument-ink` #252712 | ✅ 12,93:1 | 3,00:1 | Las dos bandas del foco del 3D, entre sí |
-| `--instrument-ink` #252712 | `--color-surface` #e0ded7 | ✅ 11,32:1 | 3,00:1 | Banda del foco del brazo del plato HTML sobre el panel |
+| `--color-ink` #20201e | `--color-bg` #eee9dc | ✅ 13,46:1 | 7,00:1 | Texto principal |
+| `--color-ink` #20201e | `--color-surface-soft` #eae5d9 | ✅ 12,98:1 | 7,00:1 | Texto en la sección de los controles |
+| `--color-ink` #20201e | `--color-surface` #e4dfd1 | ✅ 12,26:1 | 7,00:1 | Texto en la ficha técnica |
+| `--color-ink` #20201e | `--color-surface-2` #dad4c4 | ✅ 11,03:1 | 7,00:1 | Texto en los detalles y teclas (`kbd`) |
+| `--color-ink-muted` #5c5a52 | `--color-bg` #eee9dc | ✅ 5,70:1 | 4,50:1 | Texto secundario y rótulos |
+| `--color-ink-muted` #5c5a52 | `--color-surface-soft` #eae5d9 | ✅ 5,50:1 | 4,50:1 | Rótulos de la guía |
+| `--color-ink-muted` #5c5a52 | `--color-surface` #e4dfd1 | ✅ 5,19:1 | 4,50:1 | Texto secundario en la ficha |
+| `--color-ink-muted` #5c5a52 | `--color-surface-2` #dad4c4 | ✅ 4,67:1 | 4,50:1 | Rótulos de los detalles |
+| `--color-ink-soft` #3b3a35 | `--color-bg` #eee9dc | ✅ 9,40:1 | 4,50:1 | Respuestas de las preguntas |
+| `--color-ink-soft` #3b3a35 | `--color-surface` #e4dfd1 | ✅ 8,56:1 | 4,50:1 | Valores de la ficha técnica |
+| `--color-accent-text` #2544db | `--color-bg` #eee9dc | ✅ 5,92:1 | 4,50:1 | Lo destacado de los titulares y los enlaces |
+| `--color-accent-text` #2544db | `--color-surface-soft` #eae5d9 | ✅ 5,71:1 | 4,50:1 | Control elegido de la guía |
+| `--color-accent-text` #2544db | `--color-surface` #e4dfd1 | ✅ 5,39:1 | 4,50:1 | Enlaces de la ficha |
+| `--color-accent-text` #2544db | `--color-surface-2` #dad4c4 | ✅ 4,85:1 | 4,50:1 | Cifras de los detalles |
+| `--color-on-accent` #ffffff | `--color-accent` #2544db | ✅ 7,17:1 | 4,50:1 | Texto del botón principal y del cierre |
+| `--color-on-accent` #ffffff | `--color-accent-hover` #1a35b8 | ✅ 9,35:1 | 4,50:1 | Botón principal con el puntero encima |
+| `--color-accent` #2544db | `--color-bg` #eee9dc | ✅ 5,92:1 | 3,00:1 | Botón principal frente al fondo (WCAG 1.4.11) |
+| `--color-accent` #2544db | `--color-surface-soft` #eae5d9 | ✅ 5,71:1 | 3,00:1 | Botón principal frente a los controles |
+| `--color-accent` #2544db | `--color-surface` #e4dfd1 | ✅ 5,39:1 | 3,00:1 | Botón principal frente a la ficha |
+| `--color-cream` #f4f0e6 | `--color-accent` #2544db | ✅ 6,30:1 | 3,00:1 | Botón crema del cierre frente al cobalto |
+| `--color-ink` #20201e | `--color-cream` #f4f0e6 | ✅ 14,34:1 | 7,00:1 | Texto del botón crema del cierre |
+| `--color-focus` #2544db | `--color-bg` #eee9dc | ✅ 5,92:1 | 3,00:1 | Anillo de foco |
+| `--color-focus` #2544db | `--color-surface-soft` #eae5d9 | ✅ 5,71:1 | 3,00:1 | Anillo de foco en los controles |
+| `--color-focus` #2544db | `--color-surface` #e4dfd1 | ✅ 5,39:1 | 3,00:1 | Anillo de foco en la ficha |
+| `--color-focus` #2544db | `--color-surface-2` #dad4c4 | ✅ 4,85:1 | 3,00:1 | Anillo de foco en los detalles |
+| `--color-focus-on-dark` #f4f0e6 | `--color-accent` #2544db | ✅ 6,30:1 | 3,00:1 | Anillo de foco sobre el cobalto (el cierre) |
+| `--color-focus-on-dark` #f4f0e6 | `--color-deep` #093670 | ✅ 10,41:1 | 3,00:1 | Anillo de foco sobre la banda azul |
+| `--color-focus-on-dark` #f4f0e6 | `--color-night` #130e09 | ✅ 16,86:1 | 3,00:1 | Anillo de foco sobre la noche |
+| `--color-focus-on-dark` #f4f0e6 | `--color-ink` #20201e | ✅ 14,34:1 | 3,00:1 | Anillo de foco sobre el pie |
+| `--color-focus-on-dark` #f4f0e6 | `--color-panel` #1e1d1b | ✅ 14,80:1 | 3,00:1 | Anillo de foco sobre el panel de la anatomía |
+| `--color-bg` #eee9dc | `--color-ink` #20201e | ✅ 13,46:1 | 7,00:1 | «Saltar al contenido» y conmutadores pulsados (invertidos) |
+| `--color-ink-faint` #77716a | `--color-bg` #eee9dc | ✅ 3,98:1 | 3,00:1 | Borde de los controles y pulgar de la barra de desplazamiento |
+| `--color-ink-faint` #77716a | `--color-surface-soft` #eae5d9 | ✅ 3,84:1 | 3,00:1 | Borde de los controles en la guía |
+| `--color-ink-faint` #77716a | `--color-surface` #e4dfd1 | ✅ 3,62:1 | 3,00:1 | Borde de los controles en la ficha |
+| `--color-ink-faint` #77716a | `--color-surface-2` #dad4c4 | ✅ 3,26:1 | 3,00:1 | Borde de los controles en los detalles |
+| `--color-error` #a3271d | `--color-bg` #eee9dc | ✅ 6,05:1 | 4,50:1 | Mensajes de error |
+| `--color-error` #a3271d | `--color-surface` #e4dfd1 | ✅ 5,51:1 | 4,50:1 | Mensajes de error en paneles |
+| `--color-warning` #765300 | `--color-bg` #eee9dc | ✅ 5,76:1 | 4,50:1 | Avisos |
+| `--color-warning` #765300 | `--color-surface` #e4dfd1 | ✅ 5,24:1 | 4,50:1 | Avisos en paneles |
+| `--color-on-deep` #f4f0e6 | `--color-deep` #093670 | ✅ 10,41:1 | 7,00:1 | Texto de la banda azul |
+| `--color-on-deep-muted` #b9c6e6 | `--color-deep` #093670 | ✅ 6,93:1 | 4,50:1 | Rótulos de la banda azul |
+| `--color-on-deep-accent` #9db4ff | `--color-deep` #093670 | ✅ 5,87:1 | 4,50:1 | Lo destacado del titular de la banda azul |
+| `--color-on-night` #f4f0e6 | `--color-night` #130e09 | ✅ 16,86:1 | 7,00:1 | Titular de la noche |
+| `--color-on-night-muted` #d9cfbd | `--color-night` #130e09 | ✅ 12,44:1 | 4,50:1 | Texto de la noche |
+| `--color-on-ink` #f4f0e6 | `--color-ink` #20201e | ✅ 14,34:1 | 7,00:1 | Texto del pie y etiquetas de los botones de icono |
+| `--color-on-ink-muted` #8f8a7e | `--color-ink` #20201e | ✅ 4,74:1 | 4,50:1 | Rótulos del pie |
+| `--color-on-panel` #ece6d8 | `--color-panel` #1e1d1b | ✅ 13,54:1 | 7,00:1 | Texto del panel de la anatomía |
+| `--color-on-panel-muted` #a39d90 | `--color-panel` #1e1d1b | ✅ 6,24:1 | 4,50:1 | Rótulos y tiempos del panel de la anatomía |
+| `--color-wave` #8fa2ff | `--color-panel` #1e1d1b | ✅ 7,04:1 | 3,00:1 | Las ondas de las capas |
+| `--color-playhead` #ff5a3c | `--color-panel` #1e1d1b | ✅ 5,44:1 | 3,00:1 | Cabezal de la anatomía |
+| `--color-phosphor` #ffab40 | `--color-screen` #14100b | ✅ 10,06:1 | 7,00:1 | Pantalla del aparato |
+| `--color-on-screen` #f4f0e6 | `--color-screen` #14100b | ✅ 16,64:1 | 7,00:1 | Texto sobre la pantalla (diagrama de los hilos) |
+| `--color-on-screen-muted` #c9c0ae | `--color-screen` #14100b | ✅ 10,49:1 | 4,50:1 | Texto secundario sobre la pantalla |
+| `--instrument-ink` #57534c | `--instrument-plate` #e9e4d6 | ✅ 6,02:1 | 4,50:1 | Rótulos impresos en la cubierta y en el plato |
+| `--instrument-key` #2544db | `--instrument-plate` #e9e4d6 | ✅ 5,65:1 | 3,00:1 | Teclas cobalto sobre la cubierta (WCAG 1.4.11) |
+| `--instrument-key-ink` #f4f0e6 | `--instrument-key` #2544db | ✅ 6,30:1 | 4,50:1 | Iconos y rótulos de las teclas |
+| `--instrument-recess` #1a1815 | `--instrument-plate` #e9e4d6 | ✅ 13,95:1 | 3,00:1 | El pozo de los diales sobre la cubierta (WCAG 1.4.11) |
+| `--instrument-aluminium` #c8cbcf | `--instrument-recess` #1a1815 | ✅ 10,88:1 | 3,00:1 | Diales de aluminio en su pozo |
+| `--instrument-focus` #2544db | `--instrument-plate` #e9e4d6 | ✅ 5,65:1 | 3,00:1 | Foco sobre el plato HTML |
+| `--instrument-focus` #2544db | `--instrument-body` #e9e4d6 | ✅ 5,65:1 | 3,00:1 | Foco y su anillo de luz sobre la cubierta del 3D |
+| `--instrument-focus` #2544db | `--color-bg` #eee9dc | ✅ 5,92:1 | 3,00:1 | Foco del 3D sobre el fondo de la página |
+| `--instrument-focus` #2544db | `--instrument-focus-halo` #f4f0e6 | ✅ 6,30:1 | 3,00:1 | Las dos bandas del foco (técnica C40) |
+| `--instrument-focus-halo` #f4f0e6 | `--instrument-vinyl` #121211 | ✅ 16,47:1 | 3,00:1 | El halo del foco sobre el disco |
+| `--instrument-focus-halo` #f4f0e6 | `--instrument-key` #2544db | ✅ 6,30:1 | 3,00:1 | El halo del foco sobre las teclas cobalto |
+| `--color-phosphor` #ffab40 | `--instrument-recess` #1a1815 | ✅ 9,41:1 | 3,00:1 | El anillo ámbar de la capa elegida, entre su perfil oscuro (WCAG 1.4.11) |
+| `--instrument-led-on` #5ee08a | `--instrument-graphite` #2c2c2a | ✅ 8,33:1 | 3,00:1 | Piloto de una capa con sonido (plato HTML) |
+| `--instrument-led-rec` #f23a2a | `--instrument-graphite` #2c2c2a | ✅ 3,61:1 | 3,00:1 | Piloto grabando (plato HTML) |
+| `--instrument-led-pending` #eec469 | `--instrument-graphite` #2c2c2a | ✅ 8,49:1 | 3,00:1 | Piloto de un sonido en cola (plato HTML) |
+| `--instrument-led-on` #5ee08a | `--instrument-recess` #1a1815 | ✅ 10,55:1 | 3,00:1 | Piloto de una capa con sonido, en el aro de la raya de su dial (3D) |
+| `--instrument-led-rec` #f23a2a | `--instrument-recess` #1a1815 | ✅ 4,57:1 | 3,00:1 | Piloto de una capa grabando, en su aro (3D) |
+| `--instrument-led-pending` #eec469 | `--instrument-recess` #1a1815 | ✅ 10,74:1 | 3,00:1 | Piloto de un sonido en cola, en su aro (3D) |
+| `--instrument-led-rec` #f23a2a | `--instrument-key-ink` #f4f0e6 | ✅ 3,41:1 | 3,00:1 | Piloto de grabar, dentro del círculo crema del icono de su tecla (3D) |
 
-Una combinación nueva se añade a `PAIRS` en `scripts/contrast.mjs` antes de usarla.
+Una combinación nueva se añade a `WEB_PAIRS` (o a `INSTRUMENT_PAIRS`) en `scripts/contrast.mjs` antes de usarla.
 
-La tinta oscura sobre el plato del instrumento HTML (`--instrument-plate`) ya no está en la tabla: con el tono claro no llegaría a 4,5:1, y los rótulos van siempre fuera del plato, sobre el panel. Se midió en el build entre 768 y 1920 px de ancho: el rótulo más cercano queda a 4,3 px del plato (informe de la fase 10). Los rótulos llevan el fondo del panel, que no se ve: axe mide el fondo con la caja cuadrada del plato y no con su círculo, y sin él leería la tinta sobre el barro.
+### 2.2 Lo de antes: «Barro» y «Yeso» (hasta la v1.1)
 
-### 2.2 Por qué se deja la «Barro» oscura (fase 10)
+De la fase 0 a la 10, la web fue «Barro» (el olivar de noche) y después su tono claro «Yeso» (piedra clara, tinta de barro y oliva), con Fraunces y Geist Mono. Sus valores están en la etiqueta `v1.1` del repositorio, y las razones, en los informes de las fases 0 y 10 (`docs/informes/`).
 
-Iván pidió el 03-12 un tono más claro: el oscuro se veía apagado y sucio. Las capturas del antes (`docs/informes/img/fase-10/antes/`) enseñan por qué:
-
-- **El aparato no se separaba del fondo.** Terracota sobre verde oliva oscuro: dos tonos cálidos y bajos, a 3,13:1 entre ellos (el disco de esmalte, a 2,58:1). Sobre «Yeso», el barro queda a 4,08:1 y el disco, a 4,95:1: el objeto se recorta solo, sin borde ni halo.
-- **El acento competía con el aparato.** El botón principal era de terracota, casi el tono del cuerpo (1,84:1 entre ellos): la acción y el objeto se confundían. Con el oliva del esmalte, la acción lleva el color de una pieza del aparato (el disco, lo que se toca) sin pelearse con el barro.
-- **Toda la página era de una sola gama y de una sola luz** (oliva oscuro, hueso y terracota): con poca diferencia de luz entre el fondo, las superficies y el aparato, se leía turbia, sobre todo en el móvil a pleno día.
-
-Se queda todo lo demás: la idea, las letras, la escala, el espacio, la forma de los componentes y los colores del aparato. La tinta de hueso de antes pasa a la pantalla (`--color-on-screen`) y al foco del aparato (`--instrument-focus`); el verde oscuro del fondo, a la tinta del aparato (`--instrument-ink`: agujas, iconos y lo impreso), que ya no depende del fondo de la página.
-
-### 2.3 Las tres direcciones claras que se probaron (fase 10)
-
-Prototipos en tokens y escena, con capturas a 1440 y 375 en `docs/informes/img/fase-10/direcciones/`. Las tres pasan AA en todos los textos. Se eligió con cuatro criterios: el contraste, que el aparato 3D se lea sobre el fondo, la identidad «barro y latón» y que no sea genérica.
-
-| Dirección | Fondo · tinta · acento | Tinta / fondo | Acento de texto / fondo | Texto / botón | Aparato / fondo | Acento / aparato |
-|---|---|---|---|---|---|---|
-| A «Hoja de olivo»: el olivar de día | `#e4e6da` · `#20230f` · `#a9492a` (barro) | 12,71 | 5,35 | 5,25 | 3,85 | 1,17 |
-| **B «Yeso»: la placa del alfarero (elegida)** | `#ecebe8` · `#241e1a` · `#4d5a20` (oliva) | **13,81** | **6,29** | **6,87** | **4,08** | **1,54** |
-| C «Cierzo»: el cielo tras el cierzo | `#e6e9e9` · `#1d2321` · `#b04d2c` (barro) | 13,08 | 5,08 | 5,02 | 3,99 | 1,09 |
-
-1. **Contraste:** B tiene el mayor margen en todo.
-2. **El aparato se lee mejor:** B da el mayor contraste al barro (4,08:1) y al disco de esmalte (4,95:1, frente a 4,68 y 4,84 en A y C); en A, además, el fondo verdoso tiene el mismo matiz que el esmalte.
-3. **Identidad:** A y C ponen el acento en barro, el color del cuerpo (1,17 y 1,09:1 entre los dos): el botón y el objeto se confunden. En B, el acento sale del esmalte del propio aparato y el barro queda como lo único cálido de la página.
-4. **No es genérica:** ni crema ni blanco, ni el gris frío de una aplicación (C), ni un verde claro que convierta el oliva en tema (A). El inspector de `taste-skill` (a 1440 y 390 px) marcó en A y en C el texto corrido como «gris suave sobre su fondo»; en B, no. El resto de lo que marcó es igual en las tres y no depende del tono (la monoespaciada de la pantalla, por ejemplo, es dato y va en Geist Mono a propósito: §3).
+**Por qué se deja «Yeso».** No por un fallo: era AA, ligera y estaba publicada (v1.1.0). Se deja porque Iván eligió otra idea del objeto: aprobó la maqueta «Marfil» el 08-12 («Me gusta así», `docs/maqueta/marfil/LEEME.md`) y mandó llevarla a la web el 17-12 (D23). «Yeso» aclaraba «Barro» sin cambiar su idea, una pieza de cerámica redonda, de barro y latón, con letra de libro; «Marfil» cambia la idea, y con ella todo lo visual: un aparato de estudio rectangular sobre una mesa y una web que es su catálogo (§1). Las dos cosas a la vez, el aparato y la web, porque en la portada van juntos: un aparato de aluminio y cobalto no casaba con la piedra y el oliva de «Yeso». Lo que no cambia: el fondo claro, la tinta casi negra, el AA medido en cada par (§2.1), el movimiento que se pausa y se apaga con `prefers-reduced-motion`, y todo lo funcional.
 
 ---
 
 ## 3. Tipografías
 
-Dos familias, las dos **OFL 1.1**, autoalojadas desde Fontsource y **solo con el subconjunto latino** (cubre el español: á, é, í, ó, ú, ü, ñ, ¿, ¡, «», —, €, el signo menos −). Detalle de licencias en `docs/FUENTES.md`.
+Tres familias, autoalojadas con `@fontsource*` (OFL 1.1, `docs/FUENTES.md`), solo con el subconjunto latino y los pesos que se usan: **74,3 kB en total** (presupuesto, 150 kB; lo mide `scripts/check-bundles.mjs`).
 
-| Familia | Archivo (subconjunto latino) | Peso | Ejes | Papel |
-|---|---|---|---|---|
-| **Fraunces Variable** (Undercase Type) | `fraunces-latin-full-normal.woff2` | 121.016 B | `wght` 100–900, `opsz` 9–144, `SOFT` 0–100, `WONK` 0–1 | Títulos y texto: la voz de la web |
-| **Geist Mono Variable** (Vercel) | `geist-mono-latin-wght-normal.woff2` | 23.128 B | `wght` 100–900 | Lo que dice el aparato, cifras medidas, código y atajos |
-| **Total** | | **144.144 B** | | Presupuesto de §5: ≤ 150 kB ✅ (medido en el build por `scripts/check-bundles.mjs`) |
+| Familia (`font-family`) | Archivo | Tamaño | Uso |
+|---|---|---|---|
+| **Barlow Condensed** (`'Barlow Condensed'`) | `barlow-condensed-latin-700-normal.woff2` | 22.444 B | Titulares (`h1`, `h2`, `.display`), cifras grandes y la marca. Solo el 700. |
+| **DM Sans** (`'DM Sans'`) | `dm-sans-latin-wght-normal.woff2` (variable) | 36.932 B | Todo el texto, de 400 a 600 (`wght` 100–1000 en un archivo). |
+| **IBM Plex Mono** (`'IBM Plex Mono'`) | `ibm-plex-mono-latin-500-normal.woff2` | 14.904 B | Rótulos (`.label`, `.kicker`), datos de la ficha, `kbd` y las fichas de la barra del escenario. Solo el 500. También la pantalla del aparato (§7). |
 
-**Por qué el archivo con todos los ejes.** Se compararon tres cortes de Fraunces con capturas (fase 0): solo `opsz` (67 kB), solo `SOFT` con el tamaño óptico fijo en 14 (62 kB, los títulos quedan pesados) y el completo (121 kB). El eje `SOFT` es la firma de la dirección (los remates redondeados, de barro) y `opsz` hace que la misma familia funcione a 17 px y a 96 px; solo el corte completo tiene los dos. Si el rendimiento lo pidiera en la fase 8, el plan B es el corte `opsz` (−54 kB) con `SOFT` 0.
-
-**Sin cursiva.** La cursiva de Fraunces (46 kB más) no cabe en el presupuesto. El énfasis se marca con el peso (`strong`); los extranjerismos se evitan en los textos (`docs/ESTILO.md`, fase 7). Si alguno es inevitable, el navegador sintetiza la cursiva.
-
-Reglas de uso:
-
-- **Títulos** (`h1`–`h3`): Fraunces, `SOFT` 100 (`--soft-display`), peso 560 (`--weight-heading`), interletraje negativo y `text-wrap: balance`. Dos líneas como máximo.
-- **Texto:** Fraunces, `SOFT` 0, peso 400, tamaño óptico automático (`font-optical-sizing: auto`, por defecto). Interlineado 1,55 y medida de 65 caracteres (`--measure`).
-- **Geist Mono** solo para lo que es dato o máquina: la pantalla del aparato y su espejo HTML, lecturas (BPM, dBFS, ms, Hz), la ficha técnica, `code` y `kbd`. Siempre con cifras tabulares (`font-variant-numeric: tabular-nums`). **Nunca** como etiqueta decorativa ni para «parecer técnico».
-- Las pilas de reserva (Palatino, Georgia, DejaVu Serif y Liberation Serif, con sus métricas ajustadas a Fraunces; detrás, `Iowan Old Style`; para la mono, `ui-monospace`, Cascadia Mono y Consolas) mantienen el carácter mientras carga la fuente (`font-display: swap`). Desde la fase 8, las reservas llevan `size-adjust` y `ascent`/`descent-override` (medidos con `node scripts/font-fallbacks.mjs`) y sus `@font-face` van en el `<head>` de cada página: el texto no cambia de líneas al llegar Fraunces. La precarga de Fraunces se probó y se quitó (subía el LCP en el 4G simulado).
+- **Mayúsculas por CSS:** los titulares y los rótulos se escriben como una frase y se ven en mayúsculas (`text-transform`); los lectores de pantalla leen la frase (`docs/ESTILO.md`).
+- **Sin cursiva:** no se carga ninguna; el énfasis va con el peso.
+- **Reservas medidas:** cada familia de texto y de titulares tiene sus caras de reserva (Arial, Liberation y DejaVu) con `size-adjust` y `ascent`/`descent-override` medidos con `node scripts/font-fallbacks.mjs`; los rótulos, las de Cascadia Mono y Consolas (las otras monoespaciadas ya miden los 0,6 em de Plex Mono). Sus `@font-face` van en el `<head>` de cada página (`scripts/pages.mjs`): el texto no cambia de líneas al llegar la fuente. Sin precarga (subía el LCP en el 4G simulado, fase 8).
+- **Medidas en em, no en ch:** el `ch` es el ancho del «0» de la fuente que se esté usando, y el de DM Sans (0,684 em) es mucho más ancho que el de su reserva: con `ch`, el texto de la portada cambiaba de líneas al llegar la fuente (CLS 0,071 en un móvil lento simulado; 0,001 con em). `--measure` es 35 em, unas 72 letras por línea.
 
 ### 3.1 Escala
 
-Escala fluida con `clamp()` entre 360 y 1440 px de ancho. **Cinco tamaños a la vista como mucho** en una pantalla; la relación entre el titular y el texto es de 5 a 1 en escritorio.
-
-| Token | Valor | A 360 px | A 768 px | A 1440 px | Uso |
-|---|---|---|---|---|---|
-| `--text-xs` | `0.8125rem` | 13 | 13 | 13 | Solo Geist Mono: tokens, anotaciones |
-| `--text-s` | `0.9375rem` | 15 | 15 | 15 | Pie, notas |
-| `--text-m` | `clamp(1.0625rem, 1.02rem + 0.19vw, 1.1875rem)` | 17 | 17,8 | 19 | Texto corrido |
-| `--text-l` | `clamp(1.25rem, 1.1rem + 0.65vw, 1.625rem)` | 20 | 22,6 | 26 | Entradilla, `h3`, marca de la cabecera |
-| `--text-xl` | `clamp(1.75rem, 1.35rem + 1.8vw, 2.75rem)` | 28,1 | 35,4 | 44 | `h2` |
-| `--text-display` | `clamp(3rem, 1.6rem + 6.4vw, 6rem)` | 48,6 | 74,8 | 96 | `h1` |
-| `--text-colossal` | `clamp(5rem, 2rem + 18vw, 16rem)` | 96,8 | 170,2 | 256 | Solo el nombre que cierra la página (decorativo, fuera de la escala de lectura) |
-
 | Token | Valor | Uso |
 |---|---|---|
-| `--leading-display` | 0,96 | `h1` |
-| `--leading-heading` | 1,1 | `h2`, `h3` |
-| `--leading-lead` | 1,4 | Entradillas |
-| `--leading-text` | 1,55 | Texto corrido |
-| `--leading-colossal` | 0,8 | El nombre del pie |
-| `--tracking-display` | −0,03 em | `h1` |
-| `--tracking-heading` | −0,015 em | `h2` y marca |
-| `--tracking-colossal` | −0,04 em | El nombre del pie |
-| `--weight-text` / `--weight-strong` / `--weight-heading` | 400 / 600 / 560 | Texto, énfasis y botones, títulos |
-| `--weight-brand` | 640 | La marca «Torno» (cabecera y pie) |
-| `--soft-display` / `--soft-text` | 100 / 0 | Eje `SOFT` de Fraunces en títulos / en texto |
+| `--text-hero` | `clamp(4rem, 2.29rem + 7.6vw, 8.25rem)` | El titular de la portada, de «Sobre el proyecto» y de la 404 |
+| `--text-display` / `--text-display-s` | `clamp(3.25rem, …, 6.75rem)` / `clamp(2.75rem, …, 4.75rem)` | Los titulares de las secciones |
+| `--text-figure` / `--text-figure-l` | `clamp(2.5rem, …, 3.875rem)` / `clamp(3.5rem, …, 5rem)` | Cifras y números de columna |
+| `--text-colossal` | `clamp(5rem, 29vw, 26rem)` | «TORNO» del pie (decorativo) |
+| `--text-xl` / `--text-l` | `clamp(1.75rem, …, 2.125rem)` / `clamp(1.625rem, …, 2.125rem)` | Titulares pequeños (`h3`, el lema del pie) |
+| `--text-lead` / `--text-m` / `--text-body` / `--text-s` | 17–19 / 17 / 16 / 15 px | Entradillas, texto y texto secundario |
+| `--text-xs` / `--text-label` | 13 / 12 px | Notas y rótulos en Plex Mono |
+
+Interlineados: `--leading-display` 0,87 (titulares), `--leading-heading` 1,1, `--leading-lead` 1,5 y `--leading-text` 1,6. Interletraje: `--tracking-display` −0,035 em, `--tracking-label` 0,06 em (rótulos en mayúsculas).
 
 ---
 
 ## 4. Espacio y retícula
 
-Base de 4 px. Los huecos dentro de un bloque son claramente menores que la separación entre secciones.
-
-| Token | Valor | | Token | Valor |
-|---|---|---|---|---|
-| `--space-1` | 4 px | | `--space-6` | 32 px |
-| `--space-2` | 8 px | | `--space-7` | 48 px |
-| `--space-3` | 12 px | | `--space-8` | 64 px |
-| `--space-4` | 16 px | | `--space-9` | 96 px |
-| `--space-5` | 24 px | | `--space-10` | 128 px |
-
-| Token | Valor | A 360 / 768 / 1440 px | Uso |
-|---|---|---|---|
-| `--page-margin` | `clamp(1rem, 0.6rem + 1.8vw, 2.5rem)` | 16 / 23 / 36 px | Márgenes laterales, iguales a los dos lados |
-| `--max-width` | `76rem` | 1216 px | Ancho máximo del contenido |
-| `--measure` | `65ch` | — | Medida del texto corrido |
-| `--section-gap` | `clamp(5rem, 3rem + 7vw, 10rem)` | 80 / 102 / 149 px | Separación entre secciones |
-
-Todo bloque de página usa `inline-size: min(var(--max-width), 100% - 2 * var(--page-margin))` centrado: una sola retícula con los mismos márgenes en todas las páginas.
+Base de 4 px (`--space-1` 4 px … `--space-10` 128 px). Una sola retícula: `.wrap` (`base.css`) centra el contenido en `--max-width` (`77.5rem`, 1240 px) con `--page-margin` (`max(4vw, 1rem)`) a los dos lados; las bandas van a todo el ancho con su tono y llevan dentro su `.wrap`. Entre secciones, `--section-pad` (`clamp(3.5rem, 8vw, 7rem)`) arriba y abajo. Las columnas se apilan por debajo de 53,75 rem (860 px) y las de la guía y las cifras, por debajo de 35 rem.
 
 ---
 
@@ -209,104 +180,95 @@ Todo bloque de página usa `inline-size: min(var(--max-width), 100% - 2 * var(--
 
 | Token | Valor | Uso |
 |---|---|---|
-| `--radius-pill` | `999px` | Botones y controles: redondos del todo, como una pella de barro. Se decide una vez y no se mezcla con esquinas cuadradas. |
-| `--radius-panel` | `1.25rem` | Paneles |
-| `--radius-s` | `0.5rem` | `kbd`, la pantalla |
-| `--focus-ring` / `--focus-offset` | `2px solid var(--color-focus)` / `3px` | Foco visible con teclado (`:focus-visible`), nunca con el ratón |
-| `--target-min` | `2.75rem` (44 px) | Altura mínima de todo lo que se pulsa (enlaces de navegación incluidos) |
-| `--duration-fast` / `--duration` | 120 / 220 ms | Respuesta de los controles / transiciones |
-| `--ease-out` | `cubic-bezier(0.2, 0.7, 0.2, 1)` | Salida exponencial suave |
+| `--radius-pill` | `999px` | Fichas, conmutadores y los botones de escuchar |
+| `--radius-panel` | `0` | Botones rectangulares, paneles y bandas: esquinas rectas, como la maqueta |
+| `--focus-width` / `--focus-offset` | `3px` / `3px` | Foco visible con teclado (`:focus-visible`): cobalto sobre lo claro, crema sobre lo oscuro |
+| `--target-min` | `2.75rem` (44 px) | Altura mínima de todo lo que se pulsa |
+| `--duration-fast` / `--duration` / `--duration-slow` | 150 / 200 / 400 ms | Respuesta de los controles y transiciones |
+| `--duration-reveal` / `--reveal-distance` | 700 ms / `1.5rem` | La aparición escalonada |
+| `--duration-float` / `--float-distance` | 7 s / `0.5rem` | La flotación de la vista cenital |
+| `--duration-spin` | 26 s | El sello que gira en la banda azul |
 
-- **Sombras:** ninguna en reposo. Solo lo que de verdad flota (un menú, un diálogo) lleva sombra con desplazamiento y desenfoque.
-- **Líneas:** ninguna de 1 px como separador. Se separa con espacio o con un escalón de tono.
-- **Movimiento:** solo `transform` y `opacity`. Con `prefers-reduced-motion: reduce` y en `?captura=1` no hay transiciones ni animaciones (`base.css`); el botón «Pausar movimiento» del instrumento llega en la fase 6.
+**Movimiento** (solo `opacity`, `translate` y `transform`):
+
+- **Aparición escalonada** (`core/reveal.ts`): al llegar a una sección, sus piezas suben y se funden, cada una 70 ms después de la anterior (como mucho, 420 ms). Lo que ya se ve al cargar no se esconde (ni parpadea ni retrasa el LCP); sin JS, todo se ve.
+- **Flotación** de la vista cenital y **sello que gira**: en bucle, decorativos.
+- **El cabezal de la anatomía** recorre el bucle solo mientras suena.
+- **«Pausar movimiento»** (`core/motion.ts`): un botón de icono en la cabecera de todas las páginas, con su nombre en una etiqueta al pasar o con el foco, que para todo (WCAG 2.2.2) y se recuerda (`localStorage`). No va fijo en una esquina, como en la maqueta, porque ahí tapaba texto al desplazarse (D-11.25). En el móvil, donde la cabecera no es fija, también está en la barra del instrumento. Con `prefers-reduced-motion: reduce` o en `?captura=1`, nada se esconde ni se mueve (`base.css`). El lienzo 3D va aparte (bajo demanda, §7).
 
 ---
 
 ## 6. Componentes base
 
-Todos en `src/styles/base.css` (compartidos) o en el componente que los usa.
+Los compartidos, en `src/styles/base.css`; el armazón (cabecera y pie), en `src/styles/shell.css`; el resto, en el componente que los usa.
 
-| Componente | Cómo es | Estados |
-|---|---|---|
-| **Botón principal** (`.button`) | Relleno de oliva (`--color-accent`), texto `--color-on-accent` en peso 600, píldora, ≥ 44 px de alto | Encima: `--color-accent-hover`. Pulsado: escala 0,97. Foco: anillo de tinta a 3 px. Desactivado: `aria-disabled="true"` u opacidad 0,55 y cursor de prohibido. |
-| **Botón secundario** (`.button--secondary`) | Relleno `--color-surface-2`, texto de tinta | Encima: `--color-surface` |
-| **Enlace** | Tinta con subrayado de oliva (0,08 em, separado 0,2 em) | Encima: el subrayado pasa a tinta. En la navegación, el subrayado aparece solo en la página activa (`aria-current="page"`) y al pasar por encima. |
-| **Saltar al contenido** (`.skip-link`) | Píldora invertida (fondo de tinta). Su `href` lleva la ruta actual (`/ruta#contenido`): con `<base href="/">`, un `#contenido` suelto llevaría a la portada. Con JS, el clic lleva el foco a `main` sin tocar la URL. | Oculta hasta que recibe el foco; es lo primero de la página (probado con teclado en e2e) |
-| **Panel** | `--color-surface`, `--radius-panel`, relleno de 32 px, sin borde ni sombra | — |
-| **Estado en vivo** | `role="status"`, Geist Mono, tinta suave; reserva 3 líneas para no mover el diseño | Reposo, cargando, hecho y error, siempre con texto |
-| **Tecla** (`kbd`) | Geist Mono sobre `--color-surface-2`, `--radius-s` | — |
-| **Cabecera** | Marca «Torno» (Fraunces `SOFT` 100, `--weight-brand`) y dos enlaces, todos con 44 px de zona pulsable. Sin barra ni fondo propio. | — |
-| **Pie** | El nombre vuelve en grande (`--text-colossal` en `--color-ink-faint`, decorativo, `aria-hidden`), autor, nota de privacidad y enlaces legales | — |
-**Superficies del navegador**, tematizadas también: selección (`--color-accent` con `--color-on-accent`), cursor de texto (`caret-color` de oliva), barra de desplazamiento (`scrollbar-color`: pulgar `--color-ink-faint` sobre el fondo, 3:1), `color-scheme: light` para los controles nativos y `theme-color` igual al fondo.
+| Componente | Cómo es |
+|---|---|
+| **Botón principal** (`.button`) | Rectángulo cobalto, texto blanco en peso 600, ≥ 46 px de alto. Encima, cobalto hondo. Sobre el cobalto del cierre, crema (`.button--cream`). |
+| **Botón secundario** (`.button--secondary`) y **fantasma** (`.button--ghost`) | Filo de tinta / solo texto, subrayado al pasar. |
+| **Ficha y conmutador** (`.toggle`, la barra del escenario) | Píldora con filo de tinta, Plex Mono 12 px; la puesta, en tinta (`aria-pressed`). |
+| **Rótulo** (`.label`) y **rótulo del titular** (`.kicker`) | Plex Mono 500, 12 px, mayúsculas espaciadas. El de un titular va dentro del `h2`, con su número oculto a los lectores: «Rótulo: Titular». |
+| **Titular** (`h1`, `h2`, `.display`) | Barlow 700 en mayúsculas, un renglón por frase (`.line`); el último, en cobalto (`b`). |
+| **Enlace de texto** (`.text-link`) | Cobalto, peso 600, subrayado al pasar. |
+| **Pestañas de la guía** | Un grupo de opciones nativo (`fieldset` y `radio`): funciona sin JS y la selección sigue al foco. La elegida, cobalto con una raya encima. |
+| **Preguntas** | `details`/`summary` entre líneas, con un «+» que gira al abrir. |
+| **Cabecera** | Fija y translúcida sobre el marfil (en el móvil, no se fija): la marca, la navegación (el aparato, la idea, el caso de estudio), el autor, «Pausar movimiento» (un icono) y «Aprende los controles». Hasta 61,24 rem, la navegación baja a su propia fila, y en el móvil, la pausa con ella. El tabulador sigue las filas que se ven. |
+| **Pie** | En tinta: el lema, tres columnas de enlaces, «TORNO» de borde a borde (decorativo, `aria-hidden`) y la línea legal. |
+| **Saltar al contenido** (`.skip-link`) | Píldora de tinta. Su `href` lleva la ruta actual (`/ruta#contenido`). |
+| **Tecla** (`kbd`) | Plex Mono sobre `--color-surface-2`. |
 
 ---
 
 ## 7. Materiales y colores del instrumento
 
-Colores **definitivos** (fase 5.b), con la variante **Terracota**, la que eligió Iván el 30-10 tras la maqueta de la 5.a. La fase 10 cambia la forma (el modelo «Torno», §7.2) y ajusta los materiales y la luz para el fondo claro; los colores base no cambian. Se escriben en sRGB (como `three` espera con `ColorManagement` activo, que los pasa a lineal). Están en `tokens.css`, para que el instrumento HTML use los mismos, y en `src/app/scene/materials/palette.ts`, que un test compara con `tokens.css`.
+Desde la fase 11, el aparato es el **«Marfil»** de la maqueta aprobada por Iván (`docs/maqueta/marfil/`, 08-12 y 17-12): un deck rectangular de aluminio lacado en marfil, con el disco a la izquierda, el brazo arriba a la derecha, el dial del tempo, la pantalla de puntos ámbar, las teclas cobalto y los cuatro diales delante. Los colores se escriben en sRGB (`three` los pasa a lineal) y están en `tokens.css` (`--instrument-*`), para que el plato HTML use los mismos, y en `src/app/scene/materials/palette.ts`, que un test compara con `tokens.css`. Todo es procedural: sin GLB ni texturas descargadas.
 
-| Pieza | Material | Color base (sRGB) | `metalness` | `roughness` | Otros parámetros (`MeshPhysicalMaterial`) |
+| Pieza | Material | Color base (sRGB) | `metalness` | `roughness` | Otros parámetros |
 |---|---|---|---|---|---|
-| **Cuerpo, cubierta y bandeja** | Terracota mate: barro cocido sin esmaltar | `--instrument-body` `#aa5c40` | 0 | 0,85 ± 0,08 | Texturas procedurales en mosaico de 80 mm, sin juntas (`procedural.ts`): grano en el color (±4 %) y en la rugosidad, y poros hundidos en un mapa normal suave. Sin `clearcoat`. |
-| **Disco** | Cerámica vidriada (esmalte oliva) | `--instrument-glaze` `#626838` | 0 | 0,3 | Con el grano de la cerámica (no parece plástico). `clearcoat` 0,12, `clearcoatRoughness` 0,1 y el brillo de la base casi nulo (`specularIntensity` 0,03): desde arriba (también desde los 64° del móvil) se lee oliva y no gris, y de frente conserva el brillo del vidriado (fases 7 y 10). Colores por vértice: se oscurece un 22 % hacia el borde, donde el esmalte se acumula, y se quiebra a tostado en el canto, donde es más fino. |
-| **Bisel del disco, eje, filete de la cubierta, diales, biseles de los pilotos y del reposo, marco de la rueda y tornillos** | Latón envejecido | `--instrument-brass` `#c4a269` | 1 | 0,38 | `anisotropy` 0,4: cepillado en círculo (sale de las coordenadas de textura del torneado). Pátina por vértice: el pie de cada pieza torneada, un 34 % más oscuro en sus primeros 2,2 mm. |
-| **Moleteado de los diales y canto de la rueda** | Latón moleteado | `--instrument-brass` × 0,82 | 1 | 0,44 | Mapa normal de estrías en V, una cada 1,1 mm. Más oscuro que el latón liso: las estrías guardan la pátina. |
-| **Brazo** | Latón liso | `--instrument-brass` | 1 | 0,38 | Barra de 4,2 × 3,4 mm con los cantos redondeados, eje con collar moleteado y tapa, tornillo con su ranura y costilla en forma de riñón. |
-| **Teclas de transporte y reposo** | Cerámica crema esmaltada | `--instrument-key` `#e7ddc8` | 0 | 0,45 | Con el grano de la cerámica; `clearcoat` 0,5, `clearcoatRoughness` 0,2; bisel de 1 mm; rótulos grabados en `--instrument-ink`. Se hunden 2 mm (1 el reposo) mientras reproducen, graban o reposan. |
-| **Lo impreso en la cubierta** | Engobe crema | `--instrument-key` | 0 | 0,7 | Escalas de los diales (11 marcas, de −135° a 135°), números de las capas, TEMPO, `+`, `−` y VOL de la rueda, el recorrido del brazo y un filete alrededor del disco (`print.ts`), hasta el filete de latón. |
-| **Pantalla** | Vidrio sobre fósforo | fondo `--color-screen` `#0c1a0f`, texto `--color-phosphor` `#79f481` | 0 | 0,05 | Textura de canvas emisiva, alimentada por el modelo de pantalla (§4.5) y repintada solo cuando cambia; `clearcoat` 1 para el reflejo del vidrio. Marco oscuro y tornillos de latón. |
-| **Pilotos** | Emisivos | capas: `--color-phosphor` (con sonido), `--instrument-led-pending` `#eec469` (en cola) o `--instrument-led-rec` `#f6623d` (grabando) | 0 | 0,3 | Cúpulas de 2,2 mm en un bisel de latón. Apagado: un tono apagado del mismo color, no negro; en silencio, a media luz. Un anillo de fósforo rodea el dial de la capa elegida. |
-| **Zócalo y hueco de dentro** | Goma | `#1d1d19` | 0 | 0,9 | El zócalo sobre el que flota el cuerpo y, en la misma pieza, la pared y el suelo del hueco, que solo se ven al despiezar. |
-| **Huecos de la cubierta** | Mate oscuro | `#17110b` | 0 | 0,9 | El foso alrededor del disco, las camas de las teclas, la ranura de la rueda y la raya de los diales. |
+| **Cuerpo y cubierta** | Aluminio lacado en marfil, casi neutro | `--instrument-body` `#e9e4d6` | 0 | 0,52 | El grano de la cerámica de antes, muy suave, como la piel de naranja del lacado: rugosidad y mapa normal (escala 0,18) en mosaico de 80 mm en planta, sin estirarse. Barniz fino (`clearcoat` 0,25, `clearcoatRoughness` 0,35): el canto redondeado recoge una línea de luz. |
+| **Vinilo** | Vinilo satinado | `--instrument-vinyl` `#121211` | 0 | 0,32 | Surcos finos y apretados, sin geometría: una textura de 1 × 2048 a lo largo del radio (`grooveMaps`) con tres octavas de anillos (40, 170 y 700 por radio, `GROOVE_RINGS`) en el color y en la rugosidad, cuatro pausas lisas y la entrada lisa del borde. Con `anisotropy` 8 en las dos texturas, los anillos no centellean; de lado, un brillo suave en anillos. `clearcoat` 0,6 (`clearcoatRoughness` 0,42) con el mismo mapa de rugosidad (`clearcoatRoughnessMap`): el reflejo se parte en anillos suaves. Sin brillo anisótropo (D-11.3). |
+| **Plato, zócalo y patas** | Grafito | `--instrument-graphite` `#2c2c2a` | 0 | 0,62 | El plato, debajo del vinilo. Bajo el cuerpo, un zócalo de 9 mm, 1 mm hacia dentro, con una línea de 1,2 mm en el color de los huecos que lo separa del cuerpo, y cuatro patas de goma de Ø 24 mm y 6 de alto, a 42 mm de los lados y 15 del frente y del fondo (`PLINTH` y `FEET`). |
+| **Etiqueta del disco y arandela del brazo** | Papel marfil | `--instrument-label` `#ece5d3` | 0 | 0,8 | La marca de la etiqueta, un punto de Ø 3 mm casi del color del papel (`#cfc6b2`, `labelMark`), da una vuelta por compás. En el plato HTML sigue en cobalto. |
+| **Diales, brazo, eje, reposo y rueda** | Aluminio torneado | `--instrument-aluminium` `#c8cbcf` | 1 | 0,3 | `anisotropy` 0,6: cepillado en círculo, con la pátina por vértice al pie de cada pieza torneada. |
+| **Moleteado de los diales y de la rueda** | Aluminio moleteado | `--instrument-aluminium` × 0,8 | 1 | 0,38 | Mapa normal de estrías en V. Más oscuro que el liso: las estrías recogen sombra. |
+| **Teclas** | Plástico cobalto con barniz | `--instrument-key` `#2544db` | 0 | 0,38 | `clearcoat` 0,45; icono en `--instrument-key-ink` `#f4f0e6`. Se hunden 2 mm mientras reproducen o graban. Un bloque de tres en todos los tamaños (medidas, debajo). El icono mide algo más de un tercio de la cara, como en la maqueta. |
+| **Fieltro del brazo** | Fieltro | `#6b6965` | 0 | 1 | El brazo acaba en un fieltro gris, no en una aguja. |
+| **Lo impreso** | Tinta | `--instrument-ink` `#57534c` | 0 | 0,6 | «TORNO» (letra de 7,5 mm, 26 mm de largo y 23 de aire hasta el primer dial), los números de las capas y la escala de 11 marcas del tempo, en un plano con las esquinas redondeadas (D-11.2). |
+| **Pantalla** | Vidrio sobre puntos | fondo `--color-screen` `#14100b`, puntos `--color-phosphor` `#ffab40` | 0 | 0,05 | Textura de canvas emisiva con una retícula de puntos encima (en el *shader*, suavizada con `fwidth`). En reposo (lo de arriba, sin tocar nada: `restingDisplay`), «torno» en letras de puntos grandes, en una línea, con su propia letra de 5 × 7 y una retícula de 9 puntos de alto; los puntos apagados se intuyen (10 %). En cuanto se toca algo, el estado (dos líneas y los carriles de las capas), con la retícula fina (cuatro texeles por punto). `clearcoat` 1. |
+| **Pilotos** | Emisivos | `--instrument-led-on` `#5ee08a` (con sonido), `--instrument-led-pending` `#eec469` (en cola), `--instrument-led-rec` `#f23a2a` (grabando) | 0 | 0,3 | El de cada capa, un punto de Ø 2 mm al final de la raya de su dial, en un aro oscuro de Ø 2,9 (`DIAL_PILOT`): apagado, es el punto de la raya; encendido, 10,6:1 sobre el aro el verde. El de grabar, dentro del círculo del icono de su tecla: apagado, crema como el icono; grabando, rojo (3,4:1 sobre el crema). Todo en `scripts/contrast.mjs`. |
+| **Capa elegida** | Anillo de luz | `#ffab40`, el ámbar de la pantalla | 0 | 0,4 | Sobre el pozo oscuro del dial. |
+| **Huecos** | Mate oscuro | `--instrument-recess` `#1a1815` | 0 | 0,9 | Las dos juntas del panel (en la cubierta, pintadas con lo impreso, para que una línea de menos de un píxel no se vea a trazos; por los cantos, en relieve y dobladas con el redondeo: D-11.21), el marco de la pantalla, la cama de las teclas (una para las tres), la ranura de la rueda en el canto derecho, la sombra del reposo en la trasera, los pozos de los diales, la raya de los diales, los aros de los pilotos y la línea del zócalo. |
+| **Foco** | Anillo y halo | `--instrument-focus` `#2544db` y `--instrument-focus-halo` `#f4f0e6` | — | — | Dos bandas: sobre cada fondo, una pasa 3:1 (D-11.5). Rodea la pieza, no su zona de toque, que no se ve (D-11.20). |
 
-Luz y color: `RoomEnvironment` + PMREM (intensidad 0,5, girado 25° hacia el fondo: visto desde arriba, el esmalte reflejaba entera la luz del techo y se lavaba) y, desde la fase 10, un **foco** como luz principal en lugar de una direccional: cálido (`#fff6ea`, intensidad 2,6), ancho (34°) y de borde muy suave (penumbra 0,9), arriba, a la izquierda y detrás, a algo más de un metro. Cae un poco de un lado a otro de la cubierta, como la luz de una ventana, y el barro deja de verse plano junto al fondo claro. Sin sombras en tiempo real: la de contacto va horneada (un degradado radial, más ligero fuera de la base desde la fase 10: sobre la web clara se ve entera). La salida, en sRGB con *tone mapping* **Khronos PBR Neutral** (decidido en la 5.a: AgX apagaba los colores). Lo que hace creíble la cerámica es la rugosidad alta y el grano del cuerpo frente al brillo del esmalte del disco y de las teclas.
+Luz y color: `RoomEnvironment` + PMREM (intensidad 0,4, girado 25° hacia el fondo) y un **foco** blanco (`#ffffff`, 2,6), ancho y de borde muy suave como luz principal, arriba, a la izquierda y detrás. El foco cálido de la fase 10 (`#fff6ea`) y el entorno a 0,5 amarilleaban el marfil (revisión de estrategia del 17-12, punto 5): la cubierta se ve ahora entre `#e9e4d6` (el panel derecho) y `#f0ecdf` (delante a la izquierda, donde da más la luz), medido en la vista de frente. Sin sombras en tiempo real: la de contacto va pintada, ahora como un rectángulo redondeado con el borde difuminado (`contactShadowTexture`). Salida en sRGB con *tone mapping* **Khronos PBR Neutral**.
 
-**Variantes de la 5.a** (capturas en `docs/informes/img/fase-5/maqueta-*`):
+**Medidas** (`instrument/layout.ts`): deck de 420 × 330 mm con las esquinas de 20 mm, la cubierta a 45 mm de la mesa (30 de cuerpo sobre 9 de zócalo y 6 de patas) y un bisel de 2,5 mm. El panel derecho empieza a 60 mm del centro; la junta a lo ancho, a 20 mm detrás. El disco, de Ø 244 mm, a (−70, −18). En reposo, el fieltro del brazo descansa sobre el vinilo, abajo a la derecha (a un 80 % del radio). Lo que la maqueta no enseña casi no se ve desde delante (revisión de estrategia del 17-12, punto 4): la rueda de volumen asoma 4 mm por una ranura del canto derecho, a media altura del cuerpo (hacia arriba, más volumen), y el reposo, 2,5 mm por la trasera, cerca de la esquina de la izquierda. Los cuatro diales de las capas, de Ø 20 mm, van delante del disco, a 48 mm entre ejes y de −136 a 8 del centro. Las tres teclas (32 × 28 mm y 10 de alto; arriba, un 80 %) van bajo la pantalla y centradas con ella, juntas como en la maqueta: a 2 mm y en una sola cama, un bloque de 100 mm, tan ancho como la pantalla (98 × 22 mm). También en el móvil (decisión de Iván del 22-12, D-11.19): allí la zona de la de en medio mide de ancho lo que hay de una tecla a la siguiente (25 px a 320 de pantalla, 30 a 375) y las de los lados llegan a 44 hacia fuera (`KEY_ROW`; `separateZones`, en `scene/projection.ts`). A ningún tamaño baja de 24: con el móvil tumbado, la caja toma todo lo que deja la barra, hasta el borde de la pantalla (27 px a 667 × 375); y con menos de 40 rem de ancho no caben las dos cosas, y va como de pie (`--stage-min-width`, 21 rem).
 
-1. **Terracota** (la de esta tabla, la elegida): cuerpo de barro rojo claro, disco de esmalte oliva, teclas crema.
-2. **Barro oscuro** (descartada): cuerpo más rojo y oscuro (`#8e4632`), disco de esmalte crema, latón más brillante.
-3. **Arcilla clara** (descartada): cuerpo de bizcocho claro (`#c9a27e`), disco de esmalte oliva oscuro, latón oscuro.
+**El reposo**, en la trasera, no se ve desde delante. El ratón y el dedo solo lo alcanzan desde detrás, en «Inspeccionar»; el teclado, siempre, y su anillo dice dónde está. Para salir del reposo basta «Reproducir» (D-11.22).
 
----
+**La lectura de la pantalla** (`InstrumentScreen`, el texto legible de los puntos ámbar): una franja fina debajo del aparato y encima de la barra, en tinta sobre el fondo de la página y entre dos líneas finas, como la franja de rasgos (D-11.23; segunda revisión de estrategia del 22-12, punto 2). No tapa nada: tiene su propia fila en todos los tamaños.
 
-### 7.1 El instrumento HTML (fases 2 y 5.b)
+- **En reposo,** el tempo, la capa elegida y la toma: en una línea si la barra va en una fila, y en dos si va en tres (el móvil y las columnas estrechas), con la capa en la segunda. Sin líneas vacías.
+- **El menú, las preguntas y la ayuda** ocupan una línea más: el título y la toma y, debajo, las dos filas del menú (la elegida, en tinta invertida), las dos respuestas o la explicación. El sitio de esa línea está siempre guardado (`--stage-reading-height`): al abrir el menú no se mueven ni el aparato ni la barra.
+- Mide 36 rem como mucho (`--stage-reading-width`), lo mismo que la barra en una fila. En el móvil tumbado, las dos van a la derecha de la caja, en una columna de 16 rem como poco (`--stage-side-width`, la fila más larga de la barra).
+- La del plato HTML es la misma, debajo del panel. Ninguna de las dos es una región viva: lo que anuncian los lectores de pantalla va aparte y no cambia.
 
-La maqueta 2D que se toca hasta que llega el 3D (y que sigue siendo la alternativa sin WebGL, `?sin3d=1`). Usa los mismos materiales en plano, con una excepción:
+### 7.1 El instrumento HTML (fases 2 y 5.b; rectangular desde la 11)
 
-- **Cuerpo:** `--instrument-plate` `#864230`, un barro más oscuro que el del 3D (`--instrument-body`). Sobre el terracota claro, el latón no llegaba a 3:1: con este tono, sí (tabla de §2.1). Los rótulos van fuera del plato, sobre el panel.
-- **Diales de latón** con una aguja (`--instrument-ink`) que gira de −135° a 135° con el valor; la capa elegida lleva un anillo crema alrededor (`--instrument-focus`: forma, no solo color).
-- **Foco:** sobre el plato, el anillo crema del aparato (`--instrument-focus-ring`), no el de la página, que es de tinta oscura (fase 10). La ranura del brazo llega al borde del plato: su anillo va entre dos bandas de la tinta del aparato, como en el 3D (técnica C40), y se ve también donde asoma sobre el panel.
-- **Pilotos:** fósforo si la capa tiene sonido, aviso si hay un sonido en cola, rojo de grabación si se graba; vacíos (solo el aro) si la capa está vacía. El estado también está en la pantalla y en el nombre accesible.
-- **Teclas** de cerámica crema con su icono (el nombre va en el rótulo de fuera y en `aria-label`); hundidas (`aria-pressed`) mientras reproduce o graba.
-- **Disco:** esmalte oliva con anillo y cubo de latón, y una marca crema delante (como en el 3D) que da una vuelta por compás (solo con el transporte en marcha y sin movimiento reducido).
-- **Pantalla:** fósforo sobre negro, en mayúsculas, con la fila elegida invertida.
-- **Distribución (desde la 5.b):** un **plato redondo** con las mismas posiciones que el aparato en 3D (`instrument/plate.ts`, sacado de `layout.ts`), en un panel de `--color-surface`. El disco va en el centro, las capas a la izquierda y las teclas delante (abajo). El brazo, a la derecha, es una ranura a lo largo del recorrido de su costilla. Detrás van el dial principal, la rueda de volumen (una ranura radial) y el reposo. La pantalla, encima del plato. Las piezas miden en milímetros del aparato (unidades de contenedor), con 44 px de toque como poco. En el escritorio, los rótulos van alrededor del plato; en el móvil, el plato va a todo el ancho y los rótulos pasan a una leyenda debajo.
+La alternativa sin WebGL (`?sin3d=1`), y lo que se toca hasta que llega el 3D. Es la cubierta del aparato vista desde arriba, con sus colores:
 
-Capturas: `docs/informes/img/fase-2/instrumento-*.png` (la distribución de antes), `docs/informes/img/fase-5/instrumento-*.png` (el plato) y `docs/informes/img/fase-10/instrumento-*.png` (el plato sobre el tono claro).
+- **Plato:** `--instrument-plate` `#e9e4d6` con las esquinas de 20 mm del aparato, sobre su zócalo grafito. Arriba, una zona con la proporción de la cubierta (`instrument/plate.ts`, sacado de `layout.ts`): el disco a la izquierda; a la derecha, el dial del tempo; detrás, el reposo a la izquierda y el brazo a la derecha (una ranura del reposo hacia el disco, con su arandela); en el canto derecho, entre el brazo y el dial, la rueda (una ranura a lo hondo, más volumen hacia el fondo). Delante, en una fila, los cuatro diales a la izquierda y las tres teclas a la derecha, en flex: por debajo de 35 rem no caben los dos grupos y las teclas pasan a una fila propia; en el móvil, de canto a canto.
+- **Diales** de aluminio moleteado en su pozo oscuro (el pozo les da el contraste sobre el marfil), con la raya de −135° a 135°. El medidor de cada capa, a su izquierda; el piloto, delante a la derecha. La capa elegida lleva un anillo ámbar perfilado en oscuro por los dos lados (el ámbar solo, sobre el marfil, se queda en 1,5:1).
+- **Teclas** cobalto con su icono crema (el nombre, en el rótulo de debajo y en `aria-label`), juntas en una sola cama como en el 3D, a 2 mm; hundidas (`aria-pressed`) mientras reproduce o graba.
+- **Pantalla:** la franja de lectura del 3D, debajo del panel. Hasta el 22-12 era un recuadro oscuro de cuatro líneas, con dos vacías en reposo.
+- **Disco:** vinilo con surcos (gradientes), etiqueta marfil y la marca cobalto, que da una vuelta por compás (solo con el transporte en marcha y sin movimiento reducido).
+- **Foco:** el del aparato, cobalto con halo crema (`--instrument-focus-ring` y `--instrument-focus-halo-shadow`).
+- **Rótulos:** en la tinta del aparato, 6:1 sobre el marfil. En el móvil (contenedor de menos de 30 rem), los de la zona de arriba pasan a una leyenda debajo del plato, y «TORNO» se queda en el 3D.
+- **Toque:** 44 px como poco y ninguna zona pisa otra, ni el disco (salvo el brazo, que acaba encima), ni se sale del plato, a 320, 375 y 1440 px (`e2e/instrument.spec.ts`).
 
-### 7.2 El modelo «Torno» (fase 10)
+### 7.2 Los aparatos de antes
 
-Iván pidió un modelo nuevo el 03-12: el de la fase 5 parecía un juguete. El encargo: más acabado, con proporciones, chaflanes y biseles, materiales creíbles, detalle donde mira la cámara y una luz pensada para el fondo claro, sin cambiar ni un control.
-
-**Dos conceptos** (capturas a 1440 y 375 y de detalle en `docs/informes/img/fase-10/modelos/`), con las mismas piezas, la misma distribución y el mismo coste (unos 113 000 triángulos en alta):
-
-- **A «Torno» (el elegido):** una pieza redonda torneada, como sale del torno de alfarero.
-- **B «Losa»:** el mismo aparato sobre una losa de esquinas redondeadas (una superelipse) y una bandeja de fondo recta.
-
-Se elige A: es la idea de la dirección y del nombre (un torno es redondo), es la forma que más se aleja de una caja de bucles y del original, y es la misma que el plato HTML, el favicon y los diagramas; las esquinas de B no hacen nada.
-
-**Qué cambia** (todo procedural, en `scene/model/instrument.ts`, con las medidas en `instrument/layout.ts`; sin GLB, sin texturas nuevas):
-
-- **Proporciones:** más bajo y más recogido. Ø 300 mm, la cubierta a 40 mm de la mesa (antes, 46) y la panza recogida (un arco de 13 mm) sobre un **zócalo** oscuro de Ø 244 mm, que lo hace flotar sobre la mesa en lugar de las tres patas.
-- **Cantos:** el de arriba, en chaflán de 2,5 mm (antes, un redondeo de 10 mm: lo que más lo hacía de juguete); dos anillos de torno en la pared (surcos de medio milímetro); un **filete de latón** embutido de 2 mm que tapa la junta entre la cubierta y el cuerpo.
-- **El disco**, más fino (5 mm; antes, 12), flota a 1 mm sobre un foso oscuro, dentro de un **bisel de latón** de 5 mm; eje torneado.
-- **Los diales**, de latón torneado: pestaña, cuerpo moleteado y tapa con chaflán y la cara un poco cóncava, con la raya grabada.
-- **Las teclas**, de gres con bisel, cada una en su **cama** oscura; los pilotos y el reposo, en biseles de latón; la pantalla, en un marco oscuro con tornillos de cabeza achaflanada; la rueda, en un marco de latón.
-- **El brazo**, más fino, con un collar moleteado en el eje.
-- **Por dentro**, un hueco oscuro: al despiezar, la cubierta sube y se ve que es otra pieza.
-
-Los controles siguen en las mismas posiciones en planta, y sus zonas de toque se miden igual (`projection.spec.ts`). Lo que cambia es la altura: la cubierta baja 6 mm (`DECK_HEIGHT`, de 46 a 40), las teclas pierden 2 mm (`KEY.height`, de 8 a 6) y el disco pasa de 12 a 5 mm de grueso. Por eso los encuadres acercan el aparato un poco menos, y en el completo del móvil entra también la sombra de delante (un 2,5 % más pequeño): a 320 px se apartan cuatro zonas en lugar de dos, menos de 3 px. Coste frente a `main` en el informe de la fase 10.
+- **«Terracota» (fases 5 a 9)** y **«Torno» (fase 10):** un aparato redondo de barro y latón, con el disco de esmalte oliva en el centro. Se deja en la fase 11 por la dirección «Marfil» que eligió Iván. Sus capturas siguen en `docs/informes/img/fase-5/` y `fase-10/`, y su descripción, en el historial de este archivo (`git log -p docs/DISENO.md`).
 
 ## 8. Comprobaciones
 
@@ -314,7 +276,7 @@ Los controles siguen en las mismas posiciones en planta, y sus zonas de toque se
 |---|---|
 | Contraste AA de cada combinación | `scripts/contrast.spec.ts` (en `npm test`) y la tabla de §2.1 (`node scripts/contrast.mjs`) |
 | Peso de las fuentes ≤ 150 kB | `scripts/check-bundles.mjs` (en `npm run check`) |
-| Solo las dos fuentes latinas y ninguna petición a terceros | `e2e/static.spec.ts` |
+| Solo las tres fuentes latinas y ninguna petición a terceros | `e2e/static.spec.ts` |
 | axe sin violaciones (graves, críticas, moderadas ni leves) en las tres rutas | `e2e/static.spec.ts` |
 | `theme-color` = fondo, idioma = `es` | `src/app/core/site.config.spec.ts` |
 | Que se parezca a lo que dice este documento | Capturas `?captura=1` de cada fase (`npm run capturas -- --fase=N`) |

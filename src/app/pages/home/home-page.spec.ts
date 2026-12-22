@@ -29,10 +29,13 @@ describe('HomePage', () => {
     const root = fixture.nativeElement as HTMLElement;
     const h1 = root.querySelectorAll('h1');
     expect(h1).toHaveLength(1);
-    expect(h1[0]?.textContent?.trim()).toBe(HOME_CONTENT.title);
-    // La portada lleva el h1; cada sección de debajo, su h2.
+    // La marca (para los lectores de pantalla) y el titular de la maqueta.
+    expect(h1[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `${HOME_CONTENT.brand}: ${HOME_CONTENT.title.join(' ')}`,
+    );
+    // La portada lleva el h1; cada sección de debajo, su h2 (la franja no es una sección).
     const sections = [...root.querySelectorAll('section[aria-labelledby]')];
-    expect(sections).toHaveLength(8);
+    expect(sections).toHaveLength(10);
     sections.forEach((section, i) => {
       const id = section.getAttribute('aria-labelledby') ?? '';
       expect(root.querySelector(`#${id}`)?.tagName).toBe(i === 0 ? 'H1' : 'H2');
@@ -75,7 +78,9 @@ describe('HomePage', () => {
     expect(spotlight.explodeRequests()).toBe(before + 1);
   });
 
-  it('sus textos están revisados', () => {
-    expect(HOME_CONTENT.reviewed).toBe(true);
+  // Los textos de «Marfil» (fase 11) esperan la revisión de Iván: cuando los dé por buenos, esto
+  // pasa a `true` (como en la fase 7).
+  it('sus textos están pendientes de revisar', () => {
+    expect(HOME_CONTENT.reviewed).toBe(false);
   });
 });

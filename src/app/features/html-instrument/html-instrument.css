@@ -1,89 +1,73 @@
 /*
- * El instrumento: la pantalla encima y el plato redondo debajo, con las mismas posiciones que el
- * aparato en 3D (DISENO.md §7.1). El panel que los rodea es de `InstrumentShell` (`is-panel`).
+ * El instrumento: el plato, la cubierta del aparato en 3D vista desde arriba (DISENO.md §7.1), y
+ * debajo la lectura de su pantalla, como en el 3D. El panel que los rodea es de `InstrumentShell`
+ * (`is-panel`).
  */
 :host {
   display: block;
-}
-
-.instrument__screen {
-  inline-size: min(100%, 38rem);
-}
-
-/* Alrededor del plato, sitio para sus rótulos (en el escritorio). */
-.plate-wrap {
-  position: relative;
-  inline-size: min(100%, 44rem);
-  padding: 2.5rem 6.5rem;
-  box-sizing: border-box;
+  container: board / inline-size;
 }
 
 /*
- * El plato: un contenedor para que las piezas midan en milímetros del aparato (`--mm`, un
- * trescientosavo de su ancho) y cada pieza en su sitio con `--x` y `--z` (de −1 a 1 del radio).
+ * El plato: el marfil del cuerpo, con sus esquinas. Es un contenedor para que las piezas midan en
+ * milímetros del aparato (`--mm`, un cuatrocientosveinteavo de su ancho). Dos filas: arriba, la zona
+ * con las piezas en su sitio (`--x` y `--z`, de −1 a 1, con su proporción `--aspect`); delante, la
+ * fila de los diales y las teclas.
  */
 .plate {
-  --mm: calc(100cqi / 300);
+  --mm: calc(100cqi / 420);
   position: relative;
   container-type: inline-size;
-  aspect-ratio: 1;
-  border-radius: 50%;
+  display: grid;
+  grid-template-columns: 100%;
+  inline-size: min(100%, 40rem);
+  border-radius: calc(20 * var(--mm));
   background: var(--instrument-plate);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.1),
+    0 calc(8 * var(--mm)) 0 calc(-3 * var(--mm)) var(--instrument-graphite);
 }
 
+/* La zona de arriba, con la proporción de la cubierta. */
+.plate::before {
+  content: '';
+  grid-area: 1 / 1;
+  aspect-ratio: var(--aspect);
+}
+
+/* En lo absoluto, las líneas de cierre `auto` serían el borde del plato: se dan las dos. */
 .spot {
   position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
   inset-inline-start: calc(50% + var(--x, 0) * 50%);
   inset-block-start: calc(50% + var(--z, 0) * 50%);
   translate: -50% -50%;
 }
 
-.plate-label {
+/* Los rótulos de arriba, junto a su pieza, en la tinta del aparato (6:1 sobre el marfil). */
+.deck-label {
+  color: var(--instrument-ink);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-/*
- * Los rótulos, fuera del plato: cada uno sale de su punto hacia fuera. Llevan el fondo del panel
- * (InstrumentShell), que no se ve porque es el mismo de detrás: axe mide el fondo con la caja cuadrada
- * del plato, no con su círculo, y sin él leería la tinta sobre el barro (fase 10).
- */
-.plate-label {
-  background: var(--color-surface);
-  position: absolute;
-  inset-inline-start: calc(6.5rem + (50% - 6.5rem) + var(--x) * (50% - 6.5rem));
-  inset-block-start: calc(2.5rem + (50% - 2.5rem) + var(--z) * (50% - 2.5rem));
   white-space: nowrap;
   pointer-events: none;
 }
 
-.plate-label[data-side='left'] {
-  translate: -100% -50%;
-}
-
-.plate-label[data-side='right'] {
+.deck-label[data-side='right'] {
   translate: 0 -50%;
 }
 
-.plate-label[data-side='top'] {
-  translate: -50% -100%;
+.deck-label[data-side='left'] {
+  translate: -100% -50%;
 }
 
-.plate-label[data-side='bottom'] {
+.deck-label[data-side='bottom'] {
   translate: -50% 0;
 }
 
-/* «Pausar movimiento» y los atajos, debajo del plato. */
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-/* En el escritorio, los rótulos van alrededor; la leyenda, solo en el móvil. */
+/* La leyenda, solo en el móvil. */
 .legend {
   display: none;
   margin: 0;
@@ -99,18 +83,33 @@
   display: block;
 }
 
+/* «Pausar movimiento» y los atajos, debajo del plato. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 [trnControl] {
   touch-action: none;
 }
 
-/* Diales de latón: la aguja gira de −135° a 135° con el valor. Nunca menos de 44 px de toque. */
+/*
+ * El dial del tempo, de aluminio moleteado en su pozo oscuro (el pozo le da el contraste sobre el
+ * marfil), como los de las capas (`instrument-front.css`): la raya gira de −135° a 135° con el
+ * valor. Nunca menos de 44 px de toque.
+ */
 .knob {
   position: relative;
-  inline-size: max(var(--target-min), calc(30 * var(--mm)));
+  box-sizing: border-box;
   aspect-ratio: 1;
+  border: 3px solid var(--instrument-recess);
   border-radius: 50%;
-  background: var(--instrument-brass);
-  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.22);
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.35) 0 30%, transparent 62%),
+    repeating-conic-gradient(var(--instrument-aluminium) 0 4deg, #a9adb3 4deg 6deg);
+  inline-size: max(var(--target-min), calc(var(--size) * 100cqi));
   rotate: calc(-135deg + var(--value, 0) * 270deg);
   cursor: ns-resize;
 }
@@ -118,153 +117,99 @@
 .knob::after {
   content: '';
   position: absolute;
-  inset-block-start: 12%;
+  inset-block-start: 10%;
   inset-inline-start: calc(50% - 1.5px);
   inline-size: 3px;
   block-size: 34%;
   border-radius: 2px;
-  background: var(--instrument-ink);
-}
-
-.knob--main {
-  inline-size: max(var(--target-min), calc(40 * var(--mm)));
-}
-
-/* Capa elegida: un anillo alrededor del dial (forma, no solo color). */
-.layer.is-selected .knob {
-  box-shadow:
-    inset 0 -3px 0 rgb(0 0 0 / 0.22),
-    0 0 0 3px var(--instrument-plate),
-    0 0 0 5px var(--instrument-focus);
-}
-
-.layer.is-muted .knob {
-  opacity: 0.6;
-}
-
-.pilot {
-  inline-size: max(0.625rem, calc(6 * var(--mm)));
-  aspect-ratio: 1;
-  border: 2px solid var(--color-screen);
-  border-radius: 50%;
-}
-
-.pilot.has-content {
-  background: var(--color-phosphor);
-}
-
-.pilot.is-pending {
-  background: var(--instrument-led-pending);
-}
-
-.pilot.is-recording {
-  background: var(--instrument-led-rec);
+  background: var(--instrument-recess);
 }
 
 /*
- * El medidor de cada capa, por fuera de su dial (las capas van a la izquierda): por dentro, entre el
- * dial y el disco, va el piloto.
- */
-.meter {
-  position: absolute;
-  inset-inline-end: calc(100% + 4px);
-  inset-block-start: 15%;
-  inline-size: 4px;
-  block-size: 70%;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--color-screen);
-}
-
-.meter__fill {
-  display: block;
-  block-size: 100%;
-  background: var(--color-phosphor);
-  transform: scaleY(var(--level, 0));
-  transform-origin: bottom;
-}
-
-/* Teclas de cerámica crema, con su icono (el nombre, en el rótulo de fuera y en `aria-label`). */
-.key {
-  display: grid;
-  place-items: center;
-  inline-size: max(var(--target-min), calc(32 * var(--mm)));
-  block-size: max(var(--target-min), calc(26 * var(--mm)));
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: var(--instrument-key);
-  color: var(--instrument-ink);
-  cursor: pointer;
-}
-
-.key svg {
-  inline-size: 55%;
-  max-inline-size: 1.75rem;
-  fill: currentColor;
-}
-
-.key--record svg {
-  fill: var(--instrument-led-rec);
-  stroke: var(--instrument-ink);
-  stroke-width: 1.5;
-}
-
-.key[aria-pressed='true'] {
-  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.25);
-  translate: 0 2px;
-}
-
-/*
- * El disco: cerámica vidriada con anillo y cubo de latón; la marca, delante como en el aparato, da
- * una vuelta por compás.
+ * El disco: vinilo negro con surcos, sobre su plato grafito, con la etiqueta marfil y el eje. La
+ * marca cobalto, en la etiqueta hacia quien toca como en el aparato, da una vuelta por compás.
  */
 .disc {
   position: relative;
-  inline-size: calc(162 * var(--mm));
-  aspect-ratio: 1;
   box-sizing: border-box;
-  border: calc(6 * var(--mm)) solid var(--instrument-brass);
+  inline-size: calc(var(--size) * 100cqi);
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--instrument-brass) 0 13%, var(--instrument-glaze) 14%);
+  background:
+    radial-gradient(
+      circle,
+      #c8cbcf 0 1.6%,
+      var(--instrument-label) 1.7% calc(var(--label) * 50%),
+      transparent calc(var(--label) * 50% + 0.2%)
+    ),
+    repeating-radial-gradient(circle, var(--instrument-vinyl) 0 0.9%, #1d1d1b 0.9% 1.1%);
+  box-shadow: 0 0 0 calc(2 * var(--mm)) var(--instrument-graphite);
   cursor: grab;
 }
 
+/*
+ * La capa que gira con la marca: redonda y sin eventos. Cuadrada, al girar asomaban sus esquinas
+ * fuera del disco y se quedaban los clics del dial de al lado.
+ */
 .disc__mark {
   position: absolute;
   inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
   rotate: calc(var(--turn, 0) * 360deg);
 }
 
 .disc__mark::before {
   content: '';
   position: absolute;
-  inset-block-end: 7%;
-  inset-inline-start: calc(50% - 0.375rem);
-  inline-size: 0.75rem;
+  inset-block-start: calc(50% + 13%);
+  inset-inline-start: 50%;
+  translate: -50% -50%;
+  inline-size: 0.625rem;
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--instrument-key);
 }
 
-/* El foco, crema sobre el barro del plato (el de la página, oscuro, no se vería sobre él). */
+/* La base del brazo: su arandela marfil, que no se toca. */
+.washer {
+  box-sizing: border-box;
+  inline-size: calc(var(--size) * 100cqi);
+  aspect-ratio: 1;
+  border: 2px solid var(--instrument-recess);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--instrument-aluminium) 0 45%,
+    var(--instrument-label) 46%
+  );
+}
+
+/* El foco: anillo cobalto con un halo crema por fuera (se ve sobre el marfil y sobre el vinilo). */
 [trnControl]:focus-visible {
   outline: var(--instrument-focus-ring);
   outline-offset: var(--focus-offset);
+  box-shadow: var(--instrument-focus-halo-shadow);
 }
 
-/* En el móvil, el plato a todo el ancho y los rótulos en la leyenda. */
-@media (max-width: 47.99rem) {
-  .plate-wrap {
-    padding: 0;
-  }
-
-  .plate-label {
+/* En el móvil, los rótulos de arriba van en la leyenda. */
+@container board (width < 30rem) {
+  .deck-label {
     display: none;
   }
 
   .legend {
     display: block;
     padding-inline: var(--space-4);
+  }
+
+  /* El panel llega aquí de canto a canto: la lectura lleva su margen. */
+  trn-instrument-screen {
+    padding-inline: var(--space-3);
+  }
+
+  /* El disco, algo más pequeño: el reposo, apartado del canto, no pisa su zona de toque. */
+  .disc {
+    inline-size: calc(var(--size) * 100cqi - 1rem);
   }
 }

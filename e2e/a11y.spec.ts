@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { settleReveal } from './support/reveal';
 
 // Accesibilidad de la fase 8 (PLAN, tarea 3), contra el build: axe en el móvil y con la chuleta
 // abierta, la web a 320 px sin desplazarse a lo ancho (WCAG 1.4.10), con el zum al 200 % (1.4.4) y
@@ -21,10 +22,33 @@ async function scrollThrough(page: Page): Promise<void> {
 }
 
 async function axe(page: Page): Promise<string[]> {
+  await settleReveal(page);
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return results.violations.map(
     (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
   );
+}
+
+/**
+ * El foco, si lo tapa la cabecera fija (WCAG 2.4.11): lo que hay más arriba en su centro o junto a
+ * sus bordes de arriba y de abajo. Lo que está dentro de ella no cuenta. `null` si el foco ha salido
+ * de la página.
+ */
+async function focusCovered(page: Page): Promise<{ name: string; covered: boolean } | null> {
+  return page.evaluate(() => {
+    const element = document.activeElement;
+    if (!(element instanceof HTMLElement) || element === document.body) return null;
+    const label = element.getAttribute('aria-label') ?? element.textContent ?? '';
+    const name = `${element.tagName.toLowerCase()} «${label.trim().slice(0, 40)}»`;
+    const header = document.querySelector('.site-header')!;
+    const box = element.getBoundingClientRect();
+    if (header.contains(element) || box.width * box.height === 0) return { name, covered: false };
+    const x = box.left + box.width / 2;
+    const covered = [box.top + 2, box.top + box.height / 2, box.bottom - 2].some((y) =>
+      header.contains(document.elementFromPoint(x, y)),
+    );
+    return { name, covered };
+  });
 }
 
 /** Lo que se sale a lo ancho: la página y, si la hay, la primera caja que se pasa del borde. */
@@ -101,18 +125,215 @@ test.describe('accesibilidad (fase 8)', () => {
       });
       await scrollThrough(page);
       expect(await overflow(page)).toBeNull();
-      // Ningún botón ni enlace con su texto recortado (más ancho o más alto que su caja).
-      const clipped = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('button, a.button')]
-          .filter((element) => element.offsetParent !== null)
-          .filter(
-            (element) =>
-              element.scrollWidth > element.clientWidth + 1 ||
-              element.scrollHeight > element.clientHeight + 1,
-          )
-          .map((element) => element.textContent?.trim().slice(0, 40)),
+      // Ningún botón ni enlace con su texto recortado (más ancho o más alto que su caja). El de un
+      // botón de icono va fuera de él, en su etiqueta.
+      const texts = 'button:not(.toggle--icon), .toggle__tip, a.button';
+      const clipped = await page.evaluate(
+        (selector) =>
+          [...document.querySelectorAll<HTMLElement>(selector)]
+            .filter((element) => element.offsetParent !== null)
+            .filter(
+              (element) =>
+                element.scrollWidth > element.clientWidth + 1 ||
+                element.scrollHeight > element.clientHeight + 1,
+            )
+            .map((element) => element.textContent?.trim().slice(0, 40)),
+        texts,
       );
       expect(clipped).toEqual([]);
+    });
+  }
+
+  // Fase 11, segunda revisión de estrategia, punto 5: fijo en una esquina, tapaba la franja de rasgos
+  // y el autoguardado. En la cabecera no tapa nada y, a cualquier ancho, cabe sin pisar lo de al lado.
+  test('«Pausar movimiento» va en la cabecera, sin pisar nada, y con su nombre a la vista con el foco', async ({
+    page,
+  }) => {
+    await page.goto('/?sin3d=1');
+    const pause = page.locator('.site-header').getByRole('button', { name: 'Pausar movimiento' });
+    for (const width of [320, 344, 360, 375, 560, 600, 800, 980, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const where = `a ${width} px`;
+      // Nada va fijo sobre la página: solo la cabecera, que es `sticky`.
+      const { fixed, clashes, size } = await page.evaluate(() => {
+        const boxes = [...document.querySelectorAll('.site-header a, .site-header button')]
+          .map((element) => ({
+            name: element.textContent!.trim(),
+            box: element.getBoundingClientRect(),
+          }))
+          .filter(({ box }) => box.width > 0);
+        const button = document.querySelector('.site-header button')!.getBoundingClientRect();
+        return {
+          fixed: [...document.querySelectorAll('body *')]
+            .filter((element) => getComputedStyle(element).position === 'fixed')
+            .map((element) => element.className),
+          clashes: boxes.flatMap((a, i) =>
+            boxes
+              .slice(i + 1)
+              .filter(
+                (b) =>
+                  a.box.left < b.box.right &&
+                  b.box.left < a.box.right &&
+                  a.box.top < b.box.bottom &&
+                  b.box.top < a.box.bottom,
+              )
+              .map((b) => `${a.name} · ${b.name}`),
+          ),
+          size: [button.width, button.height],
+        };
+      });
+      expect(fixed, where).toEqual([]);
+      expect(clashes, where).toEqual([]);
+      expect(Math.min(...size), where).toBeGreaterThanOrEqual(44);
+      await pause.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(pause).toBeFocused();
+      const tip = pause.locator('.toggle__tip');
+      await expect(tip).toHaveCSS('opacity', '1');
+      const box = (await tip.boundingBox())!;
+      expect(box.x, where).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, where).toBeLessThanOrEqual(width);
+      // Tampoco la etiqueta tapa ningún otro enlace de la cabecera, ni se queda a ras: donde la letra
+      // sale algo más ancha (en Linux) lo taparía.
+      const air = 8;
+      for (const link of await page.locator('.site-header a').all()) {
+        const other = await link.boundingBox();
+        if (!other) continue;
+        const covered =
+          box.x < other.x + other.width + air &&
+          other.x < box.x + box.width + air &&
+          box.y < other.y + other.height &&
+          other.y < box.y + box.height;
+        expect(covered, `${where}: ${await link.textContent()}`).toBe(false);
+      }
+      expect(await overflow(page), where).toBeNull();
+    }
+  });
+
+  // Segunda revisión de la fase 11, #12: hasta 61,24 rem la navegación baja a su propia fila y el
+  // tabulador iba y venía entre las dos. Sigue las filas que se ven (`reading-flow`); donde no se
+  // admite, el orden del HTML, que sube una sola vez.
+  test('en la cabecera, el tabulador sigue las filas que se ven', async ({ page }) => {
+    await page.goto('/sobre-el-proyecto');
+    /** Cuántas veces se sube de fila, con la mitad del alto de cada control. */
+    const climbs = (middles: number[]) =>
+      middles.filter((middle, i) => i > 0 && middle < middles[i - 1]! - 12).length;
+    for (const width of [320, 375, 560, 800, 980, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const where = `a ${width} px`;
+      const inHtml = await page.evaluate(() =>
+        [...document.querySelectorAll('.site-header a, .site-header button')]
+          .map((element) => element.getBoundingClientRect())
+          .filter((box) => box.width > 0)
+          .map((box) => box.top + box.height / 2),
+      );
+      expect(climbs(inHtml), `${where}, en el HTML`).toBeLessThanOrEqual(1);
+      await page.locator('.skip-link').focus();
+      const focused: number[] = [];
+      while (focused.length < inHtml.length) {
+        await page.keyboard.press('Tab');
+        const box = (await page.locator('.site-header :focus').boundingBox())!;
+        focused.push(box.y + box.height / 2);
+      }
+      expect(climbs(focused), where).toBe(0);
+      // Y se ha pasado por todos.
+      expect(focused.toSorted((x, y) => x - y)).toEqual(inHtml.toSorted((x, y) => x - y));
+    }
+  });
+
+  // En el móvil la cabecera se queda arriba al desplazarse: junto a lo que se mueve hay otro.
+  test('en el móvil, «Pausar movimiento» también está junto al instrumento, y es el mismo', async ({
+    page,
+  }) => {
+    await page.goto('/?sin3d=1');
+    const header = page.locator('.site-header').getByRole('button', { name: 'Pausar movimiento' });
+    const near = page.locator('#instrumento').getByRole('button', { name: 'Pausar movimiento' });
+    for (const [width, height, shown] of [
+      [1440, 900, false],
+      [768, 1024, false],
+      [375, 812, true],
+      [844, 390, true],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(near, `a ${width} × ${height}`).toBeVisible({ visible: shown });
+      await expect(page.locator('.site-header')).toHaveCSS('position', shown ? 'static' : 'sticky');
+    }
+    await near.click();
+    await expect(near).toHaveAttribute('aria-pressed', 'true');
+    await expect(header).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // Fase 11, segunda revisión de estrategia, punto 4: el titular y el párrafo pisaban la esquina del
+  // aparato. Su canto izquierdo, en la foto (1280 × 800), va de (640, 210) a (433, 455).
+  test('la noche: el texto no pisa el aparato a ningún ancho', async ({ page }) => {
+    await page.goto('/?sin3d=1');
+    for (const width of [861, 1024, 1280, 1440, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.locator('trn-night').scrollIntoViewIfNeeded();
+      await expect(page.locator('trn-night img')).toBeVisible();
+      const gap = await page.evaluate(() => {
+        const photo = document.querySelector('trn-night img')!.getBoundingClientRect();
+        // La foto cubre su caja (`object-fit: cover`), pegada a la derecha y con un 60 % de lo que
+        // sobra de alto por arriba (`object-position`).
+        const scale = Math.max(photo.width / 1280, photo.height / 800);
+        const left = photo.right - 1280 * scale;
+        const top = photo.top - (800 * scale - photo.height) * 0.6;
+        const edge = (y: number) => {
+          const row = Math.min(Math.max((y - top) / scale, 210), 455);
+          return left + scale * (640 - ((640 - 433) * (row - 210)) / (455 - 210));
+        };
+        const gaps: number[] = [];
+        for (const element of document.querySelectorAll('trn-night h2 .line, trn-night p')) {
+          const text = document.createRange();
+          text.selectNodeContents(element);
+          for (const line of text.getClientRects()) gaps.push(edge(line.bottom) - line.right);
+        }
+        return Math.min(...gaps);
+      });
+      expect(gap, `a ${width} px`).toBeGreaterThan(24);
+    }
+  });
+
+  // WCAG 2.4.11: la cabecera es fija desde 48 rem (fase 11) y, hasta 61,24 rem, baja la navegación
+  // a su fila. Ni el foco ni lo que se enseña al saltar a un ancla quedan debajo de ella
+  // (`scroll-padding`, en base.css y shell.css). Hacia atrás, el navegador alinea cada foco arriba,
+  // junto a la cabecera; hacia delante, abajo.
+  for (const width of [800, 1440]) {
+    test(`/: a ${width} px, la cabecera no tapa el foco ni las anclas`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto('/?sin3d=1');
+      await scrollThrough(page);
+      const covered: string[] = [];
+      let steps = 0;
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (let step = 0; step < 300; step++) {
+          await page.keyboard.press(key);
+          const focus = await focusCovered(page);
+          if (!focus) break;
+          steps++;
+          if (focus.covered) covered.push(`${key}: ${focus.name}`);
+        }
+      }
+      expect(steps).toBeGreaterThan(80);
+      expect(covered).toEqual([]);
+      // Las anclas de la cabecera, del pie y de la portada: su título, a la vista y sin tapar.
+      for (const hash of ['#instrumento', '#guia', '#detalles', '#ficha-tecnica', '#preguntas']) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.evaluate((target) => (location.hash = target), hash);
+        await expect
+          .poll(() =>
+            page.evaluate((target) => {
+              const section = document.querySelector(target)!;
+              const top = section.getBoundingClientRect().top;
+              const header = document.querySelector('.site-header')!.getBoundingClientRect();
+              return Math.round(top - header.bottom);
+            }, hash),
+          )
+          .toBeGreaterThanOrEqual(0);
+      }
     });
   }
 });

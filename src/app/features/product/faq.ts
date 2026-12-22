@@ -2,85 +2,94 @@ import { Component } from '@angular/core';
 import { FAQ_CONTENT } from './faq.content';
 
 /**
- * Las preguntas frecuentes (PLAN fase 7): un acordeón con `details` y `summary` nativos, que se abre
- * con el teclado y que los lectores de pantalla ya saben leer.
+ * Las preguntas frecuentes (PLAN fase 7; «Marfil», fase 11): un acordeón con `details` y `summary`
+ * nativos, que se abre con el teclado y que los lectores de pantalla ya saben leer. Entre líneas,
+ * como en la maqueta, con un «+» que gira al abrir.
  */
 @Component({
   selector: 'trn-faq',
   template: `
-    <h2 id="preguntas">{{ text.title }}</h2>
-    <div class="items">
-      @for (item of text.items; track item.question; let first = $first) {
-        <details [open]="first">
-          <summary>{{ item.question }}</summary>
-          <p>{{ item.answer }}</p>
-        </details>
-      }
+    <div class="faq wrap">
+      <h2 id="preguntas-titulo" class="display" data-aparece>
+        <span class="kicker">{{ text.kicker }}<span class="visually-hidden">: </span></span>
+        {{ text.title }}
+      </h2>
+      <div class="items" data-aparece>
+        @for (item of text.items; track item.question; let first = $first) {
+          <details [open]="first">
+            <summary>{{ item.question }}</summary>
+            <p>{{ item.answer }}</p>
+          </details>
+        }
+      </div>
     </div>
   `,
   styles: `
     :host {
-      display: grid;
-      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-      gap: var(--space-8);
-      align-items: start;
+      display: block;
     }
 
-    .items {
-      display: grid;
-      gap: var(--space-2);
+    .faq {
+      max-inline-size: 56.25rem;
+    }
+
+    h2 {
+      margin-block-end: var(--space-7);
+      font-size: clamp(2.75rem, 1.7rem + 4.4vw, 4.5rem);
     }
 
     details {
-      border-radius: var(--radius-panel);
-      background: var(--color-surface);
+      border-block-end: 1px solid var(--color-line);
+    }
+
+    details:first-child {
+      border-block-start: 1px solid var(--color-ink);
     }
 
     summary {
       display: flex;
       align-items: center;
-      gap: var(--space-3);
+      justify-content: space-between;
+      gap: var(--space-5);
       min-block-size: var(--target-min);
-      padding: var(--space-4) var(--space-5);
-      border-radius: var(--radius-panel);
-      font-weight: var(--weight-strong);
+      padding-block: var(--space-5);
+      font-size: var(--text-m);
+      font-weight: var(--weight-medium);
       cursor: pointer;
       list-style: none;
+      transition: color var(--duration) var(--ease-out);
     }
 
     summary::-webkit-details-marker {
       display: none;
     }
 
-    /* La marca: un «+» que gira a «×» al abrir (solo transform). */
-    summary::before {
-      content: '+';
-      flex: none;
-      inline-size: 1em;
+    summary:hover {
       color: var(--color-accent-text);
-      font-family: var(--font-mono);
-      text-align: center;
+    }
+
+    /* La marca: un «+» que gira a «×» al abrir (solo transform), mudo para los lectores. */
+    summary::after {
+      content: '+';
+      content: '+' / '';
+      flex: none;
+      font-size: 1.375rem;
+      line-height: 1;
       transition: transform var(--duration) var(--ease-out);
     }
 
-    details[open] summary::before {
+    details[open] summary::after {
       transform: rotate(45deg);
     }
 
     summary:focus-visible {
-      outline-offset: calc(-1 * var(--focus-offset));
+      outline-offset: calc(-1 * var(--focus-width));
     }
 
     details p {
       max-inline-size: var(--measure);
-      padding: 0 var(--space-5) var(--space-5) calc(var(--space-5) + 1em + var(--space-3));
-    }
-
-    @media (max-width: 47.99rem) {
-      :host {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-6);
-      }
+      padding-block-end: var(--space-5);
+      color: var(--color-ink-soft);
     }
   `,
 })

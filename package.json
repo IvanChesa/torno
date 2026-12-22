@@ -1,6 +1,6 @@
 {
   "name": "torno",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "license": "MIT",
   "packageManager": "npm@11.19.1",
@@ -39,8 +39,9 @@
     "@angular/platform-server": "^22.2.4",
     "@angular/router": "^22.2.4",
     "@angular/ssr": "^22.2.5",
-    "@fontsource-variable/fraunces": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "rxjs": "~7.8.0",
     "three": "^0.186.1",
     "tslib": "^2.9.1"

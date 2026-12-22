@@ -30,12 +30,12 @@ test.describe('el foco al navegar', () => {
     await page.goto('/sobre-el-proyecto');
     await page.waitForLoadState('networkidle');
     const home = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', {
-      name: 'Instrumento',
+      name: 'El aparato',
     });
     await home.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'Torno' })).toBeFocused();
-    // Lo siguiente es lo de debajo del h1 («Tocar»), no la cabecera.
+    // Lo siguiente es lo de debajo del h1 («Tocar el torno»), no la cabecera.
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Tocar' }).first()).toBeFocused();
   });
@@ -46,7 +46,8 @@ test.describe('el foco al navegar', () => {
   }) => {
     await page.goto('/sobre-el-proyecto');
     await page.waitForLoadState('networkidle');
-    await page.getByRole('link', { name: 'La ficha técnica' }).click();
+    // El del texto (el pie de «Marfil» lleva otro con el mismo nombre).
+    await page.getByRole('main').getByRole('link', { name: 'La ficha técnica' }).click();
     await expect(page).toHaveURL(/#ficha-tecnica$/);
     const target = page.locator('#ficha-tecnica');
     await expect(target).toBeFocused();

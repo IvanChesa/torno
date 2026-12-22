@@ -164,3 +164,67 @@ export function knurlNormal(width = 32, depth = 0.55): Uint8Array {
   }
   return out;
 }
+
+/**
+ * Los surcos del vinilo (fase 11; revisión de estrategia, punto 3), a lo largo del radio: v va de la
+ * etiqueta (0) al borde (1). Surcos finos y apretados, sin geometría: anillos de tres tamaños (los de
+ * cada pasaje, los de cada compás y el grano del surco) que mueven un poco el color y la rugosidad,
+ * para que el reflejo se parta en anillos suaves. Las pausas entre pistas y la entrada y la salida,
+ * apenas más lisas: se notan de cerca, no como aros gruesos. Devuelve el color y la rugosidad en dos
+ * texturas de 1×`size` (RGBA).
+ */
+export interface GrooveMaps {
+  readonly color: Uint8Array;
+  readonly roughness: Uint8Array;
+}
+
+/** Dónde empiezan las pausas entre pistas (fracción del radio, desde la etiqueta). */
+export const GROOVE_GAPS = [0.2, 0.39, 0.56, 0.74] as const;
+/** El ancho de una pausa, de la entrada del borde y de la salida junto a la etiqueta (fracción). */
+const GROOVE_GAP_WIDTH = 0.012;
+const GROOVE_LEAD_IN = 0.03;
+const GROOVE_RUN_OUT = 0.025;
+/** Los anillos: cuántos caben de la etiqueta al borde en cada escala, y lo que pesa cada una. */
+export const GROOVE_RINGS = [
+  { count: 40, weight: 0.45 },
+  { count: 170, weight: 0.35 },
+  { count: 700, weight: 0.2 },
+] as const;
+
+/** Los anillos en v, de 0 a 1 (media 0,5): ruido de valor suavizado, por escalas. */
+function grooveRings(v: number, seed: number): number {
+  let value = 0;
+  GROOVE_RINGS.forEach(({ count, weight }, octave) => {
+    const x = v * count;
+    const i = Math.floor(x);
+    const t = x - i;
+    const a = hash(i, octave, seed);
+    const b = hash(i + 1, octave, seed);
+    value += weight * (a + (b - a) * t * t * (3 - 2 * t));
+  });
+  return value;
+}
+
+/** Si v cae en lo liso: una pausa entre pistas, la entrada del borde o la salida. */
+export function grooveSmooth(v: number): boolean {
+  return (
+    v < GROOVE_RUN_OUT ||
+    v > 1 - GROOVE_LEAD_IN ||
+    GROOVE_GAPS.some((start) => v >= start && v < start + GROOVE_GAP_WIDTH)
+  );
+}
+
+export function grooveMaps(size = 2048, seed = 3): GrooveMaps {
+  const color = new Uint8Array(4 * size);
+  const roughness = new Uint8Array(4 * size);
+  for (let i = 0; i < size; i++) {
+    const v = (i + 0.5) / size;
+    const rings = grooveRings(v, seed);
+    const smooth = grooveSmooth(v);
+    const c = smooth ? 0.9 : 0.92 + 0.08 * rings;
+    const r = smooth ? 0.5 : 0.6 + 0.4 * rings;
+    color.set([byte(c), byte(c), byte(c), 255], 4 * i);
+    roughness.set([255, byte(r), 255, 255], 4 * i);
+  }
+  return { color, roughness };
+}

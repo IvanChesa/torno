@@ -67,16 +67,18 @@ import { ABOUT_CONTENT } from './about.content';
       background: var(--color-surface);
     }
 
-    /* El hilo de audio es la pantalla del aparato: oscura en cualquier tono de la web (fase 10). */
+    /* El hilo de audio es la pantalla del aparato: ámbar sobre casi negro (fases 10 y 11). */
     .box--audio {
       background: var(--color-screen);
       color: var(--color-on-screen);
     }
 
     .title {
-      font-size: var(--text-l);
-      font-weight: var(--weight-heading);
-      font-variation-settings: 'SOFT' var(--soft-display);
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      font-weight: var(--weight-display);
+      line-height: 1;
+      text-transform: uppercase;
     }
 
     .box--audio .title {

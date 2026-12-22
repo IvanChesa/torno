@@ -1,9 +1,10 @@
 /**
  * Textos del instrumento HTML (los del plato; los comunes con el 3D, en
- * `instrument-common.content.ts`). Revisados por Iván (05-11).
+ * `instrument-common.content.ts`). Los rótulos, revisados por Iván (05-11); la leyenda es nueva del
+ * plato rectangular de la fase 11.
  */
 export const HTML_INSTRUMENT_CONTENT = {
-  reviewed: true,
+  reviewed: false,
   labels: {
     play: 'Reproducir',
     record: 'Grabar',
@@ -16,11 +17,11 @@ export const HTML_INSTRUMENT_CONTENT = {
     standby: 'Reposo',
   },
   /**
-   * En el móvil, los rótulos no caben alrededor del plato: van aquí, debajo (cada control conserva
-   * su nombre accesible).
+   * En el móvil, los rótulos de arriba del plato no caben junto a su pieza: van aquí, debajo (cada
+   * control conserva su nombre accesible).
    */
   legend: [
-    '1–4 capas · ▶ reproducir · ● grabar · ↶ deshacer',
-    'Detrás: tempo y menú, volumen y reposo · A la derecha: brazo · En el centro: disco',
+    'Detrás, el reposo a la izquierda y el brazo a la derecha',
+    'A la izquierda, el disco · A la derecha, el volumen en el canto y el dial del tempo y el menú',
   ],
 } as const;

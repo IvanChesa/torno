@@ -246,6 +246,35 @@ describe('SessionStore', () => {
     expect(store.state().selected).toBe(1);
   });
 
+  it('en reposo, reproducir despierta el audio antes de sonar (también la primera vez)', async () => {
+    const { store, engine } = await setup();
+    const order = () =>
+      engine.calls.map((call) =>
+        call[0] === 'send' ? (call[1] as { type: string }).type : (call[0] as string),
+      );
+    // La primera vez, con su sonido.
+    engine.state = 'standby';
+    store.input({ type: 'press', control: 'play' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(order().filter((name) => /wake|setSound|play/.test(name))).toEqual([
+      'wake',
+      'setSound',
+      'play',
+    ]);
+    // Despierto, reproducir no lo toca; otra vez en reposo, lo despierta.
+    engine.state = 'ready';
+    store.input({ type: 'press', control: 'play' });
+    engine.state = 'standby';
+    store.input({ type: 'press', control: 'play' });
+    expect(order().filter((name) => /wake|play/.test(name))).toEqual([
+      'wake',
+      'play',
+      'play',
+      'wake',
+      'play',
+    ]);
+  });
+
   it('primera reproducción: mientras llega el sonido, otro «reproducir» no hace nada y pausar la cancela', async () => {
     const { store, engine } = await setup();
     let release = () => undefined as void;

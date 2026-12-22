@@ -1,8 +1,23 @@
-/** Las preguntas frecuentes (PLAN fase 7). Revisados por Iván (05-11). */
+/**
+ * Las preguntas frecuentes (PLAN fase 7). Las siete de entonces, revisadas por Iván (05-11); en la
+ * fase 11 («Marfil») llegan el titular y tres preguntas de la maqueta (instalar, el tocadiscos y el
+ * código abierto), pendientes de revisar.
+ */
 export const FAQ_CONTENT = {
-  reviewed: true,
-  title: 'Preguntas frecuentes',
+  reviewed: false,
+  kicker: 'Antes del primer bucle',
+  title: 'Unas buenas preguntas.',
   items: [
+    {
+      question: '¿Tengo que instalar algo?',
+      answer:
+        'No. Torno se toca en el navegador, en el ordenador o en el móvil: ábrelo y pulsa reproducir.',
+    },
+    {
+      question: '¿Es un tocadiscos?',
+      answer:
+        'Se le parece, pero no lee discos: el disco agarra el tiempo de una capa y el brazo filtra su sonido. Es un instrumento de bucles.',
+    },
     {
       question: '¿Se sube mi audio a algún sitio?',
       answer:
@@ -16,7 +31,7 @@ export const FAQ_CONTENT = {
     {
       question: '¿Funciona en el móvil?',
       answer:
-        'Sí. Los controles miden 44\u00a0píxeles como poco, el aparato se encuadra para la pantalla pequeña y la página se desplaza por encima de él con el dedo. En un iPhone todavía no se ha probado a fondo.',
+        'Sí. El aparato se encuadra para la pantalla pequeña y la zona de toque de cada control mide 44\u00a0píxeles como poco, salvo la de la tecla de reproducir: va entre las otras dos y es más estrecha. La página se desplaza por encima de él con el dedo. En un iPhone todavía no se ha probado a fondo.',
     },
     {
       question: '¿Y sin 3D, o con un lector de pantalla?',
@@ -37,6 +52,11 @@ export const FAQ_CONTENT = {
       question: '¿Por qué cambia el tono al cambiar el tempo?',
       answer:
         'Porque Torno cambia la velocidad, como un tocadiscos: más rápido, más agudo. Es una decisión: así el sonido no se deforma.',
+    },
+    {
+      question: '¿Es de código abierto?',
+      answer:
+        'Sí: el código tiene licencia MIT. La marca, los textos de la web y las imágenes quedan fuera.',
     },
   ],
 } as const;

@@ -4,7 +4,8 @@ import { InstrumentTools } from '../instrument-common/instrument-tools';
 import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
 
 /**
- * La barra del escenario 3D (PLAN fases 6 y 8; revisión del bloque D, #4), en tres grupos:
+ * La barra del escenario 3D (PLAN fases 6 y 8; revisión del bloque D, #4), con las fichas de
+ * «Marfil» (fase 11: «Despiezar» e «Inspeccionar» son las de la maqueta), en tres grupos:
  * - los encuadres de «Tocar» (completo, capas y controles), como un control segmentado;
  * - las otras dos maneras de mirar el aparato, «Inspeccionar» y «Despiezar», en otro (las cinco se
  *   excluyen: la cámara solo hace una cosa a la vez);
@@ -13,9 +14,9 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
  *   nombre dentro (para los lectores de pantalla) y una etiqueta al pasar o con el foco.
  *
  * En el escritorio cabe en una fila; en el móvil, en horizontal y cuando la caja del instrumento no
- * da para ella (la portada en dos columnas entre 1024 y unos 1100 px), una por grupo. Son botones con `aria-pressed` y el
- * teclado de siempre (el tabulador recorre cada botón). Llevan `data-sin-atajos`: dentro del
- * instrumento, Espacio e Intro los pulsan a ellos y no reproducen.
+ * da para ella (la portada en dos columnas, entre 860 y unos 1150 px de ancho), una por grupo. Son
+ * botones con `aria-pressed` y el teclado de siempre (el tabulador recorre cada botón). Llevan
+ * `data-sin-atajos`: dentro del instrumento, Espacio e Intro los pulsan a ellos y no reproducen.
  */
 @Component({
   selector: 'trn-stage-toolbar',
@@ -97,38 +98,30 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
     }
 
     /*
-     * Un control segmentado: los botones juntos, en una sola pastilla. Su borde es una sombra por
-     * dentro, para que cada botón mida los 44 px enteros (con un borde, eran 42: revisión, #12).
+     * Las fichas de «Marfil» (la maqueta): píldoras con su filo de tinta, separadas, en Plex Mono; la
+     * puesta, en tinta. Miden 44 px de alto (el filo, por dentro: una sombra, no un borde).
      */
     .segmented {
       display: inline-flex;
-      border-radius: var(--radius-s);
-      box-shadow: inset 0 0 0 1px var(--color-ink-faint);
+      gap: var(--space-2);
     }
 
     .segment {
       min-block-size: var(--target-min);
       padding-inline: var(--space-3);
       border: 0;
-      border-inline-start: 1px solid var(--color-ink-faint);
+      border-radius: var(--radius-pill);
+      box-shadow: inset 0 0 0 1px var(--color-ink);
       background: transparent;
       color: var(--color-ink);
       font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      font-size: var(--text-label);
+      font-weight: var(--weight-medium);
+      white-space: nowrap;
       cursor: pointer;
-    }
-
-    .segment:first-child {
-      border-inline-start: 0;
-      border-start-start-radius: var(--radius-s);
-      border-end-start-radius: var(--radius-s);
-    }
-
-    .segment:last-child {
-      border-start-end-radius: var(--radius-s);
-      border-end-end-radius: var(--radius-s);
+      transition:
+        background-color var(--duration) var(--ease-out),
+        color var(--duration) var(--ease-out);
     }
 
     .segment[aria-pressed='true'] {
@@ -144,9 +137,11 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
       background: var(--color-surface-2);
     }
 
-    .segment:focus-visible {
-      position: relative;
-      z-index: 1;
+    /* En el modo de alto contraste, la sombra desaparece: un borde transparente devuelve el filo. */
+    @media (forced-colors: active) {
+      .segment {
+        border: 1px solid transparent;
+      }
     }
 
     .tools {
@@ -164,26 +159,19 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
 
     /*
      * Y si la caja del instrumento (el contenedor «instrumento» de la portada) no da para una fila:
-     * entre 1024 y unos 1100 px, en dos columnas, o con zum (revisión de la fase 8, #1).
+     * por debajo de 37,5 rem (la barra mide unos 575 px con Plex Mono), en dos columnas, o con zum
+     * (revisión de la fase 8, #1). El mismo umbral, en el marcador (home-page.ts).
      */
-    @container instrumento (max-width: 43.99rem) {
+    @container instrumento (max-width: 37.49rem) {
       .bar {
         flex-direction: column;
         gap: var(--space-1);
       }
     }
 
-    @media (orientation: landscape) and (max-height: 32rem) {
+    @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
       .bar {
         align-items: start;
-      }
-    }
-
-    @media (max-width: 47.99rem) {
-      .segment {
-        padding-inline: var(--space-2);
-        font-size: 0.75rem;
-        letter-spacing: 0;
       }
     }
   `,

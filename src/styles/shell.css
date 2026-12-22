@@ -1,0 +1,321 @@
+/*
+ * El armazón de la web (app.ts): la cabecera, el pie y el contenedor de la página («Marfil», fase
+ * 11). Va con los estilos globales y no en el componente: los estilos de un componente viajan en su
+ * JS, y el del armazón está en el JS inicial de todas las páginas (PLAN §5, aviso > 330 kB).
+ */
+trn-root {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-block-size: 100dvh;
+}
+
+/*
+ * --- Cabecera: fija arriba, translúcida sobre el marfil, con la marca, la navegación, el autor y
+ * la llamada a los controles (la maqueta). En el móvil no se fija (le quitaría media pantalla al
+ * instrumento) y la navegación baja a su propia fila: nunca se esconde (WCAG 1.4.10 y el zum). ---
+ */
+.site-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  border-block-end: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.site-header__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  max-inline-size: var(--max-width);
+  min-block-size: var(--header-height);
+  margin-inline: auto;
+  padding-inline: var(--page-margin);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  font-family: var(--font-display);
+  font-size: 2.125rem;
+  font-weight: var(--weight-brand);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.site-nav {
+  margin-inline: auto;
+}
+
+.site-nav ul,
+.site-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  list-style: none;
+}
+
+.site-nav ul {
+  gap: 0 var(--space-6);
+}
+
+.site-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  font-size: 0.875rem;
+  text-decoration-color: transparent;
+}
+
+.site-nav a:hover,
+.site-nav a.is-active {
+  text-decoration-color: currentColor;
+}
+
+.site-header__by {
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.site-header__by a {
+  color: var(--color-ink);
+}
+
+.site-header__cta,
+.site-header__pause {
+  flex: none;
+}
+
+/* La etiqueta de «Pausar movimiento»: debajo, y hacia la izquierda para no salirse de la pantalla. */
+.site-header .toggle__tip {
+  inset-block: calc(100% + var(--space-2)) auto;
+  inset-inline: auto 0;
+  translate: none;
+}
+
+/* En pantalla completa, que tapa la cabecera, queda solo el de la barra del 3D (InstrumentTools). */
+:root:has(:fullscreen) .site-header__pause {
+  display: none;
+}
+
+/*
+ * La navegación baja a su propia fila: se ve la última y en el HTML va la segunda. El tabulador sigue
+ * las filas que se ven (`reading-flow`); donde el navegador no lo admite, sigue el HTML y sube una
+ * sola vez, de la navegación a la fila de arriba (segunda revisión, #12).
+ */
+@media (max-width: 61.24rem) {
+  .site-header__bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-block: var(--space-2);
+    reading-flow: flex-visual;
+  }
+
+  .site-nav {
+    order: 4;
+    flex-basis: 100%;
+    margin-inline: 0;
+  }
+
+  .site-header__by {
+    margin-inline-start: auto;
+  }
+}
+
+/*
+ * Ahí la navegación queda justo debajo: la etiqueta sale hacia la derecha, donde no hay nada. Desde
+ * 37,5 rem: a 35 pasaba a 1 px del último enlace, y con una letra algo más ancha (la de Linux) lo
+ * tapaba.
+ */
+@media (min-width: 37.5rem) and (max-width: 61.24rem) {
+  .site-header .toggle__tip {
+    inset-inline: calc(100% + var(--space-3)) auto;
+  }
+}
+
+/*
+ * Hasta 61,24 rem la navegación baja a su fila, y desde 48 rem la cabecera sigue fija: mide dos
+ * filas (7,25 rem: la llamada, con su borde, la navegación y tres huecos de 0,5 rem). Lo que se
+ * desplaza a la vista, el foco o un ancla, queda debajo de ella y no tapado (base.css).
+ */
+@media (min-width: 48rem) and (max-width: 61.24rem) {
+  html {
+    scroll-padding-block-start: calc(7.25rem + var(--space-3));
+  }
+}
+
+@media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {
+  .site-header {
+    position: static;
+    backdrop-filter: none;
+    background: var(--color-bg);
+  }
+}
+
+@media (max-width: 37.49rem) {
+  .site-header__bar {
+    column-gap: var(--space-2);
+  }
+
+  .site-header__by {
+    display: none;
+  }
+
+  /* Arriba ya no cabe «Pausar movimiento»: al final de la fila de la navegación. */
+  .site-header__pause {
+    order: 5;
+  }
+
+  .site-nav {
+    flex-basis: calc(100% - var(--target-min) - var(--space-2));
+  }
+
+  .site-nav ul {
+    gap: 0 var(--space-4);
+  }
+}
+
+/* A menos de 360 px no cabe con la navegación: arriba, enfrente de la marca. */
+@media (max-width: 22.49rem) {
+  .site-header__pause {
+    order: 1;
+  }
+
+  .site-header__cta {
+    order: 2;
+  }
+
+  .site-nav {
+    flex-basis: 100%;
+  }
+
+  /* Debajo está la llamada: la etiqueta, en la misma fila, entre la marca y el botón. */
+  .site-header .toggle__tip {
+    inset-block: 50% auto;
+    inset-inline: auto calc(100% + var(--space-2));
+    max-inline-size: 9rem;
+    translate: 0 max(-50%, -1.75rem);
+  }
+}
+
+main:focus {
+  outline: none;
+}
+
+/* --- Pie: en tinta, con sus columnas, el nombre gigante y la línea de abajo --- */
+.site-footer {
+  padding-block: var(--space-8) var(--space-6);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  --color-focus: var(--color-focus-on-dark);
+}
+
+.site-footer__inner {
+  max-inline-size: var(--max-width);
+  margin-inline: auto;
+  padding-inline: var(--page-margin);
+}
+
+.site-footer__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-5);
+}
+
+.site-footer__intro {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.site-footer__tagline {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.site-footer__tagline span {
+  display: block;
+}
+
+.site-footer__privacy {
+  max-inline-size: 36ch;
+  color: var(--color-on-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.site-footer h2 {
+  margin-block-end: var(--space-2);
+  color: var(--color-on-ink-muted);
+}
+
+.site-footer__grid ul {
+  display: grid;
+}
+
+.site-footer__grid a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  font-size: 0.875rem;
+  text-decoration-color: transparent;
+}
+
+.site-footer__grid a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* El nombre, de borde a borde: decorativo (aria-hidden), recortado si no cabe. */
+.site-footer__name {
+  margin-block: var(--space-8) var(--space-6);
+  overflow: hidden;
+  color: var(--color-on-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-colossal);
+  font-weight: var(--weight-brand);
+  line-height: var(--leading-colossal);
+  letter-spacing: var(--tracking-colossal);
+  text-align: center;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.site-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  color: var(--color-on-ink-muted);
+}
+
+.site-footer__legal a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  color: var(--color-on-ink);
+}
+
+.site-footer__legal ul {
+  gap: 0 var(--space-5);
+}
+
+@media (max-width: 53.74rem) {
+  .site-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .site-footer__intro {
+    grid-column: 1 / -1;
+  }
+
+  .site-footer__legal {
+    justify-content: start;
+  }
+}

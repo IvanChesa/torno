@@ -1,7 +1,7 @@
 /**
- * Las texturas del aparato (PLAN §4.6): las procedurales de datos (cerámica y moleteado, sin DOM) y
- * las de canvas (rótulos de las teclas y sombra de contacto), que se pintan una vez, en el
- * navegador. La pantalla y la cubierta impresa tienen su propio módulo.
+ * Las texturas del aparato (PLAN §4.6): las procedurales de datos (el grano del lacado, los surcos
+ * del vinilo y el moleteado, sin DOM) y las de canvas (rótulos de las teclas y sombra de contacto),
+ * que se pintan una vez, en el navegador. La pantalla y la cubierta impresa tienen su propio módulo.
  */
 import {
   CanvasTexture,
@@ -15,9 +15,10 @@ import {
 } from 'three';
 import { rad } from '../model/geometry';
 import { PALETTE } from './palette';
-import { ceramicMaps, knurlNormal } from './procedural';
+import { ceramicMaps, grooveMaps, knurlNormal } from './procedural';
 
-export const MONO = '"Geist Mono Variable", ui-monospace, Consolas, monospace';
+/** La letra de la pantalla y de lo impreso: la de los rótulos de la web (fase 11). */
+export const MONO = '"IBM Plex Mono", ui-monospace, Consolas, monospace';
 
 /** Una textura de datos RGBA lineal que se repite en mosaico, con mipmaps. */
 function tiled(data: Uint8Array, width: number, height: number, name: string): DataTexture {
@@ -32,20 +33,42 @@ function tiled(data: Uint8Array, width: number, height: number, name: string): D
   return texture;
 }
 
-export interface CeramicTextures {
-  readonly color: DataTexture;
+export interface CoatTextures {
   readonly roughness: DataTexture;
   readonly normal: DataTexture;
 }
 
-/** La cerámica sin esmaltar: grano en el color y en la rugosidad, y poros en el relieve. */
-export function ceramicTextures(size: number): CeramicTextures {
+/**
+ * El lacado del aluminio: el grano de la cerámica de las fases 5–10 (en la rugosidad y en el
+ * relieve), que con poca fuerza en el material es la piel de naranja de la pintura en polvo.
+ */
+export function ceramicTextures(size: number): CoatTextures {
   const maps = ceramicMaps(size);
   return {
-    color: tiled(maps.color, size, size, 'cerámica: grano'),
-    roughness: tiled(maps.roughness, size, size, 'cerámica: rugosidad'),
-    normal: tiled(maps.normal, size, size, 'cerámica: poros'),
+    roughness: tiled(maps.roughness, size, size, 'lacado: rugosidad'),
+    normal: tiled(maps.normal, size, size, 'lacado: grano'),
   };
+}
+
+export interface GrooveTextures {
+  readonly color: DataTexture;
+  readonly roughness: DataTexture;
+}
+
+/**
+ * Los surcos del vinilo, a lo largo del radio (v), iguales alrededor (u): 2048 texeles en unos
+ * 90 mm, para que de cerca se vean los anillos finos (de lejos, los mipmaps los funden).
+ */
+export function grooveTextures(): GrooveTextures {
+  const size = 2048;
+  const maps = grooveMaps(size);
+  const color = tiled(maps.color, 1, size, 'vinilo: surcos');
+  color.colorSpace = SRGBColorSpace;
+  const roughness = tiled(maps.roughness, 1, size, 'vinilo: rugosidad');
+  // El disco se ve tumbado: con filtrado anisótropo, los anillos no se emborronan a lo hondo.
+  color.anisotropy = 8;
+  roughness.anisotropy = 8;
+  return { color, roughness };
 }
 
 /** El moleteado del faldón de los diales y del canto de la rueda (una estría por repetición). */
@@ -91,12 +114,16 @@ export async function loadScreenFont(): Promise<void> {
 
 export type LabelIcon = 'play' | 'record' | 'undo' | 'standby';
 
-/** El rótulo de una tecla: su icono grabado en la tinta de la web, sobre transparente. */
+/**
+ * El rótulo de una tecla: su icono en crema sobre transparente (las teclas son cobalto). El del
+ * reposo, en la tinta del aparato: va en un botón de aluminio.
+ */
 export function labelTexture(icon: LabelIcon): CanvasTexture {
   const size = 256;
   const { element, context } = canvas(size, size);
-  context.fillStyle = PALETTE.ink;
-  context.strokeStyle = PALETTE.ink;
+  const ink = icon === 'standby' ? PALETTE.recess : PALETTE.keyInk;
+  context.fillStyle = ink;
+  context.strokeStyle = ink;
   context.lineWidth = 22;
   context.lineCap = 'round';
   context.lineJoin = 'round';
@@ -140,24 +167,35 @@ export function labelTexture(icon: LabelIcon): CanvasTexture {
 }
 
 /**
- * La sombra de contacto: un degradado radial bajo el cuerpo, pintado una vez. Densa bajo la base y
- * desvanecida del todo en el borde del plano (alfa 0), para que el lienzo no la corte en recto.
- * Sobre la web clara (fase 10) se ve entera: más ligera fuera de la base (0,36 y 0,1, antes 0,42 y
- * 0,18), para que sea la sombra de un objeto a la luz del día y no una mancha gris alrededor.
- * `baseFraction` y `bodyFraction` son los radios de la base y del cuerpo divididos entre la mitad
- * del lado del plano.
+ * La sombra de contacto: el rectángulo redondeado del aparato, emborronado, pintado una vez. Densa
+ * bajo el zócalo y desvanecida del todo antes del borde del plano (alfa 0), para que el lienzo no la
+ * corte en recto. `width` y `depth` son las del aparato y `margin`, lo que se extiende la sombra a
+ * cada lado, todo en mm: el plano mide (`width` + 2 `margin`) × (`depth` + 2 `margin`).
  */
-export function contactShadowTexture(baseFraction: number, bodyFraction: number): CanvasTexture {
-  const size = 512;
-  const { element, context } = canvas(size, size);
-  const c = size / 2;
-  const gradient = context.createRadialGradient(c, c, 0, c, c, c);
-  gradient.addColorStop(0, 'rgba(0, 0, 0, 0.6)');
-  gradient.addColorStop(baseFraction * 0.95, 'rgba(0, 0, 0, 0.52)');
-  gradient.addColorStop(baseFraction, 'rgba(0, 0, 0, 0.36)');
-  gradient.addColorStop(bodyFraction, 'rgba(0, 0, 0, 0.1)');
-  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, size, size);
+export function contactShadowTexture(width: number, depth: number, margin: number): CanvasTexture {
+  const scale = 1.2;
+  const w = Math.round((width + 2 * margin) * scale);
+  const h = Math.round((depth + 2 * margin) * scale);
+  const { element, context } = canvas(w, h);
+  const blob = (inset: number, blur: number, alpha: number) => {
+    // La sombra de un rectángulo dibujado fuera del lienzo, para pintar solo su borrón.
+    const offset = w + h;
+    context.shadowColor = `rgba(0, 0, 0, ${alpha})`;
+    context.shadowBlur = blur * scale;
+    context.shadowOffsetX = offset;
+    context.fillStyle = '#000';
+    context.beginPath();
+    context.roundRect(
+      (margin + inset) * scale - offset,
+      (margin + inset) * scale,
+      (width - 2 * inset) * scale,
+      (depth - 2 * inset) * scale,
+      24 * scale,
+    );
+    context.fill();
+  };
+  // Un halo ancho y suave, y el contacto, oscuro y corto, bajo las patas y el zócalo.
+  blob(4, margin * 0.9, 0.32);
+  blob(14, 10, 0.5);
   return canvasTexture(element, 'sombra de contacto');
 }

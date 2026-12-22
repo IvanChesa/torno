@@ -186,6 +186,17 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
       font-size: var(--text-s);
     }
 
+    /*
+     * Empieza donde la lectura, que va centrada, mida lo que mida su letra. Centrada también, las dos
+     * coincidían solo porque el texto medía casi lo que la franja: en Linux empezaba 8 px antes. Con
+     * el móvil en horizontal no: la caja va a la izquierda.
+     */
+    @media not ((orientation: landscape) and (max-height: 32rem)) {
+      .autosave {
+        padding-inline-start: max(0px, (100% - var(--stage-reading-width)) / 2);
+      }
+    }
+
     .link-button {
       min-block-size: var(--target-min);
       padding: 0;

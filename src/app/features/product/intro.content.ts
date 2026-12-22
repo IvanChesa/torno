@@ -1,27 +1,15 @@
-/** Textos de «Qué es» (PLAN fase 7). Revisados por Iván (05-11). */
+/**
+ * Textos de «La idea» (la intro de «Marfil», fase 11): adaptados de la maqueta a docs/ESTILO.md,
+ * sin cifras que no estén medidas. Pendientes de revisar.
+ */
 export const INTRO_CONTENT = {
-  reviewed: true,
-  title: 'Cuatro capas, un solo reloj',
-  statement:
-    'Cada capa repite un sonido: un ritmo, un bajo, unos acordes, una textura o lo que grabes. Las mezclas con sus diales y arrastras el tiempo con el disco.',
-  facts: [
-    {
-      term: 'Doce bucles propios',
-      text: 'Sintetizados con código, en re menor y a 90\u00a0BPM. Sin muestras de nadie.',
-    },
-    {
-      term: 'Graba encima',
-      text: 'Tomas libres o de 1, 2 o 4\u00a0compases, con cuenta previa, metrónomo y sobregrabación.',
-    },
-    {
-      term: 'Nada sale de aquí',
-      text: 'Tu audio no sale del navegador. Sin cookies, sin analítica y sin cuentas.',
-    },
+  reviewed: false,
+  kicker: 'De la idea al bucle',
+  /** El titular, una frase por renglón; la última, en cobalto. */
+  title: ['Tu música.', 'A mano.'],
+  paragraphs: [
+    'Un golpe de batería que se repite. Una línea de bajo encima. Una voz que tarareas al micrófono. En Torno, una idea da vueltas hasta que toma forma, como el barro en el torno.',
+    'Tienes cuatro capas bajo las manos: un dial para cada una, un disco que congela y arrastra el tiempo y un brazo que oscurece el sonido. Cada pieza está ahí por algo.',
+    'Empieza con uno de los doce bucles propios, sintetizados en tu navegador, o graba los tuyos. El aparato de arriba ya funciona: tócalo, guarda la sesión y exporta tu mezcla en WAV.',
   ],
-  image: {
-    src: '/img/capas.webp',
-    width: 1000,
-    height: 800,
-    alt: 'Los cuatro diales de las capas, de latón, en arco sobre el cuerpo de barro, con sus pilotos verdes.',
-  },
 } as const;

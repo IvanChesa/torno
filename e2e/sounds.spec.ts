@@ -89,6 +89,27 @@ test.describe('sonidos', () => {
     await driver.expectScreen('CAPA 1 · BATERÍA · ALFAR');
   });
 
+  // Revisión de la fase 11, #2: el botón de reposo va en la trasera del aparato y desde delante no se
+  // ve; reproducir era una tecla muda y el aviso mandaba pulsar «Reposo».
+  test('en reposo, reproducir despierta el instrumento y vuelve a sonar', async ({ page }) => {
+    await instrumentAudio(page);
+    const driver = new InstrumentDriver(page);
+    await driver.open();
+    await driver.control('play').click();
+    await driver.expectScreen('EN MARCHA');
+    await expect.poll(() => outputPeak(page, 150), { timeout: 3000 }).toBeGreaterThan(0.05);
+    await driver.control('standby').click();
+    await driver.expectScreen('REPOSO');
+    await expect(page.getByText('En reposo: pulsa «Reproducir» para volver.')).toBeVisible();
+    // Con el contexto suspendido, ni un sonido.
+    await page.waitForTimeout(300);
+    await expect(driver.control('play')).toHaveAttribute('aria-pressed', 'false');
+    await driver.control('play').click();
+    await driver.expectScreen('EN MARCHA');
+    await expect(driver.control('standby')).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => outputPeak(page, 150), { timeout: 3000 }).toBeGreaterThan(0.05);
+  });
+
   test('tempo por pulsaciones: cuatro pulsaciones cada 500 ms marcan unos 120 BPM', async ({
     page,
   }) => {

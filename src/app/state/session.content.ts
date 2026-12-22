@@ -1,6 +1,7 @@
 /**
  * Textos de los avisos del instrumento: el corto (pantalla, en mayúsculas) y la frase para leer.
- * El motor y el núcleo devuelven códigos; aquí se convierten en texto. Revisados por Iván (05-11).
+ * El motor y el núcleo devuelven códigos; aquí se convierten en texto. Revisados por Iván (05-11),
+ * menos el aviso del reposo, que cambia en la fase 11.
  */
 export interface MessageText {
   /** Para la pantalla del aparato. */
@@ -12,7 +13,7 @@ export interface MessageText {
 const message = (screen: string, text: string): MessageText => ({ screen, text });
 
 export const SESSION_CONTENT = {
-  reviewed: true,
+  reviewed: false,
 
   messages: {
     locked: message('BLOQUEADO EN LA TOMA', 'Eso no se puede cambiar mientras grabas.'),
@@ -92,7 +93,7 @@ export const SESSION_CONTENT = {
     loading: 'Preparando el audio…',
     needsGesture: 'Toca el instrumento para activar el sonido.',
     interrupted: 'El sistema ha pausado el audio. Toca el instrumento para reanudarlo.',
-    standby: 'En reposo: pulsa «Reposo» para volver.',
+    standby: 'En reposo: pulsa «Reproducir» para volver.',
     retry: 'Reintentar',
   },
 

@@ -1,28 +1,25 @@
 /**
- * La pose en el modelo (PLAN §4.6): gira los diales, el brazo y la rueda, hunde las teclas, enciende
- * los pilotos y pone el anillo de la capa elegida. Solo mueve lo que ya existe: no crea nada.
+ * La pose en el modelo (PLAN §4.6): gira los diales, el brazo y la rueda, hunde las teclas y el
+ * reposo, enciende los pilotos y pone el anillo de la capa elegida. Solo mueve lo que ya existe: no
+ * crea nada.
  */
 import { Color } from 'three';
 import {
   armDirection,
+  DECK,
   DECK_HEIGHT,
   LAYER_CONTROLS,
   PLACEMENTS,
-  polar,
   type InstrumentPose,
   type PilotLight,
   type PlacedControl,
 } from '../../instrument';
-import {
-  PILOT_OFF_INTENSITY,
-  PILOT_OFF_TONE,
-  type InstrumentMaterials,
-} from '../materials/materials';
+import type { InstrumentMaterials } from '../materials/materials';
 import { PALETTE } from '../materials/palette';
 import { MM, rad } from './geometry';
 import type { InstrumentModel } from './instrument';
 
-/** Lo que baja una tecla hundida y el botón de reposo, en mm. */
+/** Lo que baja una tecla hundida y lo que entra el botón de reposo (en la trasera), en mm. */
 export const KEY_TRAVEL = 2;
 export const STANDBY_TRAVEL = 1;
 /** Lo que gira la rueda de punta a punta del volumen. */
@@ -37,9 +34,12 @@ export function dialAngle(value: number): number {
   return Math.PI + rad(135) - rad(270) * value;
 }
 
-const PHOSPHOR = new Color(PALETTE.phosphor);
+const PILOT = new Color(PALETTE.pilot);
 const WARNING = new Color(PALETTE.warning);
 const RECORD = new Color(PALETTE.ledRecord);
+/** Apagados, del color de lo que los rodea: la raya del dial y el icono de la tecla de grabar. */
+const DIAL_MARK = new Color(PALETTE.recess);
+const KEY_ICON = new Color(PALETTE.keyInk);
 
 interface Light {
   readonly color: Color;
@@ -49,10 +49,10 @@ interface Light {
 function light(pilot: PilotLight, muted: boolean): Light {
   switch (pilot) {
     case 'off':
-      return { color: PHOSPHOR, intensity: 0 };
+      return { color: PILOT, intensity: 0 };
     case 'content':
       // En silencio, la capa sigue teniendo sonido: el piloto, a media luz.
-      return { color: PHOSPHOR, intensity: muted ? 0.35 : 1.2 };
+      return { color: PILOT, intensity: muted ? 0.35 : 1.2 };
     case 'pending':
       return { color: WARNING, intensity: 1 };
     case 'recording':
@@ -60,16 +60,18 @@ function light(pilot: PilotLight, muted: boolean): Light {
   }
 }
 
-function setLight(material: InstrumentMaterials['ledRecord'], { color, intensity }: Light): void {
+/**
+ * Un piloto: encendido, de su color y con su luz; apagado, del color de lo que lo rodea (`off`) y sin
+ * luz, que solo se vea cuando dice algo (revisión de la sesión de estrategia, punto 4).
+ */
+function setLight(
+  material: InstrumentMaterials['ledRecord'],
+  { color, intensity }: Light,
+  off: Color,
+): void {
   material.emissive.copy(color);
-  if (intensity === 0) {
-    // Apagado: un tono apagado de su color, con un brillo mínimo (DISENO.md §7).
-    material.color.copy(color).multiplyScalar(PILOT_OFF_TONE);
-    material.emissiveIntensity = PILOT_OFF_INTENSITY;
-  } else {
-    material.color.copy(color);
-    material.emissiveIntensity = intensity;
-  }
+  material.color.copy(intensity === 0 ? off : color);
+  material.emissiveIntensity = intensity;
 }
 
 export function applyPose(
@@ -82,7 +84,7 @@ export function applyPose(
     const dial = model.controls.get(id);
     if (state && dial) dial.rotation.y = dialAngle(state.level);
     const material = materials.pilots[layer];
-    if (state && material) setLight(material, light(state.pilot, state.muted));
+    if (state && material) setLight(material, light(state.pilot, state.muted), DIAL_MARK);
   });
   const main = model.controls.get('main');
   if (main) main.rotation.y = dialAngle(pose.main);
@@ -90,26 +92,34 @@ export function applyPose(
   const direction = armDirection(pose.arm);
   const arm = model.controls.get('arm');
   if (arm) arm.rotation.y = Math.atan2(direction.x, direction.z);
-  model.wheel.rotation.x = pose.volume * WHEEL_TURN;
+  // La rueda, en el canto derecho: su canto sube con el volumen.
+  model.wheel.rotation.z = pose.volume * WHEEL_TURN;
 
-  const travel = (id: 'play' | 'record' | 'standby', pressed: boolean, distance: number) => {
+  const travel = (id: 'play' | 'record', pressed: boolean) => {
     const key = model.controls.get(id);
-    if (key) key.position.y = (DECK_HEIGHT - (pressed ? distance : 0)) * MM;
+    if (key) key.position.y = (DECK_HEIGHT - (pressed ? KEY_TRAVEL : 0)) * MM;
   };
-  travel('play', pose.pressed.play, KEY_TRAVEL);
-  travel('record', pose.pressed.record, KEY_TRAVEL);
-  travel('standby', pose.pressed.standby, STANDBY_TRAVEL);
+  travel('play', pose.pressed.play);
+  travel('record', pose.pressed.record);
+  // El reposo, en la trasera, entra hacia dentro.
+  const standby = model.controls.get('standby');
+  if (standby) {
+    standby.position.z = (-DECK.depth / 2 + (pose.pressed.standby ? STANDBY_TRAVEL : 0)) * MM;
+  }
 
-  setLight(materials.ledRecord, {
-    color: RECORD,
-    intensity: pose.recordLight === 'on' ? 1.4 : pose.recordLight === 'count-in' ? 0.6 : 0,
-  });
+  setLight(
+    materials.ledRecord,
+    {
+      color: RECORD,
+      intensity: pose.recordLight === 'on' ? 1.4 : pose.recordLight === 'count-in' ? 0.6 : 0,
+    },
+    KEY_ICON,
+  );
 
   const selected = LAYER_CONTROLS[pose.selected] as PlacedControl | undefined;
   if (selected) {
-    const placement = PLACEMENTS[selected];
-    const point = polar(placement.radius, placement.angle);
-    model.selection.position.x = point.x * MM;
-    model.selection.position.z = point.z * MM;
+    const { x, z } = PLACEMENTS[selected];
+    model.selection.position.x = x * MM;
+    model.selection.position.z = z * MM;
   }
 }

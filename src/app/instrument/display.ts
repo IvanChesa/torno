@@ -6,7 +6,13 @@
  */
 import { TAKE_BARS } from './constants';
 import { INSTRUMENT_CONTENT } from './instrument.content';
-import { menuItem, settingValue, type InstrumentState, type InstrumentStatus } from './instrument';
+import {
+  initialState,
+  menuItem,
+  settingValue,
+  type InstrumentState,
+  type InstrumentStatus,
+} from './instrument';
 import { listAt, type MenuItem } from './menu';
 import { soundLabel } from './sounds';
 
@@ -230,9 +236,38 @@ function confirmQuestion(action: NonNullable<InstrumentState['menu']['confirm']>
 }
 
 /**
+ * La pantalla en reposo (fase 11; revisión de estrategia, punto 2): la principal tal como sale al
+ * abrir el instrumento (el tempo de partida en pausa, la capa 1 vacía y la toma de partida), sin
+ * nada grabado, en cola ni grabando y sin avisos. La del aparato 3D enseña entonces «torno» en
+ * grande, que se lea de lejos (la portada, los pósteres y la imagen para compartir); al primer
+ * cambio, el estado. Debajo del aparato, la lectura (`InstrumentScreen`) lo dice siempre.
+ */
+export function restingDisplay(display: DisplayModel): boolean {
+  const [tempo, layer] = RESTING.lines;
+  return (
+    display.mode === 'main' &&
+    display.lines[0] === tempo &&
+    display.lines[1] === layer &&
+    display.status === RESTING.status &&
+    display.pilots.every((pilot) => !pilot.hasContent && !pilot.pending && !pilot.recording)
+  );
+}
+
+const RESTING = (() => {
+  const start = initialState();
+  return {
+    lines: [
+      `${d.bpm(decimal(start.controls.bpm))} · ${d.paused}`,
+      `${d.layer(start.selected + 1)} · ${d.empty}`,
+    ],
+    status: d.takeLengths[TAKE_BARS.indexOf(start.settings.takeBars)] ?? '',
+  } as const;
+})();
+
+/**
  * Las filas del menú que caben a la vez (`size`) alrededor de la elegida: la elegida, con la de
  * antes si caben más de dos, y las siguientes; al final de la lista, las últimas. La misma ventana
- * en la pantalla del 3D, en su espejo y en el plato HTML.
+ * en la pantalla del 3D y en su lectura.
  */
 export function menuWindow<T extends { readonly selected: boolean }>(
   rows: readonly T[],

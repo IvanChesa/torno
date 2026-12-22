@@ -523,6 +523,12 @@ export class SessionStore {
       case 'clear-autosave':
         void this.clearAutosave();
         return;
+      case 'play':
+      case 'start-with-sound':
+        // Reproducir también saca del reposo, dentro del gesto: su botón va en la trasera del aparato
+        // y desde delante no se ve (revisión de la fase 11, #2).
+        if (this.#engine?.state === 'standby') this.#engine.wake();
+        break;
       case 'set-level':
       case 'set-mute':
       case 'set-pan':

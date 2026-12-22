@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { SeoService } from './core/seo.service';
 import { SITE_CONFIG } from './core/site.config';
+import { HOME_CONTENT } from './pages/home/home.content';
 
 // Las rutas de PLAN §2 con el SEO de cada una (SeoService hace de TitleStrategy).
 describe('rutas y SEO', () => {
@@ -27,7 +28,10 @@ describe('rutas y SEO', () => {
     expect(meta('description')).toBe(SITE_CONFIG.description);
     expect(meta('robots')).toBe('index, follow');
     expect(canonical()).toBe('https://torno.ivanchesa.com/');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()).toBe('Torno');
+    // El h1: la marca (oculta, para los lectores de pantalla) y el titular («Marfil», fase 11).
+    expect(
+      harness.routeNativeElement?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe(`Torno: ${HOME_CONTENT.title.join(' ')}`);
     // Para compartir (D18): Open Graph con la imagen absoluta y la tarjeta grande.
     const og = (property: string) => TestBed.inject(Meta).getTag(`property="${property}"`)?.content;
     expect(og('og:title')).toBe('Torno');
@@ -47,7 +51,9 @@ describe('rutas y SEO', () => {
 
   it('/sobre-el-proyecto: «Autor» enlaza la ficha de Torno en la web del autor, en la misma pestaña', async () => {
     await harness.navigateByUrl('/sobre-el-proyecto');
-    const enlaces = [...(harness.routeNativeElement?.querySelectorAll('#autor ~ .prose a') ?? [])];
+    const enlaces = [
+      ...(harness.routeNativeElement?.querySelectorAll('[aria-labelledby="autor"] .prose a') ?? []),
+    ];
     const ficha = enlaces.find((a) => a.getAttribute('href') === SITE_CONFIG.author.projectUrl);
     expect(ficha?.textContent?.trim()).toBe('La ficha de Torno en su web');
     expect(ficha?.hasAttribute('target')).toBe(false);

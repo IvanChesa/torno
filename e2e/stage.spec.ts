@@ -91,6 +91,15 @@ test.describe('escenario 3D', () => {
   for (const [width, height] of [
     [1024, 768],
     [1440, 900],
+    // Una ventana baja (un portátil con el zum al 175 %): la caja, en su tamaño mínimo.
+    [1280, 540],
+    // Un móvil (fase 11): la lectura, en dos líneas, y la barra, en tres filas.
+    [375, 812],
+    // Un móvil tumbado, grande y pequeño (fase 11): la lectura y la barra, al lado de la caja. Y donde
+    // no caben las dos cosas, como de pie.
+    [932, 430],
+    [667, 375],
+    [568, 320],
   ] as const) {
     test(`a ${width} × ${height}, el marcador mide lo mismo que el 3D y la página no se ensancha`, async ({
       page,
@@ -103,12 +112,30 @@ test.describe('escenario 3D', () => {
       await page.setViewportSize({ width, height });
       await page.goto('/');
       await page.waitForLoadState('networkidle');
-      const before = (await page.locator('#instrumento').boundingBox())!;
+      // La página se puede desplazar al acercarse: la lectura, medida desde el instrumento. La de la
+      // reserva (.stage__reserve, escondida) no cuenta.
+      const reads = page.locator('trn-stage-placeholder .reading, trn-instrument-screen');
+      const boxes = async () => {
+        const all = (await page.locator('#instrumento').boundingBox())!;
+        const reading = (await reads.filter({ visible: true }).boundingBox())!;
+        return { all, reading: { ...reading, x: reading.x - all.x, y: reading.y - all.y } };
+      };
+      const before = await boxes();
+      // El póster, con la proporción de la caja: con el móvil pequeño tumbado salía el cuadrado.
+      const poster = page.locator('trn-stage-placeholder .box img').filter({ visible: true });
+      const [natural, shown] = await poster.evaluate((img: HTMLImageElement) => [
+        img.naturalWidth / img.naturalHeight,
+        img.clientWidth / img.clientHeight,
+      ]);
+      expect(shown).toBeCloseTo(natural!, 1);
       await approach(page);
       await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
-      const after = (await page.locator('#instrumento').boundingBox())!;
-      expect(after.width).toBeCloseTo(before.width, 0);
-      expect(after.height).toBeCloseTo(before.height, 0);
+      const { all: after, reading } = await boxes();
+      expect(after.width).toBeCloseTo(before.all.width, 0);
+      expect(after.height).toBeCloseTo(before.all.height, 0);
+      for (const side of ['x', 'y', 'width', 'height'] as const) {
+        expect(reading[side], `la lectura, ${side}`).toBeCloseTo(before.reading[side], 0);
+      }
       const toolbar = (await page.locator('trn-stage-toolbar').boundingBox())!;
       expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(after.x + after.width + 0.5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -116,6 +143,54 @@ test.describe('escenario 3D', () => {
       );
     });
   }
+
+  // Fase 11: encima del aparato, la lectura tapaba su esquina, el reposo y el pie de las teclas, y en
+  // el móvil era un bloque negro con una línea vacía (revisiones, #1; segunda de estrategia, punto 2).
+  test('la lectura va debajo del aparato, sin líneas vacías, y al abrir el menú no se mueve nada', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await openInstrument(page);
+    const screen = page.locator('trn-instrument-screen');
+    /** Todo medido desde la caja del 3D: la página se puede desplazar. */
+    const layout = () =>
+      page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const stage = box('.stage3d');
+        const strip = box('trn-instrument-screen .reading');
+        const text = document.querySelector('trn-instrument-screen .reading')!;
+        const note = document.createRange();
+        note.selectNodeContents(document.querySelector('trn-instrument-notices .autosave')!);
+        return {
+          stage: [stage.width, stage.height].map(Math.round),
+          bar: Math.round(box('trn-stage-toolbar').top - stage.top),
+          below: strip.top >= stage.bottom,
+          fits: strip.bottom <= box('trn-stage-toolbar').top,
+          // La línea del autoguardado empieza donde la lectura, a cualquier ancho y con cualquier
+          // letra: en Linux es algo más ancha.
+          aligned: Math.abs(note.getBoundingClientRect().left - strip.left) <= 1,
+          lines: Math.floor(strip.height / parseFloat(getComputedStyle(text).lineHeight)),
+        };
+      });
+    for (const [width, height, lines] of [
+      [375, 812, 2],
+      [768, 1024, 1],
+      [1024, 768, 2],
+      [1280, 540, 1],
+      [1440, 900, 1],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const where = `a ${width} × ${height}`;
+      const rest = await layout();
+      expect(rest, where).toMatchObject({ below: true, fits: true, aligned: true, lines });
+      await zone(page, 'main').press('Enter');
+      await expect(screen).toContainText('SONIDO');
+      // Una línea más, en el sitio que ya tenía.
+      expect(await layout(), `${where}, con el menú`).toEqual({ ...rest, lines: lines + 1 });
+      await zone(page, 'main').press('Escape');
+      await expect(screen).toContainText('PAUSA');
+    }
+  });
 
   test('sin ningún gesto, el 3D llega igual cuando la página lleva unos segundos quieta', async ({
     page,
@@ -133,10 +208,14 @@ test.describe('escenario 3D', () => {
   }) => {
     await instrumentAudio(page);
     await openStage(page);
-    await page.getByRole('button', { name: 'Ver en el instrumento: tempo' }).click();
+    // Desde la fase 11, la guía va en pestañas: cada botón se ve con su control elegido.
+    const guide = page.locator('#guia');
+    await guide.getByRole('radio', { name: 'Tempo' }).check();
+    await guide.getByRole('button', { name: 'Ver en el instrumento: tempo' }).click();
     await expect(stage(page)).toHaveAttribute('data-camara', 'cerca-main');
     await expect(page.locator('.stage3d [data-control="main"]')).toBeFocused();
-    await page.getByRole('button', { name: 'Ver en el instrumento: mezclar las capas' }).click();
+    await guide.getByRole('radio', { name: 'Mezclar las capas' }).check();
+    await guide.getByRole('button', { name: 'Ver en el instrumento: mezclar las capas' }).click();
     await expect(stage(page)).toHaveAttribute('data-camara', 'capas');
     await expect(page.locator('.stage3d [data-control="layer-0"]')).toBeFocused();
     expect(await audioCalls(page)).toEqual([]);
@@ -442,6 +521,36 @@ async function drag(page: Page, target: Locator, dx: number, dy: number): Promis
   await page.mouse.up();
 }
 
+/**
+ * Un punto de la zona de un control a `r` de su centro (en fracción de su media caja) que no tape
+ * otra zona: la del brazo pisa la del disco a propósito (fase 11). Prueba alrededor, de 30 en 30°,
+ * desde la izquierda; devuelve también el ángulo (en pantalla, hacia abajo es positivo).
+ */
+async function freePoint(
+  page: Page,
+  id: string,
+  r: number,
+): Promise<{ x: number; y: number; angle: number }> {
+  const target = zone(page, id);
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  const at = (angle: number) => ({
+    x: box.x + box.width / 2 + Math.cos(angle) * r * (box.width / 2),
+    y: box.y + box.height / 2 + Math.sin(angle) * r * (box.height / 2),
+  });
+  for (let degrees = 180; degrees < 540; degrees += 30) {
+    const angle = (degrees * Math.PI) / 180;
+    const point = at(angle);
+    const hit = await page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest('[data-control]')?.getAttribute('data-control'),
+      point,
+    );
+    if (hit === id) return { ...point, angle };
+  }
+  throw new Error(`Ningún punto libre en la zona de ${id}`);
+}
+
 /** Mantiene pulsado un control con el ratón (más que los 500 ms de «mantener»). */
 async function hold(page: Page, target: Locator): Promise<void> {
   await target.scrollIntoViewIfNeeded();
@@ -487,6 +596,13 @@ const zoneBoxes = (page: Page): Promise<ZoneBox[]> =>
     }),
   );
 
+/**
+ * Lo menos que mide de ancho una zona (PLAN §4.7): 44 px (menos una décima de redondeo). Las tres
+ * teclas van juntas también en el móvil (decisión de Iván, 22-12): la de en medio, reproducir, mide
+ * lo que hay de una tecla a la siguiente, 25 px a 320 de ancho, y nunca menos de los 24 de WCAG 2.2.
+ */
+const leastWidth = (id: string): number => (id === 'play' ? 24 : 43.9);
+
 /** Dos zonas se pisan (la del disco es una elipse, también para el puntero). */
 function overlap(a: ZoneBox, b: ZoneBox): boolean {
   if (a.id === 'disc' || b.id === 'disc') {
@@ -526,21 +642,27 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     // El brazo, por su recorrido: de fuera (sin filtro) hacia el disco, a la izquierda.
     await drag(page, zone(page, 'arm'), -70, 10);
     await expect.poll(() => numberOf(zone(page, 'arm'), 'aria-valuenow')).toBeGreaterThan(0);
-    // La rueda: hacia dentro (abajo y a la derecha), menos volumen.
-    await drag(page, zone(page, 'volume'), 30, 30);
+    // La rueda, en el canto derecho: hacia abajo, menos volumen.
+    await drag(page, zone(page, 'volume'), 10, 40);
     await expect.poll(() => numberOf(zone(page, 'volume'), 'aria-valuenow')).toBeLessThan(100);
     // Reproducir (la primera vez, ALFAR en la capa 1).
     await play(page);
     // El disco, con la capa 1 elegida (la de ALFAR): mantener y girar la congela; soltar, la suelta.
     await zone(page, 'layer-0').click();
     const disc = zone(page, 'disc');
-    await disc.scrollIntoViewIfNeeded();
+    // Desde un punto del disco que no tape el brazo, un cuarto de vuelta en el sentido del reloj.
+    const start = await freePoint(page, 'disc', 0.7);
     const box = (await disc.boundingBox())!;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
-    await page.mouse.move(cx + box.width * 0.35, cy);
+    const end = start.angle + Math.PI / 2;
+    await page.mouse.move(start.x, start.y);
     await page.mouse.down();
-    await page.mouse.move(cx, cy + box.height * 0.35, { steps: 10 });
+    await page.mouse.move(
+      cx + Math.cos(end) * 0.35 * box.width,
+      cy + Math.sin(end) * 0.35 * box.height,
+      { steps: 10 },
+    );
     await expect(disc).toHaveAttribute('aria-valuetext', /Congelado/);
     await page.mouse.up();
     await expect(disc).not.toHaveAttribute('aria-valuetext', /Congelado/);
@@ -558,11 +680,18 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await expect(zone(page, 'play')).toHaveAttribute('aria-pressed', 'true');
     await hold(page, zone(page, 'play'));
     await expect(zone(page, 'play')).toHaveAttribute('aria-pressed', 'false');
-    // Con el reposo, parar el audio (y volver de él).
-    await zone(page, 'standby').click();
-    await expect(zone(page, 'standby')).toHaveAttribute('aria-pressed', 'true');
-    await zone(page, 'standby').click();
-    await expect(zone(page, 'standby')).toHaveAttribute('aria-pressed', 'false');
+    // El reposo va en la trasera: desde delante no se ve, y pulsar en su esquina no lo toca (con el
+    // teclado, sí). De él se vuelve reproduciendo (revisión de la fase 11, #2).
+    const standby = zone(page, 'standby');
+    const corner = (await standby.boundingBox())!;
+    await page.mouse.click(corner.x + corner.width / 2, corner.y + corner.height / 2);
+    await page.waitForTimeout(300);
+    await expect(standby).toHaveAttribute('aria-pressed', 'false');
+    await standby.press('Enter');
+    await expect(standby).toHaveAttribute('aria-pressed', 'true');
+    await zone(page, 'play').click();
+    await expect(standby).toHaveAttribute('aria-pressed', 'false');
+    await expect(zone(page, 'play')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('con el teclado: el orden de siempre, las teclas de cada control y lo de §0.1', async ({
@@ -586,8 +715,8 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
       'layer-1',
       'layer-2',
       'layer-3',
-      'play',
       'record',
+      'play',
       'undo',
       'disc',
       'arm',
@@ -667,15 +796,15 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await expect.poll(shown).toBe('');
   });
 
-  test('los encuadres cambian la cámara; «Inspeccionar» gira y oculta lo que tapa la bandeja', async ({
+  test('los encuadres cambian la cámara; «Inspeccionar» gira y oculta lo que tapa otra pieza', async ({
     page,
   }) => {
     test.setTimeout(120_000);
     await openInstrument(page);
-    // El tamaño de la pieza proyectada (`--w`), no el de su zona, que nunca baja de 44 px.
+    // El tamaño de la pieza proyectada (`--ring-w`), no el de su zona, que nunca baja de 44 px.
     const layer = () =>
       zone(page, 'layer-0').evaluate((element) =>
-        parseFloat((element as HTMLElement).style.getPropertyValue('--w')),
+        parseFloat((element as HTMLElement).style.getPropertyValue('--ring-w')),
       );
     const before = await layer();
     // Ningún encuadre ensancha la página: lo que se sale del lienzo se recorta.
@@ -697,18 +826,34 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await expect(stage(page)).toHaveAttribute('data-camara', 'inspeccionar');
     const orbit = page.getByRole('slider', { name: 'Girar el aparato' });
     await orbit.focus();
-    // Desde el frente (Inicio: 0° y 40°), a 150° y 10° de altura.
-    await orbit.press('Home');
-    for (let i = 0; i < 15; i++) await orbit.press('ArrowRight');
-    for (let i = 0; i < 6; i++) await orbit.press('ArrowDown');
-    await expect(orbit).toHaveAttribute('aria-valuenow', '150');
-    await expect(orbit).toHaveAttribute('aria-valuetext', /10° de altura/);
-    await expect(orbit).toHaveAttribute('aria-valuetext', /a la derecha/);
-    // Desde detrás, la bandeja tapa el reposo: su control se oculta (y deja de recibir el foco).
-    await expect(zone(page, 'standby')).toBeHidden();
+    // De frente (Inicio: 0° y 40°), el cuerpo tapa el reposo, que está en la trasera (como en
+    // projection.spec.ts): su control se oculta (y deja de recibir el foco). La rueda asoma por el
+    // canto derecho y se ve.
     await orbit.press('Home');
     await expect(orbit).toHaveAttribute('aria-valuetext', /De frente/);
+    await expect(zone(page, 'standby')).toBeHidden();
+    await expect(zone(page, 'volume')).toBeVisible();
+    // Desde la izquierda y bajo (80° y 10°), el cuerpo tapa la rueda. Las flechas giran de 10 en 10
+    // grados y suben y bajan de 5 en 5.
+    for (let i = 0; i < 8; i++) await orbit.press('ArrowLeft');
+    for (let i = 0; i < 6; i++) await orbit.press('ArrowDown');
+    await expect(orbit).toHaveAttribute('aria-valuenow', '-80');
+    await expect(orbit).toHaveAttribute('aria-valuetext', /10° de altura/);
+    await expect(orbit).toHaveAttribute('aria-valuetext', /a la izquierda/);
+    await expect(zone(page, 'volume')).toBeHidden();
+    // Desde detrás (150° a la derecha, lo más que gira, y a 20° de altura), el reposo se ve.
+    for (let i = 0; i < 23; i++) await orbit.press('ArrowRight');
+    for (let i = 0; i < 2; i++) await orbit.press('ArrowUp');
+    await expect(orbit).toHaveAttribute('aria-valuenow', '150');
     await expect(zone(page, 'standby')).toBeVisible();
+    // Y ahí se pulsa con el ratón, para entrar y para salir.
+    for (const pressed of ['true', 'false']) {
+      await zone(page, 'standby').click();
+      await expect(zone(page, 'standby')).toHaveAttribute('aria-pressed', pressed);
+    }
+    await orbit.press('Home');
+    await expect(orbit).toHaveAttribute('aria-valuetext', /De frente/);
+    await expect(zone(page, 'volume')).toBeVisible();
     await page.getByRole('button', { name: 'Completo', exact: true }).click();
     await expect(stage(page)).toHaveAttribute('data-camara', 'completo');
   });
@@ -835,45 +980,92 @@ test.describe('el instrumento 3D en el móvil', () => {
     hasTouch: true,
   });
 
-  // También a 320 px, el ancho mínimo de WCAG 1.4.10: ahí la capa 1 y el volumen se apartan un poco
-  // para no pisarse (revisión de la fase 6, #13).
-  for (const width of [360, 320]) {
-    test(`zonas táctiles de 44 px como poco, sin pisarse, en el encuadre del móvil (${width} px)`, async ({
+  // De pie, la caja es cuadrada y de borde a borde; tumbado, 5:4 y con la barra al lado; y si no cabe
+  // al lado, cuadrada y no más pequeña que la de 24 px por tecla. También a 320 px, el ancho mínimo de
+  // WCAG 1.4.10 (320 × 256: un escritorio con el zum al 400 %): ahí la capa 1 y el volumen se apartan
+  // un poco para no pisarse (revisión de la fase 6, #13). La tecla de en medio, tan ancha como el paso
+  // entre teclas (`leastWidth`).
+  test('zonas táctiles de 44 px, sin pisarse, de pie y tumbado', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openInstrument(page);
+    for (const [width, height, side, ratio] of [
+      [360, 740, 360, 1],
+      [320, 740, 320, 1],
+      [320, 256, 320, 1],
+      [568, 320, 336, 1],
+      [640, 360, 342, 1.25],
+      [667, 375, 368, 1.25],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const where = `a ${width} × ${height}`;
+      // Las zonas se recolocan con el siguiente fotograma.
+      await expect(async () => {
+        const box = (await stage(page).boundingBox())!;
+        expect(Math.abs(box.width - side), where).toBeLessThan(1);
+        expect(box.width / box.height, where).toBeCloseTo(ratio, 2);
+        const zones = await zoneBoxes(page);
+        expect(zones, where).toHaveLength(12);
+        for (const zone of zones) {
+          expect(zone.visible, `${zone.id} ${where}`).toBe(true);
+          expect(zone.width, `${zone.id} ${where}`).toBeGreaterThanOrEqual(leastWidth(zone.id));
+          expect(zone.height, `${zone.id} ${where}`).toBeGreaterThanOrEqual(43.9);
+          // Dentro de la caja: lo de fuera lo recorta la capa de controles.
+          expect(zone.x - zone.width / 2, `${zone.id} ${where}`).toBeGreaterThan(box.x - 1);
+          expect(zone.x + zone.width / 2, `${zone.id} ${where}`).toBeLessThan(
+            box.x + box.width + 1,
+          );
+        }
+        // El brazo acaba sobre el vinilo (fase 11): su zona pisa la del disco a propósito y queda
+        // encima (projection.spec.ts).
+        const pairs: string[] = [];
+        for (let i = 0; i < zones.length; i++) {
+          for (let j = i + 1; j < zones.length; j++) {
+            const pair = `${zones[i]!.id}–${zones[j]!.id}`;
+            if (pair !== 'disc–arm' && overlap(zones[i]!, zones[j]!)) pairs.push(pair);
+          }
+        }
+        expect(pairs, where).toEqual([]);
+      }).toPass({ timeout: 15_000 });
+      // Con el 3D ya llegado, la página tampoco se desplaza a lo ancho (WCAG 1.4.10 a 320 px).
+      expect(await overflowX(page), where).toBe(0);
+    }
+  });
+
+  // Fase 11: con un móvil grande tumbado, la portada seguía en dos columnas y el escenario, que ahí
+  // lleva la barra al lado, no cabía en la suya: a 932 × 430 la página se salía 249 px.
+  for (const [width, height] of [
+    [667, 375],
+    [932, 430],
+  ] as const) {
+    test(`tumbado (${width} × ${height}), el aparato, la lectura y la barra caben en la página`, async ({
       page,
     }) => {
       test.setTimeout(90_000);
-      await page.setViewportSize({ width, height: 740 });
+      await page.setViewportSize({ width, height });
       await openInstrument(page);
-      // La caja es cuadrada y de borde a borde.
+      expect(await overflowX(page)).toBe(0);
       const box = (await stage(page).boundingBox())!;
-      expect(box.width).toBeCloseTo(width, 0);
-      expect(box.width / box.height).toBeCloseTo(1, 2);
-      const zones = await zoneBoxes(page);
-      expect(zones).toHaveLength(12);
-      for (const zone of zones) {
-        expect(zone.visible, zone.id).toBe(true);
-        expect(zone.width, zone.id).toBeGreaterThanOrEqual(43.9);
-        expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
+      for (const [name, selector] of [
+        ['la lectura', 'trn-instrument-screen'],
+        ['la barra', 'trn-stage-toolbar .bar'],
+      ] as const) {
+        const side = (await page.locator(selector).boundingBox())!;
+        // Al lado del aparato, sin pisarlo ni salirse, y con sitio para leerse.
+        expect(side.x, name).toBeGreaterThanOrEqual(box.x + box.width);
+        expect(side.x + side.width, name).toBeLessThanOrEqual(width);
+        expect(side.width, name).toBeGreaterThan(200);
       }
-      const pairs: string[] = [];
-      for (let i = 0; i < zones.length; i++) {
-        for (let j = i + 1; j < zones.length; j++) {
-          if (overlap(zones[i]!, zones[j]!)) pairs.push(`${zones[i]!.id}–${zones[j]!.id}`);
-        }
-      }
-      expect(pairs).toEqual([]);
-      // Con el 3D ya llegado, la página tampoco se desplaza a lo ancho (WCAG 1.4.10 a 320 px).
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
     });
   }
 
   // Revisión de la fase 8, #5: en pantalla completa, en vertical la caja se salía por la derecha y
-  // en horizontal se quedaba en 208 × 166 px.
+  // en horizontal se quedaba en 208 × 166 px (y en 55 × 44 a 667 × 375). Desde la fase 11, en un
+  // móvil nunca es más pequeña que en la página: a 320 px, la tecla de reproducir bajaba de 24.
   for (const [orientation, width, height] of [
     ['vertical', 360, 740],
+    ['vertical (pequeño)', 320, 640],
     ['horizontal', 844, 390],
+    ['horizontal (pequeño)', 667, 375],
   ] as const) {
     test(`en pantalla completa, en ${orientation}, el aparato cabe y no se queda pequeño`, async ({
       page,
@@ -881,6 +1073,7 @@ test.describe('el instrumento 3D en el móvil', () => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width, height });
       await openInstrument(page);
+      const inPage = (await stage(page).boundingBox())!;
       await page.getByRole('button', { name: 'Pantalla completa' }).click();
       await page.waitForFunction(() => document.fullscreenElement !== null);
       await page.waitForTimeout(300);
@@ -888,12 +1081,47 @@ test.describe('el instrumento 3D en el móvil', () => {
       expect(box.x).toBeGreaterThanOrEqual(-0.5);
       expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(height + 0.5);
-      // En vertical, casi todo el ancho; en horizontal, casi toda la altura (5:4 al lado de la barra).
-      if (orientation === 'vertical') expect(box.width).toBeGreaterThan(width * 0.85);
-      else expect(box.height).toBeGreaterThan(height * 0.85);
+      expect(box.width).toBeGreaterThanOrEqual(inPage.width - 0.5);
+      // En horizontal, la barra va al lado y la caja, centrada en el alto.
+      if (width > height) expect(box.y * 2 + box.height).toBeCloseTo(height, 0);
+      // También a pantalla completa, cada control con su zona.
+      for (const zone of await zoneBoxes(page)) {
+        expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
+        expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
+      }
       await page.evaluate(() => document.exitFullscreen());
     });
   }
+
+  // Una pantalla de pie casi cuadrada (un plegable abierto): ahí la caja sí mide menos que en la
+  // página, para que se vea todo a la vez (segunda revisión de la fase 11, #11).
+  test('en pantalla completa y casi cuadrada, se ven a la vez el aparato, la lectura y la barra', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const [width, height] = [600, 800];
+    await page.setViewportSize({ width, height });
+    await openInstrument(page);
+    await page.getByRole('button', { name: 'Pantalla completa' }).click();
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await page.waitForTimeout(300);
+    let bottom = 0;
+    for (const part of [
+      stage(page),
+      page.locator('trn-instrument-screen'),
+      page.locator('trn-stage-toolbar'),
+    ]) {
+      const box = (await part.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(bottom - 0.5);
+      bottom = box.y + box.height;
+    }
+    expect(bottom).toBeLessThanOrEqual(height + 0.5);
+    for (const zone of await zoneBoxes(page)) {
+      expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
+      expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
+    }
+    await page.evaluate(() => document.exitFullscreen());
+  });
 
   test('en el móvil, ningún encuadre ensancha la página', async ({ page }) => {
     test.setTimeout(90_000);
