@@ -166,8 +166,9 @@ test.describe('escenario 3D', () => {
           bar: Math.round(box('trn-stage-toolbar').top - stage.top),
           below: strip.top >= stage.bottom,
           fits: strip.bottom <= box('trn-stage-toolbar').top,
-          // La línea del autoguardado empieza donde la lectura, a cualquier ancho.
-          aligned: Math.abs(note.getBoundingClientRect().left - strip.left) <= 3,
+          // La línea del autoguardado empieza donde la lectura, a cualquier ancho y con cualquier
+          // letra: en Linux es algo más ancha.
+          aligned: Math.abs(note.getBoundingClientRect().left - strip.left) <= 1,
           lines: Math.floor(strip.height / parseFloat(getComputedStyle(text).lineHeight)),
         };
       });

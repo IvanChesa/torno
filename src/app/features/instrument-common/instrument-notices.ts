@@ -187,14 +187,13 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
     }
 
     /*
-     * Donde cabe en una línea, centrada: el aparato, la lectura y la barra van a su eje. Con el móvil
-     * en horizontal no: la caja va a la izquierda.
+     * Empieza donde la lectura, que va centrada, mida lo que mida su letra. Centrada también, las dos
+     * coincidían solo porque el texto medía casi lo que la franja: en Linux empezaba 8 px antes. Con
+     * el móvil en horizontal no: la caja va a la izquierda.
      */
     @media not ((orientation: landscape) and (max-height: 32rem)) {
-      @container instrumento (min-width: 37.5rem) {
-        .autosave {
-          justify-content: center;
-        }
+      .autosave {
+        padding-inline-start: max(0px, (100% - var(--stage-reading-width)) / 2);
       }
     }
 

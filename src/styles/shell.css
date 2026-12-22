@@ -125,8 +125,12 @@ trn-root {
   }
 }
 
-/* Ahí la navegación queda justo debajo: la etiqueta sale hacia la derecha, donde no hay nada. */
-@media (min-width: 35rem) and (max-width: 61.24rem) {
+/*
+ * Ahí la navegación queda justo debajo: la etiqueta sale hacia la derecha, donde no hay nada. Desde
+ * 37,5 rem: a 35 pasaba a 1 px del último enlace, y con una letra algo más ancha (la de Linux) lo
+ * tapaba.
+ */
+@media (min-width: 37.5rem) and (max-width: 61.24rem) {
   .site-header .toggle__tip {
     inset-inline: calc(100% + var(--space-3)) auto;
   }
@@ -151,7 +155,7 @@ trn-root {
   }
 }
 
-@media (max-width: 34.99rem) {
+@media (max-width: 37.49rem) {
   .site-header__bar {
     column-gap: var(--space-2);
   }

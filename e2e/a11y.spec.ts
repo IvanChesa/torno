@@ -194,13 +194,15 @@ test.describe('accesibilidad (fase 8)', () => {
       const box = (await tip.boundingBox())!;
       expect(box.x, where).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, where).toBeLessThanOrEqual(width);
-      // Tampoco la etiqueta tapa ningún otro enlace de la cabecera.
+      // Tampoco la etiqueta tapa ningún otro enlace de la cabecera, ni se queda a ras: donde la letra
+      // sale algo más ancha (en Linux) lo taparía.
+      const air = 8;
       for (const link of await page.locator('.site-header a').all()) {
         const other = await link.boundingBox();
         if (!other) continue;
         const covered =
-          box.x < other.x + other.width &&
-          other.x < box.x + box.width &&
+          box.x < other.x + other.width + air &&
+          other.x < box.x + box.width + air &&
           box.y < other.y + other.height &&
           other.y < box.y + box.height;
         expect(covered, `${where}: ${await link.textContent()}`).toBe(false);
