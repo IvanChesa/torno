@@ -627,7 +627,7 @@ Criterios de aceptación:
 **Qué es:** una **pista de canción**, aparte de las cuatro capas. Se pone un disco (una canción incluida o un archivo propio), suena entera, se arrastra con el disco, se filtra con el brazo y encima se tocan los bucles.
 
 **Decisiones de la sesión de estrategia** (Iván puede cambiarlas; las que afectan a lo que se oye se confirman en la parada de la 12.a):
-- **Canciones incluidas: seis, de entre 1 y 2 minutos.** Tres originales y tres clásicos de dominio público que se reconozcan enseguida (propuesta: el Preludio en do mayor de Bach, «Para Elisa» de Beethoven y la «Gymnopédie n.º 1» de Satie), con arreglo propio. Nada de canciones comerciales ni de melodías que las imiten.
+- **Canciones incluidas: seis, de entre 1 y 2 minutos.** Tres originales y tres clásicos de dominio público que se reconozcan enseguida (**confirmado por Iván el 22-12**: «tres y tres»; el Preludio en do mayor de Bach, «Para Elisa» de Beethoven y la «Gymnopédie n.º 1» de Satie), con arreglo propio. Nada de canciones comerciales ni de melodías que las imiten.
 - **Hechas con la síntesis de Torno**, en el navegador: la regla de «Sonidos» del `CLAUDE.md` no cambia (ni muestras de terceros, ni grabaciones, ni audio generado por IA). No se descarga audio.
 - **Archivo propio:** MP3, WAV, M4A u OGG, lo que decodifique cada navegador. Se lee en el equipo y no se sube nunca. Ni Spotify, ni YouTube, ni URL externas.
 - **Sin detección automática del tempo** (al backlog): el tempo de un archivo propio se marca con pulsaciones.
