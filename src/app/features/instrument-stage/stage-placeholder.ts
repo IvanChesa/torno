@@ -3,8 +3,8 @@ import { INSTRUMENT_COMMON_CONTENT } from '../instrument-common/instrument-commo
 import { STAGE_POSTER } from './stage-poster';
 
 /**
- * El marcador del instrumento 3D: ocupa lo mismo que él (el espejo de la pantalla, la caja con el
- * póster, la barra y la línea del autoguardado), para que al llegar no se mueva nada. Lo usa la
+ * El marcador del instrumento 3D: ocupa lo mismo que él (la caja con el póster, la lectura de la
+ * pantalla, la barra y la línea del autoguardado), para que al llegar no se mueva nada. Lo usa la
  * portada mientras se cargan el instrumento y sus trozos (sin cargar nada del escenario: va en el
  * trozo de la portada). Desde la fase 8 el 3D llega tarde (con un gesto o con la página quieta), y
  * lo que no reservaba (esa línea: 60 px en el escritorio y 83 en el móvil) movía la página.
@@ -12,7 +12,6 @@ import { STAGE_POSTER } from './stage-poster';
 @Component({
   selector: 'trn-stage-placeholder',
   template: `
-    <div class="mirror"></div>
     <div class="box">
       <!--
         Un <img> sin NgOptimizedImage: la directiva entra en el trozo común del bundle inicial
@@ -35,6 +34,7 @@ import { STAGE_POSTER } from './stage-poster';
         />
       </picture>
     </div>
+    <div class="reading"></div>
     <div class="bar"></div>
     <!--
       El sitio de la línea del autoguardado (InstrumentNotices), con su mismo texto y sus mismos
@@ -47,17 +47,10 @@ import { STAGE_POSTER } from './stage-poster';
   `,
   styles: `
     :host {
-      --stage-width: min(100%, max(var(--stage-min-width), (100svh - 13rem) * 1.25));
+      --stage-width: min(100%, max(var(--stage-min-width), (100svh - 16rem) * 1.25));
       display: grid;
       justify-items: center;
-      gap: var(--space-4);
-    }
-
-    .mirror {
-      inline-size: min(100%, 38rem);
-      block-size: var(--instrument-mirror-height);
-      border-radius: var(--radius-s);
-      background: var(--color-screen);
+      gap: var(--space-2);
     }
 
     .box {
@@ -65,18 +58,17 @@ import { STAGE_POSTER } from './stage-poster';
       aspect-ratio: 5 / 4;
     }
 
-    /* En el escritorio, el espejo va al pie de la caja, como en el escenario (no ocupa fila). */
-    @media (min-width: 48rem) and (min-height: 32.01rem) {
-      .mirror,
-      .box {
-        grid-area: 1 / 1;
-      }
+    /* La lectura (InstrumentScreen): su sitio y sus dos líneas, con una fila de texto menos. */
+    .reading {
+      inline-size: min(100%, var(--stage-reading-width));
+      block-size: var(--stage-reading-height);
+    }
 
-      .mirror {
-        z-index: 1;
-        align-self: end;
-        inline-size: min(var(--stage-width), var(--instrument-reading-width));
-      }
+    .reading::before {
+      content: '';
+      display: block;
+      block-size: calc(100% - var(--stage-reading-line));
+      border-block: 1px solid var(--color-line-strong);
     }
 
     /*
@@ -102,7 +94,7 @@ import { STAGE_POSTER } from './stage-poster';
       align-items: center;
       column-gap: 0.5ch;
       justify-self: stretch;
-      margin: 0;
+      margin-block: var(--space-2) 0;
       font-size: var(--text-s);
       visibility: hidden;
     }
@@ -135,11 +127,7 @@ import { STAGE_POSTER } from './stage-poster';
         aspect-ratio: 5 / 4;
       }
 
-      .mirror {
-        grid-column: 2;
-        inline-size: 100%;
-      }
-
+      .reading,
       .bar {
         grid-column: 2;
       }

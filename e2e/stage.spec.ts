@@ -93,7 +93,9 @@ test.describe('escenario 3D', () => {
     [1440, 900],
     // Una ventana baja (un portátil con el zum al 175 %): la caja, en su tamaño mínimo.
     [1280, 540],
-    // Un móvil grande tumbado (fase 11): el espejo y la barra, al lado de la caja.
+    // Un móvil (fase 11): la lectura, en dos líneas, y la barra, en tres filas.
+    [375, 812],
+    // Un móvil grande tumbado (fase 11): la lectura y la barra, al lado de la caja.
     [932, 430],
   ] as const) {
     test(`a ${width} × ${height}, el marcador mide lo mismo que el 3D y la página no se ensancha`, async ({
@@ -107,21 +109,22 @@ test.describe('escenario 3D', () => {
       await page.setViewportSize({ width, height });
       await page.goto('/');
       await page.waitForLoadState('networkidle');
-      // La página se puede desplazar al acercarse: el espejo, medido desde el instrumento. El de la
+      // La página se puede desplazar al acercarse: la lectura, medida desde el instrumento. La de la
       // reserva (.stage__reserve, escondida) no cuenta.
+      const reads = page.locator('trn-stage-placeholder .reading, trn-instrument-screen');
       const boxes = async () => {
         const all = (await page.locator('#instrumento').boundingBox())!;
-        const mirror = (await page.locator('#instrumento .mirror:visible').boundingBox())!;
-        return { all, mirror: { ...mirror, x: mirror.x - all.x, y: mirror.y - all.y } };
+        const reading = (await reads.filter({ visible: true }).boundingBox())!;
+        return { all, reading: { ...reading, x: reading.x - all.x, y: reading.y - all.y } };
       };
       const before = await boxes();
       await approach(page);
       await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
-      const { all: after, mirror } = await boxes();
+      const { all: after, reading } = await boxes();
       expect(after.width).toBeCloseTo(before.all.width, 0);
       expect(after.height).toBeCloseTo(before.all.height, 0);
       for (const side of ['x', 'y', 'width', 'height'] as const) {
-        expect(mirror[side], `el espejo, ${side}`).toBeCloseTo(before.mirror[side], 0);
+        expect(reading[side], `la lectura, ${side}`).toBeCloseTo(before.reading[side], 0);
       }
       const toolbar = (await page.locator('trn-stage-toolbar').boundingBox())!;
       expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(after.x + after.width + 0.5);
@@ -131,68 +134,46 @@ test.describe('escenario 3D', () => {
     });
   }
 
-  // Revisión de la fase 11, #1: en la esquina de arriba, el espejo tapaba la del aparato y el reposo.
-  // Y al comprobarla, en una ventana baja o con el menú abierto, el pie de las teclas («Controles»).
-  test('el espejo de la pantalla no tapa ningún control, ni con el menú abierto', async ({
+  // Fase 11: encima del aparato, la lectura tapaba su esquina, el reposo y el pie de las teclas, y en
+  // el móvil era un bloque negro con una línea vacía (revisiones, #1; segunda de estrategia, punto 2).
+  test('la lectura va debajo del aparato, sin líneas vacías, y al abrir el menú no se mueve nada', async ({
     page,
   }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(120_000);
     await openInstrument(page);
-    const covered = () =>
+    const screen = page.locator('trn-instrument-screen');
+    /** Todo medido desde la caja del 3D: la página se puede desplazar. */
+    const layout = () =>
       page.evaluate(() => {
         const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-        const mirror = box('trn-instrument-stage .mirror');
-        const canvas = box('.stage3d');
-        const zones = [...document.querySelectorAll<HTMLElement>('trn-stage-controls .zone')];
+        const stage = box('.stage3d');
+        const strip = box('trn-instrument-screen .reading');
+        const text = document.querySelector('trn-instrument-screen .reading')!;
         return {
-          height: Math.round(mirror.height),
-          inside: mirror.top >= canvas.top && mirror.bottom <= canvas.bottom + 1,
-          zones: zones
-            .filter((zone) => getComputedStyle(zone).visibility !== 'hidden')
-            .filter((zone) => {
-              const { left, right, top, bottom } = zone.getBoundingClientRect();
-              return (
-                Math.min(right, mirror.right) - Math.max(left, mirror.left) > 0.5 &&
-                Math.min(bottom, mirror.bottom) - Math.max(top, mirror.top) > 0.5
-              );
-            })
-            .map((zone) => zone.dataset['control']),
+          stage: [stage.width, stage.height].map(Math.round),
+          bar: Math.round(box('trn-stage-toolbar').top - stage.top),
+          below: strip.top >= stage.bottom,
+          fits: strip.bottom <= box('trn-stage-toolbar').top,
+          lines: Math.floor(strip.height / parseFloat(getComputedStyle(text).lineHeight)),
         };
       });
-    for (const [width, height] of [
-      [768, 1024],
-      [860, 700],
-      [1024, 768],
-      [1280, 540],
-      [1440, 900],
+    for (const [width, height, lines] of [
+      [375, 812, 2],
+      [768, 1024, 1],
+      [1024, 768, 2],
+      [1280, 540, 1],
+      [1440, 900, 1],
     ] as const) {
       await page.setViewportSize({ width, height });
-      let line = 0;
-      for (const menu of [false, true]) {
-        // El menú se abre con el aparato entero a la vista y sigue abierto en los otros encuadres.
-        if (menu) {
-          await zone(page, 'main').press('Enter');
-          await expect(page.locator('trn-instrument-screen')).toContainText('SONIDO');
-        }
-        for (const [name, camera] of [
-          ['Capas', 'capas'],
-          ['Controles', 'controles'],
-          ['Completo', 'completo'],
-        ] as const) {
-          await page.getByRole('button', { name, exact: true }).click();
-          await expect(stage(page)).toHaveAttribute('data-camara', camera);
-          await page.waitForTimeout(700);
-          const { height: tall, ...rest } = await covered();
-          expect(rest, `${name} a ${width} × ${height}${menu ? ', con el menú' : ''}`).toEqual({
-            inside: true,
-            zones: [],
-          });
-          // El menú cabe en las mismas dos líneas: la tira no crece encima del aparato.
-          line ||= tall;
-          expect(tall, `el alto de la tira a ${width} × ${height}`).toBe(line);
-        }
-        if (menu) await zone(page, 'main').press('Escape');
-      }
+      const where = `a ${width} × ${height}`;
+      const rest = await layout();
+      expect(rest, where).toMatchObject({ below: true, fits: true, lines });
+      await zone(page, 'main').press('Enter');
+      await expect(screen).toContainText('SONIDO');
+      // Una línea más, en el sitio que ya tenía.
+      expect(await layout(), `${where}, con el menú`).toEqual({ ...rest, lines: lines + 1 });
+      await zone(page, 'main').press('Escape');
+      await expect(screen).toContainText('PAUSA');
     }
   });
 
@@ -1037,7 +1018,7 @@ test.describe('el instrumento 3D en el móvil', () => {
       expect(await overflowX(page)).toBe(0);
       const box = (await stage(page).boundingBox())!;
       for (const [name, selector] of [
-        ['la lectura', 'trn-instrument-stage .mirror'],
+        ['la lectura', 'trn-instrument-screen'],
         ['la barra', 'trn-stage-toolbar .bar'],
       ] as const) {
         const side = (await page.locator(selector).boundingBox())!;

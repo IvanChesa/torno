@@ -39,7 +39,7 @@ Proporciones: **marfil y sus escalones** en casi toda la página, tinta para el 
 | `--color-on-ink` / `--color-on-ink-muted` | `#f4f0e6` / `#8f8a7e` | El pie, en tinta. |
 | `--color-panel` (+ `on-panel`, `on-panel-muted`, `panel-line`, `panel-line-strong`) | `#1e1d1b` | El panel oscuro de la anatomía de un bucle. |
 | `--color-wave` / `--color-playhead` | `#8fa2ff` / `#ff5a3c` | Las ondas de las capas (un solo color) y el cabezal. |
-| `--color-screen` / `--color-phosphor` | `#14100b` / `#ffab40` | La pantalla de puntos ámbar del aparato y su espejo (iguales que en el 3D: lo comprueba un test de la escena). |
+| `--color-screen` / `--color-phosphor` | `#14100b` / `#ffab40` | La pantalla de puntos ámbar del aparato (iguales que en el 3D: lo comprueba un test de la escena) y las de los diagramas. |
 | `--color-on-screen` / `--color-on-screen-muted` | `#f4f0e6` / `#c9c0ae` | El texto sobre la pantalla en los diagramas. |
 | `--color-warning` / `--color-error` | `#765300` / `#a3271d` | Avisos y errores, siempre con texto. |
 
@@ -253,7 +253,12 @@ Luz y color: `RoomEnvironment` + PMREM (intensidad 0,4, girado 25° hacia el fon
 
 **El reposo**, en la trasera, no se ve desde delante. El ratón y el dedo solo lo alcanzan desde detrás, en «Inspeccionar»; el teclado, siempre, y su anillo dice dónde está. Para salir del reposo basta «Reproducir» (D-11.22).
 
-**La lectura de la pantalla** (`InstrumentScreen`, el texto legible de los puntos ámbar): en el escritorio y la tableta, una tira de 30 rem como mucho al pie de la caja del 3D, con dos líneas. El menú pone sus dos filas en la segunda, una al lado de la otra: la tira no crece. No tapa ningún control en ningún encuadre de «Tocar» (D-11.23, `e2e/stage.spec.ts`); para eso, la caja del 3D no baja de 27,5 rem de ancho en el escritorio (`--stage-min-width`). En el móvil de pie va encima de la caja y, tumbado, a su derecha, con la barra.
+**La lectura de la pantalla** (`InstrumentScreen`, el texto legible de los puntos ámbar): una franja fina debajo del aparato y encima de la barra, en tinta sobre el fondo de la página y entre dos líneas finas, como la franja de rasgos (D-11.23; segunda revisión de estrategia del 22-12, punto 2). No tapa nada: tiene su propia fila en todos los tamaños.
+
+- **En reposo,** el tempo, la capa elegida y la toma: en una línea si la barra va en una fila, y en dos si va en tres (el móvil y las columnas estrechas), con la capa en la segunda. Sin líneas vacías.
+- **El menú, las preguntas y la ayuda** ocupan una línea más: el título y la toma y, debajo, las dos filas del menú (la elegida, en tinta invertida), las dos respuestas o la explicación. El sitio de esa línea está siempre guardado (`--stage-reading-height`): al abrir el menú no se mueven ni el aparato ni la barra.
+- Mide 36 rem como mucho (`--stage-reading-width`), lo mismo que la barra en una fila. En el móvil tumbado, las dos van a la derecha de la caja.
+- La del plato HTML es la misma, debajo del panel. Ninguna de las dos es una región viva: lo que anuncian los lectores de pantalla va aparte y no cambia.
 
 ### 7.1 El instrumento HTML (fases 2 y 5.b; rectangular desde la 11)
 
@@ -262,6 +267,7 @@ La alternativa sin WebGL (`?sin3d=1`), y lo que se toca hasta que llega el 3D. E
 - **Plato:** `--instrument-plate` `#e9e4d6` con las esquinas de 20 mm del aparato, sobre su zócalo grafito. Arriba, una zona con la proporción de la cubierta (`instrument/plate.ts`, sacado de `layout.ts`): el disco a la izquierda; a la derecha, el dial del tempo; detrás, el reposo a la izquierda y el brazo a la derecha (una ranura del reposo hacia el disco, con su arandela); en el canto derecho, entre el brazo y el dial, la rueda (una ranura a lo hondo, más volumen hacia el fondo). Delante, en una fila, los cuatro diales a la izquierda y las tres teclas a la derecha, en flex: por debajo de 35 rem no caben los dos grupos y las teclas pasan a una fila propia; en el móvil, de canto a canto.
 - **Diales** de aluminio moleteado en su pozo oscuro (el pozo les da el contraste sobre el marfil), con la raya de −135° a 135°. El medidor de cada capa, a su izquierda; el piloto, delante a la derecha. La capa elegida lleva un anillo ámbar perfilado en oscuro por los dos lados (el ámbar solo, sobre el marfil, se queda en 1,5:1).
 - **Teclas** cobalto con su icono crema (el nombre, en el rótulo de debajo y en `aria-label`), juntas en una sola cama como en el 3D, a 2 mm; hundidas (`aria-pressed`) mientras reproduce o graba.
+- **Pantalla:** la franja de lectura del 3D, debajo del panel. Hasta el 22-12 era un recuadro oscuro de cuatro líneas, con dos vacías en reposo.
 - **Disco:** vinilo con surcos (gradientes), etiqueta marfil y la marca cobalto, que da una vuelta por compás (solo con el transporte en marcha y sin movimiento reducido).
 - **Foco:** el del aparato, cobalto con halo crema (`--instrument-focus-ring` y `--instrument-focus-halo-shadow`).
 - **Rótulos:** en la tinta del aparato, 6:1 sobre el marfil. En el móvil (contenedor de menos de 30 rem), los de la zona de arriba pasan a una leyenda debajo del plato, y «TORNO» se queda en el 3D.

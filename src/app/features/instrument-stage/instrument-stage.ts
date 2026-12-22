@@ -78,11 +78,11 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
  * plato HTML queda para `?sin3d=1` y para cuando no hay WebGL o se pierde el contexto y no vuelve en
  * unos segundos (lo dice `failed`, con el motivo).
  *
- * - El espejo de la pantalla en HTML, porque la del 3D no se lee a todos los tamaños: encima en el
- *   móvil y, en el escritorio, una tira al pie de la caja.
  * - La caja: 5:4 en el escritorio y 1:1, de borde a borde, en el móvil (su encuadre).
- * - Debajo, la barra: los encuadres de «Tocar», «Inspeccionar», la pantalla completa, «Pausar
- *   movimiento» y los atajos.
+ * - Debajo, la lectura de su pantalla (`InstrumentScreen`), porque la del 3D no se lee a todos los
+ *   tamaños: en su propia fila, sin tapar el aparato.
+ * - Y la barra: los encuadres de «Tocar», «Inspeccionar», la pantalla completa, «Pausar movimiento»
+ *   y los atajos.
  *
  * Lo común con el plato HTML (atajos, avisos, archivos y autoguardado) está en `InstrumentShell`.
  * Mientras llega el primer fotograma se ve el póster, en la misma caja. `three` se carga aquí, con
@@ -103,7 +103,6 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
   template: `
     <trn-instrument-shell>
       <div class="frame" #frame>
-        <trn-instrument-screen class="mirror" [compact]="true" [display]="store.display()" />
         <div
           class="stage3d"
           #box
@@ -166,6 +165,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
             <p class="stage3d__status" role="status">{{ text.contextLost }}</p>
           }
         </div>
+        <trn-instrument-screen [display]="store.display()" />
         <trn-stage-toolbar
           [camera]="camera()"
           [fullscreen]="fullscreen()"
@@ -197,52 +197,23 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     .frame {
       display: grid;
       justify-items: center;
-      gap: var(--space-4);
+      gap: var(--space-2);
       inline-size: 100%;
-    }
-
-    .mirror {
-      inline-size: min(100%, 38rem);
-    }
-
-    /*
-     * En las capturas (?captura=1: los pósteres, la imagen para compartir y las de los
-     * informes), sin el espejo: el estado ya se lee en la pantalla del aparato (revisión de
-     * estrategia, punto 8). Sigue ocupando su sitio, para que nada se mueva.
-     */
-    :host-context(:root[data-captura]) .mirror {
-      visibility: hidden;
-    }
-
-    /*
-     * En el escritorio, el espejo es una tira al pie de la caja, la franja que el aparato deja libre
-     * en todos los encuadres. Hasta la fase 11 iba en la esquina de arriba a la izquierda: con el
-     * aparato rectangular, tapaba la suya y el reposo (revisión, #1). Desde «Marfil», el estado solo
-     * se lee ahí: en la pantalla del 3D mide unos 6 px. Deja pasar el puntero, que puede estar girando
-     * el aparato.
-     */
-    @media (min-width: 48rem) and (min-height: 32.01rem) {
-      .mirror,
-      .stage3d {
-        grid-area: 1 / 1;
-      }
-
-      .mirror {
-        z-index: 1;
-        align-self: end;
-        inline-size: min(var(--stage-width), var(--instrument-reading-width));
-        pointer-events: none;
-      }
     }
 
     /*
      * La caja del póster, del lienzo y de los controles: la misma que la del marcador de la
-     * portada. En el escritorio, 5:4 y nunca más alta que la pantalla (con la barra), pero no más
-     * pequeña que --stage-min-width; en el móvil, cuadrada y de borde a borde (su encuadre, con
-     * las zonas de 44 px).
+     * portada. En el escritorio, 5:4 y nunca más alta que la pantalla (con la lectura y la barra
+     * debajo), pero no más pequeña que --stage-min-width; en el móvil, cuadrada y de borde a borde
+     * (su encuadre, con las zonas de 44 px).
      */
     .frame {
-      --stage-width: min(100%, max(var(--stage-min-width), (100svh - 13rem) * 1.25));
+      --stage-width: min(100%, max(var(--stage-min-width), (100svh - 16rem) * 1.25));
+      /* Lo que queda de alto para la caja en pantalla completa. */
+      --stage-room: calc(
+        100dvh - 2 * var(--space-4) - 2 *
+          var(--space-2) - var(--stage-reading-height) - var(--stage-toolbar-height)
+      );
     }
 
     .stage3d {
@@ -260,13 +231,10 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     }
 
     .frame:fullscreen {
+      --stage-width: min(100%, var(--stage-room) * 1.25);
       align-content: center;
       padding: var(--space-4);
       background: var(--color-bg);
-    }
-
-    .frame:fullscreen {
-      --stage-width: min(100%, max(var(--stage-min-width), (100dvh - 14rem) * 1.25));
     }
 
     .frame:fullscreen .stage3d {
@@ -275,12 +243,12 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
 
     /*
      * En el móvil, en pantalla completa: la caja cuadrada cabe en el ancho (con el ancho de borde a
-     * borde de fuera, medía 424 px en una pantalla de 390) y deja sitio al espejo y a la barra
+     * borde de fuera, medía 424 px en una pantalla de 390) y deja sitio a la lectura y a la barra
      * (revisión de la fase 8, #5).
      */
     @media (max-width: 47.99rem) {
       .frame:fullscreen .stage3d {
-        inline-size: min(100%, 100dvh - 20rem);
+        inline-size: min(100%, var(--stage-room));
       }
     }
 
@@ -340,8 +308,8 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
 
     /*
      * El móvil en horizontal (poco alto, fase 8): la caja a la izquierda, tan alta como la pantalla,
-     * y a su derecha el espejo y la barra. Si no, la caja se quedaba en 228 × 182 px (844 × 390) con
-     * el espejo encima del aparato. El marcador (StagePlaceholder) hace lo mismo.
+     * y a su derecha la lectura y la barra. Si no, la caja se quedaba en 228 × 182 px (844 × 390). El
+     * marcador (StagePlaceholder) hace lo mismo.
      */
     @media (orientation: landscape) and (max-height: 32rem) {
       .frame {
@@ -365,13 +333,12 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
         aspect-ratio: 5 / 4;
       }
 
-      .mirror {
+      trn-instrument-screen,
+      trn-stage-toolbar {
         grid-column: 2;
-        inline-size: 100%;
       }
 
       trn-stage-toolbar {
-        grid-column: 2;
         justify-items: start;
       }
 

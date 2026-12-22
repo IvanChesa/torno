@@ -196,21 +196,18 @@
   --instrument-focus-halo-shadow: 0 0 0 calc(var(--focus-offset) + 6px) var(--instrument-focus-halo);
   --target-min: 2.75rem;
   /*
-   * El espejo de la pantalla del 3D, encima de él en el móvil: cuatro líneas de --text-xs (1,5 de
-   * interlínea) con sus huecos y su relleno. Lo usan el espejo y el marcador de la portada (sin
-   * saltos al cargar).
+   * Debajo del 3D, la lectura de su pantalla y la barra. La barra es una fila de botones en el
+   * escritorio y tres en el móvil (fase 8). La lectura (InstrumentScreen), una línea de --text-xs y
+   * dos, con el sitio de una más para el menú. Las usan el escenario y su marcador (sin saltos al
+   * cargar), y cambian a la vez: aquí, en el móvil, y en home-page.ts, en una columna estrecha.
    */
-  --instrument-mirror-height: 7.25rem;
-  /* En el escritorio, una tira de dos líneas al pie de la caja del 3D (fase 11; más abajo). */
-  --instrument-reading-width: 30rem;
-  /*
-   * Lo menos que mide de ancho la caja del 3D en el escritorio: en una ventana baja (de 32 a 35 rem
-   * de alto), más pequeña, la tira pisaba el pie de las teclas en «Controles». Cabe con su barra.
-   */
-  --stage-min-width: 27.5rem;
-  /* La barra del 3D: una fila de botones en el escritorio y tres en el móvil (fase 8). */
+  --stage-reading-line: calc(1.5 * var(--text-xs) + 2px);
+  --stage-reading-height: calc(2 * var(--stage-reading-line) + 2 * var(--space-1));
+  --stage-reading-width: 36rem;
   --stage-toolbar-height: var(--target-min);
-  /* En el móvil en horizontal, la columna del espejo y la barra, al lado de la caja (fase 8). */
+  /* Lo menos que mide de ancho la caja del 3D en el escritorio, en una ventana baja. */
+  --stage-min-width: 27.5rem;
+  /* En el móvil en horizontal, la columna de la lectura y la barra, al lado de la caja (fase 8). */
   --stage-side-width: 18rem;
 
   /* --- Movimiento (todo se anula con prefers-reduced-motion, con «Pausar movimiento» y en ?captura=1) --- */
@@ -230,13 +227,7 @@
 
 @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {
   :root {
+    --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
     --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
-  }
-}
-
-/* La tira de lectura: dos líneas de --text-xs, 2 px entre ellas y su relleno (InstrumentScreen). */
-@media (min-width: 48rem) and (min-height: 32.01rem) {
-  :root {
-    --instrument-mirror-height: calc(2 * 1.5 * var(--text-xs) + 2px + 2 * var(--space-2));
   }
 }

@@ -48,8 +48,8 @@ import { HOME_CONTENT } from './home.content';
  * El instrumento es el aparato en 3D (PLAN §4.6 y fase 6), en `@defer`: llega con el primer gesto en
  * la página (mover el ratón, tocar, desplazar o una tecla) o cuando la página lleva unos segundos
  * quieta, nunca en plena carga (PLAN fase 8: su llegada bloquea el hilo principal y la carga tiene
- * que responder). Mientras, su póster, un render del propio aparato, con el sitio del espejo de la
- * pantalla y de la barra (sin mover nada al llegar). Con `?sin3d=1`, el plato HTML en su lugar, en
+ * que responder). Mientras, su póster, un render del propio aparato, con el sitio de la lectura de
+ * la pantalla y de la barra (sin mover nada al llegar). Con `?sin3d=1`, el plato HTML en su lugar, en
  * reposo; si el navegador no tiene WebGL o el contexto se pierde y no vuelve, el plato también,
  * cuando el 3D falla (con su aviso). Nunca están los dos.
  *
@@ -380,7 +380,9 @@ import { HOME_CONTENT } from './home.content';
 
     @container instrumento (max-width: 37.49rem) {
       trn-stage-placeholder,
-      trn-instrument-stage {
+      trn-instrument-stage,
+      trn-html-instrument {
+        --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
         --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
       }
     }

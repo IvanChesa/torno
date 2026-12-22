@@ -52,8 +52,8 @@ export interface ControlBox {
   readonly height: number;
   /**
    * El centro y el tamaño de su zona de toque: la pieza y nunca menos de 44 px. Si pisa la de otro
-   * control, se aparta lo que le sobra sin dejar de cubrir su pieza; y, si ni así (las teclas juntas
-   * del lienzo ancho), se recorta a medio camino de la pieza de al lado.
+   * control, se aparta lo que le sobra sin dejar de cubrir su pieza; y, si ni así (las tres teclas,
+   * que van juntas), se recorta a medio camino de la pieza de al lado.
    */
   readonly zoneX: number;
   readonly zoneY: number;

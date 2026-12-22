@@ -34,7 +34,7 @@ const CLOSE = { width: 3840, height: 3072 };
 /**
  * Cada imagen: su archivo y su tamaño, el del render (`box`), el fondo y, si hace falta:
  * - `params`: la vista o el encuadre de `?captura=1`;
- * - `mobile`: como en un móvil (el nivel de calidad y las teclas, separadas);
+ * - `mobile`: como en un móvil (el nivel de calidad);
  * - `crop`: el trozo del lienzo que se usa, en fracciones (x, y, ancho y alto);
  * - `fit`: el ancho que ocupa el lienzo en la imagen, en fracción, centrado (el resto, fondo).
  */

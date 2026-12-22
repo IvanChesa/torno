@@ -1,14 +1,11 @@
 /*
- * El instrumento: la pantalla encima y el plato debajo, la cubierta del aparato en 3D vista desde
- * arriba (DISENO.md §7.1). El panel que los rodea es de `InstrumentShell` (`is-panel`).
+ * El instrumento: el plato, la cubierta del aparato en 3D vista desde arriba (DISENO.md §7.1), y
+ * debajo la lectura de su pantalla, como en el 3D. El panel que los rodea es de `InstrumentShell`
+ * (`is-panel`).
  */
 :host {
   display: block;
   container: board / inline-size;
-}
-
-.instrument__screen {
-  inline-size: min(100%, 38rem);
 }
 
 /*
@@ -204,6 +201,11 @@
   .legend {
     display: block;
     padding-inline: var(--space-4);
+  }
+
+  /* El panel llega aquí de canto a canto: la lectura lleva su margen. */
+  trn-instrument-screen {
+    padding-inline: var(--space-3);
   }
 
   /* El disco, algo más pequeño: el reposo, apartado del canto, no pisa su zona de toque. */

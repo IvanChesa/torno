@@ -1,6 +1,4 @@
 <trn-instrument-shell class="is-panel">
-  <trn-instrument-screen class="instrument__screen" [display]="store.display()" />
-
   <!--
     El plato: la cubierta del aparato vista desde arriba (instrument/plate.ts). Arriba, en su sitio
     del 3D, el dial del tempo, el disco, el brazo, la rueda y el reposo; delante, la fila de los
@@ -52,6 +50,8 @@
       >
     }
   </div>
+
+  <trn-instrument-screen [display]="store.display()" />
 
   <p class="legend" aria-hidden="true">
     @for (line of text.legend; track $index) {

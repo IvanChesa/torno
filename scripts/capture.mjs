@@ -174,8 +174,8 @@ async function captureStage(browser, context, base, viewport) {
   for (const [shot, shotName] of STAGE_SHOTS) {
     const { stats } = await openStage(page, base, { encuadre: shot });
     const file = path.join(outDir, `instrumento3d-${shot}-${viewport}.jpg`);
-    // El instrumento entero: el sitio del espejo (en las capturas no se ve), la caja (en el móvil,
-    // más ancha que él: de borde a borde) y la barra. Con la página ya quieta.
+    // El instrumento entero: la caja (en el móvil, más ancha que él: de borde a borde), la lectura y
+    // la barra. Con la página ya quieta.
     await page.locator('trn-instrument-stage').scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     const clip = await page.evaluate(() => {
@@ -183,7 +183,7 @@ async function captureStage(browser, context, base, viewport) {
         document.querySelector(selector).getBoundingClientRect(),
       );
       // En coordenadas de la página (la captura es de la página entera): arriba, sin limitar a la
-      // ventana, para no cortar el espejo; a lo ancho, la caja del móvil llega al borde.
+      // ventana, para no cortar nada; a lo ancho, la caja del móvil llega al borde.
       const left = Math.max(0, Math.min(...boxes.map((box) => box.left)));
       const top = Math.min(...boxes.map((box) => box.top));
       const right = Math.min(innerWidth, Math.max(...boxes.map((box) => box.right)));
@@ -225,9 +225,7 @@ async function captureStage(browser, context, base, viewport) {
 async function captureStagePose(page, base, viewport) {
   const { stage } = await openStage(page, base, {});
   const main = page.locator('[data-control="main"]');
-  // El espejo de la pantalla no se ve en las capturas: se espera a que diga el estado, no a verlo.
-  const says = (text) =>
-    page.locator('trn-instrument-screen').getByText(text).waitFor({ state: 'attached' });
+  const says = (text) => page.locator('trn-instrument-screen').getByText(text).waitFor();
   await main.focus();
   await main.press('Home');
   await says('40 BPM');

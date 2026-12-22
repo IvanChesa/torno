@@ -240,7 +240,7 @@ function confirmQuestion(action: NonNullable<InstrumentState['menu']['confirm']>
  * abrir el instrumento (el tempo de partida en pausa, la capa 1 vacía y la toma de partida), sin
  * nada grabado, en cola ni grabando y sin avisos. La del aparato 3D enseña entonces «torno» en
  * grande, que se lea de lejos (la portada, los pósteres y la imagen para compartir); al primer
- * cambio, la lectura entera. El espejo y el plato HTML la leen siempre entera.
+ * cambio, el estado. Debajo del aparato, la lectura (`InstrumentScreen`) lo dice siempre.
  */
 export function restingDisplay(display: DisplayModel): boolean {
   const [tempo, layer] = RESTING.lines;
@@ -267,7 +267,7 @@ const RESTING = (() => {
 /**
  * Las filas del menú que caben a la vez (`size`) alrededor de la elegida: la elegida, con la de
  * antes si caben más de dos, y las siguientes; al final de la lista, las últimas. La misma ventana
- * en la pantalla del 3D, en su espejo y en el plato HTML.
+ * en la pantalla del 3D y en su lectura.
  */
 export function menuWindow<T extends { readonly selected: boolean }>(
   rows: readonly T[],
