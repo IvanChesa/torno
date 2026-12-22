@@ -101,26 +101,34 @@ trn-root {
   display: none;
 }
 
+/*
+ * La navegación baja a su propia fila: se ve la última y en el HTML va la segunda. El tabulador sigue
+ * las filas que se ven (`reading-flow`); donde el navegador no lo admite, sigue el HTML y sube una
+ * sola vez, de la navegación a la fila de arriba (segunda revisión, #12).
+ */
 @media (max-width: 61.24rem) {
   .site-header__bar {
     flex-wrap: wrap;
     justify-content: space-between;
     padding-block: var(--space-2);
+    reading-flow: flex-visual;
   }
 
-  /* La navegación, en su propia fila, con «Pausar movimiento» al final. */
   .site-nav {
     order: 4;
-    flex-basis: calc(100% - var(--target-min) - var(--space-6));
+    flex-basis: 100%;
     margin-inline: 0;
-  }
-
-  .site-header__pause {
-    order: 5;
   }
 
   .site-header__by {
     margin-inline-start: auto;
+  }
+}
+
+/* Ahí la navegación queda justo debajo: la etiqueta sale hacia la derecha, donde no hay nada. */
+@media (min-width: 35rem) and (max-width: 61.24rem) {
+  .site-header .toggle__tip {
+    inset-inline: calc(100% + var(--space-3)) auto;
   }
 }
 
@@ -152,6 +160,11 @@ trn-root {
     display: none;
   }
 
+  /* Arriba ya no cabe «Pausar movimiento»: al final de la fila de la navegación. */
+  .site-header__pause {
+    order: 5;
+  }
+
   .site-nav {
     flex-basis: calc(100% - var(--target-min) - var(--space-2));
   }
@@ -173,6 +186,14 @@ trn-root {
 
   .site-nav {
     flex-basis: 100%;
+  }
+
+  /* Debajo está la llamada: la etiqueta, en la misma fila, entre la marca y el botón. */
+  .site-header .toggle__tip {
+    inset-block: 50% auto;
+    inset-inline: auto calc(100% + var(--space-2));
+    max-inline-size: 9rem;
+    translate: 0 max(-50%, -1.75rem);
   }
 }
 

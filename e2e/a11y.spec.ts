@@ -151,7 +151,7 @@ test.describe('accesibilidad (fase 8)', () => {
   }) => {
     await page.goto('/?sin3d=1');
     const pause = page.locator('.site-header').getByRole('button', { name: 'Pausar movimiento' });
-    for (const width of [320, 344, 360, 375, 600, 800, 980, 1440]) {
+    for (const width of [320, 344, 360, 375, 560, 600, 800, 980, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       const where = `a ${width} px`;
       // Nada va fijo sobre la página: solo la cabecera, que es `sticky`.
@@ -194,7 +194,49 @@ test.describe('accesibilidad (fase 8)', () => {
       const box = (await tip.boundingBox())!;
       expect(box.x, where).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, where).toBeLessThanOrEqual(width);
+      // Tampoco la etiqueta tapa ningún otro enlace de la cabecera.
+      for (const link of await page.locator('.site-header a').all()) {
+        const other = await link.boundingBox();
+        if (!other) continue;
+        const covered =
+          box.x < other.x + other.width &&
+          other.x < box.x + box.width &&
+          box.y < other.y + other.height &&
+          other.y < box.y + box.height;
+        expect(covered, `${where}: ${await link.textContent()}`).toBe(false);
+      }
       expect(await overflow(page), where).toBeNull();
+    }
+  });
+
+  // Segunda revisión de la fase 11, #12: hasta 61,24 rem la navegación baja a su propia fila y el
+  // tabulador iba y venía entre las dos. Sigue las filas que se ven (`reading-flow`); donde no se
+  // admite, el orden del HTML, que sube una sola vez.
+  test('en la cabecera, el tabulador sigue las filas que se ven', async ({ page }) => {
+    await page.goto('/sobre-el-proyecto');
+    /** Cuántas veces se sube de fila, con la mitad del alto de cada control. */
+    const climbs = (middles: number[]) =>
+      middles.filter((middle, i) => i > 0 && middle < middles[i - 1]! - 12).length;
+    for (const width of [320, 375, 560, 800, 980, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const where = `a ${width} px`;
+      const inHtml = await page.evaluate(() =>
+        [...document.querySelectorAll('.site-header a, .site-header button')]
+          .map((element) => element.getBoundingClientRect())
+          .filter((box) => box.width > 0)
+          .map((box) => box.top + box.height / 2),
+      );
+      expect(climbs(inHtml), `${where}, en el HTML`).toBeLessThanOrEqual(1);
+      await page.locator('.skip-link').focus();
+      const focused: number[] = [];
+      while (focused.length < inHtml.length) {
+        await page.keyboard.press('Tab');
+        const box = (await page.locator('.site-header :focus').boundingBox())!;
+        focused.push(box.y + box.height / 2);
+      }
+      expect(climbs(focused), where).toBe(0);
+      // Y se ha pasado por todos.
+      expect(focused.toSorted((x, y) => x - y)).toEqual(inHtml.toSorted((x, y) => x - y));
     }
   });
 
