@@ -194,7 +194,7 @@ Base de 4 px (`--space-1` 4 px … `--space-10` 128 px). Una sola retícula: `.w
 - **Aparición escalonada** (`core/reveal.ts`): al llegar a una sección, sus piezas suben y se funden, cada una 70 ms después de la anterior (como mucho, 420 ms). Lo que ya se ve al cargar no se esconde (ni parpadea ni retrasa el LCP); sin JS, todo se ve.
 - **Flotación** de la vista cenital y **sello que gira**: en bucle, decorativos.
 - **El cabezal de la anatomía** recorre el bucle solo mientras suena.
-- **«Pausar movimiento»** (`core/motion.ts`): un botón de icono en la cabecera de todas las páginas, con su nombre en una etiqueta al pasar o con el foco, que para todo (WCAG 2.2.2) y se recuerda (`localStorage`). No va fijo en una esquina, como en la maqueta, porque ahí tapaba texto al desplazarse (D-11.13). En el móvil, donde la cabecera no es fija, también está en la barra del instrumento. Con `prefers-reduced-motion: reduce` o en `?captura=1`, nada se esconde ni se mueve (`base.css`). El lienzo 3D va aparte (bajo demanda, §7).
+- **«Pausar movimiento»** (`core/motion.ts`): un botón de icono en la cabecera de todas las páginas, con su nombre en una etiqueta al pasar o con el foco, que para todo (WCAG 2.2.2) y se recuerda (`localStorage`). No va fijo en una esquina, como en la maqueta, porque ahí tapaba texto al desplazarse (D-11.25). En el móvil, donde la cabecera no es fija, también está en la barra del instrumento. Con `prefers-reduced-motion: reduce` o en `?captura=1`, nada se esconde ni se mueve (`base.css`). El lienzo 3D va aparte (bajo demanda, §7).
 
 ---
 
@@ -212,7 +212,7 @@ Los compartidos, en `src/styles/base.css`; el armazón (cabecera y pie), en `src
 | **Enlace de texto** (`.text-link`) | Cobalto, peso 600, subrayado al pasar. |
 | **Pestañas de la guía** | Un grupo de opciones nativo (`fieldset` y `radio`): funciona sin JS y la selección sigue al foco. La elegida, cobalto con una raya encima. |
 | **Preguntas** | `details`/`summary` entre líneas, con un «+» que gira al abrir. |
-| **Cabecera** | Fija y translúcida sobre el marfil (en el móvil, no se fija): la marca, la navegación (el aparato, la idea, el caso de estudio), el autor, «Pausar movimiento» (un icono) y «Aprende los controles». Hasta 61,24 rem, la navegación y la pausa bajan a su propia fila. |
+| **Cabecera** | Fija y translúcida sobre el marfil (en el móvil, no se fija): la marca, la navegación (el aparato, la idea, el caso de estudio), el autor, «Pausar movimiento» (un icono) y «Aprende los controles». Hasta 61,24 rem, la navegación baja a su propia fila, y en el móvil, la pausa con ella. El tabulador sigue las filas que se ven. |
 | **Pie** | En tinta: el lema, tres columnas de enlaces, «TORNO» de borde a borde (decorativo, `aria-hidden`) y la línea legal. |
 | **Saltar al contenido** (`.skip-link`) | Píldora de tinta. Su `href` lleva la ruta actual (`/ruta#contenido`). |
 | **Tecla** (`kbd`) | Plex Mono sobre `--color-surface-2`. |
