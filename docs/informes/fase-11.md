@@ -492,7 +492,7 @@ Las capturas del informe no se han repetido: con los retoques, en este PC la lí
 
 ## Arreglos tras publicar (22-12)
 
-Iván pidió arreglar los dos fallos pequeños que habían salido al publicar («Arréglalos»). Al revisarlos salió un tercero, también de «Grabar». Están en la rama `fix/grabar-tras-reposo`, **sin fusionar ni publicar**: falta su OK. Como cambia el motor de audio, la versión sería la 1.2.1.
+Iván pidió arreglar los dos fallos pequeños que habían salido al publicar («Arréglalos»). Al revisarlos salió un tercero, también de «Grabar». Con su OK («Publícala»), salen en la **1.2.1**, el mismo 22-12: la versión y el CHANGELOG, en `ba553cd`; el CI de la rama `fix/grabar-tras-reposo` (run 51177973849: 230 e2e y 10 comparaciones visuales), en verde; la fusión en `main`, con `--no-ff`, y la etiqueta `v1.2.1`.
 
 | Fallo | Desde | Arreglo |
 |---|---|---|
@@ -524,7 +524,7 @@ La segunda, sobre la versión final, solo cuatro Menores, casi todos de precisi�
 - Si el audio no vuelve en 10 s, la toma se descarta sin más aviso; en la pantalla sigue «Preparando el audio…».
 - Dos casos vistos solo en una simulación, que dependen del navegador y de pulsar en un momento muy justo. Al salir del reposo, el motor puede pasar un instante por «Toca el instrumento para activar el sonido», y esa toma se pierde, como antes. Y si `resume()` se resuelve con la suspensión aún en marcha, el micrófono queda abierto, con el aviso de que el audio está en pausa, hasta otro toque o hasta cancelar.
 
-**Sin probar:** Safari y un iPhone de verdad (el WebKit de Playwright para Windows no trae Web Audio), un móvil lento de verdad y el CI en Linux, que corre al subir la rama.
+**Sin probar:** Safari y un iPhone de verdad (el WebKit de Playwright para Windows no trae Web Audio), y un móvil lento de verdad.
 
 ## Skills usadas
 
