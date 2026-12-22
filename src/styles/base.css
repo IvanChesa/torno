@@ -426,7 +426,15 @@ kbd {
   transition:
     background-color var(--duration) var(--ease-out),
     color var(--duration) var(--ease-out);
-  --color-focus: var(--color-accent);
+}
+
+/*
+ * Pasa por encima de todas las secciones, también del cobalto, el azul hondo y la tinta: su foco lleva
+ * las dos bandas del instrumento (cobalto con halo crema, técnica C40) y no el color de la sección.
+ */
+.motion-toggle:focus-visible {
+  outline: var(--instrument-focus-ring);
+  box-shadow: var(--instrument-focus-halo-shadow);
 }
 
 .motion-toggle svg {

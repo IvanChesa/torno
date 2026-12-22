@@ -146,6 +146,21 @@ test.describe('accesibilidad (fase 8)', () => {
     });
   }
 
+  // Revisión de la fase 11, #3: va fijo por encima de todas las secciones, y el anillo cobalto solo no
+  // se veía sobre el cierre (1:1), la banda azul, la noche ni el pie. Los colores, en contrast.mjs.
+  test('el foco de «Pausar movimiento» lleva dos bandas: cobalto y, alrededor, crema', async ({
+    page,
+  }) => {
+    await page.goto('/?sin3d=1');
+    const toggle = page.locator('.motion-toggle');
+    await toggle.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveCSS('outline', 'rgb(37, 68, 219) solid 3px');
+    await expect(toggle).toHaveCSS('box-shadow', 'rgb(244, 240, 230) 0px 0px 0px 9px');
+  });
+
   // WCAG 2.4.11: la cabecera es fija desde 48 rem (fase 11) y, hasta 61,24 rem, baja la navegación
   // a su fila. Ni el foco ni lo que se enseña al saltar a un ancla quedan debajo de ella ni de
   // «Pausar movimiento», fijo abajo (`scroll-padding`, en base.css y shell.css). Hacia atrás, el

@@ -120,6 +120,13 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--instrument-focus` #2544db | `--instrument-focus-halo` #f4f0e6 | ✅ 6,30:1 | 3,00:1 | Las dos bandas del foco (técnica C40) |
 | `--instrument-focus-halo` #f4f0e6 | `--instrument-vinyl` #121211 | ✅ 16,47:1 | 3,00:1 | El halo del foco sobre el disco |
 | `--instrument-focus-halo` #f4f0e6 | `--instrument-key` #2544db | ✅ 6,30:1 | 3,00:1 | El halo del foco sobre las teclas cobalto |
+| `--instrument-focus` #2544db | `--color-surface-soft` #eae5d9 | ✅ 5,71:1 | 3,00:1 | Foco de «Pausar movimiento» en los controles |
+| `--instrument-focus` #2544db | `--color-surface` #e4dfd1 | ✅ 5,39:1 | 3,00:1 | Foco de «Pausar movimiento» en la ficha |
+| `--instrument-focus` #2544db | `--color-surface-2` #dad4c4 | ✅ 4,85:1 | 3,00:1 | Foco de «Pausar movimiento» en los detalles |
+| `--instrument-focus-halo` #f4f0e6 | `--color-accent` #2544db | ✅ 6,30:1 | 3,00:1 | Su halo sobre el cobalto (el cierre) |
+| `--instrument-focus-halo` #f4f0e6 | `--color-deep` #093670 | ✅ 10,41:1 | 3,00:1 | Su halo sobre la banda azul |
+| `--instrument-focus-halo` #f4f0e6 | `--color-night` #130e09 | ✅ 16,86:1 | 3,00:1 | Su halo sobre la noche |
+| `--instrument-focus-halo` #f4f0e6 | `--color-ink` #20201e | ✅ 14,34:1 | 3,00:1 | Su halo sobre el pie |
 | `--color-phosphor` #ffab40 | `--instrument-recess` #1a1815 | ✅ 9,41:1 | 3,00:1 | El anillo ámbar de la capa elegida, entre su perfil oscuro (WCAG 1.4.11) |
 | `--instrument-led-on` #5ee08a | `--instrument-graphite` #2c2c2a | ✅ 8,33:1 | 3,00:1 | Piloto de una capa con sonido (plato HTML) |
 | `--instrument-led-rec` #f23a2a | `--instrument-graphite` #2c2c2a | ✅ 3,61:1 | 3,00:1 | Piloto grabando (plato HTML) |
@@ -182,7 +189,7 @@ Base de 4 px (`--space-1` 4 px … `--space-10` 128 px). Una sola retícula: `.w
 |---|---|---|
 | `--radius-pill` | `999px` | Fichas, conmutadores, «Pausar movimiento» y los botones de escuchar |
 | `--radius-panel` | `0` | Botones rectangulares, paneles y bandas: esquinas rectas, como la maqueta |
-| `--focus-width` / `--focus-offset` | `3px` / `3px` | Foco visible con teclado (`:focus-visible`): cobalto sobre lo claro, crema sobre lo oscuro |
+| `--focus-width` / `--focus-offset` | `3px` / `3px` | Foco visible con teclado (`:focus-visible`): cobalto sobre lo claro, crema sobre lo oscuro. «Pausar movimiento», que pasa por encima de todas las secciones, lleva las dos bandas del aparato |
 | `--target-min` | `2.75rem` (44 px) | Altura mínima de todo lo que se pulsa |
 | `--duration-fast` / `--duration` / `--duration-slow` | 150 / 200 / 400 ms | Respuesta de los controles y transiciones |
 | `--duration-reveal` / `--reveal-distance` | 700 ms / `1.5rem` | La aparición escalonada |
