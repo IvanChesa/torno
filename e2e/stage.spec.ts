@@ -986,7 +986,7 @@ test.describe('el instrumento 3D en el móvil', () => {
   }
 
   // Revisión de la fase 8, #5: en pantalla completa, en vertical la caja se salía por la derecha y
-  // en horizontal se quedaba en 208 × 166 px.
+  // en horizontal se quedaba en 208 × 166 px (y en 55 × 44 a 667 × 375, hasta la fase 11).
   for (const [orientation, width, height] of [
     ['vertical', 360, 740],
     ['horizontal', 844, 390],
@@ -997,16 +997,51 @@ test.describe('el instrumento 3D en el móvil', () => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width, height });
       await openInstrument(page);
+  // Fase 11: con un móvil grande tumbado, la portada seguía en dos columnas y el escenario, que ahí
+  // lleva la barra al lado, no cabía en la suya: a 932 × 430 la página se salía 249 px.
+  for (const [width, height] of [
+    [667, 375],
+    [932, 430],
+  ] as const) {
+    test(`tumbado (${width} × ${height}), el aparato, la lectura y la barra caben en la página`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height });
+      await openInstrument(page);
+      expect(await overflowX(page)).toBe(0);
+      const box = (await stage(page).boundingBox())!;
+      for (const [name, selector] of [
+        ['la lectura', 'trn-instrument-stage .mirror'],
+        ['la barra', 'trn-stage-toolbar .bar'],
+      ] as const) {
+        const side = (await page.locator(selector).boundingBox())!;
+        // Al lado del aparato, sin pisarlo ni salirse, y con sitio para leerse.
+        expect(side.x, name).toBeGreaterThanOrEqual(box.x + box.width);
+        expect(side.x + side.width, name).toBeLessThanOrEqual(width);
+        expect(side.width, name).toBeGreaterThan(200);
+      }
+    });
+  }
+
       await page.getByRole('button', { name: 'Pantalla completa' }).click();
       await page.waitForFunction(() => document.fullscreenElement !== null);
       await page.waitForTimeout(300);
       const box = (await stage(page).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(-0.5);
+    ['horizontal (pequeño)', 667, 375],
       expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(height + 0.5);
       // En vertical, casi todo el ancho; en horizontal, casi toda la altura (5:4 al lado de la barra).
       if (orientation === 'vertical') expect(box.width).toBeGreaterThan(width * 0.85);
-      else expect(box.height).toBeGreaterThan(height * 0.85);
+      else if (orientation === 'horizontal') expect(box.height).toBeGreaterThan(height * 0.85);
+      else {
+        // Con 667 px de ancho manda el sitio de la barra: la caja, lo que queda a su izquierda. Las
+        // zonas no llegan todas a 44 px (informe de la fase 11, §4).
+        expect(box.width).toBeGreaterThan(width * 0.45);
+        await page.evaluate(() => document.exitFullscreen());
+        return;
+      }
       // También tumbado, cada control con sus 44 px: las teclas, separadas como en vertical
       // (`keySpacing`: en el escritorio van juntas y sus zonas se recortan).
       for (const zone of await zoneBoxes(page)) {

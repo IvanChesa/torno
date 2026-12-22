@@ -386,6 +386,11 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
         );
         align-content: center;
       }
+
+      /* La caja llena su columna: la regla del móvil de pie la dejaba en 55 px a 667 × 375. */
+      .frame:fullscreen .stage3d {
+        inline-size: 100%;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {

@@ -455,12 +455,19 @@ import { HOME_CONTENT } from './home.content';
     }
 
     @media (max-width: 53.74rem) {
-      .hero,
       .anatomy-placeholder {
         grid-template-columns: minmax(0, 1fr);
       }
+    }
 
+    /*
+     * La portada, en una columna. También en una ventana baja y apaisada, como un móvil grande
+     * tumbado: ahí el escenario lleva la lectura y la barra a su lado (InstrumentStage) y necesita
+     * todo el ancho. En dos columnas, a 932 × 430 la página se salía 249 px.
+     */
+    @media (max-width: 53.74rem), (orientation: landscape) and (max-height: 32rem) {
       .hero {
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-7);
       }
     }
