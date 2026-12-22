@@ -68,7 +68,7 @@ export function eagerResources(html) {
       .filter(([tag]) => !/\bloading="lazy"/.test(tag))
       .map(([tag]) => tag.match(/\bsrc="([^"]+)"/))
       .filter(Boolean),
-  ].map((match) => match[1].replace(/^\//, ''));
+  ].map((match) => match[1].replace(/^\//, '').replace(/\?.*$/, ''));
   return [...new Set(found)];
 }
 

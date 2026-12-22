@@ -29,7 +29,8 @@ export interface SiteConfig {
   readonly repoUrl: string;
   /**
    * La imagen Open Graph (D18): la que se ve al compartir un enlace. Renderizada con el propio
-   * motor (`scripts/render-poster.mjs`), en la raíz del sitio y sin CORP (`_headers`).
+   * motor (`scripts/render-poster.mjs`), en la raíz del sitio y sin CORP (`_headers`). El `?v=`, la
+   * versión en la que cambió: sin él, las redes y las cachés seguirían con la anterior.
    */
   readonly shareImage: {
     readonly path: string;
@@ -65,6 +66,11 @@ export const SITE_CONFIG: SiteConfig = {
     { label: SITE_CONTENT.legal.cookies, url: 'https://ivanchesa.com/cookies/' },
   ],
   repoUrl: 'https://github.com/IvanChesa/torno',
-  shareImage: { path: '/img/og.jpg', width: 1200, height: 630, alt: SITE_CONTENT.shareImageAlt },
+  shareImage: {
+    path: '/img/og.jpg?v=1.2',
+    width: 1200,
+    height: 630,
+    alt: SITE_CONTENT.shareImageAlt,
+  },
   indexable: true,
 };

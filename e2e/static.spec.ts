@@ -113,12 +113,12 @@ test.describe('build estático', () => {
     for (const path of ['/', '/sobre-el-proyecto']) {
       const html = await (await request.get(path)).text();
       expect(html).toContain(
-        'property="og:image" content="https://torno.ivanchesa.com/img/og.jpg"',
+        'property="og:image" content="https://torno.ivanchesa.com/img/og.jpg?v=1.2"',
       );
       expect(html).toContain('name="twitter:card" content="summary_large_image"');
       expect(html).toContain(`property="og:url" content="https://torno.ivanchesa.com${path}"`);
     }
-    const image = await request.get('/img/og.jpg');
+    const image = await request.get('/img/og.jpg?v=1.2');
     expect(image.status()).toBe(200);
     expect(image.headers()['content-type']).toBe('image/jpeg');
     expect(image.headers()['cross-origin-resource-policy']).toBeUndefined();

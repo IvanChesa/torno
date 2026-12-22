@@ -158,6 +158,11 @@ describe('check-bundles', () => {
     expect(eagerResources(html)).toEqual(['favicon.svg', 'styles-A.css', 'img/poster.webp']);
   });
 
+  it('y las cuenta aunque lleven la versión en la consulta (`?v=`): el archivo es el mismo', () => {
+    const html = `<link rel="icon" href="favicon.svg?v=1.2"><img src="/img/poster.webp?v=1.2">`;
+    expect(eagerResources(html)).toEqual(['favicon.svg', 'img/poster.webp']);
+  });
+
   it('falla si la primera visita de una ruta pasa de 650 kB (sin el 3D)', () => {
     const page = `${PAGE}<link rel="stylesheet" href="styles-A.css"><img src="/img/poster.webp">`;
     const run = (posterBytes: number) =>
