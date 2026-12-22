@@ -225,16 +225,18 @@ async function captureStage(browser, context, base, viewport) {
 async function captureStagePose(page, base, viewport) {
   const { stage } = await openStage(page, base, {});
   const main = page.locator('[data-control="main"]');
-  const screen = page.locator('trn-instrument-screen');
+  // El espejo de la pantalla no se ve en las capturas: se espera a que diga el estado, no a verlo.
+  const says = (text) =>
+    page.locator('trn-instrument-screen').getByText(text).waitFor({ state: 'attached' });
   await main.focus();
   await main.press('Home');
-  await screen.getByText('40 BPM').waitFor();
+  await says('40 BPM');
   // SONIDO → BATERÍA → ALFAR, y fuera del menú.
   for (let i = 0; i < 4; i++) await main.press('Enter');
   for (let i = 0; i < 5; i++) await main.press('Escape');
-  await screen.getByText('BATERÍA · ALFAR').waitFor();
+  await says('BATERÍA · ALFAR');
   await page.locator('[data-control="play"]').click();
-  await screen.getByText('EN MARCHA').waitFor();
+  await says('EN MARCHA');
   // La capa 2 y su bajo: espera al compás siguiente.
   await main.focus();
   await main.press('2');
@@ -244,7 +246,7 @@ async function captureStagePose(page, base, viewport) {
   await main.press('Enter');
   await main.press('Enter');
   for (let i = 0; i < 5; i++) await main.press('Escape');
-  await screen.getByText('EN COLA').waitFor();
+  await says('EN COLA');
   await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
   // El 3D se repinta con la pose nueva en el fotograma siguiente.
   await page.waitForTimeout(400);

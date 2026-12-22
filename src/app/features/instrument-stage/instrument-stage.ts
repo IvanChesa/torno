@@ -214,10 +214,10 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     }
 
     /*
-     * En el escritorio, la pantalla del 3D se lee (10 px de cuerpo): el espejo pasa a ser una
-     * lectura pequeña en la esquina de arriba a la izquierda de la caja, que el aparato, redondo,
-     * deja libre (propuesta 2 de la fase 6, decidida en la maqueta de la fase 7). Deja pasar el
-     * puntero: debajo puede haber un control en los encuadres de cerca. En el móvil, encima.
+     * En el escritorio, el espejo es una lectura pequeña en la esquina de arriba a la izquierda de la
+     * caja, que el aparato deja libre (propuesta 2 de la fase 6, decidida en la maqueta de la fase
+     * 7). Desde «Marfil», el estado solo se lee ahí: en la pantalla del 3D mide unos 6 px. Deja pasar
+     * el puntero: debajo puede haber un control en los encuadres de cerca. En el móvil, encima.
      */
     @media (min-width: 48rem) {
       .frame {
