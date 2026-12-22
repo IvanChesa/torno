@@ -189,7 +189,8 @@ describe('los controles en la pantalla', () => {
   }
 
   // De pie (el lienzo es cuadrado), de los 320 px de WCAG 1.4.10 a un móvil grande y una tableta;
-  // tumbado, y en el escritorio de 5:4, a 1024, a 1440 y a pantalla completa.
+  // tumbado (5:4), del más pequeño (`--stage-min-width`) a uno grande; y en el escritorio, también
+  // 5:4, a 1024, a 1440 y a pantalla completa.
   for (const [width, height] of [
     [320, 320],
     [344, 344],
@@ -198,6 +199,8 @@ describe('los controles en la pantalla', () => {
     [390, 390],
     [430, 430],
     [600, 600],
+    [342, 274],
+    [368, 294],
     [448, 358],
     [440, 352],
     [531, 425],

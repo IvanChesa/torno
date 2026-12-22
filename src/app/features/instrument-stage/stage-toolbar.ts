@@ -169,7 +169,7 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
       }
     }
 
-    @media (orientation: landscape) and (max-height: 32rem) {
+    @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
       .bar {
         align-items: start;
       }

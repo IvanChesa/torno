@@ -205,10 +205,14 @@
   --stage-reading-height: calc(2 * var(--stage-reading-line) + 2 * var(--space-1));
   --stage-reading-width: 36rem;
   --stage-toolbar-height: var(--target-min);
-  /* Lo menos que mide de ancho la caja del 3D en el escritorio, en una ventana baja. */
+  /* Lo menos que mide de ancho la caja del 3D en una ventana baja (en el móvil, más abajo). */
   --stage-min-width: 27.5rem;
-  /* En el móvil en horizontal, la columna de la lectura y la barra, al lado de la caja (fase 8). */
-  --stage-side-width: 18rem;
+  /*
+   * En el móvil en horizontal, al lado de la caja, la columna de la lectura y la barra (fase 8): lo
+   * que pide la fila más larga de la barra, 246 px. Lo demás, hasta el borde, es para la caja.
+   */
+  --stage-side-width: 16rem;
+  --stage-beside: calc(100vw - var(--page-margin) - var(--stage-side-width) - var(--space-4));
 
   /* --- Movimiento (todo se anula con prefers-reduced-motion, con «Pausar movimiento» y en ?captura=1) --- */
   --duration-fast: 150ms;
@@ -229,5 +233,7 @@
   :root {
     --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
     --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
+    /* Con menos, la tecla de reproducir no llega a 24 px de ancho (PLAN §4.7). */
+    --stage-min-width: 21rem;
   }
 }

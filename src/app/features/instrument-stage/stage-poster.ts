@@ -9,7 +9,8 @@ export const STAGE_POSTER = {
   src: '/img/escenario.webp',
   width: 1200,
   height: 960,
-  /** El del móvil: hasta 47,99 rem de ancho, como la caja cuadrada. */
+  /** El del móvil, donde la caja es cuadrada: hasta 47,99 rem de ancho y sin la barra al lado. */
   mobile: { src: '/img/escenario-movil.webp', width: 800, height: 800 },
-  mobileMedia: '(max-width: 47.99rem)',
+  mobileMedia:
+    '(max-width: 47.99rem) and (not ((orientation: landscape) and (max-height: 32rem) and (min-width: 40rem)))',
 } as const;

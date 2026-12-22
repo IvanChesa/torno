@@ -81,7 +81,10 @@ import { STAGE_POSTER } from './stage-poster';
 
     @media (max-width: 47.99rem) {
       .box {
-        inline-size: calc(100% + 2 * var(--page-margin));
+        inline-size: min(
+          100% + 2 * var(--page-margin),
+          max(var(--stage-min-width), 100svh - 2 * var(--space-4))
+        );
         margin-inline: calc(-1 * var(--page-margin));
         aspect-ratio: 1;
       }
@@ -105,25 +108,24 @@ import { STAGE_POSTER } from './stage-poster';
     }
 
     /* El móvil en horizontal: como el escenario (InstrumentStage), la caja a la izquierda. */
-    @media (orientation: landscape) and (max-height: 32rem) {
+    @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
       :host {
-        /* En vw: el 100 % de la columna dependería de sí mismo. */
         --stage-width: min(
-          100vw - 2 * var(--page-margin) - var(--stage-side-width) - var(--space-5),
-          (100svh - 2 * var(--space-4)) * 1.25
+          var(--stage-beside),
+          max(var(--stage-min-width), (100svh - 2 * var(--space-4)) * 1.25)
         );
-        grid-template-columns: var(--stage-width) minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr);
         grid-template-rows: auto 1fr auto;
         justify-items: start;
         align-items: start;
-        column-gap: var(--space-5);
+        column-gap: var(--space-4);
       }
 
       .box {
         grid-column: 1;
         grid-row: 1 / span 2;
-        inline-size: 100%;
-        margin-inline: 0;
+        inline-size: var(--stage-width);
+        margin-inline: min(0px, var(--stage-beside) - var(--page-margin) - var(--stage-width)) 0;
         aspect-ratio: 5 / 4;
       }
 

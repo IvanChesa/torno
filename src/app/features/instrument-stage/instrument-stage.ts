@@ -204,16 +204,14 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     /*
      * La caja del póster, del lienzo y de los controles: la misma que la del marcador de la
      * portada. En el escritorio, 5:4 y nunca más alta que la pantalla (con la lectura y la barra
-     * debajo), pero no más pequeña que --stage-min-width; en el móvil, cuadrada y de borde a borde
-     * (su encuadre, con las zonas de 44 px).
+     * debajo), pero no más pequeña que --stage-min-width; en el móvil, cuadrada, de borde a borde
+     * (su encuadre, con las zonas de 44 px) y tampoco más alta que la pantalla.
      */
     .frame {
       --stage-width: min(100%, max(var(--stage-min-width), (100svh - 16rem) * 1.25));
-      /* Lo que queda de alto para la caja en pantalla completa. */
-      --stage-room: calc(
-        100dvh - 2 * var(--space-4) - 2 *
-          var(--space-2) - var(--stage-reading-height) - var(--stage-toolbar-height)
-      );
+      /* Lo que la caja se puede salir por los lados, hasta el borde, y el alto que tiene. */
+      --stage-edge: var(--page-margin);
+      --stage-room: calc(100svh - 2 * var(--space-4));
     }
 
     .stage3d {
@@ -224,32 +222,31 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
 
     @media (max-width: 47.99rem) {
       .stage3d {
-        inline-size: calc(100% + 2 * var(--page-margin));
-        margin-inline: calc(-1 * var(--page-margin));
+        inline-size: min(
+          100% + 2 * var(--stage-edge),
+          max(var(--stage-min-width), var(--stage-room))
+        );
+        margin-inline: calc(-1 * var(--stage-edge));
         aspect-ratio: 1;
       }
     }
 
+    /*
+     * En pantalla completa, lo mismo, con sitio para la lectura y la barra (revisión de la fase 8,
+     * #5): nunca más pequeña que en la página. Si no cabe todo (una pantalla muy baja), se desplaza.
+     */
     .frame:fullscreen {
-      --stage-width: min(100%, var(--stage-room) * 1.25);
+      --stage-edge: var(--space-4);
+      --stage-room: calc(
+        100dvh - 2 * var(--space-4) - 2 *
+          var(--space-2) - var(--stage-reading-height) - var(--stage-toolbar-height)
+      );
+      --stage-width: min(100%, max(var(--stage-min-width), var(--stage-room) * 1.25));
       align-content: center;
+      align-content: safe center;
+      overflow: hidden auto;
       padding: var(--space-4);
       background: var(--color-bg);
-    }
-
-    .frame:fullscreen .stage3d {
-      margin-inline: 0;
-    }
-
-    /*
-     * En el móvil, en pantalla completa: la caja cuadrada cabe en el ancho (con el ancho de borde a
-     * borde de fuera, medía 424 px en una pantalla de 390) y deja sitio a la lectura y a la barra
-     * (revisión de la fase 8, #5).
-     */
-    @media (max-width: 47.99rem) {
-      .frame:fullscreen .stage3d {
-        inline-size: min(100%, var(--stage-room));
-      }
     }
 
     .stage3d__poster,
@@ -309,27 +306,28 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     /*
      * El móvil en horizontal (poco alto, fase 8): la caja a la izquierda, tan alta como la pantalla,
      * y a su derecha la lectura y la barra. Si no, la caja se quedaba en 228 × 182 px (844 × 390). El
-     * marcador (StagePlaceholder) hace lo mismo.
+     * marcador (StagePlaceholder) hace lo mismo. En uno pequeño, la caja llega al borde de la
+     * izquierda; y con menos de 40 rem no caben las dos cosas: como el móvil de pie.
      */
-    @media (orientation: landscape) and (max-height: 32rem) {
-      .frame {
-        /* En vw: el 100 % de la columna dependería de sí mismo. */
+    @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
+      .frame,
+      .frame:fullscreen {
         --stage-width: min(
-          100vw - 2 * var(--page-margin) - var(--stage-side-width) - var(--space-5),
-          (100svh - 2 * var(--space-4)) * 1.25
+          var(--stage-beside),
+          max(var(--stage-min-width), var(--stage-room) * 1.25)
         );
-        grid-template-columns: var(--stage-width) minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr);
         grid-template-rows: auto 1fr;
         justify-items: start;
         align-items: start;
-        column-gap: var(--space-5);
+        column-gap: var(--space-4);
       }
 
       .stage3d {
         grid-column: 1;
         grid-row: 1 / span 2;
-        inline-size: 100%;
-        margin-inline: 0;
+        inline-size: var(--stage-width);
+        margin-inline: min(0px, var(--stage-beside) - var(--stage-edge) - var(--stage-width)) 0;
         aspect-ratio: 5 / 4;
       }
 
@@ -342,22 +340,11 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
         justify-items: start;
       }
 
-      /*
-       * En pantalla completa, el mismo reparto, con la altura de la pantalla (dvh) y sin los
-       * márgenes de la página (la caja era de 208 × 166 px a 844 × 390: revisión, #5). Aquí el 100 %
-       * es el de la caja que hace de pantalla completa, sin ciclo.
-       */
+      /* En pantalla completa, el mismo reparto, sin los márgenes de la página y centrado. */
       .frame:fullscreen {
-        --stage-width: min(
-          100% - var(--stage-side-width) - var(--space-5),
-          (100dvh - 2 * var(--space-4)) * 1.25
-        );
-        align-content: center;
-      }
-
-      /* La caja llena su columna: la regla del móvil de pie la dejaba en 55 px a 667 × 375. */
-      .frame:fullscreen .stage3d {
-        inline-size: 100%;
+        --stage-beside: calc(100vw - var(--stage-edge) - var(--stage-side-width) - var(--space-4));
+        --stage-room: calc(100dvh - 2 * var(--space-4));
+        padding-block-start: max(var(--space-4), 50dvh - var(--stage-width) * 0.4);
       }
     }
 

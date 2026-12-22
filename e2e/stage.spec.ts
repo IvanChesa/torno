@@ -95,8 +95,11 @@ test.describe('escenario 3D', () => {
     [1280, 540],
     // Un móvil (fase 11): la lectura, en dos líneas, y la barra, en tres filas.
     [375, 812],
-    // Un móvil grande tumbado (fase 11): la lectura y la barra, al lado de la caja.
+    // Un móvil tumbado, grande y pequeño (fase 11): la lectura y la barra, al lado de la caja. Y donde
+    // no caben las dos cosas, como de pie.
     [932, 430],
+    [667, 375],
+    [568, 320],
   ] as const) {
     test(`a ${width} × ${height}, el marcador mide lo mismo que el 3D y la página no se ensancha`, async ({
       page,
@@ -118,6 +121,13 @@ test.describe('escenario 3D', () => {
         return { all, reading: { ...reading, x: reading.x - all.x, y: reading.y - all.y } };
       };
       const before = await boxes();
+      // El póster, con la proporción de la caja: con el móvil pequeño tumbado salía el cuadrado.
+      const poster = page.locator('trn-stage-placeholder .box img').filter({ visible: true });
+      const [natural, shown] = await poster.evaluate((img: HTMLImageElement) => [
+        img.naturalWidth / img.naturalHeight,
+        img.clientWidth / img.clientHeight,
+      ]);
+      expect(shown).toBeCloseTo(natural!, 1);
       await approach(page);
       await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
       const { all: after, reading } = await boxes();
@@ -969,43 +979,56 @@ test.describe('el instrumento 3D en el móvil', () => {
     hasTouch: true,
   });
 
-  // También a 320 px, el ancho mínimo de WCAG 1.4.10: ahí la capa 1 y el volumen se apartan un poco
-  // para no pisarse (revisión de la fase 6, #13). La tecla de en medio, tan ancha como el paso entre
-  // teclas (`leastWidth`).
-  for (const width of [360, 320]) {
-    test(`zonas táctiles de 44 px, sin pisarse, en el encuadre del móvil (${width} px)`, async ({
-      page,
-    }) => {
-      test.setTimeout(90_000);
-      await page.setViewportSize({ width, height: 740 });
-      await openInstrument(page);
-      // La caja es cuadrada y de borde a borde.
-      const box = (await stage(page).boundingBox())!;
-      expect(box.width).toBeCloseTo(width, 0);
-      expect(box.width / box.height).toBeCloseTo(1, 2);
-      const zones = await zoneBoxes(page);
-      expect(zones).toHaveLength(12);
-      for (const zone of zones) {
-        expect(zone.visible, zone.id).toBe(true);
-        expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
-        expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
-      }
-      // El brazo acaba sobre el vinilo (fase 11): su zona pisa la del disco a propósito y queda
-      // encima (projection.spec.ts).
-      const pairs: string[] = [];
-      for (let i = 0; i < zones.length; i++) {
-        for (let j = i + 1; j < zones.length; j++) {
-          const pair = `${zones[i]!.id}–${zones[j]!.id}`;
-          if (pair !== 'disc–arm' && overlap(zones[i]!, zones[j]!)) pairs.push(pair);
+  // De pie, la caja es cuadrada y de borde a borde; tumbado, 5:4 y con la barra al lado; y si no cabe
+  // al lado, cuadrada y no más pequeña que la de 24 px por tecla. También a 320 px, el ancho mínimo de
+  // WCAG 1.4.10 (320 × 256: un escritorio con el zum al 400 %): ahí la capa 1 y el volumen se apartan
+  // un poco para no pisarse (revisión de la fase 6, #13). La tecla de en medio, tan ancha como el paso
+  // entre teclas (`leastWidth`).
+  test('zonas táctiles de 44 px, sin pisarse, de pie y tumbado', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openInstrument(page);
+    for (const [width, height, side, ratio] of [
+      [360, 740, 360, 1],
+      [320, 740, 320, 1],
+      [320, 256, 320, 1],
+      [568, 320, 336, 1],
+      [640, 360, 342, 1.25],
+      [667, 375, 368, 1.25],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const where = `a ${width} × ${height}`;
+      // Las zonas se recolocan con el siguiente fotograma.
+      await expect(async () => {
+        const box = (await stage(page).boundingBox())!;
+        expect(Math.abs(box.width - side), where).toBeLessThan(1);
+        expect(box.width / box.height, where).toBeCloseTo(ratio, 2);
+        const zones = await zoneBoxes(page);
+        expect(zones, where).toHaveLength(12);
+        for (const zone of zones) {
+          expect(zone.visible, `${zone.id} ${where}`).toBe(true);
+          expect(zone.width, `${zone.id} ${where}`).toBeGreaterThanOrEqual(leastWidth(zone.id));
+          expect(zone.height, `${zone.id} ${where}`).toBeGreaterThanOrEqual(43.9);
+          // Dentro de la caja: lo de fuera lo recorta la capa de controles.
+          expect(zone.x - zone.width / 2, `${zone.id} ${where}`).toBeGreaterThan(box.x - 1);
+          expect(zone.x + zone.width / 2, `${zone.id} ${where}`).toBeLessThan(
+            box.x + box.width + 1,
+          );
         }
-      }
-      expect(pairs).toEqual([]);
+        // El brazo acaba sobre el vinilo (fase 11): su zona pisa la del disco a propósito y queda
+        // encima (projection.spec.ts).
+        const pairs: string[] = [];
+        for (let i = 0; i < zones.length; i++) {
+          for (let j = i + 1; j < zones.length; j++) {
+            const pair = `${zones[i]!.id}–${zones[j]!.id}`;
+            if (pair !== 'disc–arm' && overlap(zones[i]!, zones[j]!)) pairs.push(pair);
+          }
+        }
+        expect(pairs, where).toEqual([]);
+      }).toPass({ timeout: 15_000 });
       // Con el 3D ya llegado, la página tampoco se desplaza a lo ancho (WCAG 1.4.10 a 320 px).
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
-    });
-  }
+      expect(await overflowX(page), where).toBe(0);
+    }
+  });
 
   // Fase 11: con un móvil grande tumbado, la portada seguía en dos columnas y el escenario, que ahí
   // lleva la barra al lado, no cabía en la suya: a 932 × 430 la página se salía 249 px.
@@ -1035,9 +1058,11 @@ test.describe('el instrumento 3D en el móvil', () => {
   }
 
   // Revisión de la fase 8, #5: en pantalla completa, en vertical la caja se salía por la derecha y
-  // en horizontal se quedaba en 208 × 166 px (y en 55 × 44 a 667 × 375, hasta la fase 11).
+  // en horizontal se quedaba en 208 × 166 px (y en 55 × 44 a 667 × 375). Desde la fase 11, nunca es
+  // más pequeña que en la página: a 320 px, la tecla de reproducir bajaba de 24.
   for (const [orientation, width, height] of [
     ['vertical', 360, 740],
+    ['vertical (pequeño)', 320, 640],
     ['horizontal', 844, 390],
     ['horizontal (pequeño)', 667, 375],
   ] as const) {
@@ -1047,6 +1072,7 @@ test.describe('el instrumento 3D en el móvil', () => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width, height });
       await openInstrument(page);
+      const inPage = (await stage(page).boundingBox())!;
       await page.getByRole('button', { name: 'Pantalla completa' }).click();
       await page.waitForFunction(() => document.fullscreenElement !== null);
       await page.waitForTimeout(300);
@@ -1054,16 +1080,9 @@ test.describe('el instrumento 3D en el móvil', () => {
       expect(box.x).toBeGreaterThanOrEqual(-0.5);
       expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(height + 0.5);
-      // En vertical, casi todo el ancho; en horizontal, casi toda la altura (5:4 al lado de la barra).
-      if (orientation === 'vertical') expect(box.width).toBeGreaterThan(width * 0.85);
-      else if (orientation === 'horizontal') expect(box.height).toBeGreaterThan(height * 0.85);
-      else {
-        // Con 667 px de ancho manda el sitio de la barra: la caja, lo que queda a su izquierda. Las
-        // zonas no llegan todas a 44 px (informe de la fase 11, §4).
-        expect(box.width).toBeGreaterThan(width * 0.45);
-        await page.evaluate(() => document.exitFullscreen());
-        return;
-      }
+      expect(box.width).toBeGreaterThanOrEqual(inPage.width - 0.5);
+      // En horizontal, la barra va al lado y la caja, centrada en el alto.
+      if (width > height) expect(box.y * 2 + box.height).toBeCloseTo(height, 0);
       // También a pantalla completa, cada control con su zona.
       for (const zone of await zoneBoxes(page)) {
         expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
