@@ -23,7 +23,7 @@ import {
   type CoreCommand,
   type CoreCommandBody,
   type CoreStatus,
-  type ExportedFile,
+  type ExportPartResponse,
   type ExportWorkerRequest,
   type ExportWorkerResponse,
   type LibrarySound,
@@ -51,7 +51,7 @@ import {
   type SavedSong,
   type TornoSettings,
 } from '../files/torno-format';
-import { createZip } from '../files/zip';
+import { createZip, type ZipEntry } from '../files/zip';
 import { clearAutosave, loadAutosave, saveAutosave, type AutosaveSlot } from './autosave';
 import {
   playbackStats,
@@ -1094,68 +1094,71 @@ export class AudioEngine {
    * canción, ella entera con los bucles encima.
    */
   async exportMix({ repeats, fadeOut, withSong }: ExportMixOptions): Promise<void> {
-    const files = await this.#export(withSong, (id, { session, song }) => ({
-      v: PROTOCOL_VERSION,
-      type: 'export-mix',
-      id,
-      session,
-      repeats,
-      fadeOut,
-      song: withSong ? song : null,
-    }));
-    const mix = files?.[0];
-    if (mix) {
-      download(new Blob([mix.bytes], { type: 'audio/wav' }), `torno-mezcla-${fileStamp()}.wav`);
-    }
+    // Cada trozo pasa a un `Blob` según llega: el navegador los guarda fuera de la página.
+    const parts: Blob[] = [];
+    const done = await this.#export(
+      withSong,
+      (id, { session, song }) => ({
+        v: PROTOCOL_VERSION,
+        type: 'export-mix',
+        id,
+        session,
+        repeats,
+        fadeOut,
+        song: withSong ? song : null,
+      }),
+      ({ bytes }) => parts.push(new Blob([bytes])),
+    );
+    if (done) download(new Blob(parts, { type: 'audio/wav' }), `torno-mezcla-${fileStamp()}.wav`);
   }
 
   /** Exporta una pista mono de 24 bits por capa con sonido, juntas en un ZIP (la canción no va). */
   async exportStems(): Promise<void> {
-    const files = await this.#export(false, (id, { session }) => ({
-      v: PROTOCOL_VERSION,
-      type: 'export-stems',
-      id,
-      session,
-    }));
-    if (!files) return;
-    const now = new Date();
-    const zip = createZip(
-      files.map((file) => ({
-        name: `torno-capa-${file.layer + 1}.wav`,
-        bytes: new Uint8Array(file.bytes),
-      })),
-      now,
+    const stems: ZipEntry[] = [];
+    const done = await this.#export(
+      false,
+      (id, { session }) => ({ v: PROTOCOL_VERSION, type: 'export-stems', id, session }),
+      ({ layer, bytes }) =>
+        stems.push({ name: `torno-capa-${layer + 1}.wav`, bytes: new Uint8Array(bytes) }),
     );
+    if (!done) return;
+    const now = new Date();
+    const zip = createZip(stems, now);
     download(new Blob([zip], { type: 'application/zip' }), `torno-pistas-${fileStamp(now)}.zip`);
   }
 
+  /** Copia la sesión y la exporta en el worker. `false` si no ha podido (y lo avisa). */
   async #export(
     withSong: boolean,
     request: (id: number, copy: SessionCopy) => ExportWorkerRequest,
-  ): Promise<readonly ExportedFile[] | null> {
+    onPart: (part: ExportPartResponse) => void,
+  ): Promise<boolean> {
     let copy: SessionCopy;
     try {
       copy = await (withSong ? this.#copyWithSong() : this.copySession());
     } catch (error) {
       const code = error instanceof EngineError ? error.code : 'export-failed';
       this.#emit({ type: 'problem', code });
-      return null;
+      return false;
     }
     const transfer: Transferable[] = [];
     for (const { pcm } of copy.session.layers) if (pcm) transfer.push(pcm.buffer as ArrayBuffer);
     for (const page of copy.song?.pages ?? []) transfer.push(page.buffer as ArrayBuffer);
     if (transfer.length === 0) {
       this.#emit({ type: 'problem', code: 'export-empty' });
-      return null;
+      return false;
     }
     const worker = this.#exportWorker();
     const message = request(this.#nextId++, copy);
     try {
-      const response = await new Promise<ExportWorkerResponse>((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         worker.onmessage = (event: MessageEvent<unknown>) => {
           if (!isCurrentMessage(event.data)) return;
-          const data = event.data as ExportWorkerResponse;
-          if (data.id === message.id) resolve(data);
+          const response = event.data as ExportWorkerResponse;
+          if (response.id !== message.id) return;
+          if (response.type === 'export-part') onPart(response);
+          else if (response.type === 'exported') resolve();
+          else reject(new Error(response.message));
         };
         worker.onerror = (event) => {
           event.preventDefault();
@@ -1163,14 +1166,13 @@ export class AudioEngine {
         };
         worker.postMessage(message, transfer);
       });
-      if (response.type === 'exported') return response.files;
-      throw new Error('export');
+      return true;
     } catch {
       // Un worker que ha fallado no se reutiliza.
       worker.terminate();
       this.#exporter = null;
       this.#emit({ type: 'problem', code: 'export-failed' });
-      return null;
+      return false;
     } finally {
       worker.onmessage = null;
       worker.onerror = null;

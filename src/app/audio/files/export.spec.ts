@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderOffline } from '../core/offline';
 import { EMPTY_LAYER, type SessionState } from '../core/session';
 import { maxJump, peak, seededRandom, songData } from '../core/test-harness';
-import { renderMixWav, renderStemWavs, sessionLoopFrames } from './export';
+import { renderMixWav, renderStemWavs, sessionLoopFrames, type MixOptions } from './export';
 import { encodeFloatWav, encodeWav, readWav, WavWriter } from './wav';
 import { createZip, crc32, readZip } from './zip';
 
@@ -174,6 +174,18 @@ describe('ZIP', () => {
   });
 });
 
+/** La mezcla con sus trozos juntos: el archivo que se descarga. */
+function mixFile(state: SessionState, options: MixOptions): Uint8Array {
+  const parts = [...renderMixWav(state, options)];
+  const file = new Uint8Array(parts.reduce((bytes, part) => bytes + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    file.set(part, at);
+    at += part.length;
+  }
+  return file;
+}
+
 describe('exportar', () => {
   it('la vuelta del bucle es la de la capa más larga', () => {
     expect(sessionLoopFrames(session())).toBe(192_000); // 8 pulsos a 120 BPM
@@ -184,7 +196,7 @@ describe('exportar', () => {
 
   it('la mezcla es el render del núcleo, con N vueltas (24 bits, ±1 LSB)', () => {
     const state = session();
-    const wav = readWav(renderMixWav(state, { repeats: 3, fadeOut: false }))!;
+    const wav = readWav(mixFile(state, { repeats: 3, fadeOut: false }))!;
     const total = 3 * 192_000;
     expect(wav.channels).toHaveLength(2);
     expect(wav.channels[0]).toHaveLength(total);
@@ -200,9 +212,30 @@ describe('exportar', () => {
     expect(worst).toBeLessThanOrEqual(LSB);
   });
 
+  it('la mezcla sale en trozos de unos 6 MB como mucho, y juntos son el mismo render', () => {
+    const state = session();
+    const parts = [...renderMixWav(state, { repeats: 8, fadeOut: false })];
+    // La cabecera, un trozo lleno y lo que queda (32 s, 9,2 MB).
+    expect(parts.map((part) => part.length)).toEqual([44, 6_291_456, 2_924_544]);
+    const [left, right] = readWav(mixFile(state, { repeats: 8, fadeOut: false }))!.channels;
+    const total = 8 * 192_000;
+    const reference = renderOffline(state, total);
+    let worst = 0;
+    // Todo por encima, y muestra a muestra alrededor de la junta.
+    const joint = 6_291_456 / 6;
+    for (let i = 0; i < total; i += i > joint - 1000 && i < joint + 1000 ? 1 : 11) {
+      worst = Math.max(
+        worst,
+        Math.abs(left![i]! - reference.left[i]!),
+        Math.abs(right![i]! - reference.right[i]!),
+      );
+    }
+    expect(worst).toBeLessThanOrEqual(LSB);
+  });
+
   it('el fundido final baja hasta casi el silencio en los últimos 2 s', () => {
     const state = session();
-    const wav = readWav(renderMixWav(state, { repeats: 1, fadeOut: true }))!;
+    const wav = readWav(mixFile(state, { repeats: 1, fadeOut: true }))!;
     const reference = renderOffline(state, 192_000);
     const fade = 2 * RATE;
     const left = wav.channels[0]!;
@@ -217,24 +250,24 @@ describe('exportar', () => {
   });
 
   it('rechaza vueltas fuera de 1–8 y una sesión vacía', () => {
-    expect(() => renderMixWav(session(), { repeats: 0, fadeOut: false })).toThrow(RangeError);
-    expect(() => renderMixWav(session(), { repeats: 9, fadeOut: false })).toThrow(RangeError);
+    expect(() => mixFile(session(), { repeats: 0, fadeOut: false })).toThrow(RangeError);
+    expect(() => mixFile(session(), { repeats: 9, fadeOut: false })).toThrow(RangeError);
     const empty = { ...session(), layers: [0, 1, 2, 3].map(() => EMPTY_LAYER) };
-    expect(() => renderMixWav(empty, { repeats: 1, fadeOut: false })).toThrow(RangeError);
+    expect(() => mixFile(empty, { repeats: 1, fadeOut: false })).toThrow(RangeError);
     expect(() => renderStemWavs(empty)).toThrow(RangeError);
   });
 
   it('con la canción: dura lo que ella al tempo de la sesión, con los bucles encima', () => {
     const state = session();
     const song = songData(5 * RATE, (i) => 0.3 * Math.sin(0.02 * i), { bpm: 100, startBeat: -1 });
-    const wav = readWav(renderMixWav(state, { repeats: 8, fadeOut: false, song }))!;
+    const wav = readWav(mixFile(state, { repeats: 8, fadeOut: false, song }))!;
     const left = wav.channels[0]!;
     // 5 s a 100 BPM, con el transporte a 120: 4,17 s.
     expect(left).toHaveLength((5 * RATE * 100) / 120);
     // Las vueltas no cuentan, y sus pistas siguen siendo solo los bucles.
     expect(renderStemWavs(state).map((stem) => stem.layer)).toEqual([0, 1]);
     // Los bucles entran con ella: sin la canción, en ese sitio, suena otra cosa.
-    const without = readWav(renderMixWav(state, { repeats: 1, fadeOut: false }))!.channels[0]!;
+    const without = readWav(mixFile(state, { repeats: 1, fadeOut: false }))!.channels[0]!;
     expect(Math.abs(left[60_000]! - without[60_000]!)).toBeGreaterThan(1e-3);
     // Ni al empezar ni al cortar los bucles a media vuelta hay un salto.
     const inside = maxJump(left, RATE, 3 * RATE);
@@ -248,7 +281,7 @@ describe('exportar', () => {
     const state = { ...session(), layers: [0, 1, 2, 3].map(() => EMPTY_LAYER) };
     // Sin tempo propio, va a su velocidad.
     const song = songData(4 * RATE, (i) => 0.3 * Math.sin(0.02 * i));
-    const wav = readWav(renderMixWav(state, { repeats: 1, fadeOut: true, song }))!;
+    const wav = readWav(mixFile(state, { repeats: 1, fadeOut: true, song }))!;
     const left = wav.channels[0]!;
     expect(left).toHaveLength(4 * RATE);
     expect(Math.abs(left[RATE]! - 0.3 * Math.sin(0.02 * RATE))).toBeLessThan(1e-3);
@@ -259,7 +292,7 @@ describe('exportar', () => {
   it('una canción tan lenta que pasaría de 8 minutos, no', () => {
     const song = { ...songData(1, () => 0), frames: 300 * RATE, bpm: 240 };
     const slow = { ...session(), bpm: 100 };
-    expect(() => renderMixWav(slow, { repeats: 1, fadeOut: false, song })).toThrow('larga');
+    expect(() => mixFile(slow, { repeats: 1, fadeOut: false, song })).toThrow('larga');
   });
 
   it('una pista mono por capa con sonido: la capa sola, sin panorama y aunque esté en silencio', () => {

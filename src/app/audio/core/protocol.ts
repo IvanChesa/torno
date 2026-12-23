@@ -409,21 +409,24 @@ export type ExportWorkerRequest = Versioned &
     | { readonly type: 'export-stems'; readonly id: number; readonly session: SessionState }
   );
 
-export interface ExportedFile {
+/** Un trozo de la mezcla, por orden, o el WAV entero de una pista. */
+export interface ExportPartResponse extends Versioned {
+  readonly type: 'export-part';
+  readonly id: number;
   /** Capa de la pista (−1 = la mezcla). */
   readonly layer: number;
-  /** El WAV entero; llega como `Transferable`. */
+  /** Llega como `Transferable`. */
   readonly bytes: ArrayBuffer;
 }
 
-export interface ExportWorkerResponseOk extends Versioned {
+/** Ya no falta ningún trozo. */
+export interface ExportDoneResponse extends Versioned {
   readonly type: 'exported';
   readonly id: number;
-  readonly files: readonly ExportedFile[];
   readonly renderMs: number;
 }
 
-export type ExportWorkerResponse = ExportWorkerResponseOk | WorkerErrorResponse;
+export type ExportWorkerResponse = ExportPartResponse | ExportDoneResponse | WorkerErrorResponse;
 
 /** ¿Es un mensaje de este protocolo y de esta versión? (No valida el resto de campos.) */
 export function isCurrentMessage(data: unknown): data is Versioned & { readonly type: string } {

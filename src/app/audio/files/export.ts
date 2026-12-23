@@ -6,15 +6,15 @@
  *   Cada pista es la capa sola, con su nivel, filtro y reverso, sin panorama y sin silenciar (quien
  *   exporta pistas quiere todas, también las que tenía en silencio).
  *
- * Se renderiza por tramos directamente en el archivo: una exportación de 8 vueltas de 60 s no
- * necesita, además del WAV, el render entero en memoria.
+ * Se renderiza por tramos directamente en el archivo, y la mezcla sale además en trozos: puede durar
+ * ocho minutos (138 MB a 48 kHz), y así no está nunca entera en la memoria de la página.
  */
 import { MAX_SONG_MIX_SECONDS } from '../core/constants';
 import { OfflineRenderer } from '../core/offline';
 import type { SongData } from '../core/protocol';
 import { EMPTY_LAYER, type SessionState } from '../core/session';
 import { songFramesAt } from '../core/song';
-import { WavWriter } from './wav';
+import { wavHeader, WavWriter, writePcm24 } from './wav';
 
 export const MAX_REPEATS = 8;
 /** Duración del fundido final (o la de toda la exportación, si es más corta). */
@@ -22,6 +22,8 @@ export const FADE_OUT_SECONDS = 2;
 /** Con la canción, los bucles se cortan a mitad de vuelta: sin el fundido, este evita el chasquido. */
 const CUT_SECONDS = 0.02;
 const CHUNK = 16_384;
+/** Muestras de cada trozo de la mezcla: 22 s a 48 kHz, 6,3 MB. */
+const PART_FRAMES = 64 * CHUNK;
 
 export interface MixOptions {
   /** Vueltas del bucle, 1–8. Con la canción no cuentan. */
@@ -39,8 +41,14 @@ export function sessionLoopFrames(session: SessionState): number {
   return Math.round((beats * 60 * session.sampleRate) / session.bpm);
 }
 
-/** Mezcla estéreo. Lanza `RangeError` si la sesión no vale, no tiene sonido o las vueltas no valen. */
-export function renderMixWav(session: SessionState, options: MixOptions): Uint8Array<ArrayBuffer> {
+/**
+ * Mezcla estéreo: el WAV, en trozos y por orden. Lanza `RangeError` antes del primero si la sesión no
+ * vale, no tiene sonido o las vueltas no valen.
+ */
+export function* renderMixWav(
+  session: SessionState,
+  options: MixOptions,
+): Generator<Uint8Array<ArrayBuffer>> {
   const { repeats, fadeOut, song = null } = options;
   if (!Number.isInteger(repeats) || repeats < 1 || repeats > MAX_REPEATS) {
     throw new RangeError(`Vueltas no válidas: ${repeats}`);
@@ -51,25 +59,29 @@ export function renderMixWav(session: SessionState, options: MixOptions): Uint8A
     throw new RangeError('Mezcla demasiado larga');
   }
   const renderer = new OfflineRenderer(session, song);
-  const writer = new WavWriter(2, session.sampleRate, total);
+  yield wavHeader(2, session.sampleRate, total);
   const seconds = fadeOut ? FADE_OUT_SECONDS : song ? CUT_SECONDS : 0;
   const fade = Math.min(total, Math.round(seconds * session.sampleRate));
   const left = new Float32Array(CHUNK);
   const right = new Float32Array(CHUNK);
   const channels = [left, right];
-  for (let done = 0; done < total; done += CHUNK) {
-    const n = Math.min(CHUNK, total - done);
-    renderer.render(left, right, n);
-    // Fundido de coseno alzado en las últimas `fade` muestras: la última queda casi en silencio.
-    for (let i = Math.max(0, total - fade - done); i < n; i++) {
-      const k = done + i - (total - fade);
-      const gain = 0.5 + 0.5 * Math.cos((Math.PI * (k + 0.5)) / fade);
-      left[i] = left[i]! * gain;
-      right[i] = right[i]! * gain;
+  for (let done = 0; done < total;) {
+    const part = new Uint8Array(6 * Math.min(PART_FRAMES, total - done));
+    for (let at = 0; at < part.length;) {
+      const n = Math.min(CHUNK, total - done);
+      renderer.render(left, right, n);
+      // Fundido de coseno alzado en las últimas `fade` muestras: la última queda casi en silencio.
+      for (let i = Math.max(0, total - fade - done); i < n; i++) {
+        const k = done + i - (total - fade);
+        const gain = 0.5 + 0.5 * Math.cos((Math.PI * (k + 0.5)) / fade);
+        left[i] = left[i]! * gain;
+        right[i] = right[i]! * gain;
+      }
+      at = writePcm24(part, at, channels, n);
+      done += n;
     }
-    writer.write(channels, n);
+    yield part;
   }
-  return writer.bytes;
 }
 
 export interface Stem {

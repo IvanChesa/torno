@@ -1,11 +1,11 @@
 /**
  * Worker de exportación (PLAN §4.3 y §4.8): renderiza la mezcla o las pistas con el mismo
- * `LoopCore` que suena en directo, fuera del hilo principal, y devuelve los WAV como `Transferable`.
+ * `LoopCore` que suena en directo, fuera del hilo principal, y va entregando los WAV como
+ * `Transferable`: la mezcla, en trozos; las pistas, una a una.
  */
 import {
   PROTOCOL_VERSION,
   isCurrentMessage,
-  type ExportedFile,
   type ExportWorkerRequest,
   type ExportWorkerResponse,
 } from '../core/protocol';
@@ -20,36 +20,24 @@ function reply(response: ExportWorkerResponse, transfer: Transferable[] = []): v
 scope.onmessage = (event: MessageEvent<unknown>) => {
   if (!isCurrentMessage(event.data)) return;
   const request = event.data as ExportWorkerRequest;
+  const { id } = request;
+  const deliver = (layer: number, { buffer: bytes }: Uint8Array<ArrayBuffer>) =>
+    reply({ v: PROTOCOL_VERSION, type: 'export-part', id, layer, bytes }, [bytes]);
   const start = performance.now();
   try {
-    let files: ExportedFile[];
     switch (request.type) {
-      case 'export-mix': {
-        const bytes = renderMixWav(request.session, request);
-        files = [{ layer: -1, bytes: bytes.buffer }];
+      case 'export-mix':
+        for (const part of renderMixWav(request.session, request)) deliver(-1, part);
         break;
-      }
       case 'export-stems':
-        files = renderStemWavs(request.session).map((stem) => ({
-          layer: stem.layer,
-          bytes: stem.bytes.buffer,
-        }));
+        for (const { layer, bytes } of renderStemWavs(request.session)) deliver(layer, bytes);
         break;
       default:
         return;
     }
-    reply(
-      {
-        v: PROTOCOL_VERSION,
-        type: 'exported',
-        id: request.id,
-        files,
-        renderMs: performance.now() - start,
-      },
-      files.map((file) => file.bytes),
-    );
+    reply({ v: PROTOCOL_VERSION, type: 'exported', id, renderMs: performance.now() - start });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    reply({ v: PROTOCOL_VERSION, type: 'error', id: request.id, message });
+    reply({ v: PROTOCOL_VERSION, type: 'error', id, message });
   }
 };
