@@ -3,6 +3,7 @@
  * bits, seis minutos a 48 kHz ocupan 69 MB, la mitad que en coma flotante. Lo que aún no ha llegado,
  * y lo que cae fuera de la canción, se lee como silencio.
  */
+import { isNumberIn, isObject } from './checks';
 import {
   MAX_SONG_BPM,
   MAX_SONG_GAIN,
@@ -74,7 +75,7 @@ export class SongContent {
 
 /** ¿Vale lo que ha llegado por el puerto? Las páginas las comprueba `append`. */
 export function isValidSong(song: unknown, sampleRate: number): song is SongData {
-  if (typeof song !== 'object' || song === null) return false;
+  if (!isObject(song)) return false;
   const data = song as Partial<SongData>;
   const { id, source, serial, frames, bpm, barFrame, startBeat } = data;
   return (
@@ -135,8 +136,4 @@ export function readSong(
     right[at] = 0;
     at++;
   }
-}
-
-function isNumberIn(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && value >= min && value <= max;
 }

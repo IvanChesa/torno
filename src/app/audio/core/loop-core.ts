@@ -34,6 +34,7 @@ import {
 } from './constants';
 import { CalibrationRun } from './calibration';
 import { LayerChannel } from './channel';
+import { isNumberIn, isObject } from './checks';
 import { RECORDING_SOURCE, type LayerContent, type MutableLayerContent } from './content';
 import { fadeTable, framesOf, INSTANT_FADE, onePoleCoefficient, Ramp, wrap } from './dsp';
 import { Limiter } from './limiter';
@@ -79,6 +80,35 @@ const REPEAT_TOLERANCE_SECONDS = 0.02;
 const REFINE_BARS = 4;
 /** Pulsos que puede caer del compás previsto: más es que se ha marcado otro pulso, no otro compás. */
 const REFINE_BEATS = 0.75;
+
+/** Lo que rompería una toma en marcha (también en la cuenta previa): espera a que termine. */
+const LOCKED_IN_TAKE: ReadonlySet<CoreCommandType> = new Set<CoreCommandType>([
+  'set-tempo',
+  'set-reverse',
+  'set-sound',
+  'clear-layer',
+  'undo',
+  'redo',
+  'disc-hold',
+  'set-song',
+  'restart-song',
+  'set-song-tempo',
+  'mark-bar',
+  'load-session',
+  'reset',
+]);
+/** Lo que haría sonar algo más que los clics de una calibración. */
+const BUSY_CALIBRATING: ReadonlySet<CoreCommandType> = new Set<CoreCommandType>([
+  'play',
+  'record',
+  'set-song',
+  'restart-song',
+  'load-session',
+  'reset',
+]);
+
+/** Por qué no se ha hecho lo que pedía un comando (nada, si se ha hecho). */
+type Refusal = RejectReason | void;
 
 /** Una sesión validada con sus contenidos ya creados: aplicarla no reserva memoria. */
 interface PreparedSession {
@@ -315,10 +345,21 @@ export class LoopCore {
    * comprueba, y un comando no válido se ignora con un aviso `rejected`.
    */
   handle(command: CoreCommand): void {
+    const { type } = command;
+    if (this.#recorder.active && LOCKED_IN_TAKE.has(type)) {
+      this.#notify('locked', this.#recorder.layer, 0, type);
+      return;
+    }
+    const reason =
+      this.#calibration && BUSY_CALIBRATING.has(type) ? 'busy' : this.#handleCommand(command);
+    if (reason) this.#notify('rejected', -1, 0, reason === 'unknown' ? 'none' : type, reason);
+  }
+
+  /** Lo hace, o dice por qué no. */
+  #handleCommand(command: CoreCommand): Refusal {
     const transport = this.#transport;
     switch (command.type) {
       case 'play':
-        if (this.#calibration) return this.#reject(command.type, 'busy');
         this.#startTransport();
         return;
       case 'pause':
@@ -328,8 +369,7 @@ export class LoopCore {
         this.#pause(true);
         return;
       case 'set-tempo':
-        if (this.#locked(command.type)) return;
-        if (!isNumberIn(command.bpm, MIN_BPM, MAX_BPM)) return this.#reject(command.type, 'range');
+        if (!isNumberIn(command.bpm, MIN_BPM, MAX_BPM)) return 'range';
         this.#setTempo(command.bpm);
         return;
       case 'set-level': {
@@ -338,29 +378,26 @@ export class LoopCore {
           return;
         }
         const channel = this.#channelAt(command.layer);
-        if (!channel || !isNumberIn(command.level, 0, 1))
-          return this.#reject(command.type, 'range');
+        if (!channel || !isNumberIn(command.level, 0, 1)) return 'range';
         channel.setMix(command.level, channel.muted, channel.pan);
         return;
       }
       case 'set-mute': {
         const channel = this.#channelAt(command.layer);
-        if (!channel || typeof command.muted !== 'boolean')
-          return this.#reject(command.type, 'range');
+        if (!channel || typeof command.muted !== 'boolean') return 'range';
         channel.setMix(channel.level, command.muted, channel.pan);
         return;
       }
       case 'set-pan': {
         const channel = this.#channelAt(command.layer);
-        if (!channel || !isNumberIn(command.pan, -1, 1)) return this.#reject(command.type, 'range');
+        if (!channel || !isNumberIn(command.pan, -1, 1)) return 'range';
         channel.setMix(channel.level, channel.muted, command.pan);
         return;
       }
       case 'set-reverse': {
-        if (this.#locked(command.type)) return;
         const channel = this.#channelAt(command.layer);
         if (!channel || typeof command.reversed !== 'boolean') {
-          return this.#reject(command.type, 'range');
+          return 'range';
         }
         channel.setReversed(command.reversed, transport.beat, transport.beatsPerFrame);
         return;
@@ -371,19 +408,15 @@ export class LoopCore {
           return;
         }
         const channel = this.#channelAt(command.layer);
-        if (!channel || !isNumberIn(command.amount, 0, 1))
-          return this.#reject(command.type, 'range');
+        if (!channel || !isNumberIn(command.amount, 0, 1)) return 'range';
         channel.setFilter(command.amount);
         return;
       }
       case 'set-sound':
-        if (this.#locked(command.type)) return;
-        this.#setSound(command.layer, command.sound);
-        return;
+        return this.#setSound(command.layer, command.sound);
       case 'clear-layer': {
-        if (this.#locked(command.type)) return;
         const channel = this.#channelAt(command.layer);
-        if (!channel) return this.#reject(command.type, 'range');
+        if (!channel) return 'range';
         channel.pendingActive = false;
         channel.pendingContent = null;
         this.#applyContent(command.layer, null);
@@ -391,15 +424,12 @@ export class LoopCore {
       }
       case 'undo':
       case 'redo':
-        if (this.#locked(command.type)) return;
-        this.#moveHistory(command.layer, command.type === 'undo');
-        return;
+        return this.#moveHistory(command.layer, command.type === 'undo');
       case 'disc-hold': {
-        if (this.#locked(command.type)) return;
         const channel = this.#channelAt(command.layer);
         const song = command.layer === SONG_TRACK;
-        if (!channel && !song) return this.#reject(command.type, 'range');
-        if (song && !this.#song.content) return this.#reject(command.type, 'empty');
+        if (!channel && !song) return 'range';
+        if (song && !this.#song.content) return 'empty';
         if (this.#discLayer >= 0 && this.#discLayer !== command.layer) this.#releaseDisc();
         this.#discLayer = command.layer;
         if (channel) {
@@ -414,7 +444,7 @@ export class LoopCore {
       case 'disc-move':
         if (this.#discLayer < 0) return;
         if (!isNumberIn(command.turns, -MAX_DISC_TURNS, MAX_DISC_TURNS)) {
-          return this.#reject(command.type, 'range');
+          return 'range';
         }
         if (this.#discLayer === SONG_TRACK) this.#song.moveDisc(command.turns);
         else this.#channels[this.#discLayer]!.moveDisc(command.turns);
@@ -423,50 +453,37 @@ export class LoopCore {
         this.#releaseDisc();
         return;
       case 'record':
-        if (this.#calibration) return this.#reject(command.type, 'busy');
-        this.#record(command.layer, command.bars, command.countIn, command.fitTempo);
-        return;
+        return this.#record(command.layer, command.bars, command.countIn, command.fitTempo);
       case 'cancel-recording':
         this.#cancelTake('cancelled');
         this.#cancelCalibration('cancelled');
         return;
       case 'set-song':
-        if (this.#locked(command.type)) return;
-        if (this.#calibration) return this.#reject(command.type, 'busy');
-        if (command.song === null) this.#removeSong();
-        else this.#setSong(command.song);
+        if (command.song !== null) return this.#setSong(command.song);
+        this.#removeSong();
         return;
       case 'append-song':
-        this.#appendSong(command.serial, command.pages);
-        return;
+        return this.#appendSong(command.serial, command.pages);
       case 'restart-song':
-        if (this.#locked(command.type)) return;
-        if (this.#calibration) return this.#reject(command.type, 'busy');
-        this.#restartSong();
-        return;
+        return this.#restartSong();
       case 'set-song-repeat':
-        if (typeof command.repeat !== 'boolean') return this.#reject(command.type, 'range');
+        if (typeof command.repeat !== 'boolean') return 'range';
         this.#setSongRepeat(command.repeat);
         return;
       case 'set-song-tempo':
-        if (this.#locked(command.type)) return;
-        this.#setSongTempo(command.bpm);
-        return;
+        return this.#setSongTempo(command.bpm);
       case 'mark-bar':
-        if (this.#locked(command.type)) return;
-        this.#markBar(command.beat);
-        return;
+        return this.#markBar(command.beat);
       case 'set-volume':
-        if (!isNumberIn(command.volume, 0, 1)) return this.#reject(command.type, 'range');
+        if (!isNumberIn(command.volume, 0, 1)) return 'range';
         this.#volumeTarget = command.volume;
         return;
       case 'set-input-gain':
-        if (!isNumberIn(command.gain, 0, MAX_INPUT_GAIN))
-          return this.#reject(command.type, 'range');
+        if (!isNumberIn(command.gain, 0, MAX_INPUT_GAIN)) return 'range';
         this.#inputGainTarget = command.gain;
         return;
       case 'set-metronome':
-        if (typeof command.enabled !== 'boolean') return this.#reject(command.type, 'range');
+        if (typeof command.enabled !== 'boolean') return 'range';
         this.#metronomeEnabled = command.enabled;
         return;
       case 'set-latency':
@@ -474,20 +491,14 @@ export class LoopCore {
           !Number.isInteger(command.frames) ||
           !isNumberIn(command.frames, 0, MAX_LATENCY_SECONDS * this.sampleRate)
         ) {
-          return this.#reject(command.type, 'range');
+          return 'range';
         }
         this.#latency = command.frames;
         return;
       case 'load-session':
-        if (this.#locked(command.type)) return;
-        if (this.#calibration) return this.#reject(command.type, 'busy');
-        this.#load(command.session);
-        return;
+        return this.#load(command.session);
       case 'reset':
-        if (this.#locked(command.type)) return;
-        if (this.#calibration) return this.#reject(command.type, 'busy');
-        this.#load(this.#emptySession());
-        return;
+        return this.#load(this.#emptySession());
       case 'standby':
         // Reposo: nada sigue sonando, tampoco una capa agarrada con el disco.
         this.#cancelTake('standby');
@@ -498,14 +509,14 @@ export class LoopCore {
       case 'calibrate':
         // Con el transporte parado y sin toma: si no, los clics se mezclarían con la música.
         if (this.#recorder.active || this.#calibration || this.#transportStateValue !== 'stopped') {
-          return this.#reject(command.type, 'busy');
+          return 'busy';
         }
         this.#calibration = new CalibrationRun(this.sampleRate);
         this.calibrationResult = null;
         this.#memoryDirty = true;
         return;
       default:
-        this.#reject('none', 'unknown');
+        return 'unknown';
     }
   }
 
@@ -515,24 +526,13 @@ export class LoopCore {
       : undefined;
   }
 
-  /** Durante una toma (también en la cuenta previa) se bloquean los cambios que la romperían. */
-  #locked(type: CoreCommandType): boolean {
-    if (!this.#recorder.active) return false;
-    this.#notify('locked', this.#recorder.layer, 0, type, 'none');
-    return true;
-  }
-
-  #reject(command: CoreCommandType | 'none', reason: RejectReason): void {
-    this.#notify('rejected', -1, 0, command, reason);
-  }
-
-  #setSound(layer: number, sound: LibrarySound | null): void {
+  #setSound(layer: number, sound: LibrarySound | null): Refusal {
     const channel = this.#channelAt(layer);
-    if (!channel) return this.#reject('set-sound', 'range');
+    if (!channel) return 'range';
     let content: LayerContent | null = null;
     if (sound !== null) {
-      if (!this.#isValidSound(sound)) return this.#reject('set-sound', 'invalid');
-      if (!this.#ensureMemory(sound.pcm.byteLength)) return this.#reject('set-sound', 'no-memory');
+      if (!this.#isValidSound(sound)) return 'invalid';
+      if (!this.#ensureMemory(sound.pcm.byteLength)) return 'no-memory';
       content = {
         data: sound.pcm,
         frames: sound.pcm.length,
@@ -553,11 +553,11 @@ export class LoopCore {
     channel.pendingActive = false;
     channel.pendingContent = null;
     this.#applyContent(layer, content);
-    this.#notify('sound-applied', layer, this.#transport.frame, 'none', 'none');
+    this.#notify('sound-applied', layer, this.#transport.frame);
   }
 
   #isValidSound(sound: LibrarySound): boolean {
-    if (typeof sound !== 'object' || sound === null) return false;
+    if (!isObject(sound)) return false;
     const { pcm, lengthBeats, id } = sound;
     if (!(pcm instanceof Float32Array) || typeof id !== 'string' || id.length > 64) return false;
     if (pcm.length < 1 || pcm.length > this.#maxLayerFrames) return false;
@@ -567,9 +567,9 @@ export class LoopCore {
   }
 
   /** Deshacer o rehacer. Deshacer con un cambio en cola solo cancela la cola. */
-  #moveHistory(layer: number, undo: boolean): void {
+  #moveHistory(layer: number, undo: boolean): Refusal {
     const channel = this.#channelAt(layer);
-    if (!channel) return this.#reject(undo ? 'undo' : 'redo', 'range');
+    if (!channel) return 'range';
     if (undo && channel.pendingActive) {
       channel.pendingActive = false;
       channel.pendingContent = null;
@@ -577,7 +577,7 @@ export class LoopCore {
       return;
     }
     const moved = undo ? channel.history.undo() : channel.history.redo();
-    if (!moved) return this.#reject(undo ? 'undo' : 'redo', 'empty');
+    if (!moved) return 'empty';
     channel.show(channel.content, this.#transport.beat, this.#transport.beatsPerFrame);
   }
 
@@ -591,11 +591,11 @@ export class LoopCore {
 
   // --- Canción --------------------------------------------------------------------------------
 
-  #setSong(data: SongData): void {
-    if (!isValidSong(data, this.sampleRate)) return this.#reject('set-song', 'invalid');
-    if (!this.#ensureMemory(songBytes(data.frames))) return this.#reject('set-song', 'no-memory');
+  #setSong(data: SongData): Refusal {
+    if (!isValidSong(data, this.sampleRate)) return 'invalid';
+    if (!this.#ensureMemory(songBytes(data.frames))) return 'no-memory';
     const content = new SongContent(data);
-    if (!content.append(data.pages)) return this.#reject('set-song', 'invalid');
+    if (!content.append(data.pages)) return 'invalid';
     const { level, filter, repeat, startBeat } = data;
     const entry: SongEntry = { content, level, filter, repeat, startBeat };
     this.#memoryDirty = true;
@@ -604,12 +604,12 @@ export class LoopCore {
     else this.#placeSong(entry);
   }
 
-  #appendSong(serial: number, pages: readonly Int16Array[]): void {
+  #appendSong(serial: number, pages: readonly Int16Array[]): Refusal {
     const waiting = this.#pendingLoad?.song?.content;
     const content = waiting?.serial === serial ? waiting : this.#song.find(serial);
     // De una canción que ya se ha quitado: llega tarde y no hace falta.
     if (!content) return;
-    if (!Array.isArray(pages) || !content.append(pages)) this.#reject('append-song', 'invalid');
+    if (!Array.isArray(pages) || !content.append(pages)) return 'invalid';
   }
 
   /** La canción entra ya o, con bucles sonando (o mientras se apaga la salida), espera su momento. */
@@ -665,7 +665,7 @@ export class LoopCore {
     this.#song.enter(this.#clock);
     this.#scheduleDirty = true;
     this.#memoryDirty = true;
-    this.#notify('song-started', -1, this.#transport.frame, 'none', 'none');
+    this.#notify('song-started', -1, this.#transport.frame);
   }
 
   /** Al cambiar de canción con el disco agarrado, la nueva entra suelta. */
@@ -696,11 +696,11 @@ export class LoopCore {
     if (this.#loopBeats() === 0) this.#pause(true);
   }
 
-  #restartSong(): void {
+  #restartSong(): Refusal {
     const track = this.#song;
     if (track.pending) return;
     const { content, level, filter, repeat } = track;
-    if (!content) return this.#reject('restart-song', 'empty');
+    if (!content) return 'empty';
     this.#placeSong({ content, level, filter, repeat, startBeat: null });
   }
 
@@ -755,14 +755,14 @@ export class LoopCore {
    * El tempo que se ha marcado sobre la canción. Es el que se oye: si iba más deprisa o más despacio
    * de lo suyo, el propio sale de ahí. Ella suena igual; los bucles pasan a su tempo.
    */
-  #setSongTempo(bpm: number): void {
+  #setSongTempo(bpm: number): Refusal {
     const track = this.#song;
     const content = track.content;
     const transport = this.#transport;
-    if (!content || track.pending) return this.#reject('set-song-tempo', 'empty');
+    if (!content || track.pending) return 'empty';
     const own = content.bpm > 0 ? (bpm * content.bpm) / transport.bpm : bpm;
     if (!isNumberIn(bpm, MIN_BPM, MAX_BPM) || !isNumberIn(own, MIN_SONG_BPM, MAX_SONG_BPM)) {
-      return this.#reject('set-song-tempo', 'range');
+      return 'range';
     }
     const position = track.positionAt(transport.beat);
     content.bpm = own;
@@ -780,14 +780,14 @@ export class LoopCore {
    * haber un número entero de compases, y con eso se afina el tempo: las pulsaciones se quedan a un
    * 1 o 2 % del de verdad, y en un minuto los bucles se irían más de medio segundo.
    */
-  #markBar(beat: number): void {
+  #markBar(beat: number): Refusal {
     const track = this.#song;
     const content = track.content;
     const transport = this.#transport;
-    if (!content || track.pending) return this.#reject('mark-bar', 'empty');
-    if (track.discHeld) return this.#reject('mark-bar', 'disc');
+    if (!content || track.pending) return 'empty';
+    if (track.discHeld) return 'disc';
     let marked = track.positionAt(beat);
-    if (!isNumberIn(marked, 0, content.frames)) return this.#reject('mark-bar', 'range');
+    if (!isNumberIn(marked, 0, content.frames)) return 'range';
     const position = track.positionAt(transport.beat);
     if (content.source === 'library') {
       // El tempo de las incluidas es exacto: la pulsación solo dice cuál de sus pulsos es el 1.
@@ -884,7 +884,7 @@ export class LoopCore {
       this.#stopAfterFade = false;
       this.#rewind();
     }
-    this.#notify('stopped', -1, 0, 'none', 'none');
+    this.#notify('stopped', -1, 0);
   }
 
   /** Vuelve al principio: el pulso 0 o, con una canción puesta, el pulso en el que empieza. */
@@ -961,7 +961,7 @@ export class LoopCore {
     }
     track.ended = true;
     this.#songEndFrame = -1;
-    this.#notify('song-ended', -1, this.#transport.frame, 'none', 'none');
+    this.#notify('song-ended', -1, this.#transport.frame);
   }
 
   // --- Cola y contenido -----------------------------------------------------------------------
@@ -972,7 +972,7 @@ export class LoopCore {
     channel.pendingActive = false;
     channel.pendingContent = null;
     this.#applyContent(layer, content);
-    this.#notify('sound-applied', layer, this.#transport.frame, 'none', 'none');
+    this.#notify('sound-applied', layer, this.#transport.frame);
   }
 
   /** Una edición: el contenido nuevo entra en el historial y suena con un fundido cruzado. */
@@ -1000,20 +1000,20 @@ export class LoopCore {
   // --- Tomas ----------------------------------------------------------------------------------
 
   /** Grabar: empieza una toma, la termina o cancela la cuenta previa. */
-  #record(layer: number, bars: number, countIn: boolean, fitTempo: boolean): void {
+  #record(layer: number, bars: number, countIn: boolean, fitTempo: boolean): Refusal {
     const recorder = this.#recorder;
-    if (!this.#channelAt(layer)) return this.#reject('record', 'range');
+    if (!this.#channelAt(layer)) return 'range';
     if (recorder.active) {
       if (layer !== recorder.layer) {
-        this.#notify('locked', recorder.layer, 0, 'record', 'none');
+        this.#notify('locked', recorder.layer, 0, 'record');
         return;
       }
       if (recorder.state === 'count-in') this.#cancelTake('cancelled');
       else this.#closeTake(false);
       return;
     }
-    if (!(TAKE_BARS as readonly number[]).includes(bars)) return this.#reject('record', 'range');
-    if (this.#discLayer >= 0) return this.#reject('record', 'disc');
+    if (!(TAKE_BARS as readonly number[]).includes(bars)) return 'range';
+    if (this.#discLayer >= 0) return 'disc';
     const playing = this.#transportStateValue === 'playing';
     const withCountIn = countIn === true;
     // Con el transporte parado a mitad de compás, la cuenta previa empieza en el compás siguiente:
@@ -1038,7 +1038,8 @@ export class LoopCore {
       : kind === 'fixed'
         ? barAtOrAfter(beat)
         : beat;
-    if (!this.#planTake(layer, kind, bars, fitTempo === true, startBeat)) return;
+    const refused = this.#planTake(layer, kind, bars, fitTempo === true, startBeat);
+    if (refused) return refused;
     if (playing) {
       this.#scheduleTakeStart(withCountIn);
       return;
@@ -1068,7 +1069,7 @@ export class LoopCore {
     bars: number,
     fitTempo: boolean,
     startBeat: number,
-  ): boolean {
+  ): Refusal {
     const channel = this.#channels[layer]!;
     // Un sonido en cola en esta capa: si entra (en su compás) antes de que empiece la toma, se graba
     // sobre él; si la toma empieza antes (una toma libre que empieza ya), entra ahora.
@@ -1077,7 +1078,7 @@ export class LoopCore {
     const sessionBeats = this.#loopBeats();
     let target: MutableLayerContent;
     if (kind === 'first') {
-      if (!this.#ensureMemory(this.#maxTakeFrames * 4)) return this.#rejectFalse('no-memory');
+      if (!this.#ensureMemory(this.#maxTakeFrames * 4)) return 'no-memory';
       this.#plannedFrames = -1;
       target = {
         data: new Float32Array(this.#maxTakeFrames),
@@ -1089,10 +1090,10 @@ export class LoopCore {
     } else {
       const takeBeats = kind === 'fixed' ? bars * BEATS_PER_BAR : sessionBeats;
       const frames = Math.round((takeBeats * 60 * this.sampleRate) / this.#transport.bpm);
-      if (frames > this.#maxTakeFrames) return this.#rejectFalse('too-long');
+      if (frames > this.#maxTakeFrames) return 'too-long';
       this.#plannedFrames = frames;
       if (!content) {
-        if (!this.#ensureMemory(frames * 4)) return this.#rejectFalse('no-memory');
+        if (!this.#ensureMemory(frames * 4)) return 'no-memory';
         target = {
           data: new Float32Array(frames),
           frames,
@@ -1102,7 +1103,7 @@ export class LoopCore {
         };
       } else if (takeBeats <= content.lengthBeats) {
         // La capa conserva su duración y su fase: la toma se suma a una copia.
-        if (!this.#ensureMemory(content.frames * 4)) return this.#rejectFalse('no-memory');
+        if (!this.#ensureMemory(content.frames * 4)) return 'no-memory';
         const data = new Float32Array(content.frames);
         data.set(content.data.subarray(0, content.frames));
         target = {
@@ -1118,8 +1119,8 @@ export class LoopCore {
         // cabeza de la capa en ese pulso: «lo que oíste más lo que tocaste».
         const framesPerBeat = content.frames / content.lengthBeats;
         const total = Math.round(takeBeats * framesPerBeat);
-        if (total > this.#maxLayerFrames) return this.#rejectFalse('too-long');
-        if (!this.#ensureMemory(total * 4)) return this.#rejectFalse('no-memory');
+        if (total > this.#maxLayerFrames) return 'too-long';
+        if (!this.#ensureMemory(total * 4)) return 'no-memory';
         const head =
           Math.round(wrap(startBeat - content.offsetBeats, content.lengthBeats) * framesPerBeat) %
           content.frames;
@@ -1147,7 +1148,7 @@ export class LoopCore {
         : this.#maxTakeFrames;
     this.#recorder.arm(layer, kind, target, content !== null, fitTempo, maxFrames);
     this.#memoryDirty = true;
-    return true;
+    return;
   }
 
   /**
@@ -1171,11 +1172,6 @@ export class LoopCore {
     const length = Math.round(Math.max(1, Math.round(elapsed / bar)) * bar);
     const frames = Math.min(length, recorder.maxFrames);
     recorder.closeLoop(frames, pausing ? Math.min(elapsed, frames) : frames);
-  }
-
-  #rejectFalse(reason: RejectReason): false {
-    this.#reject('record', reason);
-    return false;
   }
 
   /** Pulso de inicio: tras la cuenta previa, en el siguiente compás (fija) o ya (libre). */
@@ -1230,7 +1226,7 @@ export class LoopCore {
       direction,
       speed,
     );
-    this.#notify('take-started', recorder.layer, transport.frame, 'none', 'none');
+    this.#notify('take-started', recorder.layer, transport.frame);
   }
 
   /** La toma está completa (también su final cruzado con la junta): entra en la capa. */
@@ -1261,7 +1257,7 @@ export class LoopCore {
         if (bars > 0) {
           beats = bars * BEATS_PER_BAR;
           bpm = (beats * 60 * this.sampleRate) / frames;
-          this.#notify('tempo-fitted', layer, bpm, 'none', 'none');
+          this.#notify('tempo-fitted', layer, bpm);
         }
       }
       target.lengthBeats = beats;
@@ -1289,7 +1285,7 @@ export class LoopCore {
     }
     channel.history.push(target);
     channel.show(target, transport.beat, transport.beatsPerFrame);
-    this.#notify('take-committed', layer, target.frames, 'none', 'none');
+    this.#notify('take-committed', layer, target.frames);
     recorder.finish();
     this.#memoryDirty = true;
   }
@@ -1321,12 +1317,12 @@ export class LoopCore {
   }
 
   /** Cargar (o sesión nueva): con la salida en marcha, primero se apaga y después se carga. */
-  #load(session: SessionState): void {
+  #load(session: SessionState): Refusal {
     const checked = validateSessionState(session, {
       sampleRate: this.sampleRate,
       checkSamples: false,
     });
-    if (typeof checked === 'string') return this.#reject('load-session', checked);
+    if (typeof checked === 'string') return checked;
     // Los contenidos se crean aquí (en el manejador del comando): si hay que esperar al fundido,
     // aplicar la sesión dentro de `process()` ya no reserva nada.
     const prepared: PreparedSession = {
@@ -1400,8 +1396,8 @@ export class LoopCore {
     code: NoticeCode,
     layer: number,
     value: number,
-    command: CoreCommandType | 'none',
-    reason: NoticeReason,
+    command: CoreCommandType | 'none' = 'none',
+    reason: NoticeReason = 'none',
   ): void {
     if (this.#queuedCount >= NOTICE_CAPACITY) {
       this.#dropped++;
@@ -1570,45 +1566,27 @@ export class LoopCore {
     const recorder = this.#recorder;
     let n = remaining < MAX_SEGMENT ? remaining : MAX_SEGMENT;
     if (this.#transportStateValue !== 'stopped') {
-      const toAnchor = ANCHOR_FRAMES - (transport.frame % ANCHOR_FRAMES);
-      if (toAnchor < n) n = toAnchor;
+      n = sooner(n, ANCHOR_FRAMES - (transport.frame % ANCHOR_FRAMES));
     }
-    if (this.#transportStateValue === 'pausing') {
-      const left = this.#transportGain.remaining;
-      if (left > 0 && left < n) n = left;
-    }
+    if (this.#transportStateValue === 'pausing') n = sooner(n, this.#transportGain.remaining);
     if (this.#transportStateValue === 'playing') {
       const frame = transport.frame;
       for (let i = 0; i < LAYER_COUNT; i++) {
         const channel = this.#channels[i]!;
-        if (!channel.pendingActive) continue;
-        const d = channel.pendingFrame - frame;
-        if (d > 0 && d < n) n = d;
+        if (channel.pendingActive) n = sooner(n, channel.pendingFrame - frame);
       }
-      if (this.#song.pending) {
-        const d = this.#song.pendingFrame - frame;
-        if (d > 0 && d < n) n = d;
-      }
-      if (this.#songEndFrame >= 0) {
-        const d = this.#songEndFrame - frame;
-        if (d > 0 && d < n) n = d;
-      }
+      if (this.#song.pending) n = sooner(n, this.#song.pendingFrame - frame);
+      if (this.#songEndFrame >= 0) n = sooner(n, this.#songEndFrame - frame);
       if (recorder.state === 'count-in' && recorder.startBeat === recorder.startBeat) {
-        const d = this.#takeStartFrame - frame;
-        if (d > 0 && d < n) n = d;
+        n = sooner(n, this.#takeStartFrame - frame);
       }
       if (recorder.state === 'recording' && recorder.closedFrames < 0) {
-        const d = recorder.endFrame() - frame;
-        if (d > 0 && d < n) n = d;
+        n = sooner(n, recorder.endFrame() - frame);
       }
     }
-    if (recorder.state === 'count-in' && this.#timerRunning) {
-      const d = recorder.timerFrames;
-      if (d > 0 && d < n) n = d;
-    }
+    if (recorder.state === 'count-in' && this.#timerRunning) n = sooner(n, recorder.timerFrames);
     if (recorder.state === 'recording' && recorder.closedFrames >= 0) {
-      const d = recorder.framesToComplete;
-      if (d > 0 && d < n) n = d;
+      n = sooner(n, recorder.framesToComplete);
     }
     return n;
   }
@@ -1741,7 +1719,7 @@ export class LoopCore {
     this.calibrationResult = run.event;
     this.#calibration = null;
     this.#memoryDirty = true;
-    this.#notify('calibrated', -1, run.frame, 'none', 'none');
+    this.#notify('calibrated', -1, run.frame);
   }
 
   /** Ganancia de entrada suavizada y grabación. */
@@ -1863,8 +1841,9 @@ function createStatus(): CoreStatus {
   };
 }
 
-function isNumberIn(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && value >= min && value <= max;
+/** El menor de los dos, si a `frames` le queda algo: lo que ya ha pasado no parte ningún tramo. */
+function sooner(n: number, frames: number): number {
+  return frames > 0 && frames < n ? frames : n;
 }
 
 /** Copia `frames` muestras de un bucle de `loop` muestras desde la muestra `from`, dando vueltas. */
