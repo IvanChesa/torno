@@ -1,0 +1,334 @@
+// La mezcla y el acabado: la sala que dura lo que se le pide, el eco de lado a lado, los filtros, el
+// compresor, la sonoridad según la norma (con las señales de prueba de la UER) y el limitador.
+import { describe, expect, it } from 'vitest';
+import { spectrum } from '../../core/analysis';
+import { dbToGain, gainToDb, peakOf, rmsOf } from '../effects';
+import { createRandom, noise } from '../random';
+import {
+  applyBiquad,
+  biquad,
+  compress,
+  equalize,
+  integratedLoudness,
+  limit,
+  powerToLufs,
+  truePeak,
+  warm,
+  weightedBlocks,
+  type Band,
+} from './mastering';
+import { addEcho, addRoom, chorus, tremolo, type RoomOptions } from './space';
+import { createStereo, type Stereo } from './stereo';
+import { cut } from './test-harness';
+
+const RATE = 48_000;
+
+/** Un seno en los dos canales, con un nivel (pico, en dBFS) por tramo. */
+function tone(hz: number, parts: readonly (readonly [seconds: number, db: number])[], rate = RATE) {
+  const frames = parts.reduce((sum, [seconds]) => sum + Math.round(seconds * rate), 0);
+  const out = createStereo(frames);
+  let i = 0;
+  for (const [seconds, db] of parts) {
+    const end = i + Math.round(seconds * rate);
+    for (; i < end; i++) out.left[i] = dbToGain(db) * Math.sin((2 * Math.PI * hz * i) / rate);
+  }
+  out.right.set(out.left);
+  return out;
+}
+
+const slice = (signal: Float32Array, from: number, to: number, rate = RATE) =>
+  cut(signal, rate, from, to);
+
+function impulse(seconds: number, rate = RATE): Stereo {
+  const out = createStereo(Math.round(seconds * rate));
+  out.left[0] = 1;
+  out.right[0] = 1;
+  return out;
+}
+
+describe('la sala', () => {
+  const HALL: RoomOptions = {
+    size: 1.2,
+    seconds: 2.4,
+    secondsHigh: 1,
+    predelay: 0.02,
+    lowCut: 180,
+    early: 0.7,
+  };
+
+  /** Segundos hasta −60 dB de una banda, por la energía que queda (Schroeder), de −5 a −30 dB. */
+  function decay(signal: Float32Array, rate: number, hz: number): number {
+    const band = Float32Array.from(signal);
+    applyBiquad(band, biquad(['highpass', hz / 1.4], rate));
+    applyBiquad(band, biquad(['lowpass', hz * 1.4], rate));
+    let left = 0;
+    const remaining = new Float64Array(band.length);
+    for (let i = band.length - 1; i >= 0; i--) remaining[i] = left += band[i]! ** 2;
+    const when = (db: number) => remaining.findIndex((e) => 10 * Math.log10(e / left) <= db) / rate;
+    return (60 / 25) * (when(-30) - when(-5));
+  }
+
+  it.each([24_000, 48_000])('dura lo que se le pide, y menos en los agudos (%i Hz)', (rate) => {
+    const wet = createStereo(4 * rate);
+    addRoom(impulse(4, rate), wet, rate, HALL, 1);
+    for (const channel of [wet.left, wet.right]) {
+      expect(decay(channel, rate, 700)).toBeGreaterThan(2.4 * 0.85);
+      expect(decay(channel, rate, 700)).toBeLessThan(2.4 * 1.15);
+      expect(decay(channel, rate, 7000)).toBeLessThan(0.75 * 2.4);
+      // La primera reflexión llega a los 9 ms, no antes.
+      expect(peakOf(slice(channel, 0, 0.0085, rate))).toBeLessThan(1e-3);
+      expect(peakOf(slice(channel, 0.009, 0.02, rate))).toBeGreaterThan(1e-3);
+      expect(channel.every(Number.isFinite)).toBe(true);
+    }
+    // Los dos lados, distintos: por eso se abre.
+    expect(correlation(slice(wet.left, 0.2, 2, rate), slice(wet.right, 0.2, 2, rate))).toBeLessThan(
+      0.4,
+    );
+  });
+
+  it('suena casi igual a cualquier frecuencia de muestreo y no deja pasar los graves', () => {
+    const level = (rate: number, hz: number) => {
+      const wet = createStereo(3 * rate);
+      addRoom(tone(hz, [[3, 0]], rate), wet, rate, HALL, 1);
+      return gainToDb(rmsOf(slice(wet.left, 1, 3, rate)));
+    };
+    expect(Math.abs(level(44_100, 600) - level(48_000, 600))).toBeLessThan(4);
+    expect(level(48_000, 45)).toBeLessThan(level(48_000, 600) - 12);
+  });
+
+  it('con una sala larguísima no se dispara', () => {
+    const wet = createStereo(12 * 24_000);
+    const send = createStereo(12 * 24_000);
+    const random = createRandom(3);
+    for (let i = 0; i < 24_000; i++) send.left[i] = send.right[i] = 0.3 * noise(random);
+    addRoom(send, wet, 24_000, { ...HALL, seconds: 9, secondsHigh: 5 }, 1);
+    const [early, late] = [slice(wet.left, 1, 2, 24_000), slice(wet.left, 11, 12, 24_000)];
+    expect(rmsOf(late)).toBeLessThan(rmsOf(early));
+    expect(rmsOf(late)).toBeGreaterThan(0);
+  });
+});
+
+describe('el eco y el movimiento', () => {
+  it('repite a la izquierda, a la derecha y cada vez más flojo, y alimenta la sala', () => {
+    const out = createStereo(2 * RATE);
+    const room = createStereo(2 * RATE);
+    const options = { seconds: 0.25, feedback: 0.5, lowCut: 100, highCut: 6000 };
+    addEcho(impulse(2), out, RATE, options, 1, room, 0.5);
+    const level = (channel: Float32Array, n: number) =>
+      peakOf(slice(channel, 0.25 * n - 0.01, 0.25 * n + 0.05));
+    expect(level(out.left, 1)).toBeGreaterThan(3 * level(out.right, 1));
+    expect(level(out.right, 2)).toBeGreaterThan(3 * level(out.left, 2));
+    expect(level(out.left, 3)).toBeLessThan(0.6 * level(out.left, 1));
+    expect(peakOf(slice(out.left, 0, 0.24))).toBe(0);
+    expect(level(room.left, 1)).toBeCloseTo(0.5 * level(out.left, 1), 6);
+    // Sin sala, el eco es el mismo.
+    const dry = createStereo(2 * RATE);
+    addEcho(impulse(2), dry, RATE, options, 1);
+    expect(dry.left).toEqual(out.left);
+  });
+
+  it('el trémolo mueve el volumen lo justo y a su velocidad', () => {
+    const bus = createStereo(RATE);
+    bus.left.fill(1);
+    bus.right.fill(1);
+    tremolo(bus, RATE, 5, 0.4);
+    expect(Math.min(...bus.left.filter((_, i) => i % 16 === 0))).toBeCloseTo(0.6, 2);
+    expect(peakOf(bus.left)).toBeCloseTo(1, 3);
+    // Cinco vueltas por segundo: la muestra de una vuelta después vale lo mismo.
+    expect(bus.left[RATE / 5 + 700]).toBeCloseTo(bus.left[700]!, 6);
+    expect(bus.left).not.toEqual(bus.right);
+  });
+
+  it('el coro abre un sonido mono sin tocarlo con la mezcla a cero', () => {
+    const bus = tone(440, [[1, -12]]);
+    const before = Float32Array.from(bus.left);
+    chorus(bus, RATE, 0);
+    expect(bus.left).toEqual(before);
+    chorus(bus, RATE, 0.5);
+    expect(correlation(bus.left, bus.right)).toBeLessThan(0.98);
+    expect(peakOf(bus.left)).toBeLessThanOrEqual(1.51 * peakOf(before));
+  });
+});
+
+describe('los filtros y la dinámica', () => {
+  /** Ganancia de una banda del ecualizador a una frecuencia, en dB. */
+  function response(band: Band, hz: number): number {
+    const bus = impulse(0.7);
+    equalize(bus, RATE, [band]);
+    const re = [...bus.left].reduce(
+      (s, x, i) => s + x * Math.cos((2 * Math.PI * hz * i) / RATE),
+      0,
+    );
+    const im = [...bus.left].reduce(
+      (s, x, i) => s + x * Math.sin((2 * Math.PI * hz * i) / RATE),
+      0,
+    );
+    return gainToDb(Math.hypot(re, im));
+  }
+
+  it.each([
+    [
+      ['lowpass', 1000],
+      [100, 1000, 8000],
+      [0, -3, -36],
+    ],
+    [
+      ['highpass', 200],
+      [25, 200, 4000],
+      [-36, -3, 0],
+    ],
+    [
+      ['peak', 1500, 6, 1],
+      [60, 1500, 20_000],
+      [0, 6, 0],
+    ],
+    [
+      ['lowshelf', 200, -4],
+      [25, 200, 8000],
+      [-4, -2, 0],
+    ],
+    [
+      ['highshelf', 3000, 3],
+      [100, 3000, 20_000],
+      [0, 1.5, 3],
+    ],
+  ] as const)('%s da lo que dice', (band, frequencies, expected) => {
+    frequencies.forEach((hz, index) => {
+      const tolerance = expected[index]! < -30 ? 2 : 0.2;
+      expect(Math.abs(response(band, hz) - expected[index]!), `${hz} Hz`).toBeLessThan(tolerance);
+    });
+  });
+
+  it('el compresor baja lo que pasa del umbral según su proporción, y nada más', () => {
+    const options = { threshold: -20, ratio: 2, attack: 0.005, release: 0.05, knee: 6 };
+    const level = (db: number) => {
+      const bus = tone(1000, [[1, db]]);
+      compress(bus, RATE, options);
+      return gainToDb(rmsOf(slice(bus.left, 0.5, 1))) + 3.01;
+    };
+    // El detector mira el pico de los dos canales juntos: un seno de −7 dBFS está 10 dB por encima.
+    expect(level(-7)).toBeGreaterThan(-14);
+    expect(level(-7)).toBeLessThan(-11);
+    expect(level(-40)).toBeCloseTo(-40, 1);
+    // En la rodilla, algo intermedio.
+    expect(level(-17)).toBeLessThan(-17.05);
+    expect(level(-17)).toBeGreaterThan(-18.5);
+  });
+
+  it('la saturación redondea los picos y no cambia lo flojo', () => {
+    const loud = tone(200, [[0.2, 6]]);
+    warm(loud, 1);
+    expect(peakOf(loud.left)).toBeLessThan(1);
+    const soft = tone(200, [[0.2, -50]]);
+    const before = Float32Array.from(soft.left);
+    warm(soft, 1);
+    expect(peakOf(soft.left.map((x, i) => x - before[i]!))).toBeLessThan(1e-6);
+  });
+});
+
+describe('la sonoridad', () => {
+  const lufs = (bus: Stereo, rate = RATE) => integratedLoudness(weightedBlocks(bus, rate));
+
+  // EBU Tech 3341, señales 1 a 4: un seno de 1 kHz en estéreo, con tolerancia de 0,1 LU.
+  it.each([
+    ['−23 dBFS', [[20, -23]], -23],
+    ['−33 dBFS', [[20, -33]], -33],
+    [
+      'la puerta relativa',
+      [
+        [10, -36],
+        [60, -23],
+        [10, -36],
+      ],
+      -23,
+    ],
+    [
+      'la puerta absoluta',
+      [
+        [10, -72],
+        [10, -36],
+        [60, -23],
+        [10, -36],
+        [10, -72],
+      ],
+      -23,
+    ],
+  ] as const)('mide como pide la norma: %s', (_name, parts, expected) => {
+    // A 48 y a 24 kHz: los filtros se calculan para cada frecuencia de muestreo.
+    expect(Math.abs(lufs(tone(1000, parts)) - expected)).toBeLessThan(0.1);
+    expect(Math.abs(lufs(tone(1000, parts, 24_000), 24_000) - expected)).toBeLessThan(0.1);
+  });
+
+  it('un solo canal cuenta la mitad, y el silencio no rompe nada', () => {
+    const bus = tone(1000, [[10, -23]]);
+    bus.right.fill(0);
+    expect(lufs(bus)).toBeCloseTo(-26, 1);
+    expect(lufs(createStereo(RATE))).toBeLessThan(-100);
+    expect(powerToLufs(1)).toBeCloseTo(-0.69, 2);
+  });
+});
+
+describe('el pico', () => {
+  it('ve lo que pasa entre las muestras', () => {
+    // Un seno a un cuarto de la frecuencia de muestreo, cogido siempre a 45°: las muestras llegan a
+    // 0,707 y la onda, a 1.
+    const bus = createStereo(4800);
+    for (let i = 0; i < 4800; i++) {
+      bus.left[i] = Math.sin((Math.PI / 2) * i + Math.PI / 4);
+    }
+    expect(gainToDb(peakOf(bus.left))).toBeCloseTo(-3.01, 1);
+    expect(Math.abs(gainToDb(truePeak(bus)))).toBeLessThan(0.35);
+    // Con un suelo por encima de las muestras no mira ninguna.
+    expect(truePeak(bus, 0.8)).toBe(0);
+  });
+
+  it('el limitador no deja pasar nada del techo y no toca lo que no llega', () => {
+    const ceiling = dbToGain(-1.2);
+    const random = createRandom(9);
+    const bus = createStereo(2 * RATE);
+    for (let i = 0; i < bus.left.length; i++) {
+      // Ruido con ráfagas de hasta +6 dBFS cada cuarto de segundo.
+      const burst = i % 12_000 < 600 ? 2 : 0.2;
+      bus.left[i] = burst * noise(random);
+      bus.right[i] = burst * noise(random);
+    }
+    limit(bus, RATE, ceiling);
+    expect(peakOf(bus.left)).toBeLessThanOrEqual(ceiling + 1e-6);
+    expect(gainToDb(truePeak(bus))).toBeLessThan(-1.2 + 0.1);
+    expect(gainToDb(truePeak(bus))).toBeGreaterThan(-2);
+    const quiet = tone(300, [[0.5, -6]]);
+    const before = Float32Array.from(quiet.left);
+    limit(quiet, RATE, ceiling);
+    expect(quiet.left).toEqual(before);
+  });
+
+  it('baja antes del pico, sin escalón, y vuelve despacio', () => {
+    const bus = tone(100, [[1, -20]]);
+    bus.left[24_000] = 1.5;
+    const before = Float32Array.from(bus.left);
+    limit(bus, RATE, 0.5);
+    const gain = (i: number) => bus.left[i]! / before[i]!;
+    const at = [100, 23_700, 23_900, 23_990, 24_130, 27_000, 45_000].map(gain);
+    expect(at[0]).toBe(1);
+    expect(at[1]).toBeGreaterThan(0.75);
+    expect(at[2]).toBeLessThan(at[1]!);
+    expect(at[3]).toBeLessThan(0.45);
+    expect(Math.abs(bus.left[24_000]!)).toBeLessThanOrEqual(0.5 + 1e-6);
+    expect(at[4]).toBeLessThan(0.45);
+    expect(at[5]).toBeGreaterThan(at[4]!);
+    expect(at[6]).toBeGreaterThan(0.98);
+  });
+});
+
+function correlation(a: Float32Array, b: Float32Array): number {
+  let both = 0;
+  a.forEach((x, i) => (both += x * b[i]!));
+  return both / (a.length * rmsOf(a) * rmsOf(b));
+}
+
+describe('las herramientas de estos tests', () => {
+  it('un seno a 1 kHz da un pico en 1 kHz', () => {
+    const { magnitude, binHz } = spectrum(tone(1000, [[1, 0]]).left, RATE, 1 << 15);
+    expect(magnitude.indexOf(Math.max(...magnitude)) * binHz).toBeCloseTo(1000, -1);
+  });
+});
