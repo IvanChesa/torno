@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
 - **Fecha:** 2026-12-22 y 2026-12-23
-- **Estado:** revisada y corregida; a la espera del OK de Iván para fusionar
+- **Estado:** revisada y corregida. Sale junto con la fase 12 (Iván, 23-12; §9); hasta entonces, sin fusionar
 
 ## 0. Plan de la fase
 
@@ -318,6 +318,13 @@ Las dos ramas, juntas en una copia aparte y sin tocar ninguna (la fase 12, en `c
 
 CANCIÓN va delante de SONIDO en el menú, y la guía lo encuentra igual: lo busca por su nombre (`747b6be`).
 
+**Mirado otra vez con la 12 en `47efc44`** (23-12 por la noche, y sigue corrigiendo su revisión): chocan los mismos siete archivos y el DIARIO.
+
+Al juntarlas se arregla además un fallo menor que esa revisión encontró en la 12: con la ventana a unos 950 px de ancho, la portada daba un salto al llegar el 3D. Lo evita la reserva de `16c3731`. El CLS, bajando con la rueda, en seis cargas a 940×900 y otras seis a 960×900:
+- la fase 12 sola: de 0,09 a 0,13 en once de las doce, y 0 en la otra;
+- esta rama: 0 en las doce;
+- las dos juntas (la 12, en `c0233c0`): 0 en las doce.
+
 ## 7. Capturas
 
 En `docs/informes/img/fase-13/`:
@@ -342,7 +349,10 @@ En `docs/informes/img/fase-13/`:
 ## 9. Pendientes y `TODO(ivan)`
 
 También en `docs/PENDIENTES.md`.
-- **TODO(ivan): el OK para fusionar y publicar** (§10).
+- **Decidido por Iván (23-12): sale junto con la fase 12, en una sola versión.** A «¿Publicamos ya la fase 13 como 1.3.0?» respondió «Con la 12». El orden:
+  1. La fase 12 acaba de corregir su revisión y para.
+  2. Esta rama trae la de la 12, con los ocho conflictos y los seis retoques de §6. Se miden otra vez las cifras del README y de la ficha técnica, y se pasan `npm run check` y el e2e entero.
+  3. **TODO(ivan): el OK para fusionar y publicar las dos.** Con él: el primer CI y sus referencias visuales, `main`, la prueba 30 en el iPhone con la vista previa y la etiqueta `v1.3.0`.
 - **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
 - **TODO(ivan): en tus móviles**, las pruebas 27 a 30 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno, abrirlo en modo avión y que el aparato se vea siempre), y otra vez la 20 (el vinilo, negro). **La 30, en el iPhone y en la vista previa, es condición para poner la etiqueta,** y con ella los FPS (la 15).
 - **El primer CI**, tras fusionar o subir la rama: cinco referencias visuales se han borrado porque cambian (la guía y la ficha de la portada, en escritorio y en móvil, y el 3D del móvil). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera lo mismo o, como mucho, una décima más (§6).
@@ -354,7 +364,7 @@ También en `docs/PENDIENTES.md`.
 
 ## 10. Propuestas de cambio al plan
 
-- **La versión: 1.3.0**, si esta fase se fusiona antes que la 12. La entrada del `CHANGELOG`, lista para copiar al publicar:
+- **La versión: 1.3.0, una sola para las dos fases** (Iván, 23-12). El plan guardaba la 1.4.0 para la segunda (§6, «En paralelo»). Esta es la parte de la fase 13 en el `CHANGELOG`. Al publicar se junta con la que la 12 ya tiene escrita en «[Sin publicar]», y entonces sobra «El audio no cambia»:
 
 ```
 ## [1.3.0] - AAAA-MM-DD

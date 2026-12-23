@@ -585,7 +585,7 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE G (fase 11, rediseño «Mar
 - 22-12-2026 · Arreglados con el OK de Iván («Arréglalos») los dos fallos pequeños que salieron al publicar la 1.2.0, y fusionados en `main` con su OK («Publícala») para la **1.2.1** (`ba553cd`, fusión `319a2ca`): «Grabar» nada más salir del reposo espera al audio en vez de perderse (`bff5511`), y la comprobación del despliegue se repite mientras termina de llegar, en vez de dar la alarma (`c1ec356`). La revisión independiente encontró otro, desde la 1.0.0: con el audio aún cargando, el micrófono podía abrirse con la pestaña oculta (`5ba1e67`). `npm run check` en verde (665 tests en Node, 98 en Angular, los mismos pesos). Detalle en el informe de la fase 11, «Arreglos tras publicar». El CI de la rama, en verde (run 51177973849: 230 e2e y 10 comparaciones visuales). Las fases 12 y 13 tocan los mismos archivos (`engine.ts` y `verify-pages.mjs`): conviene que traigan `main` a su rama cuanto antes.
 - 23-12-2026 · Publicada la **1.2.1** en torno.ivanchesa.com (etiqueta `v1.2.1` sobre `319a2ca`), con el CI de `main` (run 51180754427), staging (run 51182529687) y producción (run 51285557354) en verde. La publicación se quedó a medias la noche del 22, al cerrarse la app, y se retomó por la mañana. En la web de verdad, «Grabar» ya no se pierde al salir del reposo (30 intentos), y la comprobación nueva del despliegue hizo falta en los dos: faltaban archivos por llegar en la primera vuelta y la segunda salió entera. Detalle en el informe de la fase 11, «Arreglos tras publicar».
 
-### Fase 13, mejoras (bloque I) · 2026-12-23 · lista, sin fusionar (a la espera del OK de Iván)
+### Fase 13, mejoras (bloque I) · 2026-12-23 · lista, sin fusionar (sale junto con la fase 12)
 
 Encargo de la sesión de estrategia: «Haz el BLOQUE I (fase 13, mejoras) en modo autónomo […] Para antes de fusionar y avísame.» Rama `fase-13-mejoras`, solo en local y en su propio worktree (`../torno-fase-13`): sin fusionar, sin push y sin etiqueta. Informe: `docs/informes/fase-13.md`. Al fusionar, su fila en «Fases».
 
@@ -607,7 +607,7 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE I (fase 13, mejoras) en mod
 - **La tercera,** de las franjas: APROBADA CON CAMBIOS MENORES. Sus 3 Menores y la Sugerencia, corregidos: en un 4K, bajar de nivel ya no va peor, y la memoria cuenta esos 3 MB.
 
 **Para Iván** (`docs/PENDIENTES.md`, «Fase 13»):
-- **El OK** para fusionar con `--no-ff` y publicar como **1.3.0** (la entrada del CHANGELOG, en el informe, §10).
+- **El OK** para fusionar y publicar las dos fases, la 12 y la 13, en una sola versión, la **1.3.0**. Iván decidió el 23-12 que salgan juntas («Con la 12»): cuando la 12 acabe, se juntan en esta rama y se prueban enteras, y entonces se pide (informe, §9).
 - **Los textos nuevos** (`reviewed: false`): la guía, el aviso de versión nueva y dos preguntas de la portada.
 - **En tus móviles**, las pruebas 27 a 30, y otra vez la 20. La 30, en el iPhone y en la vista previa, es condición para la etiqueta, con los fps: el 3D llega a la pantalla de otra forma.
 - **El primer CI:** cinco referencias visuales nuevas, y el LCP de `/`.
