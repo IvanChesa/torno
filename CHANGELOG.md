@@ -2,7 +2,7 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
-## [1.2.1] - 2026-12-22
+## [1.2.1] - 2026-12-23
 
 Dos arreglos de «Grabar», sin cambios en cómo se toca.
 

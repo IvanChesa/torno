@@ -490,9 +490,15 @@ Iván dio el OK el 22-12 («Publícalo»). Como en la fase 10, la rama pasó ant
 
 Las capturas del informe no se han repetido: con los retoques, en este PC la línea del autoguardado se mueve 2 px, y la cabecera solo cambia entre 560 y 600 px de ancho.
 
-## Arreglos tras publicar (22-12)
+## Arreglos tras publicar: la 1.2.1 (22 y 23-12)
 
-Iván pidió arreglar los dos fallos pequeños que habían salido al publicar («Arréglalos»). Al revisarlos salió un tercero, también de «Grabar». Con su OK («Publícala»), salen en la **1.2.1**, el mismo 22-12: la versión y el CHANGELOG, en `ba553cd`; el CI de la rama `fix/grabar-tras-reposo` (run 51177973849: 230 e2e y 10 comparaciones visuales), en verde; la fusión en `main`, con `--no-ff`, y la etiqueta `v1.2.1`.
+Iván pidió arreglar los dos fallos pequeños que habían salido al publicar («Arréglalos»). Al revisarlos salió un tercero, también de «Grabar». Con su OK («Publícala», 22-12), están en la **1.2.1**, publicada el 23-12:
+
+- **`main`:** la versión y el CHANGELOG, en `ba553cd`; la fusión de `fix/grabar-tras-reposo`, con `--no-ff`, en `319a2ca`, que lleva la etiqueta `v1.2.1`.
+- **En verde:** el CI de la rama (run 51177973849) y el de `main` (run 51180754427), con 230 e2e y 10 comparaciones visuales cada uno, staging (run 51182529687) y producción (run 51285557354).
+- **La comprobación nueva del despliegue ya ha hecho falta.** En la primera vuelta faltaban por llegar la 404 o algún chunk en los tres sitios (3 comprobaciones de 67 en staging, 5 de 67 en `torno.pages.dev` y 2 de 66 en el dominio), y la segunda salió entera. Con el guion anterior, los dos despliegues habrían acabado en rojo.
+- **«Grabar», en la web de verdad,** con 30 intentos cada vez, de 0 a 400 ms después de salir del reposo. En producción, con la 1.2.0, justo antes de publicar: se perdían 5 de 5 al instante y 1 de 5 a los 20 ms. Con la 1.2.1, en staging y en producción: ninguno. Una toma entera, pulsada en el mismo instante de salir del reposo, queda grabada en su capa.
+- **Los 47 archivos** que sirve torno.ivanchesa.com son, byte a byte, los del build. La portada con el 3D y «Sobre el proyecto», sin errores en la consola, sin peticiones a terceros y sin cookies.
 
 | Fallo | Desde | Arreglo |
 |---|---|---|
