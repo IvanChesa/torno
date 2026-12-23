@@ -14,7 +14,7 @@ export interface ImportedSong {
   readonly pages: readonly Int16Array<ArrayBuffer>[];
 }
 
-/** La sonoridad de las canciones incluidas (docs/AUDIO.md §9). */
+/** La sonoridad de las canciones incluidas (docs/AUDIO.md §9.6). */
 const TARGET_LUFS = -16;
 /** Una grabación muy baja no se sube más que esto (6 dB): saldría su ruido. */
 const MAX_BOOST = 2;
