@@ -196,6 +196,12 @@ Base de 4 px (`--space-1` 4 px … `--space-10` 128 px). Una sola retícula: `.w
 - **El cabezal de la anatomía** recorre el bucle solo mientras suena.
 - **«Pausar movimiento»** (`core/motion.ts`): un botón de icono en la cabecera de todas las páginas, con su nombre en una etiqueta al pasar o con el foco, que para todo (WCAG 2.2.2) y se recuerda (`localStorage`). No va fijo en una esquina, como en la maqueta, porque ahí tapaba texto al desplazarse (D-11.25). En el móvil, donde la cabecera no es fija, también está en la barra del instrumento. Con `prefers-reduced-motion: reduce` o en `?captura=1`, nada se esconde ni se mueve (`base.css`). El lienzo 3D va aparte (bajo demanda, §7).
 
+**Contraste forzado** (`forced-colors`, los temas de contraste de Windows; fase 13). El modo pone sus colores y quita fondos, degradados y sombras, así que nada puede depender solo de ellos:
+
+- Lo que no tiene filo propio lleva uno de 1 px: los botones, las teclas (`kbd`), la barra de encuadres y las etiquetas de los iconos.
+- Lo pulsado o elegido va en `SelectedItem`, y el foco y el control de la guía, en `Highlight`. Donde el fondo es del sistema, `forced-color-adjust: none`: si no, Chromium pinta un recuadro detrás del texto y puede taparlo.
+- El plato HTML se dibuja a línea (§7.1), y las ondas de la anatomía y el sello, con el color del texto. El 3D y las imágenes no cambian: son imágenes.
+
 ---
 
 ## 6. Componentes base
@@ -216,6 +222,8 @@ Los compartidos, en `src/styles/base.css`; el armazón (cabecera y pie), en `src
 | **Pie** | En tinta: el lema, tres columnas de enlaces, «TORNO» de borde a borde (decorativo, `aria-hidden`) y la línea legal. |
 | **Saltar al contenido** (`.skip-link`) | Píldora de tinta. Su `href` lleva la ruta actual (`/ruta#contenido`). |
 | **Tecla** (`kbd`) | Plex Mono sobre `--color-surface-2`. |
+| **Etiqueta de un icono** (`.toggle__tip`) | El nombre de un botón de icono, en crema sobre tinta, al pasar el puntero o con el foco del teclado. Aguanta que el puntero pase a ella y se cierra con Escape sin mover nada (WCAG 1.4.13; `core/icon-tips.ts`). No tapa ningún otro botón: sale por encima, y por debajo donde encima hay más botones (la cabecera y la barra del instrumento en tres filas). |
+| **Avisos del instrumento** (`InstrumentNotices`) | Debajo de la barra, nunca encima de un control. Los errores, en una línea; recuperar la sesión, la chuleta de atajos y «Hay una versión nueva» (fase 13, con «Recargar» y «Ahora no»), en un panel sobre `--color-surface`. El de la versión no sale mientras se graba o se guarda, y espera a que se responda al de la sesión anterior. |
 
 ---
 
@@ -253,6 +261,11 @@ Luz y color: `RoomEnvironment` + PMREM (intensidad 0,4, girado 25° hacia el fon
 - Mide 36 rem como mucho (`--stage-reading-width`), lo mismo que la barra en una fila. En el móvil tumbado, las dos van a la derecha de la caja, en una columna de 16 rem como poco (`--stage-side-width`, la fila más larga de la barra).
 - La del plato HTML es la misma, debajo del panel. Ninguna de las dos es una región viva: lo que anuncian los lectores de pantalla va aparte y no cambia.
 
+**La guía «Tu primer bucle»** (`FirstLoop`, fase 13): en la primera visita, otra fila entre la lectura y la barra (en el plato, debajo de la lectura), del mismo ancho. No tapa nada y el aparato no cambia de tamaño: su sitio está guardado desde el primer pintado (`--stage-guide-height`), y al cerrarla se recoge.
+
+- **Arriba, cinco tramos** de línea: en tinta el paso de ahora, en cobalto los hechos. Debajo, el rótulo con «1 de 5», «Saltar paso» y «Cerrar» (botones de texto) y la frase, con lo que hay que tocar en negrita.
+- **El control del paso:** en el 3D, el anillo de luz de «Ver en el instrumento»; en el plato, un anillo cobalto a trazos (`--instrument-guide-ring`), para no confundirse con el del foco, que es continuo. Ninguno parpadea.
+
 ### 7.1 El instrumento HTML (fases 2 y 5.b; rectangular desde la 11)
 
 La alternativa sin WebGL (`?sin3d=1`), y lo que se toca hasta que llega el 3D. Es la cubierta del aparato vista desde arriba, con sus colores:
@@ -264,6 +277,7 @@ La alternativa sin WebGL (`?sin3d=1`), y lo que se toca hasta que llega el 3D. E
 - **Disco:** vinilo con surcos (gradientes), etiqueta marfil y la marca cobalto, que da una vuelta por compás (solo con el transporte en marcha y sin movimiento reducido).
 - **Foco:** el del aparato, cobalto con halo crema (`--instrument-focus-ring` y `--instrument-focus-halo-shadow`).
 - **Rótulos:** en la tinta del aparato, 6:1 sobre el marfil. En el móvil (contenedor de menos de 30 rem), los de la zona de arriba pasan a una leyenda debajo del plato, y «TORNO» se queda en el 3D.
+- **Con los colores forzados** (fase 13): a línea. El cuerpo, el disco, la etiqueta, las ranuras, los diales y las teclas, en `CanvasText`; la capa elegida, la marca del disco y el control de la guía, en `Highlight`; y las teclas pulsadas, en `SelectedItem`.
 - **Toque:** 44 px como poco y ninguna zona pisa otra, ni el disco (salvo el brazo, que acaba encima), ni se sale del plato, a 320, 375 y 1440 px (`e2e/instrument.spec.ts`).
 
 ### 7.2 Los aparatos de antes
@@ -278,5 +292,6 @@ La alternativa sin WebGL (`?sin3d=1`), y lo que se toca hasta que llega el 3D. E
 | Peso de las fuentes ≤ 150 kB | `scripts/check-bundles.mjs` (en `npm run check`) |
 | Solo las tres fuentes latinas y ninguna petición a terceros | `e2e/static.spec.ts` |
 | axe sin violaciones (graves, críticas, moderadas ni leves) en las tres rutas | `e2e/static.spec.ts` |
+| Con los colores forzados, todo botón tiene contorno y lo pulsado se distingue; las etiquetas de los iconos, con el puntero y con Escape | `e2e/a11y.spec.ts` y `e2e/stage.spec.ts` |
 | `theme-color` = fondo, idioma = `es` | `src/app/core/site.config.spec.ts` |
 | Que se parezca a lo que dice este documento | Capturas `?captura=1` de cada fase (`npm run capturas -- --fase=N`) |
