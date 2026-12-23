@@ -11,18 +11,21 @@ import {
   wavFormat,
   zeros,
 } from '../src/app/audio/files/media/test-files';
-import { encodeWav } from '../src/app/audio/files/wav';
+import { encodeWav, readWav } from '../src/app/audio/files/wav';
 import {
   audioCalls,
+  downloadBytes,
   instrumentAudio,
   outputPeak,
   streamCount,
   workletCommands,
 } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
+import { autosavedSong, openFile, saveSession } from './support/torno';
 
 // Las canciones (PLAN fase 12): con dos toques suena una; el disco, el brazo y el menú la mueven; un
-// archivo propio entra sin una sola petición de red, y si no se puede, se dice por qué.
+// archivo propio entra sin una sola petición de red, y si no se puede, se dice por qué. Y con ella se
+// guarda, se recupera y se exporta.
 
 /** El tiempo de la canción en la pantalla, en segundos. */
 async function songTime(driver: InstrumentDriver): Promise<number> {
@@ -284,6 +287,171 @@ test.describe('un archivo propio', () => {
     await driver.menu(MENU.song, MENU.songItems.markBar);
     await driver.expectScreen('1 MARCADO');
     expect(await workletCommands(page)).toContain('mark-bar');
+  });
+});
+
+test.describe('la canción en la sesión', () => {
+  /** Otra página con el instrumento: otra persona, u otro día. */
+  async function another(page: Page): Promise<InstrumentDriver> {
+    return open(await page.context().newPage());
+  }
+
+  test('una incluida se guarda por su id y vuelve a su sitio, parada', async ({ page }) => {
+    const driver = await open(page);
+    await driver.putSong('Ronda');
+    await expect(driver.screen).toContainText('/ 1:40', { timeout: 20_000 });
+    await driver.adjust([MENU.song, MENU.songItems.volume], -4);
+    await driver.key('arm', 'PageUp');
+    const { bytes, file } = await saveSession(driver);
+    expect(file.song).toMatchObject({ source: 'library', id: 'ronda', filter: 0.1, bpm: 120 });
+    expect(file.song!.level).toBeCloseTo(0.6, 6);
+    // Solo lo que la identifica: ni un segundo de audio.
+    expect(bytes.length).toBeLessThan(2000);
+
+    const other = await another(page);
+    await openFile(other, 'sesion.torno', bytes);
+    await expect(other.screen).toContainText('0:00 / 1:40', { timeout: 20_000 });
+    await other.expectScreen('CANCIÓN · RONDA');
+    await other.expectScreen('PAUSA');
+    expect(await outputPeak(other.page, 400)).toBe(0);
+    await expect(other.control('arm')).toHaveAttribute('aria-valuetext', 'Filtro al 10 %');
+    const again = await saveSession(other);
+    expect(Buffer.from(again.bytes).equals(Buffer.from(bytes))).toBe(true);
+    await other.control('play').click();
+    await expect.poll(() => outputPeak(other.page, 200), { timeout: 10_000 }).toBeGreaterThan(0.01);
+  });
+
+  test('un archivo propio no va dentro: al abrir la sesión se pide otra vez', async ({ page }) => {
+    const wav = toneWav(20);
+    const driver = await open(page);
+    await driver.putFile('Mi maqueta.wav', wav);
+    await expect(driver.screen).toContainText('/ 0:20', { timeout: 20_000 });
+    await driver.adjust([MENU.song, MENU.songItems.volume], -4);
+    const { bytes, file } = await saveSession(driver);
+    expect(file.song).toMatchObject({ source: 'file', id: 'Mi maqueta.wav', bpm: 0 });
+    expect(file.song!.seconds).toBeCloseTo(20, 2);
+    expect(wav.length).toBeGreaterThan(5_000_000);
+    expect(bytes.length).toBeLessThan(2000);
+
+    const other = await another(page);
+    await openFile(other, 'sesion.torno', bytes);
+    await other.expectScreen('FALTA LA CANCIÓN');
+    const panel = other.page.getByText('le falta su canción, «Mi maqueta» (0:20)');
+    await expect(panel).toBeVisible();
+    // Se elige con el teclado, aunque ahora se llame de otra manera; entra en su sitio, sin sonar.
+    const chooser = other.page.waitForEvent('filechooser');
+    await other.page.getByRole('button', { name: 'Elegir el archivo' }).press('Enter');
+    await (
+      await chooser
+    ).setFiles({ name: 'copia.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) });
+    await expect(other.screen).toContainText('0:00 / 0:20', { timeout: 20_000 });
+    await other.expectScreen('CANCIÓN · COPIA');
+    await expect(panel).toBeHidden();
+    await expect(other.control('play')).toBeFocused();
+    expect(await outputPeak(other.page, 400)).toBe(0);
+    const again = await saveSession(other);
+    expect(again.file.song).toEqual({ ...file.song, id: 'copia.wav' });
+  });
+
+  test('con otro archivo se avisa, y se puede seguir sin ella', async ({ page }) => {
+    const driver = await open(page);
+    await driver.putFile('Mi maqueta.wav', toneWav(20));
+    await expect(driver.screen).toContainText('/ 0:20', { timeout: 20_000 });
+    const { bytes } = await saveSession(driver);
+    await openFile(driver, 'sesion.torno', bytes);
+    await driver.expectScreen('FALTA LA CANCIÓN');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Elegir el archivo' }).click();
+    await (
+      await chooser
+    ).setFiles({ name: 'otra.wav', mimeType: 'audio/wav', buffer: Buffer.from(toneWav(12)) });
+    await expect(page.getByRole('alert')).toContainText('entra como una canción nueva');
+    await driver.expectScreen('CANCIÓN · OTRA');
+
+    await openFile(driver, 'sesion.torno', bytes);
+    await driver.expectScreen('FALTA LA CANCIÓN');
+    const skip = page.getByRole('button', { name: 'Seguir sin ella' });
+    await skip.press('Enter');
+    await expect(skip).toBeHidden();
+    await expect(driver.control('play')).toBeFocused();
+    expect((await saveSession(driver)).file.song).toBeNull();
+  });
+
+  test('el autoguardado se queda con el archivo: vuelve sin pedirlo, y se puede borrar', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const wav = toneWav(20);
+    const driver = await open(page);
+    await driver.putFile('Mi maqueta.wav', wav);
+    await expect(driver.screen).toContainText('/ 0:20', { timeout: 20_000 });
+    await expect(page.getByText('va una copia de tu canción')).toBeVisible();
+    await expect
+      .poll(() => autosavedSong(page), { timeout: 15_000 })
+      .toEqual({
+        name: 'Mi maqueta.wav',
+        size: wav.length,
+      });
+
+    const asked: string[] = [];
+    let choosers = 0;
+    page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
+    page.on('filechooser', () => choosers++);
+    await driver.open();
+    await page.getByRole('button', { name: 'Recuperar la sesión anterior' }).click();
+    await expect(driver.screen).toContainText('0:00 / 0:20', { timeout: 20_000 });
+    await driver.expectScreen('CANCIÓN · MI MAQUETA');
+    expect(choosers).toBe(0);
+    // El archivo sale de este navegador, no de la red: solo se piden los archivos de la web.
+    const origin = new URL(page.url()).origin;
+    expect(
+      asked.filter((each) => !each.startsWith(`GET ${origin}/`) && !each.startsWith('GET blob:')),
+    ).toEqual([]);
+    expect(asked.filter((each) => /maqueta|\.wav/i.test(each))).toEqual([]);
+    await driver.control('play').click();
+    await expect.poll(() => outputPeak(page, 200), { timeout: 10_000 }).toBeGreaterThan(0.1);
+
+    await page.getByRole('button', { name: 'Borrar autoguardado' }).click();
+    await expect.poll(() => autosavedSong(page)).toBeNull();
+    await driver.open();
+    await expect(page.getByRole('button', { name: 'Recuperar la sesión anterior' })).toBeHidden();
+  });
+
+  test('exportar: solo los bucles si no se pide; con la canción, entera y con ellos encima', async ({
+    page,
+  }) => {
+    const exportMix = async () => {
+      const download = page.waitForEvent('download');
+      await driver.menu(MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.export);
+      const wav = readWav(await downloadBytes(await download))!;
+      await driver.closeMenu();
+      return wav;
+    };
+    /** Lo que hay de `frequency` en el canal izquierdo, de `from` a `from + 1` segundos. */
+    const amplitude = ({ channels, sampleRate }: NonNullable<ReturnType<typeof readWav>>) => {
+      const w = (2 * Math.PI * 220) / sampleRate;
+      let re = 0;
+      let im = 0;
+      for (let i = 0; i < sampleRate; i++) {
+        const x = channels[0]![6 * sampleRate + i]!;
+        re += x * Math.cos(w * i);
+        im -= x * Math.sin(w * i);
+      }
+      return (2 * Math.hypot(re, im)) / sampleRate;
+    };
+    const driver = await open(page);
+    await driver.chooseSound(MENU.categories.drums);
+    await driver.putFile('Mi maqueta.wav', toneWav(12));
+    await expect(driver.screen).toContainText('/ 0:12', { timeout: 20_000 });
+    const loops = await exportMix();
+    // Cuatro vueltas de ocho pulsos a 90 BPM: 21,3 s, sin rastro del tono de la canción.
+    expect(loops.channels[0]!.length / loops.sampleRate).toBeCloseTo(21.333, 2);
+    expect(amplitude(loops)).toBeLessThan(0.02);
+
+    await driver.adjust([MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.song], 1);
+    const whole = await exportMix();
+    expect(whole.channels[0]!.length / whole.sampleRate).toBeCloseTo(12, 2);
+    expect(amplitude(whole)).toBeGreaterThan(0.1);
   });
 });
 

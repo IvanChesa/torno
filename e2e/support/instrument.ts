@@ -32,6 +32,7 @@ export const MENU = {
     newSession: 5,
     clearAutosave: 6,
   },
+  exportItems: { repeats: 0, fadeOut: 1, song: 2, export: 3 },
 } as const;
 
 /** Maneja el instrumento HTML con el teclado, como lo haría una persona. */
