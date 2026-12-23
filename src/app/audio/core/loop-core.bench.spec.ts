@@ -75,7 +75,8 @@ describe('rendimiento de LoopCore', () => {
       `LoopCore con canción: ${factor.toFixed(0)}× tiempo real (${ms.toFixed(0)} ms); ` +
         `a 240 BPM con la canción a 8×, ${worst.factor.toFixed(0)}×`,
     );
-    const { song } = harness.status();
+    // El último estado que sale solo: uno forzado justo después mediría el nivel de 0 muestras.
+    const { song } = harness.core.status;
     expect(song).toMatchObject({ present: true, pending: false });
     expect(song.rms).toBeGreaterThan(0.1);
     expect(factor).toBeGreaterThanOrEqual(MIN_FACTOR);
