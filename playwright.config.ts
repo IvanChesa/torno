@@ -7,7 +7,8 @@ import path from 'node:path';
 //   con `wrangler pages dev` (scripts/serve-pages.mjs): su _headers (CSP incluida), las URLs sin
 //   barra final y la 404 de Pages (fase 4);
 // - «webkit»: ese mismo build en WebKit de escritorio (reproducir, pausar y menú);
-// - «escena-dev» y «escena-estatico»: el escenario 3D (fases 5.b y 6), en los dos sitios, **después**
+// - «escena-dev» y «escena-estatico»: el escenario 3D (fases 5.b y 6), en los dos sitios, y en el
+//   segundo, también tocar sin conexión (offline.spec.ts, fase 13), que lo necesita; **después**
 //   de los demás, uno detrás de otro y cada uno en un solo worker. El WebGL de Chromium sin interfaz
 //   es por software y ocupa la máquina: a la vez que los e2e del audio, que miden tiempos, los
 //   frenaría (una cola que entraba antes de verse), y dos escenarios a la vez, en el CI, se pasaban
@@ -67,17 +68,20 @@ export default defineConfig({
   use: {
     locale: 'es-ES',
     trace: 'retain-on-failure',
+    // El service worker (fase 13), solo en sus pruebas (offline.spec.ts): en las demás se mide y se
+    // toca la web tal como llega de la red, y Playwright no ve lo que él sirve.
+    serviceWorkers: 'block',
   },
   projects: [
     {
       name: 'dev',
       use: { ...chromium, ...site(DEV_PORT) },
-      testIgnore: /(static|hydration|webkit|headers|stage|budgets|a11y|visual)\.spec\.ts$/,
+      testIgnore: /(static|hydration|webkit|headers|stage|offline|budgets|a11y|visual)\.spec\.ts$/,
     },
     {
       name: 'estatico',
       use: { ...chromium, ...site(STATIC_PORT) },
-      testIgnore: /(webkit|stage|visual)\.spec\.ts$/,
+      testIgnore: /(webkit|stage|offline|visual)\.spec\.ts$/,
     },
     ...(VISUAL
       ? [
@@ -104,7 +108,7 @@ export default defineConfig({
     {
       name: 'escena-estatico',
       use: { ...chromium, ...site(STATIC_PORT) },
-      testMatch: /stage\.spec\.ts$/,
+      testMatch: /(stage|offline)\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ['escena-dev'],
     },
