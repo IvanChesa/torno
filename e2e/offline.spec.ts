@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 import { InstrumentDriver, MENU } from './support/instrument';
@@ -46,15 +47,18 @@ async function playPlate(page: Page, site: Site): Promise<InstrumentDriver> {
   return driver;
 }
 
-/** Graba una toma de un segundo en una capa, sin compás de cuenta. */
-async function record(driver: InstrumentDriver, layer: number): Promise<void> {
+/** Graba una toma de un segundo en una capa, sin compás de cuenta. Devuelve cuándo la da por hecha. */
+async function record(driver: InstrumentDriver, layer: number): Promise<number> {
   await driver.adjust([MENU.loop, MENU.loopItems.countIn], -1);
   await driver.key('main', String(layer));
   await driver.key('record', 'Enter');
   await driver.expectScreen('GRABANDO');
   await driver.page.waitForTimeout(1000);
+  // Mientras se graba no se autoguarda: lo que se guarde desde aquí ya lleva la toma.
+  const finished = await driver.page.evaluate(() => Date.now());
   await driver.key('record', 'Enter');
   await driver.expectScreen(`CAPA ${layer} · GRABACIÓN`);
+  return finished;
 }
 
 /** La pestaña vuelve a primer plano dos horas después: toca mirar si hay una versión nueva. */
@@ -110,8 +114,8 @@ test.describe('instalable y sin conexión', () => {
   test('sin red: la portada, el 3D, tocar, grabar y la otra página', async ({ page, context }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await record(await playPlate(page, site), 2);
-    await expect.poll(() => autosavedAt(page)).not.toBeNull();
+    const finished = await record(await playPlate(page, site), 2);
+    await expect.poll(async () => (await autosavedAt(page)) ?? 0).toBeGreaterThan(finished);
     await site.disconnect();
 
     await page.goto(`${site.url}/#instrumento`);
@@ -217,6 +221,11 @@ test.describe('instalable y sin conexión', () => {
     await publish(nextBuild());
     await returnToTab(page);
     await expect(updateNotice(page)).toBeVisible({ timeout: 30_000 });
+    const { violations } = await new AxeBuilder({ page })
+      .include('trn-instrument-notices')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(violations).toEqual([]);
     // Un cambio de última hora, que el autoguardado aún no ha escrito (espera 1,5 s).
     const level = driver.control('layer-0');
     const before = await level.getAttribute('aria-valuetext');
@@ -250,7 +259,9 @@ test.describe('instalable y sin conexión', () => {
     await playPlate(page, site);
     const session = await context.newCDPSession(page);
     const { installabilityErrors } = await session.send('Page.getInstallabilityErrors');
-    expect(installabilityErrors).toEqual([]);
+    // Cada prueba va en una ventana de incógnito, y en ellas Chrome no instala nada: solo eso vale.
+    const problems = installabilityErrors.map(({ errorId }) => errorId);
+    expect(problems.filter((id) => id !== 'in-incognito')).toEqual([]);
     const { errors, data } = await session.send('Page.getAppManifest');
     expect(errors).toEqual([]);
     const manifest = JSON.parse(data ?? '{}') as {
