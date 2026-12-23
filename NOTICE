@@ -13,7 +13,7 @@ Quedan fuera de la licencia MIT, con todos los derechos reservados:
     src/app/features/product/*.content.ts
     src/app/pages/**/*.content.ts
 - Las imágenes:
-    public/img/
+    src/images/
     docs/img/
     docs/maqueta/marfil/img/
     docs/informes/img/

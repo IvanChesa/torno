@@ -1,4 +1,6 @@
+import og from '../../images/og.jpg' with { loader: 'file' };
 import { SITE_CONTENT } from './site.content';
+import { siteUrl } from './site-url';
 
 /**
  * Configuración del sitio. Es la ÚNICA fuente del nombre, la URL base, el idioma, el autor y los
@@ -29,8 +31,8 @@ export interface SiteConfig {
   readonly repoUrl: string;
   /**
    * La imagen Open Graph (D18): la que se ve al compartir un enlace. Renderizada con el propio
-   * motor (`scripts/render-poster.mjs`), en la raíz del sitio y sin CORP (`_headers`). El `?v=`, la
-   * versión en la que cambió: sin él, las redes y las cachés seguirían con la anterior.
+   * motor (`scripts/render-poster.mjs`) y sin CORP (`_headers`). Lleva hash en el nombre: al
+   * cambiarla cambia su URL, y las redes piden la nueva.
    */
   readonly shareImage: {
     readonly path: string;
@@ -67,7 +69,7 @@ export const SITE_CONFIG: SiteConfig = {
   ],
   repoUrl: 'https://github.com/IvanChesa/torno',
   shareImage: {
-    path: '/img/og.jpg?v=1.2',
+    path: siteUrl(og),
     width: 1200,
     height: 630,
     alt: SITE_CONTENT.shareImageAlt,

@@ -2,11 +2,11 @@
 // - las tres rutas, la barra final (y `.html`) redirigida a la URL sin ella, y la 404;
 // - las cabeceras de seguridad (CSP con sus hashes, Permissions-Policy…), sin COOP ni COEP;
 // - la caché (el HTML se revalida; lo que lleva hash, inmutable) y el tipo de los módulos JS, del
-//   worklet, de los workers y de las fuentes;
+//   worklet, de los workers, de las fuentes y de las imágenes;
 // - sin cookies y sin Cloudflare Web Analytics; en *.pages.dev, `noindex`; en HTTPS, que http://
 //   redirige;
-// - con --build, que el HTML servido es el de ese build y la CSP, la de su _headers: lo publicado es
-//   lo que probó el CI.
+// - con --build, que el HTML y las imágenes que se sirven son los de ese build y la CSP, la de su
+//   _headers: lo publicado es lo que probó el CI.
 //
 // Lo usan el despliegue (.github/workflows/deploy.yml), tras subir, y un e2e contra
 // `wrangler pages dev` (e2e/headers.spec.ts). Solo hace GET y HEAD, sin datos ni credenciales.
@@ -55,10 +55,13 @@ const TYPES = [
   { extension: /\.css$/, label: 'CSS', type: /^text\/css/ },
   { extension: /\.woff2$/, label: 'font/woff2', type: /^font\/woff2/ },
   { extension: /\.webp$/, label: 'image/webp', type: /^image\/webp/ },
+  { extension: /\.jpg$/, label: 'image/jpeg', type: /^image\/jpeg/ },
   { extension: /\.png$/, label: 'image/png', type: /^image\/png/ },
   { extension: /\.svg$/, label: 'image/svg+xml', type: /^image\/svg\+xml/ },
 ];
 const ANY_TYPE = { label: 'con su tipo', type: /./ };
+/** Las imágenes: con --build se comparan byte a byte (Cloudflare podría recomprimirlas). */
+const IMAGE = /\.(webp|jpg)$/;
 
 /**
  * @typedef {{ name: string, ok: boolean, detail: string }} Check
@@ -247,7 +250,8 @@ export async function verifyPages(base, { build } = {}) {
 
   // --- Lo que lleva hash: tipo MIME y caché inmutable -------------------------------------------
   // Sin --build, lo que carga la portada; con él, todos los archivos con hash del build, y que estén
-  // el worklet, los dos workers y las fuentes (si cambiara el formato de sus nombres, se notaría).
+  // el worklet, los dos workers, las fuentes y las imágenes (si cambiara el formato de sus nombres,
+  // se notaría).
   const homeHtml = html['/'] ?? '';
   check('Sin Cloudflare Web Analytics ni scripts inyectados', !INJECTED.test(homeHtml));
   const main = /<script src="(main-[A-Za-z0-9_-]+\.js)"/.exec(homeHtml)?.[1];
@@ -262,22 +266,32 @@ export async function verifyPages(base, { build } = {}) {
       worklet: count(/^audio\/processor\.[^/]+\.js$/),
       workers: count(/^worker-[^/]+\.js$/),
       fonts: count(/^media\/[^/]+\.woff2$/),
+      images: count(/^media\/[^/]+\.(webp|jpg)$/),
     };
     check(
-      'El build lleva con hash el worklet, los dos workers y las fuentes',
-      parts.worklet === 1 && parts.workers >= 2 && parts.fonts >= 1,
-      `${parts.worklet} worklet, ${parts.workers} workers y ${parts.fonts} fuentes, de ${hashed.length} archivos con hash`,
+      'El build lleva con hash el worklet, los dos workers, las fuentes y las imágenes',
+      parts.worklet === 1 && parts.workers >= 2 && parts.fonts >= 1 && parts.images >= 1,
+      `${parts.worklet} worklet, ${parts.workers} workers, ${parts.fonts} fuentes y ${parts.images} imágenes, de ${hashed.length} archivos con hash`,
     );
     assets = hashed.map(asset);
   }
   for (const { url, label, type } of assets) {
-    const response = await request(url, 'HEAD');
+    const compare = build !== undefined && IMAGE.test(url);
+    const response = await request(url, compare ? 'GET' : 'HEAD');
     const contentType = response.headers.get('content-type') ?? '';
     const cache = response.headers.get('cache-control') ?? '';
     check(
       `${url}: ${label}, inmutable`,
       response.status === 200 && type.test(contentType) && cache === IMMUTABLE,
       `${response.status} · ${contentType} · ${cache}`,
+    );
+    if (!compare) continue;
+    const served = Buffer.from(await response.arrayBuffer());
+    const local = await readFile(path.join(build, url));
+    check(
+      `${url}: la imagen es la del build`,
+      served.equals(local),
+      `${served.length} bytes servidos y ${local.length} en el build`,
     );
   }
   const favicon = await request('/favicon.svg', 'HEAD');

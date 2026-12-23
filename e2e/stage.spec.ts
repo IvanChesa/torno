@@ -77,7 +77,8 @@ test.describe('escenario 3D', () => {
     await page.goto('/');
     // Antes del 3D, el póster en la misma caja (5:4).
     const poster = page.locator('trn-stage-placeholder img, .stage3d__poster').first();
-    await expect(poster).toHaveAttribute('src', '/img/escenario.webp?v=1.2');
+    // Con el hash de su contenido en el nombre en el build; `ng serve` no lo pone.
+    await expect(poster).toHaveAttribute('src', /^\/media\/escenario(-[A-Z0-9]{8})?\.webp$/);
     // Sin un gesto, el 3D no llega en la carga (fase 8): ni el escenario ni su trozo.
     await page.waitForLoadState('networkidle');
     await expect(page.locator('trn-instrument-stage')).toHaveCount(0);

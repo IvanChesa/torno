@@ -1,3 +1,5 @@
+import detalle from '../../../images/detalle.webp' with { loader: 'file' };
+import { siteUrl } from '../../core/site-url';
 import type { ControlId } from '../../instrument';
 import type { Shot } from '../../scene';
 
@@ -44,7 +46,7 @@ export const GUIDE_CONTENT = {
     `T—01 / ${String(index + 1).padStart(2, '0')} · ${place}`,
   /** La imagen: un render del motor en su vista de detalle (`scripts/render-poster.mjs`). */
   image: {
-    src: '/img/detalle.webp',
+    src: siteUrl(detalle),
     width: 1152,
     height: 864,
     alt: 'De cerca: el dial grande del tempo, moleteado, la pantalla de puntos ámbar y las tres teclas cobalto de grabar, reproducir y deshacer.',

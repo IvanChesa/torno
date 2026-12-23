@@ -1,3 +1,6 @@
+import despiece from '../../../images/despiece.webp' with { loader: 'file' };
+import { siteUrl } from '../../core/site-url';
+
 /**
  * La ficha técnica (PLAN fase 7): solo cifras **medidas**, cada una con cómo se midió y el informe
  * donde está el detalle (docs/ESTILO.md §5). Todas se han medido en el PC de desarrollo. Revisados
@@ -91,7 +94,7 @@ export const SPEC_SHEET_CONTENT = {
   code: 'El código y los informes, en GitHub',
   /** La imagen: un render del motor despiezado, sobre el fondo de la banda (render-poster.mjs). */
   image: {
-    src: '/img/despiece.webp',
+    src: siteUrl(despiece),
     width: 1120,
     height: 895,
     alt: 'Torno despiezado en capas, de abajo arriba: el zócalo grafito, la placa verde, el cuerpo marfil y, separados en el aire, el disco con su plato, el brazo, los diales de aluminio y las tres teclas cobalto.',

@@ -13,7 +13,7 @@ Desde la fase 11, la web y el aparato siguen la dirección **«Marfil»**, decid
 Torno es **un aparato de estudio sobre una mesa**: aluminio lacado en marfil, un disco negro con su etiqueta, teclas cobalto y diales moleteados. La web es **su catálogo**: mucho marfil, titulares condensados en mayúsculas, rótulos de máquina en monoespaciada, un solo azul y bandas de color que marcan el ritmo de la página (la idea, la vista cenital en azul hondo, los controles, los detalles, la noche, la anatomía, la ficha, las preguntas y el cierre cobalto).
 
 - **El aparato manda.** La portada lo pone junto al titular, y es el de verdad: el escenario 3D (o el plato HTML), no una imagen.
-- **Imágenes:** la noche (`public/img/noche.webp`, generada con Gemini por Iván) y tres vistas del aparato renderizadas con el propio motor (`scripts/render-poster.mjs`): desde arriba en la banda azul, de cerca en la guía y despiezado en la ficha técnica, cada una sobre el fondo de su sección.
+- **Imágenes:** la noche (`src/images/noche.webp`, generada con Gemini por Iván) y tres vistas del aparato renderizadas con el propio motor (`scripts/render-poster.mjs`): desde arriba en la banda azul, de cerca en la guía y despiezado en la ficha técnica, cada una sobre el fondo de su sección.
 - **El cobalto es poco y significa algo:** la acción principal, los enlaces, la última línea de cada titular y lo elegido.
 
 **Lo que no es** (anti-referencias): nada de la web de TAPE (ni sus textos, ni sus imágenes, ni su maquetación calcada); nada del aspecto genérico de las páginas generadas: sin degradados de adorno ni texto con degradado, sin tarjetas con icono en fila, sin sombras en reposo y sin monoespaciada de adorno (la mono es para rótulos de máquina, datos y teclas).

@@ -141,9 +141,12 @@ describe('el analizador de _headers', () => {
   });
 
   it('la imagen Open Graph va sin CORP; lo demás, con `same-origin`', () => {
-    expect(header('/img/og.jpg', 'cross-origin-resource-policy')).toBeUndefined();
-    expect(header('/img/og.jpg', 'cache-control')).toBe('public, max-age=86400');
-    expect(header('/img/escenario.webp', 'cross-origin-resource-policy')).toBe('same-origin');
+    expect(header('/media/og-XCN435NQ.jpg', 'cross-origin-resource-policy')).toBeUndefined();
+    expect(header('/media/og-XCN435NQ.jpg', 'cache-control')).toBe(YEAR);
+    expect(header('/media/escenario-56FKGA76.webp', 'cross-origin-resource-policy')).toBe(
+      'same-origin',
+    );
+    expect(header('/media/escenario-56FKGA76.webp', 'cache-control')).toBe(YEAR);
   });
 
   it('une con una coma lo que dan dos reglas y respeta los nombres sin mayúsculas', () => {

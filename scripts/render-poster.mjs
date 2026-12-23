@@ -40,14 +40,14 @@ const CLOSE = { width: 2304, height: 1728 };
  */
 const IMAGES = [
   {
-    file: 'public/img/escenario.webp',
+    file: 'src/images/escenario.webp',
     width: 1200,
     height: 960,
     box: WIDE,
     ground: '--color-bg',
   },
   {
-    file: 'public/img/escenario-movil.webp',
+    file: 'src/images/escenario-movil.webp',
     width: 800,
     height: 800,
     box: SQUARE,
@@ -57,7 +57,7 @@ const IMAGES = [
   {
     // La banda azul (product/showcase.ts): el aparato desde arriba, flotando. La imagen se funde
     // con el azul en un círculo; el aparato, con su sombra, cabe dentro del 88 % de su radio.
-    file: 'public/img/cenital.webp',
+    file: 'src/images/cenital.webp',
     width: 1024,
     height: 1024,
     box: WIDE,
@@ -68,7 +68,7 @@ const IMAGES = [
   {
     // La guía (product/guide.ts): de cerca, el panel de la derecha (el dial del tempo, la pantalla y
     // las teclas).
-    file: 'public/img/detalle.webp',
+    file: 'src/images/detalle.webp',
     width: 1152,
     height: 864,
     box: CLOSE,
@@ -78,7 +78,7 @@ const IMAGES = [
   {
     // La ficha técnica (product/spec-sheet.ts): el despiece, sobre el fondo de su banda. Se funde
     // con ella en una elipse; las piezas, dentro del 88 % de sus radios.
-    file: 'public/img/despiece.webp',
+    file: 'src/images/despiece.webp',
     width: 1120,
     height: 895,
     box: WIDE,
@@ -88,7 +88,7 @@ const IMAGES = [
   },
 ];
 const WEBP_QUALITY = 0.8;
-const SHARE = { file: 'public/img/og.jpg', width: 1200, height: 630, quality: 86 };
+const SHARE = { file: 'src/images/og.jpg', width: 1200, height: 630, quality: 86 };
 
 /** El lienzo del escenario en `?captura=1`, pintado al tamaño de `box` y sin nada más encima. */
 async function renderStage(browser, base, { box, mobile = false, params = {} }) {
@@ -257,7 +257,7 @@ try {
   let desktop;
   for (const image of IMAGES) {
     const wanted = only.length === 0 || only.some((name) => image.file.includes(name));
-    const isPoster = image.file === 'public/img/escenario.webp';
+    const isPoster = image.file === 'src/images/escenario.webp';
     if (!wanted && !(isPoster && only.includes('og'))) continue;
     const png = await renderStage(browser, server.url, image);
     if (isPoster) desktop = png;

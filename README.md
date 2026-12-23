@@ -106,7 +106,7 @@ Por fases, con un plan escrito antes de programar y una revisión independiente 
 - `npm run check`: lint, tests, build, presupuestos de tamaño y límites de Pages. Obligatorio antes de cerrar una fase.
 - `npm run capturas -- --fase=N`: capturas deterministas (`?captura=1`) en `docs/informes/img/fase-N/` (`npm run build` antes).
 - `node scripts/readme-gif.mjs`: el GIF de este README, grabado del build con la GPU (`npm run build` antes).
-- `node scripts/render-poster.mjs`: las imágenes de la web renderizadas con el propio motor (los pósteres del 3D, los renders de las secciones y la imagen Open Graph) en `public/img/` (`npm run build` antes y después).
+- `node scripts/render-poster.mjs`: las imágenes de la web renderizadas con el propio motor (los pósteres del 3D, los renders de las secciones y la imagen Open Graph) en `src/images/` (`npm run build` antes y después).
 - `node scripts/loop-anatomy.mjs`: las formas de onda de «Anatomía de un bucle», con la misma síntesis (si cambia un sonido).
 - `node scripts/capture-maqueta.mjs`: las capturas de la maqueta de la portada (`docs/maqueta/`).
 - `node scripts/verify-pages.mjs <URL> [--build dist/torno/browser]`: comprueba un despliegue como con `curl` (rutas, redirecciones, 404, cabeceras, caché y que sirve ese build).
@@ -128,7 +128,7 @@ El **código** está bajo la [licencia MIT](LICENSE), © 2026 Iván Chesa Lapena
 Quedan **fuera** de la licencia MIT, con todos los derechos reservados (lo resume [`NOTICE`](NOTICE)):
 - la **marca** «Torno» (el nombre y su icono);
 - los **textos de la web**: el contenido de las páginas (portada, guía, detalles, anatomía de un bucle, ficha técnica, preguntas frecuentes, cierre, caso de estudio y 404), en `src/app/core/site.content.ts`, `src/app/app.content.ts`, `src/app/app.routes.content.ts`, `src/app/features/product/*.content.ts` y `src/app/pages/**/*.content.ts`;
-- las **imágenes**: las de `public/img/`, `docs/img/` y `docs/informes/img/`, y la imagen Open Graph.
+- las **imágenes**: las de `src/images/`, `docs/img/` y `docs/informes/img/`, y la imagen Open Graph.
 
 Los textos de la interfaz del instrumento (las etiquetas de los controles, la pantalla, los avisos y el diagnóstico, en el resto de los `*.content.ts`) son parte del código y van con la MIT: sin ellos, el instrumento no funciona.
 
