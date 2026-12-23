@@ -748,7 +748,6 @@ Reglas:
 4. Más colecciones de sonidos y edición de patrones.
 5. Ficha del proyecto en ivanchesa.com (en su propio repo).
 6. Los tramos de los perfiles y de los biseles del modelo, escalados con la calidad, como ya se hace con los radiales, si la prueba 15 en móviles sale justa (revisión de la fase 10, #9).
-7. **Un suavizado que ocupe menos**, para la pantalla completa en pantallas densas (fase 13). El de ahora cuesta tanta memoria de vídeo que, a pantalla completa y a 2×, la densidad baja a 1,2–1,5× para caber en §5: un filtro en la salida (FXAA) o un destino propio con dos muestras dejarían subirla.
 
 Hechas y fuera de la lista, con el número que tenían: en la fase 11, la 9 (el espejo de la pantalla en el móvil), la 10 (el foco del plato HTML) y la 12 (las capturas, en JPEG); en la fase 13, la 5 (instalable y sin conexión), la 7 (`forced-colors`) y la 8 (el diagrama de las capas, que con «Marfil» ya no depende del color). La 6 de antes es ahora la 5, y la 11, la 6.
 

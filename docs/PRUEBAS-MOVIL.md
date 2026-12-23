@@ -66,6 +66,7 @@ Marca ✅ o ❌ y apunta las cifras y lo raro que veas u oigas.
 | 27 | **«Tu primer bucle»** (fase 13) | En una pestaña privada, abre la dirección y baja al aparato: debajo de la lectura sale la guía. Haz los cinco pasos con el dedo. ¿Avanza sola con cada gesto? ¿Se entiende qué hay que tocar? Ciérrala y recarga: no vuelve a salir (se relanza en «Atajos»). | sin dato | sin dato |
 | 28 | **Instalar Torno** (fase 13) | En Android, menú de Chrome → «Instalar aplicación». En el iPhone, en Safari, Compartir → «Añadir a pantalla de inicio». Ábrelo desde su icono: sale sin la barra del navegador y en el aparato. ¿El icono se ve bien? | sin dato | sin dato |
 | 29 | **Sin conexión** (fase 13) | Con Torno ya instalado, ábrelo, pulsa reproducir y espera medio minuto. Ciérralo, pon el modo avión y ábrelo otra vez: el aparato sale, suena y se puede grabar. | sin dato | sin dato |
+| 30 | **El aparato, siempre a la vista** (fase 13; mejor en la vista previa, antes de publicar) | El 3D llega ahora a la pantalla de otra forma. Baja al aparato y espera a que salga: ¿se ve en cuanto llega, sin tocar nada? Gíralo con el dedo, pasa por «Capas» y «Controles», pon la pantalla completa y vuelve (en el iPhone no sale ese botón), y gira el móvil. No tiene que quedarse en blanco ni un momento, y los cantos van lisos. Importa sobre todo en el iPhone. | sin dato | sin dato |
 
 ## Lo que no ha ido bien
 

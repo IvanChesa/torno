@@ -6,6 +6,8 @@ El modelo «Torno» de la fase 10 sigue igual de propio: procedural en Three.js 
 
 **Fase 11 («Marfil»):** las tipografías cambian (Barlow Condensed, DM Sans e IBM Plex Mono en lugar de Fraunces y Geist Mono, que salen del `package.json`), el favicon es otro SVG dibujado a mano (el aparato nuevo visto desde arriba) y la web lleva una imagen generada con Gemini por Iván, `src/images/noche.webp` (fuera de la MIT: `NOTICE`). Las tres del aparato de la maqueta (`cenital`, `detalle` y `despiece`) fueron de relleno mientras se hacía la web: ya son renders del propio motor (`scripts/render-poster.mjs`, tarea 11.f), como los pósteres y la imagen para compartir.
 
+**Fase 13:** el filtro que suaviza los cantos del 3D a pantalla completa (`src/app/scene/output.ts`) sigue el algoritmo de FXAA 3.11, de Timothy Lottes (NVIDIA), con código propio. No lleva el suyo ni el de los ejemplos de three.js.
+
 | Recurso | Archivo o paquete | Autor | Licencia | URL |
 |---|---|---|---|---|
 | Angular (lo que llega al navegador: `core`, `common`, `platform-browser`, `router`, `service-worker`) | `@angular/*` 22.2 | Google LLC | MIT | https://github.com/angular/angular |

@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
 - **Fecha:** 2026-12-22 y 2026-12-23
-- **Estado:** listo para revisión
+- **Estado:** revisada y corregida; a la espera del OK de Iván para fusionar
 
 ## 0. Plan de la fase
 
@@ -42,7 +42,7 @@
 **Riesgos** (los del plan, y cómo se cubren):
 - **El *service worker*** puede dejar a alguien con una versión vieja: la prueba de los dos builds va antes que nada de su interfaz.
 - **El suavizado a 2×** puede no caber en §5: el presupuesto depende del tamaño del lienzo y no solo de la densidad, así que se mide también a pantalla completa.
-- **La guía, pesada:** cinco pasos de una o dos líneas, que se saltan con una pulsación. Y no puede mover nada al llegar: su sitio se reserva desde el primer pintado, y solo en la primera visita.
+- **La guía, pesada:** cinco pasos de una o dos líneas, que se saltan con una pulsación. Y no puede mover nada al llegar: su sitio se reserva desde el primer pintado, y solo en la primera visita. (La reserva se quitaba un tic antes de tiempo y la página saltaba: lo encontró la revisión, #1.)
 - **Conflictos con la fase 12:** los textos nuevos, en archivos nuevos; `session.store.ts`, `DIARIO`, `PLAN` y `PENDIENTES`, tocados lo mínimo.
 
 **Skills consultadas:** se listan en §5, con para qué ha servido cada una. `micro-interaction` no está instalada (ni en `.claude/skills` ni en `~/.claude`).
@@ -52,7 +52,7 @@
 Cinco mejoras, sin tocar el audio:
 
 - **Quien llega por primera vez tiene una guía de cinco pasos,** «Tu primer bucle». Señala el control de cada paso, avanza sola con el gesto, se salta y se cierra, y no vuelve a salir.
-- **El aparato se ve más nítido.** Los cantos, lisos también en pantallas a 1,5× y 2×; el vinilo, igual de negro en el móvil que en el escritorio; y en «Controles», el estado se lee en la propia pantalla del aparato.
+- **El aparato se ve más nítido.** Los cantos, lisos a cualquier densidad y también a pantalla completa; el vinilo, igual de negro en el móvil que en el escritorio; y en «Controles», el estado se lee en la propia pantalla del aparato.
 - **Torno se instala y se toca sin conexión,** y avisa cuando hay una versión nueva. La condición de parada del plan **no se ha dado**: una publicación llega siempre a quien ya lo tenía, comprobado con cuatro publicaciones seguidas de builds de verdad (§6).
 - **Se puede usar con los temas de contraste de Windows,** donde antes desaparecían los botones, el disco y las teclas del plato, y las etiquetas de los iconos se cierran con Escape.
 - **Las imágenes de la web llevan el hash en el nombre:** al volver a renderizarlas ya no hay que acordarse de cambiar nada.
@@ -68,7 +68,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 | La guía: se completa con ratón, con dedo y con teclado; se salta y no vuelve; nunca suena nada sin un gesto (e2e); axe sin violaciones | ✅ | `e2e/first-loop.spec.ts`, en `ng serve` y en el build: «con el ratón, los cinco pasos; al final se cierra y no vuelve», «con el dedo, los cinco pasos», «con el teclado, los cinco pasos», «se salta con una pulsación por paso, sin que suene nada, y no vuelve» y axe con la guía a la vista. En el 3D, «la primera visita, en 3D» (`e2e/stage.spec.ts`). Los pasos, en `guia-pasos-1440.jpg`, `guia-pasos-375.jpg` y `guia-pasos-plato.jpg` |
 | El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5 | ✅ | `antes/` y `despues/`, `aparato-*-1,5x.jpg` y `aparato-*-2x.jpg`, y los cantos ampliados en `cantos-1,5x.png`. A 1,5× y 2×, 60 y 81,6 MB en el nivel alto (≤ 96) y 30,3 MB en el bajo (≤ 48), a la frecuencia de la pantalla (144 Hz) en los tres niveles: §6. Lo vigila «el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo» |
 | Instalado y sin red: la portada carga, el 3D sale y se puede tocar y grabar (e2e sin conexión). Tras un build nuevo, la versión instalada se actualiza | ✅ | `e2e/offline.spec.ts`: «sin red: la portada, el 3D, tocar, grabar y la otra página» y «una versión nueva llega a la primera a quien ya lo tenía, y también sin red». Además, cuatro publicaciones seguidas con builds de verdad, incluida la vuelta atrás a la 1.2: §6 |
-| 0 cookies y 0 peticiones a terceros; los presupuestos de §5, sin cambios | ✅ | «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas (`e2e/static.spec.ts`). Los límites de §5 y de `check-bundles` son los mismos, y se cumplen. Con un matiz: en este equipo, el LCP de `/` en Lighthouse está justo en el límite, con `main` y con la rama (2,48 y 2,52 s, para 2,5): §6 |
+| 0 cookies y 0 peticiones a terceros; los presupuestos de §5, sin cambios | ✅ | «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas (`e2e/static.spec.ts`). Los límites de §5 y de `check-bundles` son los mismos, y se cumplen. Con un matiz: en este equipo, el LCP de `/` en Lighthouse está justo en el límite, igual con `main` que con la rama (2,50 s, para 2,5): §6 |
 | `npm run check` y el e2e entero, en verde | ✅ | 699 pruebas en Node, 117 en Angular y 271 e2e: §6 |
 
 ## 3. Tareas del plan
@@ -76,19 +76,26 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 | Tarea | Estado | Notas |
 |---|---|---|
 | 13.a · «Tu primer bucle» | hecha | los pasos, `90aa7e6`; el 3D y el plato, `707807b`; las pruebas, `9ec023e` |
-| 13.b · El aparato, más nítido | hecha | el suavizado, `7c192d5`; el vinilo, la pantalla y «Controles», `b9845fa` y `24c0ea4`; las imágenes, `338b89d` |
+| 13.b · El aparato, más nítido | hecha | el suavizado, `7c192d5` y, a pantalla completa, `30bc923`; el vinilo, la pantalla y «Controles», `b9845fa` y `24c0ea4`; las imágenes, `338b89d` |
 | 13.c · Instalable y sin conexión | hecha | el build, `123f3af`; la aplicación, `d804fcd`; las pruebas, `43607f9` y `9996ef0` |
 | 13.d · Accesibilidad pendiente | hecha | las etiquetas, `c3705ab`; los colores forzados, `785cbe9`; las pruebas, `d17e61d`. El diagrama de las capas no necesita cambios (§4) y la franja de lectura ya no pisaba nada: ahora lo vigila un e2e |
 | 13.e · Cabos sueltos | hecha | los puertos, `9cdbfb3`; las imágenes con hash y `verify-pages`, `82bf3ce`; §9, `70b88b1` |
-| 13.f · Cierre | en curso | las comprobaciones y las capturas, hechas (§6 y §7); falta la revisión independiente |
+| 13.f · Cierre | hecha | las comprobaciones y las capturas (§6 y §7); la revisión independiente y sus siete hallazgos, al final de este informe |
 
 ## 4. Desviaciones del plan y motivo
 
 - **«Controles» ya no enseña el aparato entero en el móvil.** Para que el estado se lea en su pantalla, la cámara se acerca: fuera quedan los diales de las capas 1 y 2 y el botón de reposo, que siguen en «Completo» (y los diales, en «Capas»). En el escritorio se ven los doce controles, como antes.
-- **A pantalla completa, en una pantalla densa, la densidad baja para que quepa el suavizado:** a 1440 × 900 y 2×, de 2 a 1,5×; a 1920 × 1080 y 2×, de 2 a 1,2×. Es el «límite más alto que quepa» del plan, y ahí se ven los cantos lisos con algo menos de detalle. Un suavizado que ocupe menos queda en el backlog (§9, 7).
+- **A pantalla completa, en una pantalla grande, los cantos los suaviza un filtro y no el MSAA,** que no cabe en §5. Es el «suavizado más barato» que preveía el plan. Frente a la 1.2.1 (§6):
+  - a 1,5× y a 2×, donde no se suavizaba nada, se ve mejor. Menos en un 5K, que ahora pinta el 76 % de los píxeles de ancho y antes gastaba 112 MB;
+  - en un monitor de 1440p o 4K al 100 o al 125 %, donde llevaba MSAA, se ve algo peor y gasta de un 40 a un 50 % menos: antes, de 98 a 204 MB.
+
+  Solo un 4K al 100 % sigue por encima de §5: 100,9 MB, para 96.
 - **El diagrama de las capas (§9, n.º 8) no se toca.** Era de «Barro», con anillos de colores. En «Marfil» cada fila lleva su número y su nombre, y las cuatro ondas son del mismo tono: ya no depende del color.
 - **La guía la verá una vez quien ya usaba la 1.2.** No hay forma de saber que no es su primera visita sin mirar el autoguardado, y se cierra con una pulsación.
-- **El *service worker* hace dos cosas por su cuenta que no se pueden configurar,** y conviene saberlas porque §5 pide «0 peticiones de red al grabar»: el navegador y él miran de vez en cuando si hay versión nueva, con peticiones sin ningún dato al propio sitio, y eso puede coincidir con una toma. En la primera visita, además, la descarga de los archivos empieza al tocar. Grabar, guardar y exportar siguen sin pedir nada (el e2e de siempre, con el *service worker* apagado, y uno nuevo con él: «con la web ya guardada, grabar no pide nada»). Medido en §6.
+- **El *service worker* hace dos cosas por su cuenta que no se pueden configurar,** y conviene saberlas porque §5 pide «0 peticiones de red al grabar»: el navegador y él miran de vez en cuando si hay versión nueva, con peticiones sin ningún dato al propio sitio, y eso puede coincidir con una toma. En la primera visita, además, baja la copia para tocar sin red cuando lleva 5 s sin peticiones, o a los 30 como mucho: quien graba enseguida la tiene dentro de la toma (revisión, #2). La toma sale bien y son archivos de la propia web, sin ningún dato. Grabar, guardar y exportar siguen sin pedir nada por su cuenta (el e2e de siempre, con el *service worker* apagado, y uno nuevo con él: «con la web ya guardada, grabar no pide nada»). Medido en §6.
+- **Sin red quedan dos casos raros** (revisión, #5), escritos en la cabecera de `scripts/service-worker.mjs`. Con red, en los dos, siempre la versión publicada.
+  - Si la descarga de una versión nueva se corta porque se va la red, la web no abre hasta que el navegador para el *service worker* (Chrome, a los 30 s sin usarlo). Después abre la anterior, entera.
+  - Si se vuelve a una versión que el navegador aún guarda, sin red se sigue abriendo la retirada durante un par de visitas.
 - **Las etiquetas de la barra del instrumento salen por debajo cuando la barra va en tres filas.** Al aguantar el puntero, por encima habrían tapado las fichas de los encuadres.
 - **`session.store.ts` tiene un método más** (`saveNow`: autoguardar ya y decir si se ha podido). Lo usa «Recargar». Es el único archivo del estado que se toca, y la fase 12 también lo tocará.
 - **Los e2e de siempre van como una visita repetida** (`torno.guia` ya puesta). La primera visita tiene los suyos (`e2e/first-loop.spec.ts`).
@@ -98,24 +105,29 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 **Los puertos y la guía**
 
 - **D-13.1 · Los puertos del e2e y de Lighthouse, por variable de entorno:** `E2E_DEV_PORT`, `E2E_STATIC_PORT` y `LIGHTHOUSE_PORT`. Sin ellas, los de siempre (4317, 4318 y 4319). Esta fase ha usado 4417, 4418 y 4419.
-- **D-13.2 · La guía, en su propia fila y en el flujo de la página,** entre la lectura y la barra (en el plato, debajo de la lectura). No tapa nada y el aparato mide lo mismo con ella y sin ella. Su sitio está guardado desde el primer pintado: un *script* en línea de `index.html` mira la preferencia antes de pintar, y el marcador del aparato reserva la altura. *Alternativas:* un globo junto a cada control, que tapa los de al lado y se mueve con la cámara; o dentro de la franja de lectura, que ya dice el estado.
+- **D-13.2 · La guía, en su propia fila y en el flujo de la página,** entre la lectura y la barra (en el plato, debajo de la lectura). No tapa nada y el aparato mide lo mismo con ella y sin ella. Su sitio está guardado desde el primer pintado: un *script* en línea de `index.html` mira la preferencia antes de pintar, y el marcador del aparato reserva la altura. La reserva sigue hasta que el instrumento tiene sus datos (`data-llegado`): `@defer` lo inserta un tic antes, y en ese hueco la página encogía y volvía (revisión, #1). *Alternativas:* un globo junto a cada control, que tapa los de al lado y se mueve con la cámara; o dentro de la franja de lectura, que ya dice el estado.
 - **D-13.3 · Los pasos, en `instrument/first-loop.ts`** (TS puro). Solo leen el estado del instrumento y del audio: no saben si el gesto se ha hecho con el ratón, el dedo o el teclado, y vale cualquier capa. Lo que ya estaba así al empezar el paso no cuenta. Dentro del paso del sonido, la frase cambia según dónde esté el menú: SONIDO, la familia y el sonido.
-- **D-13.4 · El control del paso, con un anillo fijo:** en el 3D, la luz de «Ver en el instrumento»; en el plato, cobalto a trazos, para que no se confunda con el del foco. No parpadea ni late, así que no hay nada que pausar.
+- **D-13.4 · El control del paso, con un anillo fijo:** en el 3D, la luz de «Ver en el instrumento»; en el plato, cobalto a trazos, para que no se confunda con el del foco. No parpadea ni late, así que no hay nada que pausar. Si no se ve desde donde está la cámara («Controles» en el móvil, girado o despiezado), la guía lo dice y manda pulsar «Completo» (revisión, #6).
 - **D-13.5 · En voz, lo justo.** El paso y la frase van aparte en una región `polite`: si solo cambia la frase, solo se lee ella. La guía es también la descripción del instrumento, que se oye al entrar en él. Al cerrarla, el foco pasa al control que señalaba.
 - **D-13.6 · Con el dedo, los diales de las capas del plato se soltaban.** Lo sacó la prueba de la guía con el dedo. La regla que impide que el navegador convierta el arrastre en desplazamiento (`touch-action`) apuntaba a un atributo que Angular no escribe cuando el control va enlazado, así que a los 22 px el gesto se cancelaba. Pasaba en la versión publicada. Ahora la regla apunta a `data-control`, y lo vigila `e2e/instrument.spec.ts`.
 
 **El aparato**
 
-- **D-13.7 · Suavizado siempre, y la densidad la limita la memoria.** Desaparece `antialiasFor`: el lienzo lleva MSAA en todos los niveles, y cada nivel tiene un tope de memoria para el lienzo (62, 48 y 36 MB). La densidad es la mayor que cabe, entre 1× y la del nivel (`pixelRatioFor`). En la página cabe entera en todos los tamaños medidos; solo baja a pantalla completa. *Alternativas, con sus cifras:* dejarlo sin suavizar por encima de 1,5×, como estaba; un destino propio con dos muestras (28 B por píxel) o un filtro en la salida (16 B), que piden otra pasada y se quedan en el backlog.
+- **D-13.7 · Suavizado siempre, y la memoria decide cómo.** El MSAA del lienzo se elige al crear el contexto y ya no se puede quitar, y a pantalla completa en una pantalla grande no cabe en §5. Por eso el 3D se pinta en un destino propio (`scene/output.ts`) y de ahí se copia al lienzo. `canvasPlan` decide cómo con la memoria de lienzo que tiene cada nivel (62, 48 y 36 MB):
+  - si cabe, con MSAA de 4 muestras. En la página cabe siempre, y sale igual que con el del lienzo: 0 píxeles distintos en los tres niveles, a 1× y a 2×;
+  - si no, con todos los píxeles y un filtro que suaviza los cantos (el algoritmo de FXAA 3.11, con código propio), que ocupa la tercera parte;
+  - si tampoco así cabe, con algo menos de densidad. En una pantalla a 1×, nunca: se vería borroso.
+
+  `three` trata ese destino como la pantalla gracias a una marca que usa con WebXR, así que los materiales no cambian. Si una versión futura la quitara, el aparato saldría de otros colores: lo vigila un e2e que los compara con los del póster. *Alternativas:* bajar la densidad hasta que quepa el MSAA, que es lo que hizo primero esta fase (`7c192d5`) y a pantalla completa se veía más borroso que sin suavizar; o MSAA de dos muestras, que ocupa el doble que el filtro y no se ve mejor.
 - **D-13.8 · El vinilo, en el material y no por pantalla.** Desde arriba, el encuadre del móvil recogía el techo del estudio en el barniz y el disco se veía gris. Ahora refleja poco (`specularIntensity` 0,15 y `clearcoat` 0,1) y la luz que da la pone su color. La pantalla, igual: casi sin reflejos. Las luces no cambian.
 - **D-13.9 · De cerca, la pantalla enseña otra cosa.** En «Controles» el pintor escribe dos filas cortas a todo el alto, sin los carriles: la capa con el tempo, y el estado con la toma. La cámara se acerca (de 14° y 46° a 12° y 50°).
 - **D-13.10 · Las imágenes de detalle, con su propia vista** (`?captura=1&vista=detalle`), que solo existe para los guiones de imágenes. `noche.webp` no la pinta el motor y no cambia.
-- **D-13.11 · Las imágenes de la web se importan desde el código** (`src/images/`, con `with { loader: 'file' }`): el build les pone el hash y las deja en `/media/`, que ya era inmutable. *Alternativas:* la opción `loader` de `angular.json`, que vale para toda una extensión y no se ve en el código; o revalidarlas siempre, que añade una petición por imagen en cada visita. Las direcciones viejas `/img/…` dejan de existir: solo las usaba la propia web.
+- **D-13.11 · Las imágenes de la web se importan desde el código** (`src/images/`, con `with { loader: 'file' }`): el build les pone el hash y las deja en `/media/`, que ya era inmutable. *Alternativas:* la opción `loader` de `angular.json`, que vale para toda una extensión y no se ve en el código; o revalidarlas siempre, que añade una petición por imagen en cada visita. Las direcciones viejas `/img/…` dejan de existir, menos `/img/og.jpg`: la piden las vistas previas ya compartidas, y `_redirects` la lleva a la imagen de ahora (revisión, #7).
 
 **Instalable y sin conexión**
 
 - **D-13.12 · El HTML sale siempre de la red.** Es lo que garantiza que una publicación llega: el *service worker* no guarda páginas, y solo si la red falla sirve una de reserva (`/sin-conexion`), que pinta el navegador. Todo lo demás lleva el hash en el nombre, así que un archivo guardado nunca es de otra versión sin que se note. El coste: unos milisegundos más en cada navegación (§6). *Alternativa:* el modo normal de Angular, que abre la versión guardada y cambia a la nueva en la visita siguiente. Más rápido, pero quien vuelve ve una versión vieja una vez.
-- **D-13.13 · Se activa al tocar, no al entrar.** Quien solo mira la web no se descarga nada de más: el *service worker* se registra cuando el audio se pone en marcha. Si Torno está instalado o el navegador ya lo tenía, al cargar.
+- **D-13.13 · Se activa al tocar, no al entrar.** Quien solo mira la web no se descarga nada de más: el *service worker* se registra cuando el audio se pone en marcha, y la copia llega unos segundos después (§4). Si Torno está instalado o el navegador ya lo tenía, al cargar.
 - **D-13.14 · Los archivos los lista un guion propio** (`scripts/service-worker.mjs`), después de `scripts/pages.mjs`, que cambia el HTML. El generador de Angular corre antes y habría apuntado unas huellas que ya no valen. El formato es el suyo, y su código (`ngsw-worker.js`), también.
 - **D-13.15 · El aviso, solo cuando hace falta:** con la página abierta mientras se publica otra versión, o abierta sin red. No sale mientras se graba o se guarda, ni antes de contestar a «Recuperar la sesión». «Recargar» autoguarda antes, y si no puede, no recarga. «Ahora no» vale para esa versión.
 - **D-13.16 · Se puede retirar.** Si algún día se publica sin `ngsw.json`, o se vuelve a la 1.2, el que haya instalado borra lo suyo y se da de baja solo en la siguiente visita. Está probado con e2e y con builds de verdad.
@@ -142,7 +154,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
                primera visita 541,4 · 460,8 · 425,7 kB · chunk 3D 671,2 kB · fuentes 74,3 kB
 ```
 
-**El e2e entero**, por proyectos y con los puertos de esta fase. El 3D, con la tarjeta gráfica en vez de por software (como el CI es distinto, ahí se verá otra vez):
+**El e2e entero**, por proyectos y con los puertos de esta fase. El 3D, con la tarjeta gráfica; en el CI va por software:
 
 | Proyecto | Pasan | Se saltan a propósito | Fallan |
 |---|---|---|---|
@@ -182,29 +194,38 @@ Chromium con la GPU de verdad (RTX 3060, pantalla de 144 Hz), a 1440 × 900, con
 
 | Densidad | Nivel | Antes: lienzo · suavizado · VRAM · FPS | Ahora: lienzo · suavizado · VRAM · FPS |
 |---|---|---|---|
-| 1× | alta | 637 × 509 · sí · 44,5 MB · 142 | igual · sí · 44,5 MB · 140,9 |
-| 1× | media | 637 × 509 · sí · 26,8 MB · 143,7 | igual · sí · 26,8 MB · 143,9 |
-| 1× | baja | 637 × 509 · sí · 23,3 MB · 144,2 | igual · sí · 23,3 MB · 143,9 |
-| 1,5× | alta | 956 × 764 · **no** · 40,5 MB · 144 | igual · **sí** · 60 MB · 144,2 |
-| 1,5× | media | 956 × 764 · **no** · 22,7 MB · 144 | igual · **sí** · 42,3 MB · 144,2 |
-| 1,5× | baja | 796 × 637 · sí · 30,3 MB · 144 | igual · sí · 30,3 MB · 143,7 |
-| 2× | alta | 1274 × 1019 · **no** · 47 MB · 144 | igual · **sí** · 81,6 MB · 143,3 |
-| 2× | media | 956 × 764 · **no** · 22,7 MB · 144 | igual · **sí** · 42,3 MB · 143,7 |
-| 2× | baja | 796 × 637 · sí · 30,3 MB · 144 | igual · sí · 30,3 MB · 144,2 |
+| 1× | alta | 637 × 509 · sí · 44,5 MB · 142 | igual · sí · 46,9 MB · 144 |
+| 1× | media | 637 × 509 · sí · 26,8 MB · 143,7 | igual · sí · 29,2 MB · 143,9 |
+| 1× | baja | 637 × 509 · sí · 23,3 MB · 144,2 | igual · sí · 25,8 MB · 144,1 |
+| 1,5× | alta | 956 × 764 · **no** · 40,5 MB · 144 | igual · **sí** · 65,5 MB · 143,9 |
+| 1,5× | media | 956 × 764 · **no** · 22,7 MB · 144 | igual · **sí** · 47,8 MB · 144,1 |
+| 1,5× | baja | 796 × 637 · sí · 30,3 MB · 144 | igual · sí · 34,1 MB · 144,1 |
+| 2× | alta | 1274 × 1019 · **no** · 47 MB · 144 | igual · **sí** · 91,5 MB · 143,9 |
+| 2× | media | 956 × 764 · **no** · 22,7 MB · 144 | igual · **sí** · 47,8 MB · 144 |
+| 2× | baja | 796 × 637 · sí · 30,3 MB · 144 | igual · sí · 34,1 MB · 143,9 |
 
-El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. Sin el tope de la pantalla, la GPU tarda 0,18 ms por fotograma a 1,5× sin suavizar y 0,27 suavizado; a 2×, 0,52 y 0,64. En el móvil (375 px, densidad 2, nivel alto forzado), 53,6 MB.
+El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. La memoria cuenta el destino propio: 48 bytes por píxel con MSAA y 16 con el filtro; el lienzo de antes, 40 con MSAA y 12 sin él.
 
-**A pantalla completa** la densidad es la mayor que cabe en 62 MB de lienzo (nivel alto):
+**Lo que cuesta la copia al lienzo.** Sin el tope de la pantalla, un fotograma entero tarda de 0,8 a 1,5 ms con el motor de antes y de 0,9 a 1,4 con el de ahora. Por software, como en un equipo sin tarjeta gráfica, entre un 1 y un 2 % más en la página; a pantalla completa en 1440p, un tercio menos (de 579 a 381 ms), porque el filtro cuesta menos que el MSAA. En pantallas densas cuesta más que la primera solución de esta fase, porque pinta el doble de píxeles: en el portátil a 2×, de 531 a 628 ms.
 
-| Ventana | Aparato | Densidad, con una pantalla a 2× | VRAM |
+**A pantalla completa** (nivel alto). «Parecido», de 0 a 1: cuánto se parecen los detalles finos a los de la imagen ideal, pintada con 16 veces más muestras (la correlación de lo que queda al quitar un desenfoque).
+
+| Pantalla | Aparato, en px CSS | La 1.2.1: suavizado · VRAM · parecido | Ahora: píxeles de ancho · suavizado · VRAM · parecido |
 |---|---|---|---|
-| 1280 × 720 | 721 × 577 | 1,98× | ≤ 96 MB |
-| 1536 × 864 | 901 × 721 | 1,58× | ≤ 96 MB |
-| 1440 × 900 | 946 × 757 | 1,51× | 94,4 MB (antes, 64,9 a 2× y sin suavizar) |
-| 1920 × 1080 | 1171 × 937 | 1,22× | 94,4 MB (antes, 82,3 a 2× y sin suavizar) |
-| 2560 × 1440 | 1474 × 1180 | 1× (el mínimo) | 98,4 MB, lo mismo que antes a 1× |
+| 1080p al 100 % | 1171 × 937 | MSAA · 74 MB | todos · MSAA · 82,3 MB · igual |
+| 1440p al 100 % | 1474 × 1180 | MSAA · **98,4 MB** · 0,93 | todos · filtro · 58,6 MB · 0,88 |
+| 1440p al 125 % | 1261 × 1009 | MSAA · **107,9 MB** · 0,93 | todos · filtro · 62,4 MB · 0,89 |
+| Portátil de 1440 × 900 a 2× | 946 × 757 | sin suavizar · 64,9 MB · 0,83 | todos · filtro · 75,8 MB · 0,92 |
+| 4K al 100 % | 2374 × 1900 | MSAA · **204 MB** · 0,93 | todos · filtro · **100,9 MB** · 0,89 |
+| 4K al 125 % | 1834 × 1468 | MSAA · **192,4 MB** · 0,93 | el 98 % · filtro · 94 MB · 0,81 |
+| 4K al 150 % | 1474 × 1180 | sin suavizar · 76,9 MB · 0,83 | todos · filtro · 91,8 MB · 0,91 |
+| 4K al 200 % | 1171 × 937 | sin suavizar · 82,3 MB · 0,81 | el 96 % · filtro · 94 MB · 0,8 |
+| 5K a 2× | 1474 × 1180 | sin suavizar · **111,7 MB** · 0,82 | el 76 % · filtro · 94 MB · 0,72 |
 
-El último caso pasa de 96 MB por 2,4, y ya pasaba: en una pantalla a 1×, ocupa lo mismo que antes. Bajar de 1× se vería peor que pasarse.
+- **Solo un 4K al 100 % pasa de los 96 MB de §5,** por 4,9. A 1× los píxeles son grandes: pintar menos y estirarlos se vería borroso.
+- **En un 4K al 200 % el parecido queda igual,** pero el error cuadrático medio baja de 3,7 a 2,8 (sobre 255): sin los dientes de antes.
+- **En el nivel bajo,** un iPad a pantalla completa queda en 28 MB, para 48.
+- Los recortes, en `cantos-completa.png` (§7).
 
 **El vinilo**, luminancia mediana del disco en la captura (0 es negro y 255, blanco):
 
@@ -239,24 +260,31 @@ Builds de verdad, servidos en el mismo sitio, con un navegador que ya había ent
 - La navegación, en local (primer byte, mediana de 12 cargas): 3,7 ms sin *service worker*, 10,8 con él en marcha y 29,2 si estaba parado.
 - Un cambio de texto cambia 19 de los 39 archivos.
 
-**Lo que hay que saber** (§4): el *service worker* mira si hay versión nueva por su cuenta. En la primera visita, a los 0,5 y a los 1,7 s de reproducir, y nada después mientras se grababa (de 10,3 a 16,5 s). Al recargar, a los 0,5 y a los 2,5 s, y otra vez unos 5 s después de la última petición. La descarga de los archivos (39, 1,62 MB sin comprimir) también cae en esos primeros segundos. Al retirarse, si la página se cierra antes de unos 5 s, quedan 1,6 MB que ya nadie lee.
+**Lo que hay que saber** (§4): el *service worker* mira si hay versión nueva por su cuenta. En la primera visita, a los 0,5 y a los 1,7 s de reproducir. Al recargar, a los 0,5 y a los 2,5 s, y otra vez unos 5 s después de la última petición. La copia para tocar sin red son 39 archivos y 1,63 MB sin comprimir. Está medido en `localhost`, donde se baja al momento; en producción espera 5 s sin peticiones. En `torno.localhost`, que sigue el camino de producción, al tocar y grabar enseguida en la primera visita caen 17 peticiones dentro de la toma, de 5,6 a 5,9 s (revisión, #2). Al retirarse, si la página se cierra antes de unos 5 s, quedan 1,6 MB que ya nadie lee.
 
 ### Lighthouse frente a `main`
 
-En el móvil, alternando los dos builds en el mismo rato, con el equipo cargado por otras sesiones (CPU del 44 al 95 %). Rendimiento, el de la mediana; LCP, la mediana y, entre paréntesis, de la mejor a la peor.
+En el móvil, alternando los dos builds en el mismo rato, con el equipo cargado por otras sesiones (CPU del 13 al 87 %). Rendimiento, el de la mediana; LCP, la mediana y, entre paréntesis, de la mejor a la peor.
 
-| | `main` (`de6804e`) | Esta rama |
+| | `main` (`de6804e`) | Esta rama (`30bc923`) |
 |---|---|---|
-| **Como en el CI** (HTTP/1.1, 6 pasadas): `/` | 94,5 · 100 · 100 · LCP 2,48 s (2,40–2,95) | 94 · 100 · 100 · LCP 2,52 s (2,50–2,56) |
-| `/sobre-el-proyecto` | 96 · 100 · 100 · LCP 2,22 s (2,18–3,08) | 96 · 100 · 100 · LCP 2,32 s (2,16–2,54) |
-| **Como en producción** (HTTP/2 y brotli, 3 pasadas): `/` | 98 · LCP 1,98 s (las tres) | 98 · LCP 2,08 s (1,95–2,09) |
-| `/sobre-el-proyecto` | 98 · LCP 1,83 s (1,83–1,98) | 97 · LCP 1,88 s (1,80–2,14) |
+| **Como en el CI** (HTTP/1.1, 4 pasadas): `/` | 95 · 100 · 100 · LCP 2,50 s (2,48–2,98) | 95 · 100 · 100 · LCP 2,50 s (2,46–2,53) |
+| `/sobre-el-proyecto` | 96,5 · 100 · 100 · LCP 2,20 s (2,17–2,60) | 96 · 100 · 100 · LCP 2,32 s (2,24–2,33) |
+| **Como en producción** (HTTP/2 y brotli, 3 pasadas): `/` | 98 · LCP 1,98 s (1,98–2,14) | 98 · LCP 1,95 s (las tres) |
+| `/sobre-el-proyecto` | 98 · LCP 1,83 s (las tres) | 98 · LCP 1,80 s (1,80–1,83) |
 
-CLS: 0,001 en `/` y 0,0003 en `/sobre-el-proyecto`, en los dos builds.
+CLS: 0,001 en `/` y 0,0003 en `/sobre-el-proyecto`, en los dos builds. Lighthouse no hace gestos, y el 3D llega con el primero: **en la primera visita, al llegar, la página saltaba** (revisión, #1). El CLS de antes y después de corregirlo, bajando con la rueda, con el ratón o con «Tocar el torno»:
 
-**La rama cuesta entre media décima y una décima de LCP en la simulación,** y es por el manifiesto: el navegador lo pide solo (1,4 kB) antes de acabar de pintar, y Lighthouse lo cuenta en la cadena. Con el mismo build sin esa línea, `/` da 2,41 s (2,40–2,52). No retrasa lo que se ve, porque no hace falta para pintar nada.
+| Ventana | Antes | Ahora |
+|---|---|---|
+| 1280 × 720 | 0,090–0,148 | 0 (12 de 12 cargas) |
+| 1024 × 768 · 1440 × 900 | 0,069 · 0,083 | 0 · 0 |
+| 375 × 812 · 320 × 568 · 844 × 390 | — | 0,001 · 0 · 0 |
+| 667 × 375 | — | 0,011 (una frase con una línea más) |
 
-- **En este equipo `/` ya estaba en el límite antes de empezar** (2,51 s de mediana en la medida de partida), así que `npm run lighthouse` puede fallar aquí por dos centésimas, con la rama y con `main`. En el CI, donde se decide, `main` da 2,03 s: hay margen, y habrá que mirarlo en la primera pasada.
+**En `/`, lo mismo que `main`; en `/sobre-el-proyecto`, una décima más por HTTP/1.1 y nada por HTTP/2.** Lo que se nota es el manifiesto: el navegador lo pide solo (1,4 kB) antes de acabar de pintar, y Lighthouse lo cuenta en la cadena. En otras seis pasadas, con el build de antes de la revisión, `/` daba 2,52 s con él, 2,41 sin esa línea y 2,48 con `main`. No retrasa lo que se ve, porque no hace falta para pintar nada.
+
+- **En este equipo `/` ya estaba en el límite antes de empezar** (2,51 s de mediana en la medida de partida), así que `npm run lighthouse` puede fallar aquí por unas centésimas, con la rama y con `main`. En el CI, donde se decide, `main` da 2,03 s: hay margen, y habrá que mirarlo en la primera pasada.
 - **Se podría ahorrar añadiendo el manifiesto con JavaScript al acabar de cargar, y no se ha hecho.** Firefox en Android lo busca una sola vez, al terminar de leer la página (`ContentDelegateChild`, en su código), y puede no verlo: se perdería la instalación por una cifra de laboratorio.
 
 ## 7. Capturas
@@ -267,7 +295,7 @@ En `docs/informes/img/fase-13/`:
   - el aparato en «Completo» y en «Controles», a 1440 px con densidad 1, 1,5 y 2, y a 375 px;
   - la portada y el plato HTML, a 1440 y a 375 px;
   - la portada y el plato, con los colores forzados de Windows (tema oscuro).
-- `cantos-1,5x.png`: los cantos a 1,5×, ampliados cuatro veces.
+- `cantos-1,5x.png`: los cantos a 1,5×, ampliados cuatro veces. Y `cantos-completa.png`: a pantalla completa, la 1.2.1 y ahora, en un portátil a 2× y en un monitor de 1440p.
 - `guia-pasos-1440.jpg`, `guia-pasos-375.jpg` y `guia-pasos-plato.jpg`: la guía, paso a paso.
 - `aviso-version-1440.jpg` y `aviso-version-375.jpg`: «Hay una versión nueva».
 - `instalada-1280.jpg`: Torno en su propia ventana.
@@ -285,8 +313,9 @@ En `docs/informes/img/fase-13/`:
 También en `docs/PENDIENTES.md`.
 - **TODO(ivan): el OK para fusionar y publicar** (§10).
 - **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
-- **TODO(ivan): en tus móviles**, las pruebas 27, 28 y 29 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno y abrirlo en modo avión), y otra vez la 20 (el vinilo, negro).
+- **TODO(ivan): en tus móviles**, las pruebas 27 a 30 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno, abrirlo en modo avión y que el aparato se vea siempre), y otra vez la 20 (el vinilo, negro). La 30, mejor en la vista previa, antes de publicar.
 - **El primer CI**, tras fusionar o subir la rama: cinco referencias visuales se han borrado porque cambian (la guía y la ficha de la portada, en escritorio y en móvil, y el 3D del móvil). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera una décima más (§6).
+- **Safari de verdad, sin comprobar.** El 3D se pinta ahora en un lienzo sin `antialias` en todos los dispositivos (la 1.2.1, solo a 1,5× o más). El WebKit de Playwright para Windows enseña esos lienzos con un fotograma de retraso: el aparato sale en blanco hasta que algo se mueve. Es un fallo suyo: le pasa a una página mínima sin `three`, y a la 1.2.1 a 2×. Lo que se pinta en el lienzo es lo mismo que en Chrome (error medio de 0,5 sobre 255). Safari usa otro código, y MapLibre pinta así por defecto, pero aquí no hay un iPhone: es la prueba 30.
 - **A pantalla completa no se ven la chuleta de «Atajos» ni los avisos.** Ya pasaba en la versión publicada. No se ha tocado: §10.
 
 ## 10. Propuestas de cambio al plan
@@ -304,7 +333,8 @@ Una guía para la primera visita, el aparato más nítido, y Torno instalable y 
 - Los temas de contraste de Windows: los botones, las fichas y el plato HTML se ven enteros.
 
 ### Cambiado
-- Los cantos del aparato, lisos también en pantallas a 1,5× y 2×. A pantalla completa y en una pantalla muy densa, el aparato se pinta con algo menos de detalle a cambio.
+- Los cantos del aparato, lisos también en pantallas a 1,5× y 2×, en la página y a pantalla completa.
+- A pantalla completa en un monitor de 1440p o 4K al 100 o al 125 %, los cantos se suavizan de otra forma, algo menos fina, que gasta casi la mitad de memoria de vídeo.
 - El vinilo, igual de negro en el móvil que en el escritorio.
 - En «Controles», la cámara se acerca y el estado se lee en la pantalla del aparato. En el móvil quedan fuera los diales de las capas 1 y 2 y el reposo, que siguen en «Completo».
 - Las etiquetas de los botones de icono se cierran con Escape y no se van al pasar el puntero por encima.
@@ -315,7 +345,8 @@ Una guía para la primera visita, el aparato más nítido, y Torno instalable y 
 ```
 
 - **La chuleta y los avisos a pantalla completa:** una tarea corta, aparte. Hoy van fuera del bloque que se pone a pantalla completa. No toca el audio, pero sí archivos que también lleva la fase 12: mejor después de fusionar las dos.
-- **Un suavizado que ocupe menos,** para la pantalla completa en pantallas densas: ya está en §9, el 7.
+- **Un matiz en §5:** donde dice «0 peticiones de red al grabar, guardar o exportar (e2e)», añadir «con la web ya guardada». En la primera visita, la copia para tocar sin red puede bajarse durante una toma (§4).
+- **Si se prefiere el MSAA también en un monitor grande,** basta con subir la memoria del lienzo en el nivel alto de 62 a 80 MB y el límite de §5, de 96 a 112: a 1440p se vería como en la 1.2.1. No lo propongo: son 53 MB más por una diferencia que hay que buscar con lupa.
 
 ## 11. Cómo probarlo
 
@@ -327,7 +358,25 @@ node scripts/serve-pages.mjs --port 4418
 
 Abre `http://localhost:4418` en una ventana de incógnito:
 1. **La guía:** sale debajo de la lectura. Sigue los cinco pasos, o ciérrala y recarga: no vuelve. Se relanza en «Atajos» (la tecla `?`).
-2. **El aparato:** pon Windows al 150 % y mira los cantos. Pulsa «Controles» y reproduce: el estado se lee en la pantalla ámbar.
+2. **El aparato:** pon Windows al 150 % y mira los cantos, en la página y a pantalla completa. Pulsa «Controles» y reproduce: el estado se lee en la pantalla ámbar.
 3. **Instalarlo** (en una ventana normal, no de incógnito): el icono de instalar está en la barra de direcciones de Chrome. Ábrelo desde su icono, pulsa reproducir, espera medio minuto, para el servidor y vuelve a abrirlo: sigue funcionando.
 4. **El contraste forzado:** Windows, Configuración → Accesibilidad → Temas de contraste.
 5. **Las etiquetas:** pasa el ratón por el icono de pantalla completa y pulsa Escape.
+
+---
+
+## Respuesta a la revisión
+
+`docs/revisiones/fase-13.md`: CAMBIOS NECESARIOS, sin Bloqueantes (1 Importante, 3 Menores y 3 Sugerencias). Los siete, corregidos.
+
+| # | Severidad | Respuesta |
+|---|---|---|
+| 1 | Importante | **Corregido** (`16c3731`), con otra regla que cubre más. La reserva de la portada sigue puesta hasta que el instrumento tiene sus datos (`data-llegado`), así que no falta ni la fila de la guía, ni la línea del autoguardado, ni el póster. El e2e llega con la rueda y mira cada fotograma: pasa 24 de 24 y falla con el build de antes. El CLS, en §6 |
+| 2 | Menor | **Corregido** (`29d27b8`). El código, la pregunta frecuente, el README y este informe dicen cuándo se baja la copia y que puede coincidir con una toma. `offline.spec.ts` va por `torno.localhost`, como en producción. El matiz de §5, propuesto en §10 |
+| 3 | Menor | **Corregido** (`0fe7f23`): «Para volver atrás en el menú, mantén pulsado el dial principal». Vale en cualquier nivel |
+| 4 | Menor | **Corregido** (`aee1ca9`): en una pantalla densa, la densidad puede bajar de 1. Después, `30bc923` cambió la forma de suavizar, y ese 4K al 150 % pinta todos sus píxeles con 91,8 MB |
+| 5 | Sugerencia | **Aplicada** (`29d27b8`): los dos casos, en la cabecera de `scripts/service-worker.mjs` y en §4, y la vuelta atrás entre dos versiones con *service worker*, con su e2e |
+| 6 | Sugerencia | **Aplicada** (`0fe7f23`): si el control del paso no se ve, la guía lo dice y manda pulsar «Completo». Vale también girado y despiezado |
+| 7 | Sugerencia | **Aplicada** (`a84ac10`): `/img/og.jpg` lleva a la imagen de ahora. Lo comprueban un e2e y `verify-pages` |
+
+**Lo que salió al corregirlos.** Al comprobar el #4 se midió la nitidez a pantalla completa, y no solo la memoria. Con la primera solución de esta fase (bajar la densidad hasta que cupiera el MSAA), en un portátil a 2× el aparato se veía más borroso que en la 1.2.1 sin suavizar: 0,68 de parecido con la imagen ideal, frente a 0,83. Con el destino propio y el filtro (`30bc923`, D-13.7), 0,92.
