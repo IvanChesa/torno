@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { audioCalls, instrumentAudio, streamCount } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
+import { expectTipBehaves } from './support/tips';
 import { FIRST_VISIT } from './support/torno';
 
 // El escenario 3D de la portada (PLAN fases 5.b y 6): llega en `@defer` con su póster y se funde al
@@ -221,6 +222,51 @@ test.describe('escenario 3D', () => {
     }
   });
 
+  // Fase 13: en ventanas de poca altura, la lectura llegaba a tapar las teclas en «Controles»
+  // (fase 11, D-11.23). El encuadre es ahora más cercano: cada pieza, dentro de la caja y sin nada
+  // encima, en los tres encuadres de tocar.
+  test('en ventanas bajas, la lectura no pisa ninguna pieza en ningún encuadre', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openStage(page);
+    for (const [width, height] of [
+      [1280, 515],
+      [1024, 515],
+      [1366, 600],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const shot of ['Completo', 'Capas', 'Controles']) {
+        await page.getByRole('button', { name: shot, exact: true }).click();
+        const covered = () =>
+          page.evaluate(() => {
+            const stage = document.querySelector('.stage3d')!.getBoundingClientRect();
+            const screen = document.querySelector('trn-instrument-screen')!.getBoundingClientRect();
+            const zones = [...document.querySelectorAll<HTMLElement>('.stage3d [data-control]')]
+              .filter((zone) => zone.checkVisibility({ visibilityProperty: true }))
+              // El disco se sale de la caja a propósito cuando la cámara se acerca.
+              .filter((zone) => zone.dataset['control'] !== 'disc')
+              .map((zone) => ({
+                id: zone.dataset['control']!,
+                box: zone.getBoundingClientRect(),
+              }));
+            return {
+              some: zones.length > 0,
+              below: screen.top >= stage.bottom,
+              hit: zones
+                .filter(({ box }) => box.bottom > screen.top || box.bottom > stage.bottom + 0.5)
+                .map(({ id }) => id),
+            };
+          });
+        await expect
+          .poll(covered, { message: `«${shot}» a ${width} × ${height}` })
+          .toEqual({ some: true, below: true, hit: [] });
+      }
+    }
+  });
+
   test('sin ningún gesto, el 3D llega igual cuando la página lleva unos segundos quieta', async ({
     page,
   }) => {
@@ -310,6 +356,26 @@ test.describe('escenario 3D', () => {
     await driver.control('layer-1').focus();
     await page.keyboard.press('ArrowDown');
     await expect(driver.control('layer-1')).toHaveAttribute('aria-valuenow', '99');
+  });
+
+  test('las etiquetas de la barra aguantan el puntero encima y se cierran con Escape', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(90_000);
+    await openStage(page);
+    const bar = page.locator('trn-stage-toolbar');
+    // Con la barra en una fila, por encima; en tres (al lado del titular o en una ventana estrecha),
+    // por debajo: encima están las fichas.
+    for (const width of [1440, 1024, 600]) {
+      await page.setViewportSize({ width, height: 800 });
+      await bar.scrollIntoViewIfNeeded();
+      for (const name of ['Pantalla completa', 'Atajos']) {
+        const button = bar.getByRole('button', { name });
+        const where = `«${name}» a ${width} px`;
+        await expectTipBehaves(page, button, button.locator('.toggle__tip'), where);
+      }
+    }
   });
 
   test('axe en cada vista del 3D: «Inspeccionar», «Despiezar» y con la chuleta abierta', async ({
