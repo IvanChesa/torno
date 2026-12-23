@@ -13,8 +13,9 @@
 import { dbToGain } from '../effects';
 import { SynthFilter } from '../filter';
 import { midiToFrequency } from '../music';
-import { createRandom, jitter, noise, type Random } from '../random';
+import { createRandom, jitter, type Random } from '../random';
 import { curveAt, type Curve } from './curve';
+import { hiss } from './hiss';
 import { startFrame, velocityGain, type Instrument, type PlayedNote } from './instrument';
 import { ring, type Mode } from './modal';
 import type { NoteBuffer } from './stereo';
@@ -141,12 +142,13 @@ function boardModes(random: Random, gain: number): Mode[] {
 
 /** El soplo del fieltro al tocar la cuerda. */
 function felt(out: NoteBuffer, sampleRate: number, random: Random, gain: number): void {
+  const white = hiss(random, sampleRate);
   const filter = new SynthFilter(sampleRate);
   const frames = Math.min(out.length, Math.round(0.06 * sampleRate));
   const fade = Math.exp(-1 / (0.012 * sampleRate));
   let level = 0.9 * gain;
   for (let i = 0; i < frames; i++) {
-    const x = level * Math.min(1, i / 70) * filter.step(noise(random), 750, 0.8, 'bandpass');
+    const x = level * Math.min(1, i / 70) * filter.step(white(), 750, 0.8, 'bandpass');
     out.left[i] = out.left[i]! + x;
     out.right[i] = out.right[i]! + 0.92 * x;
     level *= fade;

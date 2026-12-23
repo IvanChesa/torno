@@ -7,7 +7,8 @@ import { dbToGain } from '../effects';
 import { SynthFilter } from '../filter';
 import { midiToFrequency } from '../music';
 import { sine } from '../oscillators';
-import { jitter, noise } from '../random';
+import { jitter } from '../random';
+import { hiss } from './hiss';
 import { velocityGain, type Instrument, type PlayedNote } from './instrument';
 
 export interface WindSpec {
@@ -76,8 +77,9 @@ export function wind(spec: WindSpec): Instrument {
       const end = last.time + last.seconds;
       const frames = Math.round((end - start + 2.5 * spec.release) * sampleRate);
       const origin = Math.round(start * sampleRate);
+      const breathNoise = hiss(random, sampleRate);
       const air = new SynthFilter(sampleRate);
-      const hiss = new SynthFilter(sampleRate);
+      const top = new SynthFilter(sampleRate);
       const harmonics = spec.harmonics.map(dbToGain);
       let phase = 0;
       let index = 0;
@@ -107,9 +109,9 @@ export function wind(spec: WindSpec): Instrument {
         level = target + (level - target) * (target > level ? rise : fall);
         midi = note.midi + (midi - note.midi) * slide;
         const depth = Math.min(1, Math.max(0, (age - 0.22) / 0.5));
-        const vibrato = Math.sin(
-          TAU * spec.vibratoHz * (1 + 0.04 * Math.sin(t)) * t + vibratoStart,
-        );
+        // Su velocidad va y viene un 4 %. Es la integral de Hz·(1 + 0,04·sen t): si se multiplicara la
+        // velocidad por `t`, a los dos minutos iría cinco veces más rápido.
+        const vibrato = Math.sin(TAU * spec.vibratoHz * (t - 0.04 * Math.cos(t)) + vibratoStart);
         const cents =
           depth * spec.vibratoCents * vibrato +
           2.5 * Math.sin(TAU * wander[0] * t) +
@@ -135,9 +137,9 @@ export function wind(spec: WindSpec): Instrument {
             if (upper > sampleRate * 0.45) break;
             x += harmonics[h]! * blow * sine(phase * (h + 2) + 0.13 * h);
           }
-          const white = noise(random);
+          const white = breathNoise();
           x += breath * (3.2 * air.step(white, hz * 1.5, 1.2, 'bandpass'));
-          x += 0.5 * breath * hiss.step(white, 4200, 0.7, 'bandpass');
+          x += 0.5 * breath * top.step(white, 4200, 0.7, 'bandpass');
           phase += step;
           if (phase >= 1) phase -= 1;
           const at = origin + i;

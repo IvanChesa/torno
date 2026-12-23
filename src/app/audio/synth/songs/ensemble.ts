@@ -7,7 +7,8 @@
 import { dbToGain } from '../effects';
 import { midiToFrequency } from '../music';
 import { SINE_SIZE, SINE_TABLE } from '../oscillators';
-import { createRandom, jitter, noise, type Random } from '../random';
+import { createRandom, jitter, type Random } from '../random';
+import { hiss } from './hiss';
 import { velocityGain, type Instrument, type PlayedNote } from './instrument';
 import type { NoteBuffer } from './stereo';
 
@@ -174,13 +175,14 @@ function addAir(
   sampleRate: number,
   random: Random,
 ): void {
+  const white = hiss(random, sampleRate);
   const top = 1 - Math.exp((-TAU * 8000) / sampleRate);
   const bottom = 1 - Math.exp((-TAU * 2500) / sampleRate);
   for (const channel of [out.left, out.right]) {
     let high = 0;
     let low = 0;
     for (let i = 0; i < out.length; i++) {
-      high += top * (noise(random) - high);
+      high += top * (white() - high);
       low += bottom * (high - low);
       channel[i] = channel[i]! + gain * envelope[i]! * (high - low);
     }

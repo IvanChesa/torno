@@ -7,7 +7,8 @@
  */
 import { SynthFilter } from '../filter';
 import { sine } from '../oscillators';
-import { jitter, noise, type Random } from '../random';
+import { jitter, type Random } from '../random';
+import { hiss } from './hiss';
 import { startFrame, velocityGain, type Instrument } from './instrument';
 
 /** Donde suena un ambiente. `add` suma una muestra con la entrada y la salida suaves ya puestas. */
@@ -76,7 +77,7 @@ export const crickets = (): Instrument =>
     for (const [hz, every, pulses, pan, level] of CRICKETS) {
       let at = every * random();
       while (at < seconds) {
-        // Cada canto son pulsos de 17 ms, cada uno algo más fuerte que el anterior.
+        // Cada canto son pulsos de 19 ms, cada uno algo más fuerte que el anterior.
         for (let pulse = 0; pulse < pulses; pulse++) {
           const gain = level * (0.55 + (0.45 * pulse) / (pulses - 1)) * (0.85 + 0.3 * random());
           const pitch = hz * (1 + jitter(random, 0.004));
@@ -95,11 +96,12 @@ export const embers = (): Instrument =>
   ambience((air) => {
     const { frames, sampleRate, random } = air;
     const seconds = frames / sampleRate;
+    const white = hiss(random, sampleRate);
     const left = new SynthFilter(sampleRate);
     const right = new SynthFilter(sampleRate);
     for (let i = 0; i < frames; i++) {
-      const x = 0.05 * left.step(noise(random), 480, 0.6, 'bandpass');
-      const y = 0.05 * right.step(noise(random), 520, 0.6, 'bandpass');
+      const x = 0.05 * left.step(white(), 480, 0.6, 'bandpass');
+      const y = 0.05 * right.step(white(), 520, 0.6, 'bandpass');
       air.add(i, x, y);
     }
     let at = 0;
@@ -121,6 +123,7 @@ export const stream = (): Instrument =>
   ambience((air) => {
     const { frames, sampleRate, random } = air;
     const seconds = frames / sampleRate;
+    const white = hiss(random, sampleRate);
     for (const [left, right] of [
       [1, 0],
       [0, 1],
@@ -130,7 +133,7 @@ export const stream = (): Instrument =>
       const [a, b, c] = [random(), random(), random()];
       for (let i = 0; i < frames; i++) {
         const t = i / sampleRate;
-        const x = noise(random);
+        const x = white();
         const swell = 0.7 + 0.2 * sine(0.11 * t + a) + 0.1 * sine(0.37 * t + b);
         const splash = 0.6 + 0.4 * sine(0.23 * t + c);
         const water =

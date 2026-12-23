@@ -6,8 +6,9 @@
 import { dbToGain } from '../effects';
 import { SynthFilter } from '../filter';
 import { midiToFrequency } from '../music';
-import { createRandom, jitter, noise } from '../random';
+import { createRandom, jitter } from '../random';
 import { curveAt, type Curve } from './curve';
+import { hiss } from './hiss';
 import { startFrame, velocityGain, type Instrument } from './instrument';
 import { ring, type Mode } from './modal';
 
@@ -197,6 +198,7 @@ export function barModes(spec: BarSpec, midi: number, velocity: number): Mode[] 
 export function bars(spec: BarSpec): Instrument {
   return (stage, notes) => {
     const { sampleRate, random } = stage;
+    const white = hiss(random, sampleRate);
     const [malletHz, malletDecay, malletDb] = spec.mallet;
     for (const note of notes) {
       const gate = spec.rings ? 60 : note.seconds;
@@ -211,7 +213,7 @@ export function bars(spec: BarSpec): Instrument {
       const frames = Math.min(stage.note.length, Math.round(8 * malletDecay * sampleRate));
       for (let i = 0; i < frames; i++) {
         const w = Math.exp(-i / (malletDecay * sampleRate)) * Math.min(1, i / 12);
-        const x = level * w * filter.step(noise(random), malletHz, 1.1, 'bandpass');
+        const x = level * w * filter.step(white(), malletHz, 1.1, 'bandpass');
         stage.note.left[i] = stage.note.left[i]! + x;
         stage.note.right[i] = stage.note.right[i]! + x;
       }

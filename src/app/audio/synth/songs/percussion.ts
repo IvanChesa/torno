@@ -7,7 +7,8 @@
 import { dbToGain, softClip } from '../effects';
 import { SynthFilter } from '../filter';
 import { sine } from '../oscillators';
-import { createRandom, jitter, noise, type Random } from '../random';
+import { createRandom, jitter, type Random } from '../random';
+import { hiss } from './hiss';
 import { velocityGain, type Instrument, type PlayedNote, type Stage } from './instrument';
 import { fadeOut, ring, type Mode } from './modal';
 import { louder, steps, type ScoreNote } from './score';
@@ -69,13 +70,14 @@ export const CLUB_KICK: KickSpec = {
 const kick =
   (spec: KickSpec): Hit =>
   (out, sampleRate, random, force) => {
+    const white = hiss(random, sampleRate);
     const click = new SynthFilter(sampleRate);
     let phase = 0.22;
     mono(out, sampleRate, spec.decay * 4.5, (t) => {
       const hz = spec.to + (spec.from - spec.to) * Math.exp(-t / spec.sweep);
       phase = (phase + hz / sampleRate) % 1;
       const body = sine(phase) * Math.exp(-t / spec.decay) * Math.min(1, t / 0.0012);
-      const tick = click.step(noise(random), spec.clickHz, 0.7, 'bandpass');
+      const tick = click.step(white(), spec.clickHz, 0.7, 'bandpass');
       const beater = spec.click * (0.4 + 0.8 * force) * 1.6 * tick * Math.exp(-t / 0.0035);
       return (softClip(spec.drive * (body + beater)) / softClip(spec.drive)) * 0.9;
     });
@@ -83,6 +85,7 @@ const kick =
 
 /** Caja con escobilla: un roce breve con algo de parche debajo. */
 const brushTap: Hit = (out, sampleRate, random, force) => {
+  const white = hiss(random, sampleRate);
   const low = new SynthFilter(sampleRate);
   const high = new SynthFilter(sampleRate);
   let phase = 0;
@@ -90,9 +93,9 @@ const brushTap: Hit = (out, sampleRate, random, force) => {
     const hz = 178 + 60 * Math.exp(-t / 0.01);
     phase = (phase + hz / sampleRate) % 1;
     const skin = sine(phase) * Math.exp(-t / 0.055) * 0.34 * Math.min(1, t / 0.001);
-    const white = noise(random);
-    const wires = 1.5 * low.step(white, 2300, 0.6, 'bandpass') * Math.exp(-t / 0.05);
-    const air = 0.7 * high.step(white, 6200, 0.7, 'bandpass') * Math.exp(-t / 0.075);
+    const x = white();
+    const wires = 1.5 * low.step(x, 2300, 0.6, 'bandpass') * Math.exp(-t / 0.05);
+    const air = 0.7 * high.step(x, 6200, 0.7, 'bandpass') * Math.exp(-t / 0.075);
     const spread = Math.min(1, t / (0.004 + 0.003 * (1 - force)));
     return skin + spread * (wires + air) * (0.55 + 0.45 * force);
   });
@@ -100,10 +103,11 @@ const brushTap: Hit = (out, sampleRate, random, force) => {
 
 /** El arrastre de la escobilla en círculo sobre el parche. */
 const brushSweep: Hit = (out, sampleRate, random) => {
+  const white = hiss(random, sampleRate);
   const band = new SynthFilter(sampleRate);
   mono(out, sampleRate, 0.42, (t) => {
     const w = Math.sin(Math.PI * Math.min(1, t / 0.4)) ** 1.5;
-    return 1.2 * w * band.step(noise(random), 2600 + 2200 * w, 0.6, 'bandpass');
+    return 1.2 * w * band.step(white(), 2600 + 2200 * w, 0.6, 'bandpass');
   });
 };
 
@@ -225,6 +229,7 @@ const cymbal =
 
 /** Caja electrónica con palmada: cuerpo corto, bordonera y tres roces muy juntos. */
 const clubSnare: Hit = (out, sampleRate, random, force) => {
+  const white = hiss(random, sampleRate);
   const band = new SynthFilter(sampleRate);
   const top = new SynthFilter(sampleRate);
   let phase = 0;
@@ -232,37 +237,39 @@ const clubSnare: Hit = (out, sampleRate, random, force) => {
     const hz = 188 + 130 * Math.exp(-t / 0.012);
     phase = (phase + hz / sampleRate) % 1;
     const body = sine(phase) * Math.exp(-t / 0.06) * 0.5;
-    const white = noise(random);
+    const x = white();
     let claps = 0;
     for (const at of [0, 0.0095, 0.02]) if (t >= at) claps = Math.exp(-(t - at) / 0.006);
     const tail = 0.5 * Math.exp(-t / 0.085);
-    const wires = band.step(white, 1900, 0.8, 'bandpass') * (claps + tail);
-    const air = top.step(white, 7000, 0.7, 'highpass') * Math.exp(-t / 0.05) * 0.35;
+    const wires = band.step(x, 1900, 0.8, 'bandpass') * (claps + tail);
+    const air = top.step(x, 7000, 0.7, 'highpass') * Math.exp(-t / 0.05) * 0.35;
     return 0.9 * softClip(body + 1.35 * wires + air * (0.6 + 0.6 * force));
   });
 };
 
 /** Maraca de semillas; la de vuelta, más clara y más corta que la de ida. */
 const shaker: Hit = (out, sampleRate, random, force) => {
+  const white = hiss(random, sampleRate);
   const band = new SynthFilter(sampleRate);
   const back = force < 0.5;
   const center = back ? 7600 : 6300;
   const rise = back ? 0.014 : 0.02;
   mono(out, sampleRate, 0.13, (t) => {
     const w = t < rise ? (t / rise) ** 2 : Math.exp(-(t - rise) / 0.02);
-    return 1.5 * w * band.step(noise(random), center, 1.1, 'bandpass');
+    return 1.5 * w * band.step(white(), center, 1.1, 'bandpass');
   });
 };
 
 /** Udu: un cántaro de barro. El aire de dentro hace el grave, que sube al destapar el agujero. */
 const uduLow: Hit = (out, sampleRate, random, force) => {
+  const white = hiss(random, sampleRate);
   let phase = 0;
   const skin = new SynthFilter(sampleRate);
   mono(out, sampleRate, 0.75, (t) => {
     const hz = 74 + 34 * (1 - Math.exp(-t / 0.09)) + 26 * Math.exp(-t / 0.008);
     phase = (phase + hz / sampleRate) % 1;
     const air = sine(phase) * Math.exp(-t / 0.17) * Math.min(1, t / 0.004);
-    const palm = skin.step(noise(random), 480, 0.9, 'bandpass') * Math.exp(-t / 0.012);
+    const palm = skin.step(white(), 480, 0.9, 'bandpass') * Math.exp(-t / 0.012);
     return 0.85 * air + 0.5 * force * palm;
   });
 };
@@ -310,10 +317,11 @@ const frameDrum: Hit = (out, sampleRate, random, force) => {
     };
   });
   ring(out, modes, { attack: 0.0018, gate: 9, release: 0.1 }, sampleRate);
+  const white = hiss(random, sampleRate);
   const slap = new SynthFilter(sampleRate);
   for (let i = 0; i < Math.min(out.length, frames(0.05, sampleRate)); i++) {
     const t = i / sampleRate;
-    const x = 0.5 * force * slap.step(noise(random), 1300, 0.8, 'bandpass') * Math.exp(-t / 0.007);
+    const x = 0.5 * force * slap.step(white(), 1300, 0.8, 'bandpass') * Math.exp(-t / 0.007);
     out.left[i] = out.left[i]! + x;
     out.right[i] = out.right[i]! + x;
   }
@@ -321,13 +329,14 @@ const frameDrum: Hit = (out, sampleRate, random, force) => {
 
 /** Golpe grave de los cambios de sección. */
 const boom: Hit = (out, sampleRate, random) => {
+  const white = hiss(random, sampleRate);
   const low = new SynthFilter(sampleRate);
   let phase = 0;
   mono(out, sampleRate, 2.6, (t) => {
     const hz = 41 + 46 * Math.exp(-t / 0.07);
     phase = (phase + hz / sampleRate) % 1;
     const body = sine(phase) * Math.exp(-t / 0.6) * Math.min(1, t / 0.002);
-    const rumble = low.step(noise(random), 170, 0.7, 'lowpass') * Math.exp(-t / 0.25);
+    const rumble = low.step(white(), 170, 0.7, 'lowpass') * Math.exp(-t / 0.25);
     return softClip(1.3 * body + 1.6 * rumble) * 0.9;
   });
 };
@@ -427,6 +436,7 @@ export function kit(layout: KitLayout): Instrument {
 export function riser(direction: 'up' | 'down'): Instrument {
   return (stage, notes) => {
     const { sampleRate, random, note: out } = stage;
+    const white = hiss(random, sampleRate);
     for (const note of notes) {
       const length = frames(note.seconds, sampleRate);
       out.reset(length);
@@ -437,8 +447,8 @@ export function riser(direction: 'up' | 'down'): Instrument {
         const x = direction === 'up' ? progress : 1 - progress;
         const hz = 300 * 2 ** (4.6 * x);
         const level = x ** 2.2;
-        out.left[i] = 0.9 * level * left.step(noise(random), hz, 1.1, 'bandpass');
-        out.right[i] = 0.9 * level * right.step(noise(random), hz * 1.04, 1.1, 'bandpass');
+        out.left[i] = 0.9 * level * left.step(white(), hz, 1.1, 'bandpass');
+        out.right[i] = 0.9 * level * right.step(white(), hz * 1.04, 1.1, 'bandpass');
       }
       fadeOut(out, frames(0.012, sampleRate));
       const gain = velocityGain(note.velocity);

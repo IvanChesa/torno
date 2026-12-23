@@ -1,8 +1,8 @@
 /**
  * La interpretación: de la partitura (exacta) a lo que toca una persona. Nada se sale de la rejilla
- * más de unas centésimas, porque encima se tocan los bucles de Torno, pero nada cae clavado: los
- * tiempos fuertes pesan más, los acordes se abren, el *swing* retrasa las notas de paso y el pedal
- * alarga lo que coge.
+ * más de unas centésimas, porque encima se tocan los bucles de Torno, salvo los últimos compases, que
+ * se estiran para acabar. Pero nada cae clavado: los tiempos fuertes pesan más, los acordes se abren,
+ * el *swing* retrasa las notas de paso y el pedal alarga lo que coge.
  */
 import { createRandom, jitter } from '../random';
 import type { PlayedNote } from './instrument';
@@ -12,7 +12,7 @@ export interface PlayStyle {
   /** Variación al azar del tiempo (segundos) y de la fuerza. */
   readonly loose?: number;
   readonly uneven?: number;
-  /** Segundos entre las notas de un acorde, de grave a aguda (negativo: de aguda a grave). */
+  /** Segundos entre las notas de un acorde, de grave a aguda. */
   readonly spread?: number;
   /** Retraso fijo de la pista, en segundos: detrás del pulso (o delante, si es negativo). */
   readonly late?: number;
@@ -69,44 +69,37 @@ export function perform(
   const played: PlayedNote[] = [];
   const sorted = [...notes].sort((a, b) => a.beat - b.beat || a.midi - b.midi);
   const middle = notes.reduce((sum, note) => sum + note.midi, 0) / Math.max(1, notes.length);
+  // El *swing* mueve la rejilla, no solo las entradas: una nota ligada aguanta hasta que entra la
+  // siguiente, aunque entre tarde.
+  const onGrid = (beat: number): number => {
+    const { unit, amount } = style.swing ?? { unit: 1, amount: 0 };
+    const position = Math.round(beat / unit);
+    const isOff = position % 2 !== 0 && Math.abs(beat / unit - position) < 1e-6;
+    return secondsAt(isOff ? beat + amount * unit : beat, timing) + late;
+  };
   let chordBeat = NaN;
   let chordIndex = 0;
-  let chordSize = 1;
-  sorted.forEach((note, index) => {
-    if (note.beat === chordBeat) {
-      chordIndex++;
-    } else {
-      chordBeat = note.beat;
-      chordIndex = 0;
-      chordSize = 1;
-      while (sorted[index + chordSize]?.beat === note.beat) chordSize++;
-    }
-    const place = spread >= 0 ? chordIndex : chordSize - 1 - chordIndex;
-    let beat = note.beat;
-    if (style.swing) {
-      const { unit, amount } = style.swing;
-      const position = beat / unit;
-      const isOff = Math.abs(position - Math.round(position)) < 1e-6 && Math.round(position) % 2;
-      if (isOff) beat += amount * unit;
-    }
+  for (const note of sorted) {
+    chordIndex = note.beat === chordBeat ? chordIndex + 1 : 0;
+    chordBeat = note.beat;
     const bar =
       (((note.beat % timing.beatsPerBar) + timing.beatsPerBar) % timing.beatsPerBar) + 1e-9;
     const weight =
       (meter[Math.floor((bar / timing.beatsPerBar) * meter.length)] ?? 0) +
       ((style.sing ?? 0) * (note.midi - middle)) / 12;
-    const time = secondsAt(beat, timing) + late + place * Math.abs(spread) + jitter(random, loose);
+    const start = onGrid(note.beat);
+    const time = start + chordIndex * spread + jitter(random, loose);
+    const written = note.beat + note.beats;
     const lift = style.pedal?.find((at) => at > note.beat + 1e-6);
-    const end =
-      lift !== undefined ? Math.max(note.beat + note.beats, lift) : note.beat + note.beats;
-    const written = secondsAt(end, timing) - secondsAt(note.beat, timing);
-    const seconds = lift !== undefined ? written - 0.02 : written * length;
+    const held = onGrid(lift === undefined ? written : Math.max(written, lift)) - start;
+    const seconds = lift === undefined ? held * length : held - 0.02;
     played.push({
       time: Math.max(0, time),
-      seconds: Math.max(0.03, seconds - (time - secondsAt(note.beat, timing))),
+      seconds: Math.max(0.03, seconds - (time - start)),
       midi: note.midi,
       velocity: Math.min(1, Math.max(0.04, note.velocity + weight + jitter(random, uneven))),
     });
-  });
+  }
   return played;
 }
 

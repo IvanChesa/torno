@@ -6,8 +6,9 @@
 import { dbToGain } from '../effects';
 import { SynthFilter } from '../filter';
 import { midiToFrequency } from '../music';
-import { createRandom, jitter, noise, type Random } from '../random';
+import { createRandom, jitter, type Random } from '../random';
 import { curveAt, type Curve } from './curve';
+import { hiss } from './hiss';
 import { startFrame, velocityGain, type Instrument } from './instrument';
 import { ring, type Mode } from './modal';
 import type { NoteBuffer } from './stereo';
@@ -69,11 +70,11 @@ export const NYLON: StringSpec = {
   brightness: 2600,
   stiffness: 6e-5,
   decay: [
-    [40, 5],
-    [52, 3.4],
-    [64, 2.3],
-    [76, 1.3],
-    [88, 0.7],
+    [40, 7],
+    [52, 4.8],
+    [64, 3.1],
+    [76, 1.7],
+    [88, 0.8],
   ],
   damping: 0.36,
   release: 0.16,
@@ -95,11 +96,11 @@ export const UPRIGHT: StringSpec = {
   brightness: 900,
   stiffness: 1.2e-4,
   decay: [
-    [28, 3.4],
-    [36, 2.9],
-    [43, 2.3],
-    [52, 1.6],
-    [64, 0.9],
+    [28, 5],
+    [36, 4.2],
+    [43, 3.3],
+    [52, 2.2],
+    [64, 1.2],
   ],
   damping: 0.42,
   release: 0.13,
@@ -220,12 +221,13 @@ function fingerNoise(
   velocity: number,
 ): void {
   const [hz, db] = spec.finger;
+  const white = hiss(random, sampleRate);
   const filter = new SynthFilter(sampleRate);
   const gain = 0.6 * dbToGain(db) * (0.5 + velocity);
   const frames = Math.min(out.length, Math.round(0.03 * sampleRate));
   for (let i = 0; i < frames; i++) {
     const t = i / sampleRate;
-    const x = filter.step(noise(random), hz, 0.9, 'bandpass') * Math.exp(-t / 0.005) * gain;
+    const x = filter.step(white(), hz, 0.9, 'bandpass') * Math.exp(-t / 0.005) * gain;
     out.left[i] = out.left[i]! + x;
     out.right[i] = out.right[i]! + x;
   }

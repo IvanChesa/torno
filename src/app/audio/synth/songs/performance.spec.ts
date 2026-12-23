@@ -1,5 +1,6 @@
 // La interpretación: de pulsos a segundos (con el rubato y el final estirado) y lo que cada estilo
-// le hace a las notas. Nada puede alejarse de la rejilla, que encima se tocan los bucles.
+// le hace a las notas. Salvo en el final, nada puede alejarse de la rejilla: encima se tocan los
+// bucles.
 import { describe, expect, it } from 'vitest';
 import { pedalEvery, perform, secondsAt, type PlayStyle, type Timing } from './performance';
 import { read } from './score';
@@ -63,19 +64,29 @@ describe('tocar una voz', () => {
     });
   });
 
-  it('abre los acordes de grave a aguda, o al revés', () => {
-    const chord = read('[C4 E4 G4]:4', { unit: 0.25, bar: 4 });
-    const up = perform(chord, { ...EXACT, spread: 0.02 }, TIMING, 1);
-    expect(up.map((note) => note.midi)).toEqual([60, 64, 67]);
-    [1, 1.02, 1.04].forEach((time, index) => expect(up[index]!.time).toBeCloseTo(time));
-    const down = perform(chord, { ...EXACT, spread: -0.02 }, TIMING, 1);
-    [1.04, 1.02, 1].forEach((time, index) => expect(down[index]!.time).toBeCloseTo(time));
+  it('abre los acordes de grave a aguda, y cada uno por su cuenta', () => {
+    const chords = read('[C4 E4 G4]:4 [D4 F4]', { unit: 0.25, bar: 4 });
+    const played = perform(chords, { ...EXACT, spread: 0.02 }, TIMING, 1);
+    expect(played.map((note) => note.midi)).toEqual([60, 64, 67, 62, 65]);
+    [1, 1.02, 1.04, 1.5, 1.52].forEach((time, index) =>
+      expect(played[index]!.time).toBeCloseTo(time),
+    );
   });
 
   it('el swing retrasa las partes débiles y deja las fuertes donde están', () => {
     const notes = read('C4 C4 C4 C4', { unit: 0.25, bar: 4 });
     const played = perform(notes, { ...EXACT, swing: { unit: 0.25, amount: 0.2 } }, TIMING, 1);
     [1, 1.15, 1.25, 1.4].forEach((time, index) => expect(played[index]!.time).toBeCloseTo(time));
+  });
+
+  it('lo ligado sigue ligado con swing y con la pista detrás del pulso', () => {
+    const notes = read('C4:3 D4:1 E4:2 F4:1 G4:1 A4:3 B4:1 C5:4', { unit: 0.25, bar: 4 });
+    const style: PlayStyle = { ...EXACT, swing: { unit: 0.25, amount: 0.3 }, late: 0.03 };
+    const played = perform(notes, style, TIMING, 1);
+    played.slice(1).forEach((note, index) => {
+      const before = played[index]!;
+      expect(before.time + before.seconds, `nota ${index + 1}`).toBeCloseTo(note.time);
+    });
   });
 
   it('el compás pesa, la melodía canta al subir y la pista puede ir detrás', () => {

@@ -78,27 +78,42 @@ const PITCHED: readonly (readonly [string, Instrument, number, number])[] = [
   ['solista', synth(SYNTH_LEAD), 74, 10],
   ['sierras', synth(SAW_CHORD), 62, 14],
 ];
+/** El bajo y el solista llevan a propósito un seno una octava por debajo: su altura se mira sin él. */
+const WITHOUT_SUB: Readonly<Record<string, Instrument>> = {
+  bajo: synth({ ...SYNTH_BASS, sub: 0 }),
+  solista: synth({ ...SYNTH_LEAD, sub: 0 }),
+};
 
-describe.each(PITCHED)('%s', (_name, instrument, midi, tolerance) => {
+/** El pico más alto alrededor de una frecuencia (±6 %). */
+function peakAround(spec: ReturnType<typeof spectrum>, hz: number): { hz: number; db: number } {
+  const [first, ...rest] = peaks(spec, hz * 0.94, hz * 1.06, 0);
+  if (!first) return { hz, db: -Infinity };
+  const best = rest.reduce((a, b) => (b.magnitude > a.magnitude ? b : a), first);
+  return { hz: best.hz, db: gainToDb(best.magnitude) };
+}
+
+describe.each(PITCHED)('%s', (name, instrument, midi, tolerance) => {
   const loud = play(instrument, [note(midi, 0.85)], 6);
   const soft = play(instrument, [note(midi, 0.4)], 6);
 
-  it('está afinado', () => {
+  it('está afinado y en su octava', () => {
     const hz = midiToFrequency(midi);
-    const spec = spectrum(slice(loud, 0.6, 1.5), RATE, 1 << 17);
-    const found = peaks(spec, hz * 0.94, hz * 1.06, 0).reduce((a, b) =>
-      b.magnitude > a.magnitude ? b : a,
-    );
-    const top = Math.max(...spec.magnitude);
+    const bare = WITHOUT_SUB[name];
+    const audio = bare ? play(bare, [note(midi, 0.85)], 2) : loud;
+    const spec = spectrum(slice(audio, 0.6, 1.5), RATE, 1 << 17);
+    const found = peakAround(spec, hz);
     expect(Math.abs(frequencyToMidi(found.hz) - midi) * 100).toBeLessThan(tolerance);
     // La fundamental se oye: no más de 20 dB por debajo de lo más fuerte.
-    expect(gainToDb(found.magnitude / top)).toBeGreaterThan(-20);
+    expect(found.db - gainToDb(Math.max(...spec.magnitude))).toBeGreaterThan(-20);
+    // Y es la fundamental, no el segundo armónico de una nota una octava más grave.
+    expect(found.db - peakAround(spec, hz / 2).db).toBeGreaterThan(9);
   });
 
-  it('se oye a tiempo, calla del todo y no acaba con un salto', () => {
+  it('se oye a tiempo, calla del todo, sin continua y sin acabar con un salto', () => {
     const peak = peakOf(loud.left);
     expect(peak).toBeGreaterThan(0.02);
     expect(peak).toBeLessThan(1);
+    expect(spectrum(slice(loud, 0.6, 1.5), RATE, 1 << 15).magnitude[0]).toBeLessThan(0.02 * peak);
     // Antes de la nota, como mucho el arranque de una sección, que se adelanta un poco.
     expect(peakOf(slice(loud, 0, 0.35))).toBe(0);
     expect(rmsOf(slice(loud, 0.5, 0.7))).toBeGreaterThan(0.1 * peak);
@@ -171,6 +186,35 @@ describe('lo que distingue a cada uno', () => {
     expect(balance(96)).toBeGreaterThan(1.4);
   });
 
+  it('una sección de cuerda, un coro o un colchón se reparten a los dos lados', () => {
+    for (const spec of [STRINGS, CHOIR, WARM_PAD]) {
+      const audio = play(ensemble(spec), [note(62, 0.7, 0.3, 4)], 5);
+      const [left, right] = [audio.left, audio.right].map((side) => cut(side, RATE, 1, 4));
+      expect(Math.abs(gainToDb(rmsOf(left!) / rmsOf(right!)))).toBeLessThan(2);
+      let both = 0;
+      left!.forEach((x, i) => (both += x * right![i]!));
+      expect(both / (left!.length * rmsOf(left!) * rmsOf(right!))).toBeLessThan(0.95);
+    }
+  });
+
+  it('los sintetizadores no inventan notas en los agudos (*aliasing*)', () => {
+    // Sin corregir los saltos de la sierra, a 32 kHz los armónicos que no caben vuelven doblados.
+    const { magnitude, binHz } = spectrum(
+      slice(play(synth(SAW_CHORD), [note(98, 0.9, 0.2, 2)], 2.5), 0.6, 1.6),
+      RATE,
+      1 << 16,
+    );
+    const hz = midiToFrequency(98);
+    let written = 0;
+    let folded = 0;
+    magnitude.forEach((value, bin) => {
+      const harmonic = (bin * binHz) / hz;
+      if (Math.abs(harmonic - Math.round(harmonic)) < 0.06) written += value * value;
+      else folded += value * value;
+    });
+    expect(10 * Math.log10(folded / written)).toBeLessThan(-30);
+  });
+
   it('una sección de pizzicato son tres músicos y una guitarra, uno', () => {
     const [first, second] = [0, 1].map((player) => stringModes(PIZZICATO, 60, 0.6, RATE, player));
     expect(first).not.toEqual(second);
@@ -190,6 +234,42 @@ describe('lo que distingue a cada uno', () => {
     };
     expect(floor(legato, 0.6, 0.8)).toBeGreaterThan(-9);
     expect(floor(apart, 0.7, 1.05)).toBeLessThan(-40);
+  });
+
+  it('el vibrato va siempre a su velocidad, también a los dos minutos de canción', () => {
+    for (const [spec, hz] of [
+      [FLUTE, 5.2],
+      [OCARINA, 5],
+    ] as const) {
+      for (const time of [0.5, 37, 94, 121]) {
+        const { left } = play(wind(spec), [note(76, 0.7, time, 3)], time + 3.5);
+        // El vibrato mueve sobre todo el volumen: su velocidad es la de la envolvente.
+        const envelope = Float32Array.from({ length: 200 }, (_, k) =>
+          rmsOf(cut(left, RATE, time + 0.8 + k / 100, time + 0.82 + k / 100)),
+        );
+        const mean = envelope.reduce((sum, x) => sum + x, 0) / envelope.length;
+        const spec100 = spectrum(
+          envelope.map((x) => x - mean),
+          100,
+          1 << 12,
+        );
+        const [speed] = peaks(spec100, 2, 45, 0).sort((a, b) => b.magnitude - a.magnitude);
+        expect(Math.abs(speed!.hz - hz), `en el segundo ${time}`).toBeLessThan(0.5);
+      }
+    }
+  });
+
+  it('el aire de los vientos pesa lo mismo a cualquier frecuencia de muestreo', () => {
+    /** Energía entre 3 y 9 kHz, donde de una ocarina solo queda el soplo. */
+    const air = (sampleRate: number) => {
+      const { left } = play(wind(OCARINA), [note(76, 0.7, 0.1, 1)], 1.5, sampleRate);
+      const { magnitude, binHz } = spectrum(cut(left, sampleRate, 0.3, 1), sampleRate, 1 << 17);
+      const band = magnitude.slice(Math.round(3000 / binHz), Math.round(9000 / binHz));
+      return 10 * Math.log10(band.reduce((sum, x) => sum + x * x, 0) * binHz);
+    };
+    for (const sampleRate of [24_000, 96_000]) {
+      expect(Math.abs(air(sampleRate) - air(48_000)), `${sampleRate} Hz`).toBeLessThan(1);
+    }
   });
 
   it('el final de una frase no chasquea aunque la nota corte en lo más alto', () => {

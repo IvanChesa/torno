@@ -101,7 +101,7 @@ export function sub(): Instrument {
       out.reset(length);
       let phase = 0;
       for (let i = 0; i < length; i++) {
-        const x = sine(phase) + 0.2 * sine(2 * phase + 0.1) + 0.08 * sine(3 * phase);
+        const x = sine(phase) + 0.2 * sine(2 * phase) + 0.08 * sine(3 * phase);
         const y = 0.5 * level[i]! * softClip(1.3 * x);
         out.left[i] = y;
         out.right[i] = y;
@@ -205,6 +205,8 @@ export function synth(spec: SynthSpec, openness: Openness = () => 1): Instrument
     const steps = new Float64Array(spec.voices);
     const gainsLeft = new Float64Array(spec.voices);
     const gainsRight = new Float64Array(spec.voices);
+    // La media de un pulso que no es cuadrado: sin quitarla, cada nota entra con un golpe grave.
+    const mean = 2 * spec.pulse - 1;
     for (const note of notes) {
       const length = adsrLength(spec.envelope, note.seconds, sampleRate);
       const level = adsr(spec.envelope, note.seconds, sampleRate);
@@ -243,7 +245,8 @@ export function synth(spec: SynthSpec, openness: Openness = () => 1): Instrument
           let wave: number;
           if (spec.pulse > 0) {
             const shifted = p + 1 - spec.pulse >= 1 ? p - spec.pulse : p + 1 - spec.pulse;
-            wave = 0.8 * ((p < spec.pulse ? 1 : -1) + polyBlep(p, dt) - polyBlep(shifted, dt));
+            const square = (p < spec.pulse ? 1 : -1) + polyBlep(p, dt) - polyBlep(shifted, dt);
+            wave = 0.8 * (square - mean);
           } else {
             wave = 2 * p - 1 - polyBlep(p, dt);
           }
