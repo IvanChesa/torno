@@ -24,6 +24,13 @@ export function songBytes(frames: number): number {
   return frames * BYTES_PER_FRAME;
 }
 
+/** Muestras que dura una canción entera con el transporte a `bpm`: sin tempo propio, las suyas. */
+export function songFramesAt({ frames, bpm }: SongLength, transportBpm: number): number {
+  return bpm > 0 ? Math.ceil((frames * bpm) / transportBpm) : frames;
+}
+
+type SongLength = Pick<SongData, 'frames' | 'bpm'>;
+
 export class SongContent {
   readonly id: string;
   readonly source: SongSource;

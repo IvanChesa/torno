@@ -292,9 +292,17 @@ export interface CoreStatus extends Versioned {
 
 /** Lo que el hilo principal pide al worklet, además de los comandos del núcleo. */
 export type WorkletRequest = Versioned &
-  /** Copia de la sesión (para guardar, autoguardar o exportar); responde con un `SessionCopyEvent`. */
+  /**
+   * Copia de la sesión (para guardar, autoguardar o exportar); responde con un `SessionCopyEvent`. El
+   * audio de la canción solo se copia si llegan páginas vacías a su medida (`createSongPage`), que
+   * vuelven llenas: son decenas de MB, y así no se reservan en el hilo de audio.
+   */
   (
-    | { readonly type: 'copy-session'; readonly id: number }
+    | {
+        readonly type: 'copy-session';
+        readonly id: number;
+        readonly songPages: readonly Int16Array[];
+      }
     /** El procesador deja de pedir `process()` y el nodo se puede liberar. */
     | { readonly type: 'dispose' }
   );
@@ -306,6 +314,11 @@ export interface SessionCopyEvent extends Versioned {
   readonly type: 'session';
   readonly id: number;
   readonly session: SessionState;
+  /**
+   * La canción que hay puesta (o la que espera su compás, con `startBeat: null`). Sin páginas si no
+   * se ha pedido su audio, si aún no había llegado entera o si ya no es la misma.
+   */
+  readonly song: SongData | null;
 }
 
 /**
@@ -389,6 +402,8 @@ export type ExportWorkerRequest = Versioned &
         readonly session: SessionState;
         readonly repeats: number;
         readonly fadeOut: boolean;
+        /** Con ella, la mezcla es la canción entera con los bucles encima: las vueltas no cuentan. */
+        readonly song: SongData | null;
       }
     /** Una pista mono por capa con sonido, una vuelta del bucle. */
     | { readonly type: 'export-stems'; readonly id: number; readonly session: SessionState }

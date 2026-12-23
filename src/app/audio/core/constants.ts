@@ -43,6 +43,11 @@ export const MAX_SONG_BPM = 480;
  * llega a trozos según se renderiza o se lee, sin una reserva de decenas de MB de una vez.
  */
 export const SONG_PAGE_FRAMES = 65_536;
+/**
+ * Lo más que dura una mezcla exportada con la canción: 8 minutos, 138 MB a 48 kHz. Solo se pasa una
+ * muy larga con el tempo muy por debajo del suyo.
+ */
+export const MAX_SONG_MIX_SECONDS = 480;
 /** Ganancia fija máxima con la que se iguala el volumen de un archivo propio. */
 export const MAX_SONG_GAIN = 4;
 /** Volumen de la canción al ponerla: deja sitio a los bucles que se tocan encima. */

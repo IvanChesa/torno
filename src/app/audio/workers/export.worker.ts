@@ -25,10 +25,7 @@ scope.onmessage = (event: MessageEvent<unknown>) => {
     let files: ExportedFile[];
     switch (request.type) {
       case 'export-mix': {
-        const bytes = renderMixWav(request.session, {
-          repeats: request.repeats,
-          fadeOut: request.fadeOut,
-        });
+        const bytes = renderMixWav(request.session, request);
         files = [{ layer: -1, bytes: bytes.buffer }];
         break;
       }

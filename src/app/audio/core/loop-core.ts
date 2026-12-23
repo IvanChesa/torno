@@ -296,6 +296,7 @@ export class LoopCore {
    * mezcla. Con esto, el worklet copia la sesión por tramos (`SessionCopy`) sin parar el audio.
    */
   snapshot(): CopySnapshot {
+    const { content, startBeat, level, filter, repeat, pending } = this.#song;
     return {
       sampleRate: this.sampleRate,
       bpm: this.#transport.bpm,
@@ -307,14 +308,7 @@ export class LoopCore {
         reversed: channel.reversed,
         filter: channel.filter,
       })),
-      song: this.#song.content
-        ? {
-            content: this.#song.content,
-            startBeat: this.#song.startBeat,
-            level: this.#song.level,
-            filter: this.#song.filter,
-          }
-        : null,
+      song: pending ?? (content && { content, startBeat, level, filter, repeat }),
     };
   }
 

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderOffline } from '../core/offline';
 import { EMPTY_LAYER, type SessionState } from '../core/session';
-import { seededRandom } from '../core/test-harness';
+import { maxJump, peak, seededRandom, songData } from '../core/test-harness';
 import { renderMixWav, renderStemWavs, sessionLoopFrames } from './export';
 import { encodeFloatWav, encodeWav, readWav, WavWriter } from './wav';
 import { createZip, crc32, readZip } from './zip';
@@ -222,6 +222,44 @@ describe('exportar', () => {
     const empty = { ...session(), layers: [0, 1, 2, 3].map(() => EMPTY_LAYER) };
     expect(() => renderMixWav(empty, { repeats: 1, fadeOut: false })).toThrow(RangeError);
     expect(() => renderStemWavs(empty)).toThrow(RangeError);
+  });
+
+  it('con la canción: dura lo que ella al tempo de la sesión, con los bucles encima', () => {
+    const state = session();
+    const song = songData(5 * RATE, (i) => 0.3 * Math.sin(0.02 * i), { bpm: 100, startBeat: -1 });
+    const wav = readWav(renderMixWav(state, { repeats: 8, fadeOut: false, song }))!;
+    const left = wav.channels[0]!;
+    // 5 s a 100 BPM, con el transporte a 120: 4,17 s.
+    expect(left).toHaveLength((5 * RATE * 100) / 120);
+    // Las vueltas no cuentan, y sus pistas siguen siendo solo los bucles.
+    expect(renderStemWavs(state).map((stem) => stem.layer)).toEqual([0, 1]);
+    // Los bucles entran con ella: sin la canción, en ese sitio, suena otra cosa.
+    const without = readWav(renderMixWav(state, { repeats: 1, fadeOut: false }))!.channels[0]!;
+    expect(Math.abs(left[60_000]! - without[60_000]!)).toBeGreaterThan(1e-3);
+    // Ni al empezar ni al cortar los bucles a media vuelta hay un salto.
+    const inside = maxJump(left, RATE, 3 * RATE);
+    expect(maxJump(left, 0, RATE / 10)).toBeLessThanOrEqual(inside + 0.01);
+    expect(Math.abs(left[0]!)).toBeLessThan(0.001);
+    expect(Math.abs(left.at(-1)!)).toBeLessThan(0.001);
+    expect(maxJump(left, left.length - RATE / 10)).toBeLessThanOrEqual(inside + 0.01);
+  });
+
+  it('con la canción y el fundido, se apaga en los últimos 2 s; y sin bucles, sale ella sola', () => {
+    const state = { ...session(), layers: [0, 1, 2, 3].map(() => EMPTY_LAYER) };
+    // Sin tempo propio, va a su velocidad.
+    const song = songData(4 * RATE, (i) => 0.3 * Math.sin(0.02 * i));
+    const wav = readWav(renderMixWav(state, { repeats: 1, fadeOut: true, song }))!;
+    const left = wav.channels[0]!;
+    expect(left).toHaveLength(4 * RATE);
+    expect(Math.abs(left[RATE]! - 0.3 * Math.sin(0.02 * RATE))).toBeLessThan(1e-3);
+    expect(peak(left, 3 * RATE - 500, 3 * RATE + 500)).toBeCloseTo(0.15, 2);
+    expect(Math.abs(left.at(-1)!)).toBeLessThan(1e-4);
+  });
+
+  it('una canción tan lenta que pasaría de 8 minutos, no', () => {
+    const song = { ...songData(1, () => 0), frames: 300 * RATE, bpm: 240 };
+    const slow = { ...session(), bpm: 100 };
+    expect(() => renderMixWav(slow, { repeats: 1, fadeOut: false, song })).toThrow('larga');
   });
 
   it('una pista mono por capa con sonido: la capa sola, sin panorama y aunque esté en silencio', () => {

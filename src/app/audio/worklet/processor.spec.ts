@@ -3,6 +3,8 @@
 // navegador. Comprueba el sonido, el ritmo de los estados, la copia de la sesión y la calibración.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PROCESSOR_NAME, PROTOCOL_VERSION, type WorkletEvent } from '../core/protocol';
+import { createSongPage } from '../core/song-pages';
+import { songData } from '../core/test-harness';
 
 const RATE = 48_000;
 
@@ -94,7 +96,8 @@ describe('worklet', () => {
     processor.port.receive('hola');
     processor.port.receive({ v: 1, type: 'play' });
     processor.port.receive(command({ type: 'set-level', layer: 0, level: 9 }));
-    processor.port.receive(command({ type: 'copy-session', id: 'x' }));
+    processor.port.receive(command({ type: 'copy-session', id: 'x', songPages: [] }));
+    processor.port.receive(command({ type: 'copy-session', id: 1 }));
     run(processor, 20);
     const status = events(processor).find((event) => event.type === 'status');
     expect(status?.type === 'status' && status.notices[0]).toMatchObject({
@@ -111,7 +114,7 @@ describe('worklet', () => {
     processor.port.receive(
       command({ type: 'set-sound', layer: 2, sound: { id: 'y', pcm, lengthBeats: 8 } }),
     );
-    processor.port.receive(command({ type: 'copy-session', id: 7 }));
+    processor.port.receive(command({ type: 'copy-session', id: 7, songPages: [] }));
     // En el manejador no se copia nada: sale tras unos bloques.
     const sessions = () =>
       processor.port.sent.filter((s) => (s.message as WorkletEvent).type === 'session');
@@ -124,6 +127,20 @@ describe('worklet', () => {
     expect(event.session.layers[2]!.pcm).not.toBe(pcm);
     expect(event.session.layers[2]!.pcm?.[0]).toBe(0.25);
     expect(sent.transfer).toEqual([event.session.layers[2]!.pcm!.buffer]);
+  });
+
+  it('la canción vuelve en las páginas vacías que trae quien pide su audio', () => {
+    const processor = new Registered();
+    const song = songData(RATE, (frame) => Math.sin(frame / 20) / 2);
+    processor.port.receive(command({ type: 'set-song', song }));
+    const page = createSongPage(RATE, 0);
+    processor.port.receive(command({ type: 'copy-session', id: 3, songPages: [page] }));
+    run(processor, 40);
+    const sent = processor.port.sent.find((s) => (s.message as WorkletEvent).type === 'session')!;
+    const event = sent.message as Extract<WorkletEvent, { type: 'session' }>;
+    expect(event.song).toMatchObject({ serial: song.serial, pages: [page] });
+    expect(page).toEqual(song.pages[0]);
+    expect(sent.transfer).toEqual([page.buffer]);
   });
 
   it('entrega la grabación de la calibración transferida, una sola vez', () => {
