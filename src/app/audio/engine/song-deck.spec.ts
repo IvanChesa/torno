@@ -287,7 +287,7 @@ describe('una canción incluida', () => {
 
   it('de una sesión, entra en su sitio y a su tempo, sin sonar', () => {
     const { deck, workers, take } = setup();
-    const place = { startBeat: -8.9, tempo: 45 };
+    const place = { startBeat: -8.9, tempo: 45, bpm: 90, barSeconds: 0.6 };
     deck.loadLibrary('candil', RATE, { ...options, play: false, place });
     workers[0]!.head(3);
     // A la mitad de velocidad, a un render lento le basta con menos ventaja.
@@ -389,24 +389,79 @@ describe('un archivo del equipo', () => {
 
   it('entra entero, con el volumen igualado', async () => {
     const { deck, workers, loading, status, take } = setup();
-    deck.loadFile('mi tema.mp3', RATE, () => Promise.resolve(ready()), options);
+    const file = new File([], 'mi tema.mp3');
+    deck.loadFile(file, RATE, () => Promise.resolve(ready()), options);
     expect(loading).toEqual([{ source: 'file', id: 'mi tema.mp3', progress: null }]);
     await Promise.resolve();
     const [first, second] = take();
     expect(songOf(first)).toMatchObject({ id: 'mi tema.mp3', source: 'file', bpm: 0, gain: 0.5 });
     expect(songOf(first).pages).toHaveLength(2);
     expect(second).toEqual({ type: 'play' });
+    expect(deck.file).toBeNull();
     status(songOf(first).serial);
     expect(loading.at(-1)).toBeNull();
     expect(workers).toEqual([]);
+    // El archivo se guarda mientras la canción esté puesta.
+    expect(deck.file).toBe(file);
+    deck.onCommand({ type: 'set-song', song: null });
+    expect(deck.file).toBeNull();
+  });
+
+  it('al abrir una sesión, vuelve a su sitio con el tempo y el compás que tenía', async () => {
+    const { deck, take } = setup();
+    const place = { startBeat: -2, tempo: 100, bpm: 120, barSeconds: 0.5 };
+    const read = () => Promise.resolve(ready());
+    deck.loadFile(new File([], 'uno.mp3'), RATE, read, { ...options, play: false, place });
+    await Promise.resolve();
+    const [first, second, ...rest] = take();
+    expect(songOf(first)).toMatchObject({ startBeat: -2, bpm: 120, barFrame: 24_000 });
+    expect(second).toEqual({ type: 'set-tempo', bpm: 100 });
+    expect(rest).toEqual([]);
+    // Con otro archivo más corto, el compás no puede caer fuera.
+    const far = { ...place, barSeconds: 1000 };
+    deck.loadFile(new File([], 'dos.mp3'), RATE, read, { ...options, place: far });
+    await Promise.resolve();
+    const song = songOf(take()[0]);
+    expect(song.barFrame).toBe(song.frames);
+  });
+
+  it('el nombre no puede ser más largo de lo que admite el núcleo', async () => {
+    const { deck, take } = setup();
+    const file = new File([], `${'canción '.repeat(20)}.mp3`);
+    deck.loadFile(file, RATE, () => Promise.resolve(ready()), options);
+    await Promise.resolve();
+    expect(songOf(take()[0]).id).toHaveLength(64);
+  });
+
+  it('si no caben las dos, la que hay puesta se quita antes y la nueva sigue su curso', async () => {
+    const { deck, loading, take, status } = setup();
+    deck.loadFile(new File([], 'uno.mp3'), RATE, () => Promise.resolve(ready()), options);
+    await Promise.resolve();
+    status(songOf(take()[0]).serial);
+    const read = () => {
+      deck.eject();
+      return Promise.resolve(ready());
+    };
+    deck.loadFile(new File([], 'dos.mp3'), RATE, read, options);
+    expect(deck.file).toBeNull();
+    expect(take()).toEqual([{ type: 'set-song', song: null }]);
+    expect(loading.at(-1)).toMatchObject({ id: 'dos.mp3' });
+    await Promise.resolve();
+    expect(songOf(take()[0]).id).toBe('dos.mp3');
   });
 
   it('si no vale, dice por qué y no cambia nada', async () => {
     const { deck, loading, errors, take } = setup();
-    deck.loadFile('largo.mp3', RATE, () => Promise.reject(new SongError('song-too-long')), options);
-    await vi.waitFor(() => expect(errors).toEqual(['song-too-long']));
-    deck.loadFile('raro.mp3', RATE, () => Promise.reject(new Error('¿?')), options);
-    await vi.waitFor(() => expect(errors).toEqual(['song-too-long', 'file-read']));
+    const failures = [
+      [new SongError('song-too-long'), 'song-too-long'],
+      [new Error('¿?'), 'file-read'],
+      [new RangeError('Array buffer allocation failed'), 'song-memory'],
+    ] as const;
+    for (const [error, code] of failures) {
+      deck.loadFile(new File([], 'uno.mp3'), RATE, () => Promise.reject(error), options);
+      await vi.waitFor(() => expect(errors.at(-1)).toBe(code));
+    }
+    expect(errors).toHaveLength(3);
     expect(loading.at(-1)).toBeNull();
     expect(take()).toEqual([]);
   });
@@ -419,12 +474,12 @@ describe('un archivo del equipo', () => {
       alive = stillAlive;
       return new Promise<ReadySong>((resolve, reject) => reads.push({ resolve, reject }));
     };
-    deck.loadFile('uno.mp3', RATE, read, options);
+    deck.loadFile(new File([], 'uno.mp3'), RATE, read, options);
     expect(alive()).toBe(true);
     deck.cancel();
     expect(alive()).toBe(false);
     reads[0]!.resolve(ready());
-    deck.loadFile('dos.mp3', RATE, read, options);
+    deck.loadFile(new File([], 'dos.mp3'), RATE, read, options);
     deck.cancel();
     reads[1]!.reject(new SongError('song-damaged'));
     await new Promise((resolve) => setTimeout(resolve));

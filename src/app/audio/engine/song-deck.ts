@@ -26,7 +26,7 @@ import { createSynthWorker } from './synth-worker';
 /** Una canción que se está preparando. */
 export interface SongLoading {
   readonly source: SongSource;
-  /** El id de la canción incluida o el nombre del archivo. */
+  /** El id de la canción incluida o el nombre del archivo (como mucho, `MAX_NAME` letras). */
   readonly id: string;
   /** Lo que lleva de lo que necesita para empezar a sonar, de 0 a 1; `null` si no se puede saber. */
   readonly progress: number | null;
@@ -49,6 +49,10 @@ export interface SongPlace {
   readonly startBeat: number;
   /** Tempo del transporte, que puede no ser el de la canción. */
   readonly tempo: number;
+  /** El tempo que se le puso a un archivo propio (0: ninguno). Las incluidas traen el suyo. */
+  readonly bpm: number;
+  /** Dónde cae su compás, en segundos de la canción. */
+  readonly barSeconds: number;
 }
 
 /** Lo que mide una canción a la frecuencia del contexto: como en `SongData`. */
@@ -96,6 +100,8 @@ const MIN_LEAD_SECONDS = 2;
 const RENDER_PACE = 0.7;
 /** Sin noticias del worker en este tiempo, se da por perdido. */
 const WORKER_TIMEOUT_MS = 20_000;
+/** Lo que puede medir el nombre de una canción en el núcleo. */
+const MAX_NAME = 64;
 
 /**
  * Cuánto de lo necesario para empezar a sonar está ya hecho (1: puede empezar), de una canción de
@@ -123,6 +129,8 @@ interface Job {
   readonly id: string;
   readonly sampleRate: number;
   readonly place: SongPlace | undefined;
+  /** El archivo del que sale, si es del equipo. */
+  readonly file: File | null;
   /** Empieza a prepararla. Se repite si el núcleo no ha podido quedársela. */
   readonly start: () => void;
   level: number;
@@ -151,6 +159,7 @@ export class SongDeck {
   #next: Job | null = null;
   /** La que ya tiene el núcleo, mientras le quede música por llegar. */
   #current: Job | null = null;
+  #file: File | null = null;
 
   constructor(host: SongDeckHost, createWorker = () => createSynthWorker('torno-cancion')) {
     this.#host = host;
@@ -168,9 +177,14 @@ export class SongDeck {
     return this.#current !== null;
   }
 
+  /** El archivo de la canción que tiene el núcleo, si es del equipo: el autoguardado lo conserva. */
+  get file(): File | null {
+    return this.#file;
+  }
+
   /** Prepara una canción incluida, a la frecuencia del contexto. */
   loadLibrary(id: string, sampleRate: number, options: SongOptions): void {
-    const job = this.#begin('library', id, sampleRate, options, () => this.#render(job));
+    const job = this.#begin(id, null, sampleRate, options, () => this.#render(job));
     job.start();
   }
 
@@ -179,12 +193,12 @@ export class SongDeck {
    * se cancela, `alive` le dice que lo deje.
    */
   loadFile(
-    name: string,
+    file: File,
     sampleRate: number,
     read: (alive: () => boolean) => Promise<ReadySong>,
     options: SongOptions,
   ): void {
-    const job = this.#begin('file', name, sampleRate, options, () => {
+    const job = this.#begin(file.name.slice(0, MAX_NAME), file, sampleRate, options, () => {
       read(() => this.#next === job).then(
         ({ pages, ...head }) => {
           if (this.#next !== job) return;
@@ -193,10 +207,17 @@ export class SongDeck {
           job.done = head.frames;
           this.#advance(job);
         },
-        (error: unknown) => this.#fail(job, error instanceof SongError ? error.code : 'file-read'),
+        (error: unknown) => this.#fail(job, codeOf(error)),
       );
     });
     job.start();
+  }
+
+  /** Quita ya la que hay puesta, para que quepa la que se está preparando. */
+  eject(): void {
+    this.#finish();
+    this.#file = null;
+    this.#host.send({ type: 'set-song', song: null });
   }
 
   /** Deja la canción que se estuviera preparando. La que ya tiene el núcleo no se toca. */
@@ -216,6 +237,7 @@ export class SongDeck {
       case 'reset':
         this.cancel();
         this.#finish();
+        this.#file = null;
         return;
     }
     const job = this.#next;
@@ -256,20 +278,22 @@ export class SongDeck {
   }
 
   #begin(
-    source: SongSource,
     id: string,
+    file: File | null,
     sampleRate: number,
     { level, filter, repeat, play, place }: SongOptions,
     start: () => void,
   ): Job {
     if (this.#next) this.#close(this.#next);
-    const progress = source === 'library' ? 0 : null;
+    const source: SongSource = file ? 'file' : 'library';
+    const progress = file ? null : 0;
     this.#next = {
       serial: nextSerial++,
       source,
       id,
       sampleRate,
       place,
+      file,
       start,
       level,
       filter,
@@ -368,7 +392,8 @@ export class SongDeck {
       this.#host.send({ type: 'append-song', serial: job.serial, pages }, buffersOf(pages));
       return;
     }
-    const speed = job.place && head.bpm > 0 ? job.place.tempo / head.bpm : undefined;
+    const { place } = job;
+    const speed = place && head.bpm > 0 ? place.tempo / head.bpm : undefined;
     const progress = leadProgress(
       head.frames / job.sampleRate,
       job.done / job.sampleRate,
@@ -389,6 +414,10 @@ export class SongDeck {
     const startBeat = place?.startBeat ?? null;
     const song: SongData = {
       ...head,
+      ...(place && {
+        bpm: source === 'file' ? place.bpm : head.bpm,
+        barFrame: Math.min(head.frames, Math.round(place.barSeconds * job.sampleRate)),
+      }),
       id,
       source,
       serial,
@@ -407,6 +436,7 @@ export class SongDeck {
   #arrived(job: Job): void {
     this.#finish();
     this.#next = null;
+    this.#file = job.file;
     if (job.done !== job.head?.frames) this.#current = job;
     this.#host.onLoading(null);
   }
@@ -427,6 +457,12 @@ export class SongDeck {
     this.#fail(job, reason === 'no-memory' ? 'song-memory' : 'song-failed');
     return true;
   }
+}
+
+/** Por qué no se ha podido abrir un archivo. Reservar memoria que no hay es un `RangeError`. */
+function codeOf(error: unknown): SongErrorCode {
+  if (error instanceof SongError) return error.code;
+  return error instanceof RangeError ? 'song-memory' : 'file-read';
 }
 
 const buffersOf = (pages: readonly Int16Array<ArrayBuffer>[]) => pages.map((page) => page.buffer);

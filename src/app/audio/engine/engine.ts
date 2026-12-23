@@ -34,7 +34,9 @@ import {
   type WorkletEvent,
   type WorkletRequest,
 } from '../core/protocol';
+import { TRANSIENT_BUDGET_BYTES } from '../core/memory';
 import type { SessionState } from '../core/session';
+import { songBytes } from '../core/song';
 import { mixPeak, waveformPeaks } from '../core/waveform';
 import {
   isTornoError,
@@ -63,7 +65,14 @@ import {
 } from './latency';
 import { Microphone, MicrophoneError, type MicrophoneErrorCode } from './microphone';
 import { resampleSession } from './resample';
-import { SongDeck, type SongErrorCode, type SongLoading, type SongOptions } from './song-deck';
+import {
+  SongDeck,
+  SongError,
+  type SongErrorCode,
+  type SongLoading,
+  type SongOptions,
+} from './song-deck';
+import { readSongFile } from './song-file';
 import { createSynthWorker } from './synth-worker';
 import { holdAudioUnlock, onAudioUnlock, setAudioSessionType, unlockedContext } from './unlock';
 import { WORKLET_PATH } from './worklet-url.generated';
@@ -820,10 +829,41 @@ export class AudioEngine {
       if (options.play) this.#post({ type: 'play' });
       return;
     }
+    const rate = this.#songRate();
+    if (rate) this.#songs.loadLibrary(id, rate, options);
+  }
+
+  /**
+   * Pone un archivo de audio del equipo, que se abre aquí mismo: no sale del dispositivo. La canción
+   * que suena sigue hasta que esta entra, salvo que no quepan las dos.
+   */
+  playSongFile(file: File, options: SongOptions): void {
+    const rate = this.#songRate();
+    if (!rate) return;
+    const read = (alive: () => boolean) => {
+      const reserve = (bytes: number) => alive() && this.#makeRoom(bytes, rate);
+      return readSongFile(file, rate, { alive, reserve });
+    };
+    this.#songs.loadFile(file, rate, read, options);
+  }
+
+  /** Arranca el motor, si hace falta, y dice a qué frecuencia hay que preparar una canción. */
+  #songRate(): number | undefined {
     void this.start();
     const rate = (this.#context ?? unlockedContext())?.sampleRate;
-    if (rate) this.#songs.loadLibrary(id, rate, options);
-    else this.#emit({ type: 'problem', code: 'song-failed' });
+    if (!rate) this.#emit({ type: 'problem', code: 'song-failed' });
+    return rate;
+  }
+
+  /** Comprueba que caben esos bytes un momento; si solo caben sin la canción puesta, la quita. */
+  #makeRoom(bytes: number, sampleRate: number): void {
+    const status = this.#status;
+    if (!status) return;
+    const left = TRANSIENT_BUDGET_BYTES - status.memoryBytes - bytes;
+    if (left >= 0) return;
+    const { present, duration } = status.song;
+    if (!present || left + songBytes(duration * sampleRate) < 0) throw new SongError('song-memory');
+    this.#songs.eject();
   }
 
   /** ¿Está entera la canción que hay puesta, o llegando? (Si su render falló a medias, no.) */

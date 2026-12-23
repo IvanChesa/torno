@@ -7,6 +7,8 @@ import { LAYER_COUNT, MAX_LAYER_SECONDS, MAX_TAKE_SECONDS, UNDO_DEPTH } from './
 
 /** Presupuesto de §5: el núcleo recorta el deshacer más antiguo para no pasar de aquí. */
 export const MEMORY_BUDGET_BYTES = 220_000_000;
+/** Y lo que puede ocupar todo un momento: con una copia de la sesión o al abrir una canción (§5). */
+export const TRANSIENT_BUDGET_BYTES = 250_000_000;
 
 const FLOAT_BYTES = 4;
 
