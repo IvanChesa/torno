@@ -143,7 +143,10 @@ async function write(bytes: ArrayBuffer, slot: AutosaveSlot, song: File | null):
   });
 }
 
-/** Lo más que puede ocupar un archivo aquí. Si no se puede saber, se intenta igual. */
+/**
+ * Lo más que puede ocupar un archivo aquí. Si no se puede saber, se intenta igual. Chrome da una
+ * cifra fija (lo usado más 10 GB, por privacidad): ahí es la escritura la que dice que no cabe.
+ */
 async function roomForSong(): Promise<number> {
   try {
     const { quota, usage } = await navigator.storage.estimate();

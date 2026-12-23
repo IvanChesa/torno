@@ -21,7 +21,7 @@ import {
   workletCommands,
 } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
-import { autosavedSong, openFile, saveSession } from './support/torno';
+import { autosavedAt, autosavedSong, openFile, saveSession } from './support/torno';
 
 // Las canciones (PLAN fase 12): con dos toques suena una; el disco, el brazo y el menú la mueven; un
 // archivo propio entra sin una sola petición de red, y si no se puede, se dice por qué. Y con ella se
@@ -415,6 +415,38 @@ test.describe('la canción en la sesión', () => {
     await expect.poll(() => autosavedSong(page)).toBeNull();
     await driver.open();
     await expect(page.getByRole('button', { name: 'Recuperar la sesión anterior' })).toBeHidden();
+  });
+
+  test('si el archivo no cabe en el autoguardado, se dice, y la sesión se guarda sin él', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const driver = await open(page);
+    // Un navegador con poco sitio: 2 MB, y el archivo ocupa 3,5. `estimate()` sigue diciendo 10 GB
+    // (Chrome da una cifra fija, por privacidad): quien dice que no cabe es la propia escritura.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Storage.overrideQuotaForOrigin', {
+      origin: new URL(page.url()).origin,
+      quotaSize: 2_000_000,
+    });
+    await driver.putFile('Mi maqueta.wav', toneWav(20));
+    await expect(driver.screen).toContainText('/ 0:20', { timeout: 20_000 });
+    await expect(page.getByRole('alert')).toContainText('no cabe en el autoguardado', {
+      timeout: 15_000,
+    });
+    expect(await autosavedAt(page)).not.toBeNull();
+    expect(await autosavedSong(page)).toBeNull();
+    // Se avisa una vez: con el siguiente cambio, no.
+    await expect(page.getByRole('alert')).toBeEmpty({ timeout: 10_000 });
+    const before = await autosavedAt(page);
+    await driver.key('arm', 'PageUp');
+    await expect.poll(() => autosavedAt(page), { timeout: 10_000 }).not.toBe(before);
+    await expect(page.getByRole('alert')).toBeEmpty();
+    // Al volver, la sesión está y pide el archivo.
+    await driver.open();
+    await page.getByRole('button', { name: 'Recuperar la sesión anterior' }).click();
+    await driver.expectScreen('FALTA LA CANCIÓN');
+    await expect(page.getByRole('button', { name: 'Elegir el archivo' })).toBeVisible();
   });
 
   test('exportar: solo los bucles si no se pide; con la canción, entera y con ellos encima', async ({
