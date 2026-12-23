@@ -53,6 +53,10 @@
 
   <trn-instrument-screen [display]="store.display()" />
 
+  @if (guide.open()) {
+    <trn-first-loop />
+  }
+
   <p class="legend" aria-hidden="true">
     @for (line of text.legend; track $index) {
       <span>{{ line }}</span>

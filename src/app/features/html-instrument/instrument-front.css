@@ -90,10 +90,6 @@
   letter-spacing: 0.14em;
 }
 
-[trnControl] {
-  touch-action: none;
-}
-
 /*
  * Los diales de las capas: los mismos que el del tempo (`.knob` de `html-instrument.css`), de
  * aluminio moleteado en su pozo oscuro, con la raya de −135° a 135°.
@@ -125,9 +121,11 @@
 
 /*
  * Capa elegida: un anillo ámbar alrededor del dial (forma, no solo color), perfilado en oscuro por
- * los dos lados: el ámbar sobre el marfil no llega a 3:1 (1,4:1) y sobre el perfil, sí (9,4:1).
+ * los dos lados: el ámbar sobre el marfil no llega a 3:1 (1,4:1) y sobre el perfil, sí (9,4:1). El
+ * del foco y el de la guía van por fuera de él.
  */
-.is-selected .knob {
+.layer.is-selected .knob {
+  outline-offset: 0.5rem;
   box-shadow:
     0 0 0 2px var(--instrument-plate),
     0 0 0 3px var(--instrument-recess),
@@ -221,15 +219,8 @@
   translate: 0 2px;
 }
 
-/* El foco: anillo cobalto con un halo crema por fuera (se ve sobre el marfil y sobre el cobalto). */
-[trnControl]:focus-visible {
-  outline: var(--instrument-focus-ring);
-  outline-offset: var(--focus-offset);
-  box-shadow: var(--instrument-focus-halo-shadow);
-}
-
-/* El de una tecla, por encima de la de al lado. */
-.key:focus-visible {
+/* El anillo de una tecla (el del foco o el de la guía), por encima de la de al lado. */
+.key:is(:focus-visible, [data-guiado]) {
   z-index: 1;
 }
 

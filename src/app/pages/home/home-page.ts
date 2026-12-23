@@ -383,6 +383,7 @@ import { HOME_CONTENT } from './home.content';
       trn-instrument-stage,
       trn-html-instrument {
         --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
+        --stage-guide-height: calc(var(--target-min) + 3 * 1.5 * var(--text-body) + var(--space-1));
         --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
       }
     }

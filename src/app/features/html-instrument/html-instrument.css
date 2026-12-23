@@ -91,10 +91,6 @@
   gap: var(--space-2);
 }
 
-[trnControl] {
-  touch-action: none;
-}
-
 /*
  * El dial del tempo, de aluminio moleteado en su pozo oscuro (el pozo le da el contraste sobre el
  * marfil), como los de las capas (`instrument-front.css`): la raya gira de −135° a 135° con el
@@ -185,13 +181,6 @@
   );
 }
 
-/* El foco: anillo cobalto con un halo crema por fuera (se ve sobre el marfil y sobre el vinilo). */
-[trnControl]:focus-visible {
-  outline: var(--instrument-focus-ring);
-  outline-offset: var(--focus-offset);
-  box-shadow: var(--instrument-focus-halo-shadow);
-}
-
 /* En el móvil, los rótulos de arriba van en la leyenda. */
 @container board (width < 30rem) {
   .deck-label {
@@ -203,8 +192,9 @@
     padding-inline: var(--space-4);
   }
 
-  /* El panel llega aquí de canto a canto: la lectura lleva su margen. */
-  trn-instrument-screen {
+  /* El panel llega aquí de canto a canto: la lectura y la guía llevan su margen. */
+  trn-instrument-screen,
+  trn-first-loop {
     padding-inline: var(--space-3);
   }
 

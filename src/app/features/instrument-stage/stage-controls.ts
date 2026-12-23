@@ -1,4 +1,13 @@
-import { Component, ElementRef, inject, input, output, viewChildren } from '@angular/core';
+import {
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  untracked,
+  viewChildren,
+} from '@angular/core';
 import { control, isKey, type ControlId, type ControlKind } from '../../instrument';
 import type { ControlBox } from '../../scene';
 import { ControlDirective, type ScreenAxis } from '../instrument-common/control.directive';
@@ -176,9 +185,11 @@ interface ZoneItem {
 export class StageControls {
   /** En «Inspeccionar»: el disco no se agarra con el puntero (arrastrar gira el aparato). */
   readonly orbit = input(false);
+  /** El control que señala la guía «Tu primer bucle»: mientras señale uno, el anillo de luz es suyo. */
+  readonly guided = input<ControlId | null>(null);
   /**
-   * El control del anillo de luz del 3D: el enfocado con el teclado (salvo una tecla: le basta el
-   * anillo del elemento) o el que está bajo el puntero, o ninguno.
+   * El control del anillo de luz del 3D: el que señala la guía, el enfocado con el teclado (salvo una
+   * tecla: le basta el anillo del elemento) o el que está bajo el puntero, o ninguno.
    */
   readonly highlight = output<ControlId | null>();
   /** El control enfocado ha quedado tapado (en «Inspeccionar»): el foco tiene que ir a otro sitio. */
@@ -203,6 +214,14 @@ export class StageControls {
   private focused: ControlId | null = null;
   private hovered: ControlId | null = null;
   private shown: ControlId | null = null;
+
+  constructor() {
+    // La guía pasa a otro control (o se cierra): el anillo del 3D (sistema externo), con ella.
+    effect(() => {
+      this.guided();
+      untracked(() => this.update());
+    });
+  }
 
   /** Pone cada control encima de su pieza (en píxeles del lienzo). Fuera de los signals. */
   place(boxes: readonly ControlBox[]): void {
@@ -258,7 +277,8 @@ export class StageControls {
   private update(): void {
     // Con el teclado, el anillo del elemento rodea la cara de la tecla: el del 3D, que va por el
     // mismo sitio, sobra.
-    const next = this.focused && isKey(this.focused) ? null : (this.focused ?? this.hovered);
+    const wanted = this.guided() ?? this.focused ?? this.hovered;
+    const next = wanted && wanted === this.focused && isKey(wanted) ? null : wanted;
     if (next === this.shown) return;
     this.shown = next;
     this.highlight.emit(next);

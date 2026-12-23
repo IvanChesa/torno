@@ -15,7 +15,7 @@ import { HTML_INSTRUMENT_CONTENT } from './html-instrument.content';
   selector: 'trn-instrument-front',
   imports: [ControlDirective],
   templateUrl: './instrument-front.html',
-  styleUrl: './instrument-front.css',
+  styleUrls: ['./instrument-front.css', './plate-controls.css'],
 })
 export class InstrumentFront {
   protected readonly store = inject(SessionStore);

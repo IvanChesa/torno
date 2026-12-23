@@ -194,16 +194,21 @@
    */
   --instrument-focus-ring: 3px solid var(--instrument-focus);
   --instrument-focus-halo-shadow: 0 0 0 calc(var(--focus-offset) + 6px) var(--instrument-focus-halo);
+  /* El control que señala la guía de la primera visita, en el plato: el mismo anillo, a trazos. */
+  --instrument-guide-ring: 3px dashed var(--instrument-focus);
   --target-min: 2.75rem;
   /*
    * Debajo del 3D, la lectura de su pantalla y la barra. La barra es una fila de botones en el
    * escritorio y tres en el móvil (fase 8). La lectura (InstrumentScreen), una línea de --text-xs y
-   * dos, con el sitio de una más para el menú. Las usan el escenario y su marcador (sin saltos al
-   * cargar), y cambian a la vez: aquí, en el móvil, y en home-page.ts, en una columna estrecha.
+   * dos, con el sitio de una más para el menú. Entre las dos, en la primera visita, la guía
+   * (FirstLoopGuide, fase 13): su cabecera, de 44 px, y dos líneas de texto, o tres. Las usan el
+   * escenario y su marcador (sin saltos al cargar), y cambian a la vez: aquí, en el móvil, y en
+   * home-page.ts, en una columna estrecha.
    */
   --stage-reading-line: calc(1.5 * var(--text-xs) + 2px);
   --stage-reading-height: calc(2 * var(--stage-reading-line) + 2 * var(--space-1));
   --stage-reading-width: 36rem;
+  --stage-guide-height: calc(var(--target-min) + 2 * 1.5 * var(--text-body) + var(--space-1));
   --stage-toolbar-height: var(--target-min);
   /* Lo menos que mide de ancho la caja del 3D en una ventana baja (en el móvil, más abajo). */
   --stage-min-width: 27.5rem;
@@ -232,6 +237,7 @@
 @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {
   :root {
     --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
+    --stage-guide-height: calc(var(--target-min) + 3 * 1.5 * var(--text-body) + var(--space-1));
     --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
     /* Con menos, la tecla de reproducir no llega a 24 px de ancho (PLAN §4.7). */
     --stage-min-width: 21rem;

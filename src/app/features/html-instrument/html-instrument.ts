@@ -20,6 +20,8 @@ import { isCaptureMode } from '../../core/capture-mode';
 import { MotionPreference } from '../../core/motion';
 import { SessionStore } from '../../state';
 import { ControlDirective } from '../instrument-common/control.directive';
+import { FirstLoopGuide } from '../instrument-common/first-loop';
+import { FirstLoopProgress } from '../instrument-common/first-loop-progress';
 import { InstrumentScreen } from '../instrument-common/instrument-screen';
 import { controlHintId, InstrumentShell } from '../instrument-common/instrument-shell';
 import { focusControl, InstrumentSpotlight } from '../instrument-common/spotlight';
@@ -36,7 +38,8 @@ import { InstrumentTracks } from './instrument-tracks';
  *
  * Desde la fase 11 («Marfil») es un plato rectangular, la cubierta del aparato en 3D vista desde
  * arriba (`instrument/plate.ts`), con la lectura de su pantalla debajo (`InstrumentScreen`, como en
- * el 3D). La fila de delante (diales y teclas) es `InstrumentFront`, con sus rótulos bajo cada pieza;
+ * el 3D) y, en la primera visita, la guía «Tu primer bucle» (`FirstLoopGuide`). La fila de delante
+ * (diales y teclas) es `InstrumentFront`, con sus rótulos bajo cada pieza;
  * los de arriba van junto a la suya y, en el móvil, en una leyenda debajo.
  *
  * Los medidores y la marca del disco se pintan fuera de los signals, en `requestAnimationFrame`,
@@ -47,6 +50,7 @@ import { InstrumentTracks } from './instrument-tracks';
   selector: 'trn-html-instrument',
   imports: [
     ControlDirective,
+    FirstLoopGuide,
     InstrumentFront,
     InstrumentScreen,
     InstrumentShell,
@@ -54,10 +58,11 @@ import { InstrumentTracks } from './instrument-tracks';
     InstrumentTracks,
   ],
   templateUrl: './html-instrument.html',
-  styleUrl: './html-instrument.css',
+  styleUrls: ['./html-instrument.css', './plate-controls.css'],
 })
 export class HtmlInstrument {
   protected readonly store = inject(SessionStore);
+  protected readonly guide = inject(FirstLoopProgress);
   protected readonly text = HTML_INSTRUMENT_CONTENT;
   protected readonly plate = PLATE;
   protected readonly labels = (Object.entries(PLATE.labels) as [PlateLabelId, PlateLabel][]).map(

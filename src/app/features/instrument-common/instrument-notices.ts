@@ -1,11 +1,14 @@
 import { Component, computed, effect, ElementRef, inject, viewChild } from '@angular/core';
 import { SESSION_CONTENT, SessionStore } from '../../state';
+import { FIRST_LOOP_CONTENT } from './first-loop.content';
+import { FirstLoopProgress } from './first-loop-progress';
 import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 
 /**
  * Avisos alrededor del instrumento: el estado del audio («Toca para activar el sonido», reposo…),
  * los errores (en una región `role="alert"` que siempre está), recuperar el autoguardado, la chuleta
- * de atajos y el aviso de que la sesión se autoguarda en este navegador.
+ * de atajos (con el botón que relanza la guía «Tu primer bucle») y el aviso de que la sesión se
+ * autoguarda en este navegador.
  */
 @Component({
   selector: 'trn-instrument-notices',
@@ -99,9 +102,14 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
             </div>
           }
         </dl>
-        <button type="button" class="button button--secondary" (click)="closeHelp()">
-          {{ text.help.close }}
-        </button>
+        <div class="actions">
+          <button type="button" class="button button--secondary" (click)="openGuide()">
+            {{ guideText.open }}
+          </button>
+          <button type="button" class="button button--secondary" (click)="closeHelp()">
+            {{ text.help.close }}
+          </button>
+        </div>
       </section>
     }
     <p class="autosave">
@@ -212,6 +220,7 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 export class InstrumentNotices {
   protected readonly store = inject(SessionStore);
   protected readonly text = INSTRUMENT_COMMON_CONTENT;
+  protected readonly guideText = FIRST_LOOP_CONTENT;
   protected readonly engineText = SESSION_CONTENT.engine;
   protected readonly recoveryText = SESSION_CONTENT.recovery;
   protected readonly shortcuts = [...this.text.help.shortcuts, ...this.text.help.controls];
@@ -241,6 +250,7 @@ export class InstrumentNotices {
     };
   });
 
+  private readonly guide = inject(FirstLoopProgress);
   /** «Cancelar», el primero al pedir confirmación: el foco pasa a él (el botón pulsado se ha ido). */
   private readonly cancelRecoverButton = viewChild<ElementRef<HTMLButtonElement>>('cancelRecover');
 
@@ -250,5 +260,11 @@ export class InstrumentNotices {
 
   protected closeHelp(): void {
     this.store.input({ type: 'toggle-help' });
+  }
+
+  /** La guía, otra vez: la chuleta se cierra y el foco pasa a ella. */
+  protected openGuide(): void {
+    this.closeHelp();
+    this.guide.restart();
   }
 }

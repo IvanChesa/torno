@@ -253,6 +253,8 @@ export class SceneEngine {
   #occluded: ReadonlySet<ControlId> = new Set();
   readonly #raycaster = new Raycaster();
   #highlight: Highlight | null = null;
+  /** El control del anillo de luz que se ha pedido (despiezado no se ve, y vuelve al montarlo). */
+  #highlighted: ControlId | null = null;
   #motion: SceneMotion | null = null;
   #motionTime = 0;
   /** De dónde sale el movimiento de cada fotograma mientras suena (o `null`: quieto). */
@@ -451,15 +453,24 @@ export class SceneEngine {
     this.#explode = amount;
     const build = this.#build;
     if (build) applyExplode(build.model, amount);
-    // El aro de luz es de la cubierta montada: despiezado, ninguno (los controles se ocultan).
-    if (amount > 0) this.#highlight?.set(null);
+    this.#applyHighlight();
     this.#boxes = null;
     this.#onEvent?.({ type: 'camera' });
   }
 
-  /** El anillo de luz en el control enfocado o bajo el puntero (o ninguno). */
+  /** El anillo de luz en el control enfocado, bajo el puntero o que señala la guía (o ninguno). */
   setHighlight(id: ControlId | null): void {
-    if (this.#highlight?.set(id, this.#pose.arm)) this.#invalidate();
+    this.#highlighted = id;
+    if (this.#applyHighlight()) this.#invalidate();
+  }
+
+  /**
+   * El anillo de luz, donde se ha pedido; dice si cambia algo que se ve. Es de la cubierta montada:
+   * despiezado, ninguno (los controles se ocultan).
+   */
+  #applyHighlight(): boolean {
+    const id = this.#explode > 0 ? null : this.#highlighted;
+    return this.#highlight?.set(id, this.#pose.arm) ?? false;
   }
 
   /**
@@ -691,8 +702,10 @@ export class SceneEngine {
     this.#build = build;
     this.#scene.add(model.root, shadow);
     if (!this.#highlight) {
+      // El que se haya pedido mientras se construía (el de la guía de la primera visita).
       this.#highlight = new Highlight(settings.smallSegments);
       this.#scene.add(this.#highlight.mesh);
+      this.#applyHighlight();
     }
     this.#environment = environment;
     this.#scene.environment = environment.target.texture;

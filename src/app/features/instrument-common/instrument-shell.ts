@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { CONTROLS, control, shortcutFor, type ControlId, type ControlSpec } from '../../instrument';
 import { SessionStore } from '../../state';
+import { FIRST_LOOP_TEXT_ID, FirstLoopProgress } from './first-loop-progress';
 import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 import { InstrumentNotices } from './instrument-notices';
 
@@ -23,7 +24,8 @@ export function controlHintId(id: ControlId): string {
 
 /**
  * Lo común a los dos instrumentos, el 3D y el HTML (PLAN §4.7):
- * - el grupo con su nombre y las pistas de cada control;
+ * - el grupo con su nombre y las pistas de cada control (con la guía de la primera visita abierta, su
+ *   texto es la descripción del grupo: un lector de pantalla lo dice al entrar);
  * - los atajos con el foco dentro (las teclas que no ha usado el control);
  * - los avisos y la región viva;
  * - el selector de archivos, que tiene que abrirse en el gesto;
@@ -45,6 +47,7 @@ export function controlHintId(id: ControlId): string {
       data-audio-unlock
       role="group"
       [attr.aria-label]="text.label"
+      [attr.aria-describedby]="guide.open() ? guideTextId : null"
       (keydown)="onKeydown($event)"
     >
       <ng-content />
@@ -99,6 +102,8 @@ export function controlHintId(id: ControlId): string {
 })
 export class InstrumentShell {
   protected readonly store = inject(SessionStore);
+  protected readonly guide = inject(FirstLoopProgress);
+  protected readonly guideTextId = FIRST_LOOP_TEXT_ID;
   protected readonly text = INSTRUMENT_COMMON_CONTENT;
   protected readonly controls = CONTROLS;
   protected readonly hintId = controlHintId;
