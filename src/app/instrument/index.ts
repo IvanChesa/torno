@@ -7,6 +7,7 @@ export * from './catalog';
 export * from './constants';
 export * from './control-value';
 export * from './display';
+export * from './first-loop';
 export * from './gestures';
 export * from './instrument';
 export * from './instrument.content';
