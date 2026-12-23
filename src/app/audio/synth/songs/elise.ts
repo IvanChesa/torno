@@ -366,6 +366,7 @@ export const ELISE: Song = {
   },
   master: {
     lufs: -17,
+    mixLufs: -21.878696384050894,
     compressor: { threshold: -20, ratio: 1.7, attack: 0.025, release: 0.22, knee: 8 },
   },
   tracks: [

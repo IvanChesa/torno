@@ -265,10 +265,12 @@ function bow(
 
 /** Una sección que toca notas largas (los acordes, como varias notas a la vez). */
 export function ensemble(spec: EnsembleSpec): Instrument {
-  return (stage, notes) => {
+  return function* (stage, notes) {
     const { sampleRate } = stage;
     const tables = new Map<string, Float64Array>();
     for (const [index, note] of notes.entries()) {
+      const early = ANTICIPATION * attackOf(spec, note);
+      yield note.time - early;
       const hz = midiToFrequency(note.midi);
       // Con más fuerza, la tabla es más brillante (en pasos, para reutilizarlas).
       const force = Math.round(note.velocity * 8) / 8;
@@ -278,7 +280,6 @@ export function ensemble(spec: EnsembleSpec): Instrument {
         table = cycle(spec, hz, spec.dark * (spec.bright / spec.dark) ** force, sampleRate);
         tables.set(key, table);
       }
-      const early = ANTICIPATION * attackOf(spec, note);
       const gate = Math.round((note.seconds + early) * sampleRate);
       const length = gate + Math.round(releaseOf(spec, note) * sampleRate);
       stage.note.reset(length);

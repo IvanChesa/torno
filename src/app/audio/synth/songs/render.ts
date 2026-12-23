@@ -1,17 +1,18 @@
 /**
- * De la canción escrita al estéreo final: cada pista suena en su bus, pasa por su canal (ecualizador,
- * movimiento, volumen) y se suma a la mezcla y a la sala; al final, el acabado, que deja todas las
- * canciones a su sonoridad y con el pico real bajo control.
+ * De la canción escrita al estéreo final: todas las pistas avanzan a la vez, cada una por su canal,
+ * y se suman a la mezcla y a la sala; al final, el acabado, que deja todas las canciones a su
+ * sonoridad y con el pico real bajo control.
  *
- * Es determinista: la misma canción a la misma frecuencia de muestreo da siempre los mismos bytes.
+ * Es determinista: la misma canción a la misma frecuencia de muestreo da siempre los mismos bytes,
+ * de una vez (`renderSong`) o por trozos (`streamSong`).
  */
 import { dbToGain } from '../effects';
 import { createRandom } from '../random';
-import { curveAt, type Curve } from './curve';
-import type { Instrument } from './instrument';
+import { openChannel, type Channel, type Pump } from './desk';
+import type { Instrument, Stage } from './instrument';
 import {
-  compress,
-  equalize,
+  compressor,
+  equalizer,
   integratedLoudness,
   limit,
   warm,
@@ -21,35 +22,8 @@ import {
 } from './mastering';
 import { perform, secondsAt, type PlayStyle, type Timing } from './performance';
 import type { ScoreNote } from './score';
-import { addEcho, addRoom, chorus, tremolo, type EchoOptions, type RoomOptions } from './space';
-import { createStereo, NoteBuffer, panGains, type Stereo } from './stereo';
-
-/** El canal de una pista en la mesa. */
-export interface Channel {
-  /** Volumen, en dB. */
-  readonly db: number;
-  /** De −1 (izquierda) a 1. */
-  readonly pan?: number;
-  /** Envío a la sala, en dB respecto a la pista (sin él, suena seca). */
-  readonly room?: number;
-  readonly eq?: readonly Band[];
-  /** Saturación suave (0–2): armónicos y cuerpo, como al pasar por un previo de válvulas. */
-  readonly drive?: number;
-  readonly chorus?: number;
-  readonly tremolo?: readonly [hz: number, depth: number];
-  /** Eco: nivel en dB, segundos en pulsos y cuánto se repite. */
-  readonly echo?: {
-    readonly db: number;
-    readonly beats: number;
-    readonly feedback: number;
-    readonly highCut?: number;
-  };
-  readonly compressor?: CompressorOptions;
-  /** dB que se agacha con cada golpe de `Song.pump`. */
-  readonly duck?: number;
-  /** Volumen a lo largo de la canción: pares [pulso, dB], unidos por rectas. */
-  readonly fader?: Curve;
-}
+import { room, roomStep, type RoomOptions } from './space';
+import { Bus, createStereo, gather, NoteBuffer, slice, type Stereo } from './stereo';
 
 export interface Track {
   readonly name: string;
@@ -86,11 +60,15 @@ export interface Song {
   /** Segundos que se deja sonar después del último compás. */
   readonly tail: number;
   readonly room: RoomOptions & { readonly db: number };
-  /** Los golpes con los que se agachan las pistas que llevan `duck`, y lo que tardan en volver. */
-  readonly pump?: { readonly beats: readonly number[]; readonly seconds: number };
+  readonly pump?: Pump;
   readonly master: {
     /** Sonoridad final, en LUFS. */
     readonly lufs: number;
+    /**
+     * Sonoridad de la mezcla antes de darle su volumen, en LUFS, medida a 48 kHz. Con ella, la
+     * canción empieza a sonar sin haberla renderizado entera; `npm run test:songs` la comprueba.
+     */
+    readonly mixLufs: number;
     readonly eq?: readonly Band[];
     readonly compressor?: CompressorOptions;
     readonly drive?: number;
@@ -119,166 +97,163 @@ export function songSeconds(song: Song): number {
   return secondsAt(song.bars * song.beatsPerBar, songTiming(song)) + song.tail;
 }
 
-/** Los búferes de una canción: la mezcla, lo que va a la sala y el bus de la pista que suena. */
-interface Desk {
-  readonly mix: Stereo;
-  readonly hall: Stereo;
-  readonly bus: Stereo;
-  readonly note: NoteBuffer;
+/** Los instrumentos van estos segundos por delante de la mesa: las notas no entran en orden exacto. */
+const LOOKAHEAD = 0.5;
+
+/** Muestras de cada trozo: lo que piden los bloques del canal (64) y los de la sala. */
+function chunkFrames(sampleRate: number): number {
+  const unit = 64 * roomStep(sampleRate);
+  return unit * Math.max(1, Math.round(4096 / unit));
 }
 
-function openDesk(song: Song, sampleRate: number): Desk {
+function songFrames(song: Song, sampleRate: number): number {
   if (!(sampleRate >= 8000 && sampleRate <= 192_000)) {
     throw new RangeError(`Frecuencia de muestreo no válida: ${sampleRate}`);
   }
-  const frames = Math.round(songSeconds(song) * sampleRate);
-  return {
-    mix: createStereo(frames),
-    hall: createStereo(frames),
-    bus: createStereo(frames),
-    note: new NoteBuffer(),
-  };
+  return Math.round(songSeconds(song) * sampleRate);
 }
 
-/** Renderiza una canción. `sampleRate`, la del contexto de audio. */
-export function renderSong(song: Song, sampleRate: number): Stereo {
-  const desk = openDesk(song, sampleRate);
-  song.tracks.forEach((_, index) => playTrack(desk, song, index, sampleRate));
-  addRoom(desk.hall, desk.mix, sampleRate, song.room, dbToGain(song.room.db));
-  finish(desk.mix, song, sampleRate);
-  return desk.mix;
+/** Una canción entera, y lo que sonaba su mezcla antes del acabado (lo que va en `mixLufs`). */
+export interface RenderedSong extends Stereo {
+  readonly mixLufs: number;
+}
+
+/** Renderiza una canción de una vez, midiendo su mezcla: para los tests y para exportarla. */
+export function renderSong(song: Song, sampleRate: number): RenderedSong {
+  const frames = songFrames(song, sampleRate);
+  const mix = gather(glue(mixdown(song, sampleRate), song, sampleRate), frames);
+  const mixLufs = integratedLoudness(weightedBlocks(mix, sampleRate));
+  return { ...gather(finish([mix], song, sampleRate, mixLufs), frames), mixLufs };
+}
+
+/**
+ * Renderiza una canción por orden y la va entregando, para que suene mientras se calcula lo demás.
+ * `sampleRate`, la del contexto de audio. Cada trozo vale hasta que se pide el siguiente.
+ */
+export function streamSong(song: Song, sampleRate: number): Generator<Stereo> {
+  const mix = glue(mixdown(song, sampleRate), song, sampleRate);
+  return finish(mix, song, sampleRate, song.master.mixLufs);
 }
 
 /** Una pista sola, con su canal y su sala y sin el acabado: para medir la mezcla. */
 export function renderStem(song: Song, index: number, sampleRate: number): Stereo {
-  const desk = openDesk(song, sampleRate);
-  playTrack(desk, song, index, sampleRate);
-  addRoom(desk.hall, desk.mix, sampleRate, song.room, dbToGain(song.room.db));
-  return desk.mix;
+  return gather(mixdown(song, sampleRate, [index]), songFrames(song, sampleRate));
 }
 
-function playTrack(desk: Desk, song: Song, index: number, sampleRate: number): void {
-  const { mix, hall, bus, note } = desk;
-  const track = song.tracks[index]!;
-  const timing = songTiming(song);
-  bus.left.fill(0);
-  bus.right.fill(0);
-  const played = perform(track.notes, track.style ?? {}, timing, 0x7047 + index * 101);
-  const random = createRandom(0x50f7 + index * 211);
-  track.instrument({ sampleRate, bus, note, random }, played);
-  playChannel(track.channel, bus, mix, hall, song, timing, sampleRate);
-}
-
-/** El canal: efectos, volumen, sitio y envíos. */
-function playChannel(
-  channel: Channel,
-  bus: Stereo,
-  mix: Stereo,
-  hall: Stereo,
+/** La mezcla de las pistas (todas, o solo las de `tracks`), con su sala, de trozo en trozo. */
+function* mixdown(
   song: Song,
-  timing: Timing,
   sampleRate: number,
-): void {
-  if (channel.eq) equalize(bus, sampleRate, channel.eq);
-  if (channel.compressor) compress(bus, sampleRate, channel.compressor);
-  if (channel.drive) warm(bus, channel.drive);
-  if (channel.tremolo) tremolo(bus, sampleRate, ...channel.tremolo);
-  if (channel.chorus) chorus(bus, sampleRate, channel.chorus);
-  if (channel.fader) ride(bus, channel.fader, timing, sampleRate);
-  if (channel.duck && song.pump) duck(bus, channel.duck, song.pump, timing, sampleRate);
-  const [left, right] = panGains(channel.pan ?? 0);
-  const gain = dbToGain(channel.db);
-  const gainLeft = gain * left;
-  const gainRight = gain * right;
-  const send = channel.room === undefined ? 0 : dbToGain(channel.room);
-  for (let i = 0; i < bus.left.length; i++) {
-    const x = gainLeft * bus.left[i]!;
-    const y = gainRight * bus.right[i]!;
-    mix.left[i] = mix.left[i]! + x;
-    mix.right[i] = mix.right[i]! + y;
-    hall.left[i] = hall.left[i]! + send * x;
-    hall.right[i] = hall.right[i]! + send * y;
-  }
-  if (channel.echo) {
-    const { db, beats, feedback, highCut = 3200 } = channel.echo;
-    const options: EchoOptions = {
-      seconds: (beats * 60) / song.bpm,
-      feedback,
-      lowCut: 260,
-      highCut,
+  tracks: Iterable<number> = song.tracks.keys(),
+): Generator<Stereo> {
+  const frames = songFrames(song, sampleRate);
+  const timing = songTiming(song);
+  const note = new NoteBuffer();
+  const channels = Array.from(tracks, (index) => {
+    const track = song.tracks[index]!;
+    return {
+      play: openTrack(track, index, note, timing, frames, sampleRate),
+      pour: openChannel(track.channel, song.pump, timing, sampleRate),
     };
-    addEcho(bus, mix, sampleRate, options, gain * dbToGain(db), hall, 0.5 * gain * dbToGain(db));
-  }
-}
-
-/** Mueve el volumen según la curva (en dB, cada 64 muestras), al tempo que lleve la canción. */
-function ride(bus: Stereo, curve: Curve, timing: Timing, sampleRate: number): void {
-  const inSeconds: Curve = curve.map(([beat, db]) => [secondsAt(beat, timing), db]);
-  const block = 64;
-  let gain = dbToGain(curveAt(inSeconds, 0));
-  for (let start = 0; start < bus.left.length; start += block) {
-    const target = dbToGain(curveAt(inSeconds, start / sampleRate));
-    const end = Math.min(bus.left.length, start + block);
-    const slope = (target - gain) / (end - start);
-    for (let i = start; i < end; i++) {
-      gain += slope;
-      bus.left[i] = bus.left[i]! * gain;
-      bus.right[i] = bus.right[i]! * gain;
+  });
+  const reverb = room(sampleRate, song.room, dbToGain(song.room.db));
+  const size = chunkFrames(sampleRate);
+  const [mix, hall, dry] = [createStereo(size), createStereo(size), createStereo(size)];
+  for (let at = 0; at < frames; at += size) {
+    const count = Math.min(size, frames - at);
+    const chunk = slice(mix, 0, count);
+    const toHall = slice(hall, 0, count);
+    for (const buffer of [chunk, toHall]) {
+      buffer.left.fill(0);
+      buffer.right.fill(0);
     }
+    for (const { play, pour } of channels) {
+      const bus = slice(dry, 0, count);
+      play(bus);
+      pour(bus, chunk, toHall);
+    }
+    reverb(toHall, chunk);
+    yield chunk;
   }
 }
 
-/** Agacha la pista en cada golpe (4 ms de bajada) y la deja volver en curva. */
-function duck(
-  bus: Stereo,
-  db: number,
-  pump: NonNullable<Song['pump']>,
+/** Un músico con su partitura: cada vez toca lo que hace falta para llenar el trozo que se le pide. */
+function openTrack(
+  track: Track,
+  index: number,
+  note: NoteBuffer,
   timing: Timing,
+  frames: number,
   sampleRate: number,
-): void {
-  const down = Math.max(1, Math.round(0.004 * sampleRate));
-  const back = Math.round(pump.seconds * sampleRate);
-  const floor = dbToGain(-Math.abs(db));
-  for (const beat of pump.beats) {
-    const at = Math.round(secondsAt(beat, timing) * sampleRate);
-    const end = Math.min(bus.left.length, at + back);
-    for (let i = Math.max(0, at - down); i < end; i++) {
-      const progress = i < at ? 0 : (i - at) / back;
-      const deep = i < at ? 1 - (at - i) / down : 1 - progress * progress * (3 - 2 * progress);
-      const gain = 1 - (1 - floor) * deep;
-      bus.left[i] = bus.left[i]! * gain;
-      bus.right[i] = bus.right[i]! * gain;
-    }
+): (out: Stereo) => void {
+  const bus = new Bus(frames);
+  const played = perform(track.notes, track.style ?? {}, timing, 0x7047 + index * 101);
+  const seed = 0x50f7 + index * 211;
+  const stage: Stage = { sampleRate, bus, note, random: createRandom(seed), seed };
+  const cues = track.instrument(stage, played);
+  let cue = cues.next();
+  let done = 0;
+  return (out) => {
+    done += out.left.length;
+    while (!cue.done && cue.value < done / sampleRate + LOOKAHEAD) cue = cues.next();
+    bus.take(out);
+  };
+}
+
+/** La primera mitad del acabado: sin graves inaudibles, ecualización y compresión. */
+function* glue(chunks: Iterable<Stereo>, song: Song, sampleRate: number): Generator<Stereo> {
+  const { eq = [], compressor: options } = song.master;
+  const equalize = equalizer(sampleRate, [['highpass', 28], ...eq]);
+  const compress = options && compressor(sampleRate, options);
+  for (const chunk of chunks) {
+    equalize(chunk);
+    compress?.(chunk);
+    yield chunk;
   }
 }
 
-/** El acabado: sin graves inaudibles, ecualización, compresión, sonoridad y techo de pico. */
-function finish(mix: Stereo, song: Song, sampleRate: number): void {
-  const { eq = [], compressor, drive, lufs } = song.master;
-  equalize(mix, sampleRate, [['highpass', 28], ...eq]);
-  if (compressor) compress(mix, sampleRate, compressor);
-  const level = (target: number) => {
-    const gain = dbToGain(target - integratedLoudness(weightedBlocks(mix, sampleRate)));
-    for (const channel of [mix.left, mix.right]) {
-      for (let i = 0; i < channel.length; i++) channel[i] = channel[i]! * gain;
+/** La segunda: su sonoridad, saturación, techo de pico y los bordes. `mixLufs`: lo que suena ahora. */
+function* finish(
+  chunks: Iterable<Stereo>,
+  song: Song,
+  sampleRate: number,
+  mixLufs: number,
+): Generator<Stereo> {
+  const { lufs, drive } = song.master;
+  const gain = dbToGain(lufs - mixLufs);
+  function* louder(): Generator<Stereo> {
+    for (const chunk of chunks) {
+      for (const channel of [chunk.left, chunk.right]) {
+        for (let i = 0; i < channel.length; i++) channel[i] = channel[i]! * gain;
+      }
+      if (drive) warm(chunk, drive);
+      yield chunk;
     }
-  };
-  level(lufs);
-  if (drive) warm(mix, drive);
-  limit(mix, sampleRate, dbToGain(CEILING_DB));
-  fadeEdges(mix, sampleRate);
+  }
+  const frames = songFrames(song, sampleRate);
+  let at = 0;
+  for (const chunk of limit(louder(), sampleRate, dbToGain(CEILING_DB))) {
+    fadeEdges(chunk, at, frames, sampleRate);
+    at += chunk.left.length;
+    yield chunk;
+  }
 }
 
-/** Entra en 2 ms y sale en 1,5 s: ni el principio ni la cola acaban con un salto. */
-function fadeEdges(mix: Stereo, sampleRate: number): void {
-  const frames = mix.left.length;
+/**
+ * Entra en 2 ms y sale en 1,5 s: ni el principio ni la cola acaban con un salto. `from`, la muestra
+ * de la canción en la que empieza el trozo.
+ */
+function fadeEdges(chunk: Stereo, from: number, frames: number, sampleRate: number): void {
   const fadeIn = Math.min(frames, Math.round(0.002 * sampleRate));
   const fadeOut = Math.min(frames, Math.round(1.5 * sampleRate));
-  for (const channel of [mix.left, mix.right]) {
-    for (let i = 0; i < fadeIn; i++) channel[i] = (channel[i]! * i) / fadeIn;
-    for (let i = 0; i < fadeOut; i++) {
-      const at = frames - 1 - i;
-      channel[at] = channel[at]! * (0.5 - 0.5 * Math.cos((Math.PI * i) / fadeOut));
+  const to = from + chunk.left.length;
+  for (const channel of [chunk.left, chunk.right]) {
+    for (let i = from; i < Math.min(fadeIn, to); i++) {
+      channel[i - from] = (channel[i - from]! * i) / fadeIn;
+    }
+    for (let i = Math.max(from, frames - fadeOut); i < to; i++) {
+      const left = frames - 1 - i;
+      channel[i - from] = channel[i - from]! * (0.5 - 0.5 * Math.cos((Math.PI * left) / fadeOut));
     }
   }
 }

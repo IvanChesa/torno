@@ -9,7 +9,7 @@ import { midiToFrequency } from '../music';
 import { polyBlep, sine } from '../oscillators';
 import { jitter } from '../random';
 import { curveAt } from './curve';
-import { startFrame, velocityGain, type Instrument } from './instrument';
+import { noteByNote, startFrame, velocityGain, type Instrument } from './instrument';
 
 /**
  * Piano eléctrico: una lengüeta que vibra delante de una pastilla. La pastilla no es lineal (su
@@ -17,101 +17,96 @@ import { startFrame, velocityGain, type Instrument } from './instrument';
  * redondea sola. Encima, la campanilla breve de la lengüeta.
  */
 export function electricPiano(): Instrument {
-  return (stage, notes) => {
+  return noteByNote((stage, note) => {
     const { sampleRate, random, note: out } = stage;
-    for (const note of notes) {
-      const hz = midiToFrequency(note.midi);
-      const decay = curveAt(
-        [
-          [36, 9],
-          [55, 6.5],
-          [72, 4],
-          [88, 2],
-        ],
-        note.midi,
-      );
-      const release = 0.22;
-      const length = Math.ceil((Math.min(note.seconds, decay) + release) * sampleRate);
-      const gate = Math.round(note.seconds * sampleRate);
-      out.reset(length);
-      const slow = Math.exp(-6.9 / (decay * sampleRate));
-      const quick = Math.exp(-1 / (0.16 * sampleRate));
-      const damp = Math.exp(-6.9 / (release * sampleRate));
-      const chime = Math.exp(-1 / (0.05 * sampleRate));
-      const attack = Math.round((0.0012 + 0.0025 * (1 - note.velocity)) * sampleRate);
-      // Cuánto se mueve la lengüeta y a qué altura de la pastilla está.
-      const swing = 0.24 + 0.95 * note.velocity ** 1.5;
-      const offset = 0.4;
-      const norm =
-        0.36 / Math.max(0.05, swing * ((2 * offset) / (1 + offset * offset) ** 2) * 1.15);
-      const step = hz / sampleRate;
-      const chimeStep = Math.min(0.45, (hz * 7.08) / sampleRate);
-      const chimeGain = 0.1 * note.velocity;
-      const pan = Math.max(-0.35, Math.min(0.35, (note.midi - 62) / 60));
-      const gainLeft = Math.sqrt(1 - pan);
-      const gainRight = Math.sqrt(1 + pan);
-      let phase = 0;
-      let chimePhase = random();
-      let body = 0.72;
-      let bloom = 0.28;
-      let ringing = 1;
-      let average = 0;
-      for (let i = 0; i < length; i++) {
-        if (i >= gate) body *= damp;
-        const level = body + bloom;
-        const s = sine(phase);
-        const c = sine(phase + 0.25);
-        const d = offset + swing * level * s;
-        const field = 1 + d * d;
-        let y = (norm * swing * level * c * 2 * d) / (field * field);
-        // El previo redondea más por un lado que por el otro: segundo armónico, sin continua.
-        y += 1.3 * y * y;
-        average += 0.003 * (y - average);
-        y -= average;
-        if (ringing > 1e-4) {
-          y += chimeGain * ringing * sine(chimePhase);
-          chimePhase += chimeStep;
-          if (chimePhase >= 1) chimePhase -= 1;
-          ringing *= chime;
-        }
-        if (i < attack) y *= i / attack;
-        out.left[i] = gainLeft * y;
-        out.right[i] = gainRight * y;
-        body *= slow;
-        bloom *= i >= gate ? damp : quick;
-        phase += step;
-        if (phase >= 1) phase -= 1;
+    const hz = midiToFrequency(note.midi);
+    const decay = curveAt(
+      [
+        [36, 9],
+        [55, 6.5],
+        [72, 4],
+        [88, 2],
+      ],
+      note.midi,
+    );
+    const release = 0.22;
+    const length = Math.ceil((Math.min(note.seconds, decay) + release) * sampleRate);
+    const gate = Math.round(note.seconds * sampleRate);
+    out.reset(length);
+    const slow = Math.exp(-6.9 / (decay * sampleRate));
+    const quick = Math.exp(-1 / (0.16 * sampleRate));
+    const damp = Math.exp(-6.9 / (release * sampleRate));
+    const chime = Math.exp(-1 / (0.05 * sampleRate));
+    const attack = Math.round((0.0012 + 0.0025 * (1 - note.velocity)) * sampleRate);
+    // Cuánto se mueve la lengüeta y a qué altura de la pastilla está.
+    const swing = 0.24 + 0.95 * note.velocity ** 1.5;
+    const offset = 0.4;
+    const norm = 0.36 / Math.max(0.05, swing * ((2 * offset) / (1 + offset * offset) ** 2) * 1.15);
+    const step = hz / sampleRate;
+    const chimeStep = Math.min(0.45, (hz * 7.08) / sampleRate);
+    const chimeGain = 0.1 * note.velocity;
+    const pan = Math.max(-0.35, Math.min(0.35, (note.midi - 62) / 60));
+    const gainLeft = Math.sqrt(1 - pan);
+    const gainRight = Math.sqrt(1 + pan);
+    let phase = 0;
+    let chimePhase = random();
+    let body = 0.72;
+    let bloom = 0.28;
+    let ringing = 1;
+    let average = 0;
+    for (let i = 0; i < length; i++) {
+      if (i >= gate) body *= damp;
+      const level = body + bloom;
+      const s = sine(phase);
+      const c = sine(phase + 0.25);
+      const d = offset + swing * level * s;
+      const field = 1 + d * d;
+      let y = (norm * swing * level * c * 2 * d) / (field * field);
+      // El previo redondea más por un lado que por el otro: segundo armónico, sin continua.
+      y += 1.3 * y * y;
+      average += 0.003 * (y - average);
+      y -= average;
+      if (ringing > 1e-4) {
+        y += chimeGain * ringing * sine(chimePhase);
+        chimePhase += chimeStep;
+        if (chimePhase >= 1) chimePhase -= 1;
+        ringing *= chime;
       }
-      // La fuerza ya está en el movimiento de la lengüeta: aquí solo falta el nivel.
-      const gain = velocityGain(note.velocity);
-      stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+      if (i < attack) y *= i / attack;
+      out.left[i] = gainLeft * y;
+      out.right[i] = gainRight * y;
+      body *= slow;
+      bloom *= i >= gate ? damp : quick;
+      phase += step;
+      if (phase >= 1) phase -= 1;
     }
-  };
+    // La fuerza ya está en el movimiento de la lengüeta: aquí solo falta el nivel.
+    const gain = velocityGain(note.velocity);
+    stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+  });
 }
 
 /** Un seno grave con un poco de segundo y tercer armónico, para que se oiga en altavoces pequeños. */
 export function sub(): Instrument {
   const envelope: Adsr = { attack: 0.012, decay: 0.8, sustain: 0.8, release: 0.09 };
-  return (stage, notes) => {
+  return noteByNote((stage, note) => {
     const { sampleRate, note: out } = stage;
-    for (const note of notes) {
-      const length = adsrLength(envelope, note.seconds, sampleRate);
-      const level = adsr(envelope, note.seconds, sampleRate);
-      const step = midiToFrequency(note.midi) / sampleRate;
-      out.reset(length);
-      let phase = 0;
-      for (let i = 0; i < length; i++) {
-        const x = sine(phase) + 0.2 * sine(2 * phase) + 0.08 * sine(3 * phase);
-        const y = 0.5 * level[i]! * softClip(1.3 * x);
-        out.left[i] = y;
-        out.right[i] = y;
-        phase += step;
-        if (phase >= 1) phase -= 1;
-      }
-      const gain = velocityGain(note.velocity);
-      stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+    const length = adsrLength(envelope, note.seconds, sampleRate);
+    const level = adsr(envelope, note.seconds, sampleRate);
+    const step = midiToFrequency(note.midi) / sampleRate;
+    out.reset(length);
+    let phase = 0;
+    for (let i = 0; i < length; i++) {
+      const x = sine(phase) + 0.2 * sine(2 * phase) + 0.08 * sine(3 * phase);
+      const y = 0.5 * level[i]! * softClip(1.3 * x);
+      out.left[i] = y;
+      out.right[i] = y;
+      phase += step;
+      if (phase >= 1) phase -= 1;
     }
-  };
+    const gain = velocityGain(note.velocity);
+    stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+  });
 }
 
 export interface SynthSpec {
@@ -199,77 +194,75 @@ export type Openness = (time: number) => number;
 
 /** Un sintetizador sustractivo: sierras o pulsos desafinados, filtro con envolvente y saturación. */
 export function synth(spec: SynthSpec, openness: Openness = () => 1): Instrument {
-  return (stage, notes) => {
+  // La media de un pulso que no es cuadrado: sin quitarla, cada nota entra con un golpe grave.
+  const mean = 2 * spec.pulse - 1;
+  return noteByNote((stage, note) => {
     const { sampleRate, random, note: out } = stage;
     const phases = new Float64Array(spec.voices);
     const steps = new Float64Array(spec.voices);
     const gainsLeft = new Float64Array(spec.voices);
     const gainsRight = new Float64Array(spec.voices);
-    // La media de un pulso que no es cuadrado: sin quitarla, cada nota entra con un golpe grave.
-    const mean = 2 * spec.pulse - 1;
-    for (const note of notes) {
-      const length = adsrLength(spec.envelope, note.seconds, sampleRate);
-      const level = adsr(spec.envelope, note.seconds, sampleRate);
-      const hz = midiToFrequency(note.midi);
-      out.reset(length);
-      for (let v = 0; v < spec.voices; v++) {
-        const seat = spec.voices === 1 ? 0 : (2 * v) / (spec.voices - 1) - 1;
-        const cents = seat * spec.detune + jitter(random, 1);
-        steps[v] = Math.min(0.45, (hz * 2 ** (cents / 1200)) / sampleRate);
-        phases[v] = random();
-        // Las voces de los lados, alternadas: ningún canal se queda con todas las agudas.
-        const pan = (v % 2 === 0 ? seat : -seat) * spec.width;
-        gainsLeft[v] = Math.sqrt((1 - pan) / spec.voices);
-        gainsRight[v] = Math.sqrt((1 + pan) / spec.voices);
-      }
-      const low = new SynthFilter(sampleRate);
-      const lowRight = new SynthFilter(sampleRate);
-      const tracked = (hz / 262) ** spec.tracking;
-      const sweep = spec.sweep * (0.35 + 0.9 * note.velocity);
-      const close = Math.exp(-16 / (spec.sweepDecay * sampleRate));
-      let opening = 1;
-      let cutoff = 0;
-      let subPhase = 0;
-      const subStep = hz / 2 / sampleRate;
-      for (let i = 0; i < length; i++) {
-        if (i % 16 === 0) {
-          const open = openness(note.time + i / sampleRate);
-          cutoff = (spec.cutoff + sweep * opening) * tracked * open;
-          opening *= close;
-        }
-        let x = 0;
-        let y = 0;
-        for (let v = 0; v < spec.voices; v++) {
-          const p = phases[v]!;
-          const dt = steps[v]!;
-          let wave: number;
-          if (spec.pulse > 0) {
-            const shifted = p + 1 - spec.pulse >= 1 ? p - spec.pulse : p + 1 - spec.pulse;
-            const square = (p < spec.pulse ? 1 : -1) + polyBlep(p, dt) - polyBlep(shifted, dt);
-            wave = 0.8 * (square - mean);
-          } else {
-            wave = 2 * p - 1 - polyBlep(p, dt);
-          }
-          x += gainsLeft[v]! * wave;
-          y += gainsRight[v]! * wave;
-          const next = p + dt;
-          phases[v] = next >= 1 ? next - 1 : next;
-        }
-        if (spec.sub > 0) {
-          const s = spec.sub * sine(subPhase);
-          x += s;
-          y += s;
-          subPhase += subStep;
-          if (subPhase >= 1) subPhase -= 1;
-        }
-        const gain = 0.4 * level[i]!;
-        const a = low.step(x, cutoff, spec.resonance, 'lowpass');
-        const b = spec.width > 0 ? lowRight.step(y, cutoff, spec.resonance, 'lowpass') : a;
-        out.left[i] = gain * softClip(spec.drive * a);
-        out.right[i] = gain * softClip(spec.drive * b);
-      }
-      const gain = velocityGain(note.velocity);
-      stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+    const length = adsrLength(spec.envelope, note.seconds, sampleRate);
+    const level = adsr(spec.envelope, note.seconds, sampleRate);
+    const hz = midiToFrequency(note.midi);
+    out.reset(length);
+    for (let v = 0; v < spec.voices; v++) {
+      const seat = spec.voices === 1 ? 0 : (2 * v) / (spec.voices - 1) - 1;
+      const cents = seat * spec.detune + jitter(random, 1);
+      steps[v] = Math.min(0.45, (hz * 2 ** (cents / 1200)) / sampleRate);
+      phases[v] = random();
+      // Las voces de los lados, alternadas: ningún canal se queda con todas las agudas.
+      const pan = (v % 2 === 0 ? seat : -seat) * spec.width;
+      gainsLeft[v] = Math.sqrt((1 - pan) / spec.voices);
+      gainsRight[v] = Math.sqrt((1 + pan) / spec.voices);
     }
-  };
+    const low = new SynthFilter(sampleRate);
+    const lowRight = new SynthFilter(sampleRate);
+    const tracked = (hz / 262) ** spec.tracking;
+    const sweep = spec.sweep * (0.35 + 0.9 * note.velocity);
+    const close = Math.exp(-16 / (spec.sweepDecay * sampleRate));
+    let opening = 1;
+    let cutoff = 0;
+    let subPhase = 0;
+    const subStep = hz / 2 / sampleRate;
+    for (let i = 0; i < length; i++) {
+      if (i % 16 === 0) {
+        const open = openness(note.time + i / sampleRate);
+        cutoff = (spec.cutoff + sweep * opening) * tracked * open;
+        opening *= close;
+      }
+      let x = 0;
+      let y = 0;
+      for (let v = 0; v < spec.voices; v++) {
+        const p = phases[v]!;
+        const dt = steps[v]!;
+        let wave: number;
+        if (spec.pulse > 0) {
+          const shifted = p + 1 - spec.pulse >= 1 ? p - spec.pulse : p + 1 - spec.pulse;
+          const square = (p < spec.pulse ? 1 : -1) + polyBlep(p, dt) - polyBlep(shifted, dt);
+          wave = 0.8 * (square - mean);
+        } else {
+          wave = 2 * p - 1 - polyBlep(p, dt);
+        }
+        x += gainsLeft[v]! * wave;
+        y += gainsRight[v]! * wave;
+        const next = p + dt;
+        phases[v] = next >= 1 ? next - 1 : next;
+      }
+      if (spec.sub > 0) {
+        const s = spec.sub * sine(subPhase);
+        x += s;
+        y += s;
+        subPhase += subStep;
+        if (subPhase >= 1) subPhase -= 1;
+      }
+      const gain = 0.4 * level[i]!;
+      const a = low.step(x, cutoff, spec.resonance, 'lowpass');
+      const b = spec.width > 0 ? lowRight.step(y, cutoff, spec.resonance, 'lowpass') : a;
+      out.left[i] = gain * softClip(spec.drive * a);
+      out.right[i] = gain * softClip(spec.drive * b);
+    }
+    const gain = velocityGain(note.velocity);
+    stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+  });
 }

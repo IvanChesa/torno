@@ -4,7 +4,7 @@
  */
 import { dbToGain } from '../effects';
 import type { Random } from '../random';
-import type { NoteBuffer, Stereo } from './stereo';
+import type { Bus, NoteBuffer } from './stereo';
 
 /** Una nota lista para sonar. */
 export interface PlayedNote {
@@ -21,13 +21,28 @@ export interface PlayedNote {
 /** Donde suena una pista: su bus, la nota en construcción y su azar con semilla. */
 export interface Stage {
   readonly sampleRate: number;
-  readonly bus: Stereo;
+  readonly bus: Bus;
   readonly note: NoteBuffer;
   readonly random: Random;
+  /** La semilla de `random`, para quien tiene que adelantarse en la serie (los ambientes). */
+  readonly seed: number;
 }
 
-/** Un instrumento toca su pista entera (así puede ligar notas o reutilizar golpes). */
-export type Instrument = (stage: Stage, notes: readonly PlayedNote[]) => void;
+/**
+ * Un instrumento toca su pista entera (así puede ligar notas o reutilizar golpes), pero por partes:
+ * antes de cada nota dice en qué segundo entra y espera a que le den paso. Con todas las pistas
+ * avanzando a la vez, la canción empieza a sonar mucho antes de estar terminada.
+ */
+export type Instrument = (stage: Stage, notes: readonly PlayedNote[]) => Generator<number, void>;
+
+/** Un instrumento que toca cada nota por separado. */
+export const noteByNote = (play: (stage: Stage, note: PlayedNote) => void): Instrument =>
+  function* (stage, notes) {
+    for (const note of notes) {
+      yield note.time;
+      play(stage, note);
+    }
+  };
 
 /** Decibelios entre la nota más floja y la más fuerte. */
 const DYNAMIC_RANGE_DB = 30;

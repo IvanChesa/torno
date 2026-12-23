@@ -277,6 +277,7 @@ export const RIBERA: Song = {
   },
   master: {
     lufs: -16,
+    mixLufs: -17.808316995823787,
     eq: [
       ['lowshelf', 110, -2],
       ['peak', 240, -1.5, 0.9],

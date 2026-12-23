@@ -2,34 +2,37 @@
 // con una canción mínima, de un tono por pista, para saber qué tiene que salir.
 import { describe, expect, it } from 'vitest';
 import { gainToDb, peakOf, rmsOf } from '../effects';
+import type { Channel } from './desk';
 import type { Instrument } from './instrument';
-import { equalize } from './mastering';
+import { equalizer } from './mastering';
 import { measureSong } from './measure';
-import { read } from './score';
-import { fingerprint, renderProblems } from './test-harness';
 import {
   CEILING_DB,
   renderSong,
   renderStem,
   songSeconds,
-  type Channel,
+  streamSong,
   type Song,
   type Track,
 } from './render';
+import { read } from './score';
+import { gather, type Stereo } from './stereo';
+import { fingerprint, renderProblems } from './test-harness';
 
 const RATE = 16_000;
 
 /** Un seno de amplitud 0,5 mientras dura cada nota. */
-const tone =
-  (hz: number): Instrument =>
-  ({ sampleRate, bus }, notes) => {
+const tone = (hz: number): Instrument =>
+  function* ({ sampleRate, bus }, notes) {
     for (const { time, seconds } of notes) {
+      yield time;
       const start = Math.round(time * sampleRate);
-      const end = Math.min(bus.left.length, start + Math.round(seconds * sampleRate));
+      const end = Math.min(bus.frames, start + Math.round(seconds * sampleRate));
+      const origin = bus.reserve(start, end);
       for (let i = start; i < end; i++) {
         const x = 0.5 * Math.sin((2 * Math.PI * hz * i) / sampleRate);
-        bus.left[i] = bus.left[i]! + x;
-        bus.right[i] = bus.right[i]! + x;
+        bus.left[i - origin] = bus.left[i - origin]! + x;
+        bus.right[i - origin] = bus.right[i - origin]! + x;
       }
     }
   };
@@ -64,7 +67,7 @@ const song = (tracks: readonly Track[], more: Partial<Song> = {}): Song => ({
     early: 0.5,
     db: 0,
   },
-  master: { lufs: -20 },
+  master: { lufs: -20, mixLufs: -20 },
   tracks,
   ...more,
 });
@@ -92,6 +95,7 @@ describe('la canción entera', () => {
     for (const rate of [0, 7999, 200_000, NaN, Infinity]) {
       expect(() => renderSong(song([]), rate)).toThrow('Frecuencia de muestreo no válida');
       expect(() => renderStem(song([track()]), 0, rate)).toThrow(RangeError);
+      expect(() => streamSong(song([]), rate).next()).toThrow(RangeError);
     }
   });
 
@@ -118,7 +122,7 @@ describe('la canción entera', () => {
       left: a!.left.map((x, i) => x + b!.left[i]!),
       right: a!.right.map((x, i) => x + b!.right[i]!),
     };
-    equalize(sum, RATE, [['highpass', 28]]);
+    equalizer(RATE, [['highpass', 28]])(sum);
     // Hasta el fundido del final, igual salvo el volumen.
     const [x, y] = [mix.left, sum.left].map((signal) => signal.subarray(RATE, 7 * RATE));
     let both = 0;
@@ -211,10 +215,88 @@ describe('el canal', () => {
   });
 });
 
+describe('por trozos', () => {
+  /** Una canción con todo lo que tiene memoria: cada efecto, la curva, los golpes, la sala y el eco. */
+  const everything = song(
+    [
+      track({
+        room: -8,
+        eq: [['peak', 500, 3]],
+        compressor: { threshold: -15, ratio: 3, attack: 0.01, release: 0.1, knee: 6 },
+        drive: 1.2,
+        tremolo: [5, 0.3],
+        chorus: 0.4,
+        duck: 6,
+        fader: [
+          [0, 0],
+          [5, -9],
+          [9, 0],
+        ],
+      }),
+      track(
+        { room: -3, pan: 0.5, echo: { db: -6, beats: 0.75, feedback: 0.5 } },
+        '.:4 E5:6 .',
+        660,
+      ),
+    ],
+    {
+      pump: { beats: [0, 1, 2, 3, 4, 5.5, 7], seconds: 0.3 },
+      ending: [2, 1],
+      master: {
+        lufs: -14,
+        mixLufs: 0,
+        eq: [['highshelf', 2000, 2]],
+        compressor: { threshold: -20, ratio: 2, attack: 0.02, release: 0.2, knee: 6 },
+        drive: 1,
+      },
+    },
+  );
+
+  it.each([RATE, 48_000])('sale lo mismo que de una vez (%i Hz)', (rate) => {
+    const { mixLufs, ...whole } = renderSong(everything, rate);
+    const measured = { ...everything, master: { ...everything.master, mixLufs } };
+    expect(gather(streamSong(measured, rate), whole.left.length)).toEqual(whole);
+  });
+
+  it('con otra medida, solo cambia el volumen', () => {
+    const { mixLufs, left } = renderSong(song([track()]), RATE);
+    const louder = song([track()], { master: { lufs: -20, mixLufs: mixLufs - 6 } });
+    const stream = gather(streamSong(louder, RATE), left.length);
+    expect(level(stream.left, 1, 4) - level(left, 1, 4)).toBeCloseTo(6, 3);
+  });
+
+  it('la primera media de segundo sale sin haber tocado las notas del final', () => {
+    const played: number[] = [];
+    const spy: Instrument = function* (stage, notes) {
+      for (const note of notes) {
+        yield note.time;
+        played.push(note.time);
+      }
+    };
+    const notes = song([{ ...track({}, 'A4:1 A4 A4 A4 A4 A4 A4 A4 .:8'), instrument: spy }]);
+    const chunks = streamSong(notes, RATE);
+    chunks.next();
+    expect(played).toEqual([0.5]);
+    expect(gather(chunks, 9.5 * RATE).left).toHaveLength(9.5 * RATE);
+    expect(played).toHaveLength(8);
+  });
+
+  it('una nota que llega cuando la mesa ya ha pasado por ahí es un fallo, no un silencio', () => {
+    const late: Instrument = function* ({ bus }) {
+      yield 3;
+      bus.reserve(0, 10);
+    };
+    expect(() => renderSong(song([{ ...track(), instrument: late }]), RATE)).toThrow(
+      'llega tarde: la mesa ya va por la',
+    );
+  });
+});
+
 describe('el acabado', () => {
   const busy = song([track({ room: -8 }), track({ pan: 0.3 }, 'E5:16', 660)], {
     master: {
       lufs: -14,
+      mixLufs: 0,
       eq: [['highshelf', 2000, 2]],
       compressor: { threshold: -20, ratio: 2, attack: 0.02, release: 0.2, knee: 6 },
       drive: 1,
@@ -222,7 +304,7 @@ describe('el acabado', () => {
   });
 
   it('deja la canción a su sonoridad, por debajo del techo y sin saltos en los bordes', () => {
-    const quiet = song([track()], { master: { lufs: -23 } });
+    const quiet = song([track()], { master: { lufs: -23, mixLufs: 0 } });
     expect(measureSong(quiet, renderSong(quiet, RATE), RATE).lufs).toBeCloseTo(-23, 1);
     const audio = renderSong(busy, RATE);
     const report = measureSong(busy, audio, RATE);
@@ -234,7 +316,7 @@ describe('el acabado', () => {
   });
 
   it('el limitador sujeta una canción que pide más de lo que cabe', () => {
-    const loud = song([track()], { master: { lufs: 0 } });
+    const loud = song([track()], { master: { lufs: 0, mixLufs: 0 } });
     expect(measureSong(loud, renderSong(loud, RATE), RATE).peakDb).toBeLessThanOrEqual(-1.1);
   });
 
@@ -251,7 +333,7 @@ describe('el acabado', () => {
         track({ pan: -0.6, room: -6 }, 'A4:8 .:8'),
         track({ pan: 0.6, room: -6, db: -8 }, '.:4 E5:2 E5 E5 E5 E5 E5', 660),
       ],
-      { master: { lufs: -18 } },
+      { master: { lufs: -18, mixLufs: 0 } },
     );
     const audio = renderSong(fine, RATE);
     expect(renderProblems(fine, audio, RATE)).toEqual([]);
@@ -259,7 +341,7 @@ describe('el acabado', () => {
       left: audio.left.map(change),
       right: only ? audio.right : audio.right.map(change),
     });
-    const found = (copy: typeof audio) => renderProblems(fine, copy, RATE).join('; ');
+    const found = (copy: Stereo) => renderProblems(fine, copy, RATE).join('; ');
     expect(found(broken((x) => 2 * x))).toMatch(/suena a -1[12].+LUFS/);
     expect(found(broken((x, i) => (i === 50_000 ? 0.95 : x)))).toContain('el pico llega a');
     expect(found(broken((x) => x + 0.01))).toContain('lleva continua');

@@ -163,6 +163,7 @@ export const GYMNOPEDIE: Song = {
   },
   master: {
     lufs: -18,
+    mixLufs: -23.52796161095356,
     compressor: { threshold: -20, ratio: 1.6, attack: 0.03, release: 0.25, knee: 8 },
   },
   tracks: [

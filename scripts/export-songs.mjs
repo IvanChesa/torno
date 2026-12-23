@@ -2,7 +2,7 @@
 // código que el navegador, y escribe al lado un LEEME.md que dice cuál es cuál. Cada canción va en su
 // hilo. Imprime lo que mide de cada una: duración, sonoridad (LUFS, BS.1770), pico real, correlación
 // entre canales, tiempo de render, sonoridad de cada parte y el SHA-256 del archivo (si no cambia,
-// suena exactamente igual).
+// suena exactamente igual). A 48 kHz, avisa si a alguna le toca otro `mixLufs`.
 //
 // Uso: npm run export:songs [-- --rate 44100] [-- --out ../otra-carpeta]
 // Por defecto, a 48 kHz y en ../torno-canciones, fuera del repo: pesan unos 190 MB entre las seis.
@@ -94,6 +94,9 @@ async function renderOne({ id, file, bundle, rate }) {
   const start = performance.now();
   const audio = renderSong(song, rate);
   const ms = performance.now() - start;
+  if (rate === 48_000 && audio.mixLufs !== song.master.mixLufs) {
+    console.warn(`  Ojo: en «${song.title}», ahora toca \`mixLufs: ${audio.mixLufs}\``);
+  }
   const wav = encodeWav([audio.left, audio.right], rate);
   await writeFile(file, wav);
   const sha = createHash('sha256').update(wav).digest('hex');

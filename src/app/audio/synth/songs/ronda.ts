@@ -335,6 +335,7 @@ export const RONDA: Song = {
   pump: { beats: kicks, seconds: 0.34 },
   master: {
     lufs: -15,
+    mixLufs: -16.807954379541943,
     eq: [
       ['peak', 280, -1.5, 0.9],
       ['highshelf', 2600, 2.5],

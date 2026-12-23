@@ -310,6 +310,7 @@ export const CANDIL: Song = {
   },
   master: {
     lufs: -16,
+    mixLufs: -19.985974027862685,
     eq: [
       ['lowshelf', 95, -2],
       ['peak', 260, -1.5, 0.9],

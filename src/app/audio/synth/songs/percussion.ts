@@ -9,7 +9,13 @@ import { SynthFilter } from '../filter';
 import { sine } from '../oscillators';
 import { createRandom, jitter, type Random } from '../random';
 import { hiss } from './hiss';
-import { velocityGain, type Instrument, type PlayedNote, type Stage } from './instrument';
+import {
+  noteByNote,
+  startFrame,
+  velocityGain,
+  type Instrument,
+  type PlayedNote,
+} from './instrument';
 import { fadeOut, ring, type Mode } from './modal';
 import { louder, steps, type ScoreNote } from './score';
 import { NoteBuffer, panGains } from './stereo';
@@ -396,35 +402,65 @@ export type KitLayout = Partial<Record<HitName, { readonly pan: number; readonly
 /** Fuerzas en las que se renderiza cada golpe y cuántas variantes de cada una. */
 const FORCES = [0.35, 0.6, 0.85];
 const VARIANTS = 3;
+/**
+ * Un golpe se guarda si vuelve a sonar antes de estos segundos; si no, se calcula otra vez cuando
+ * toque. Un plato son varios megas, y casi todos suenan una vez por parte.
+ */
+const KEEP_SECONDS = 10;
+
+/** Un golpe ya elegido: el sonido, su fuerza (de `FORCES`), su variante y cuándo se repite, igual. */
+interface Take {
+  readonly name: HitName;
+  readonly key: string;
+  readonly force: number;
+  readonly seed: number;
+  readonly next: number;
+}
+
+/** Elige la fuerza y la variante de cada golpe. */
+function chooseTakes(notes: readonly PlayedNote[]): Take[] {
+  const counts = new Map<number, number>();
+  const takes = notes.map(({ midi, velocity }) => {
+    const index = Math.round(midi);
+    const name = HIT_NAMES[index];
+    if (!name) throw new RangeError(`Golpe desconocido: ${midi}`);
+    const count = counts.get(index) ?? 0;
+    counts.set(index, count + 1);
+    let nearest = 0;
+    FORCES.forEach((value, k) => {
+      if (Math.abs(value - velocity) < Math.abs(FORCES[nearest]! - velocity)) nearest = k;
+    });
+    const variant = count % VARIANTS;
+    const seed = 0xd0 + index * 977 + nearest * 131 + variant * 17;
+    return { name, key: `${name}/${nearest}/${variant}`, force: FORCES[nearest]!, seed };
+  });
+  const later = new Map<string, number>();
+  return takes.reduceRight<Take[]>((out, take, k) => {
+    out[k] = { ...take, next: later.get(take.key) ?? Infinity };
+    later.set(take.key, notes[k]!.time);
+    return out;
+  }, []);
+}
 
 /** Una batería: cada nota de la pista lleva en `midi` el índice de su golpe en `HIT_NAMES`. */
 export function kit(layout: KitLayout): Instrument {
-  return (stage: Stage, notes: readonly PlayedNote[]) => {
-    const cache = new Map<string, NoteBuffer>();
-    const counts = new Map<number, number>();
-    for (const note of notes) {
-      const index = Math.round(note.midi);
-      const name = HIT_NAMES[index];
-      if (!name) throw new RangeError(`Golpe desconocido: ${note.midi}`);
-      const count = counts.get(index) ?? 0;
-      counts.set(index, count + 1);
-      let force = 0;
-      FORCES.forEach((value, k) => {
-        if (Math.abs(value - note.velocity) < Math.abs(FORCES[force]! - note.velocity)) force = k;
-      });
-      const key = `${name}/${force}/${count % VARIANTS}`;
-      let sound = cache.get(key);
+  return function* (stage, notes) {
+    const sounds = new Map<string, NoteBuffer>();
+    const takes = chooseTakes(notes);
+    for (const [k, note] of notes.entries()) {
+      yield note.time;
+      const { name, key, force, seed, next } = takes[k]!;
+      let sound = sounds.get(key);
       if (!sound) {
-        sound = new NoteBuffer();
-        const seed = 0xd0 + index * 977 + force * 131 + (count % VARIANTS) * 17;
-        HITS[name](sound, stage.sampleRate, createRandom(seed), FORCES[force]!);
-        cache.set(key, sound);
+        HITS[name](stage.note, stage.sampleRate, createRandom(seed), force);
+        sound = stage.note;
       }
       const { pan, db } = layout[name] ?? { pan: 0, db: 0 };
       const [left, right] = panGains(pan);
       const gain = velocityGain(note.velocity) * dbToGain(db);
-      const start = Math.round(note.time * stage.sampleRate);
-      sound.mixInto(stage.bus, start, gain * left, gain * right);
+      sound.mixInto(stage.bus, startFrame(stage, note), gain * left, gain * right);
+      if (next - note.time > KEEP_SECONDS) sounds.delete(key);
+      else if (sound === stage.note) sounds.set(key, sound.clone());
     }
   };
 }
@@ -434,25 +470,23 @@ export function kit(layout: KitLayout): Instrument {
  * revés, una caída que se cierra). La altura de la nota no cuenta.
  */
 export function riser(direction: 'up' | 'down'): Instrument {
-  return (stage, notes) => {
+  return noteByNote((stage, note) => {
     const { sampleRate, random, note: out } = stage;
     const white = hiss(random, sampleRate);
-    for (const note of notes) {
-      const length = frames(note.seconds, sampleRate);
-      out.reset(length);
-      const left = new SynthFilter(sampleRate);
-      const right = new SynthFilter(sampleRate);
-      for (let i = 0; i < length; i++) {
-        const progress = i / length;
-        const x = direction === 'up' ? progress : 1 - progress;
-        const hz = 300 * 2 ** (4.6 * x);
-        const level = x ** 2.2;
-        out.left[i] = 0.9 * level * left.step(white(), hz, 1.1, 'bandpass');
-        out.right[i] = 0.9 * level * right.step(white(), hz * 1.04, 1.1, 'bandpass');
-      }
-      fadeOut(out, frames(0.012, sampleRate));
-      const gain = velocityGain(note.velocity);
-      out.mixInto(stage.bus, Math.round(note.time * sampleRate), gain, gain);
+    const length = frames(note.seconds, sampleRate);
+    out.reset(length);
+    const left = new SynthFilter(sampleRate);
+    const right = new SynthFilter(sampleRate);
+    for (let i = 0; i < length; i++) {
+      const progress = i / length;
+      const x = direction === 'up' ? progress : 1 - progress;
+      const hz = 300 * 2 ** (4.6 * x);
+      const level = x ** 2.2;
+      out.left[i] = 0.9 * level * left.step(white(), hz, 1.1, 'bandpass');
+      out.right[i] = 0.9 * level * right.step(white(), hz * 1.04, 1.1, 'bandpass');
     }
-  };
+    fadeOut(out, frames(0.012, sampleRate));
+    const gain = velocityGain(note.velocity);
+    out.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+  });
 }

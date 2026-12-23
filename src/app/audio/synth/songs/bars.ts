@@ -9,7 +9,7 @@ import { midiToFrequency } from '../music';
 import { createRandom, jitter } from '../random';
 import { curveAt, type Curve } from './curve';
 import { hiss } from './hiss';
-import { startFrame, velocityGain, type Instrument } from './instrument';
+import { noteByNote, startFrame, velocityGain, type Instrument } from './instrument';
 import { ring, type Mode } from './modal';
 
 export interface BarSpec {
@@ -196,29 +196,23 @@ export function barModes(spec: BarSpec, midi: number, velocity: number): Mode[] 
 
 /** Un instrumento de láminas. */
 export function bars(spec: BarSpec): Instrument {
-  return (stage, notes) => {
-    const { sampleRate, random } = stage;
+  const [malletHz, malletDecay, malletDb] = spec.mallet;
+  return noteByNote((stage, note) => {
+    const { note: out, random, sampleRate } = stage;
+    const gate = spec.rings ? 60 : note.seconds;
+    const strike = { attack: spec.attack, gate, release: spec.release };
+    ring(out, barModes(spec, note.midi, note.velocity), strike, sampleRate);
     const white = hiss(random, sampleRate);
-    const [malletHz, malletDecay, malletDb] = spec.mallet;
-    for (const note of notes) {
-      const gate = spec.rings ? 60 : note.seconds;
-      ring(
-        stage.note,
-        barModes(spec, note.midi, note.velocity),
-        { attack: spec.attack, gate, release: spec.release },
-        sampleRate,
-      );
-      const filter = new SynthFilter(sampleRate);
-      const level = 0.8 * dbToGain(malletDb) * (0.4 + note.velocity);
-      const frames = Math.min(stage.note.length, Math.round(8 * malletDecay * sampleRate));
-      for (let i = 0; i < frames; i++) {
-        const w = Math.exp(-i / (malletDecay * sampleRate)) * Math.min(1, i / 12);
-        const x = level * w * filter.step(white(), malletHz, 1.1, 'bandpass');
-        stage.note.left[i] = stage.note.left[i]! + x;
-        stage.note.right[i] = stage.note.right[i]! + x;
-      }
-      const gain = velocityGain(note.velocity);
-      stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+    const filter = new SynthFilter(sampleRate);
+    const level = 0.8 * dbToGain(malletDb) * (0.4 + note.velocity);
+    const frames = Math.min(out.length, Math.round(8 * malletDecay * sampleRate));
+    for (let i = 0; i < frames; i++) {
+      const w = Math.exp(-i / (malletDecay * sampleRate)) * Math.min(1, i / 12);
+      const x = level * w * filter.step(white(), malletHz, 1.1, 'bandpass');
+      out.left[i] = out.left[i]! + x;
+      out.right[i] = out.right[i]! + x;
     }
-  };
+    const gain = velocityGain(note.velocity);
+    out.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+  });
 }

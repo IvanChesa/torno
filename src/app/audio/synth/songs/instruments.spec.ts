@@ -19,7 +19,7 @@ import { velocityGain, type Instrument, type PlayedNote } from './instrument';
 import { ring, type Mode } from './modal';
 import { piano, pianoModes } from './piano';
 import { HARP, NYLON, PIZZICATO, plucked, stringModes, UPRIGHT } from './plucked';
-import { createStereo, NoteBuffer, panGains, type Stereo } from './stereo';
+import { NoteBuffer, type Stereo } from './stereo';
 import { cut, play as playAlone } from './test-harness';
 import { FLUTE, OCARINA, wind } from './winds';
 
@@ -347,31 +347,8 @@ describe('la síntesis modal', () => {
   });
 });
 
-describe('los búferes', () => {
-  it('el paneo reparte sin cambiar la potencia', () => {
-    for (const pan of [-1, -0.4, 0, 0.7, 1]) {
-      const [left, right] = panGains(pan);
-      expect(left ** 2 + right ** 2).toBeCloseTo(2);
-    }
-    expect(panGains(0)[0]).toBeCloseTo(1);
-    expect(panGains(-1)[1]).toBeCloseTo(0);
-    expect(panGains(3)).toEqual(panGains(1));
-  });
-
-  it('una nota se vacía al reutilizarla y se corta en los bordes de la canción', () => {
-    const buffer = new NoteBuffer();
-    buffer.reset(4).left.set([1, 2, 3, 4]);
-    const bus = createStereo(3);
-    buffer.mixInto(bus, -2, 1, 1);
-    expect([...bus.left]).toEqual([3, 4, 0]);
-    buffer.mixInto(bus, 2, 0.5, 1);
-    expect([...bus.left]).toEqual([3, 4, 0.5]);
-    buffer.mixInto(bus, 9, 1, 1);
-    expect([...bus.right]).toEqual([0, 0, 0]);
-    expect([...buffer.reset(3).left.subarray(0, 3)]).toEqual([0, 0, 0]);
-  });
-
-  it('la escala de fuerzas va de −30 a 0 dB', () => {
+describe('la fuerza', () => {
+  it('va de −30 a 0 dB', () => {
     expect([1, 0.5, 0].map((velocity) => gainToDb(velocityGain(velocity)))).toEqual([
       expect.closeTo(0),
       expect.closeTo(-15),

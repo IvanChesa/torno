@@ -8,18 +8,28 @@ import type { Instrument, PlayedNote } from './instrument';
 import { measureSong } from './measure';
 import { secondsAt } from './performance';
 import { CEILING_DB, renderSong, songTiming, type Song } from './render';
-import { createStereo, NoteBuffer, type Stereo } from './stereo';
+import { Bus, createStereo, NoteBuffer, type Stereo } from './stereo';
 
-/** Toca unas notas con un instrumento en un bus vacío, como hace `renderSong`. */
+/** Toca unas notas de una vez con un instrumento, en un bus vacío. */
 export function play(
   instrument: Instrument,
   notes: readonly PlayedNote[],
   seconds: number,
   sampleRate: number,
 ): Stereo {
-  const bus = createStereo(Math.round(seconds * sampleRate));
-  instrument({ sampleRate, bus, note: new NoteBuffer(), random: createRandom(1) }, notes);
-  return bus;
+  const out = createStereo(Math.round(seconds * sampleRate));
+  const bus = new Bus(out.left.length);
+  const stage = { sampleRate, bus, note: new NoteBuffer(), random: createRandom(1), seed: 1 };
+  Array.from(instrument(stage, notes));
+  bus.take(out);
+  return out;
+}
+
+/** Corta un estéreo en trozos de `size` muestras (el último, los que queden), copiándolos. */
+export function* chop(audio: Stereo, size: number): Generator<Stereo> {
+  for (let at = 0; at < audio.left.length; at += size) {
+    yield { left: audio.left.slice(at, at + size), right: audio.right.slice(at, at + size) };
+  }
 }
 
 /** De un segundo a otro de una señal. */
@@ -69,11 +79,17 @@ export function auditSong(song: Song): {
   const { seconds, lufs, peakDb, sections } = measureSong(song, audio, sampleRate);
   const parts = sections.map((section) => section.lufs.toFixed(1)).join(', ');
   const print = fingerprint(audio, sampleRate);
+  const problems = renderProblems(song, audio, sampleRate);
+  // Lo apuntado está medido a 48 kHz, donde la mezcla suena unas décimas más.
+  const { mixLufs } = song.master;
+  if (Math.abs(audio.mixLufs - mixLufs) > 0.5) {
+    problems.push(`la mezcla suena a ${audio.mixLufs} LUFS y su \`mixLufs\` dice ${mixLufs}`);
+  }
   return {
     summary:
       `${song.title}: ${seconds.toFixed(1)} s, ${lufs.toFixed(1)} LUFS (por partes: ${parts}), ` +
       `pico ${peakDb.toFixed(1)} dBTP, huella ${print}`,
-    problems: renderProblems(song, audio, sampleRate),
+    problems,
     fingerprint: print,
   };
 }

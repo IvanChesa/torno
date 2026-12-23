@@ -9,7 +9,7 @@ import { midiToFrequency } from '../music';
 import { createRandom, jitter, type Random } from '../random';
 import { curveAt, type Curve } from './curve';
 import { hiss } from './hiss';
-import { startFrame, velocityGain, type Instrument } from './instrument';
+import { noteByNote, startFrame, velocityGain, type Instrument } from './instrument';
 import { ring, type Mode } from './modal';
 import type { NoteBuffer } from './stereo';
 
@@ -236,33 +236,21 @@ function fingerNoise(
 /** Un instrumento de cuerda pulsada. */
 export function plucked(spec: StringSpec): Instrument {
   const players = spec.players ?? 1;
-  return (stage, notes) => {
-    for (const note of notes) {
-      const gain = velocityGain(note.velocity) / Math.sqrt(players);
-      const strike = { attack: spec.attack, gate: note.seconds, release: spec.release };
-      for (let player = 0; player < players; player++) {
-        // Cada músico de la sección entra a su aire, algo desafinado y desde su silla.
-        const alone = players === 1;
-        const cents = alone ? 0 : jitter(stage.random, 7);
-        const late = alone ? 0 : 0.02 * stage.random();
-        const seat = alone ? 0 : (player / (players - 1) - 0.5) * 0.9;
-        const modes = stringModes(
-          spec,
-          note.midi + cents / 100,
-          note.velocity,
-          stage.sampleRate,
-          player,
-        );
-        ring(stage.note, modes, strike, stage.sampleRate);
-        fingerNoise(stage.note, spec, stage.sampleRate, stage.random, note.velocity);
-        const start = startFrame(stage, { ...note, time: note.time + late });
-        stage.note.mixInto(
-          stage.bus,
-          start,
-          gain * Math.sqrt(1 - seat),
-          gain * Math.sqrt(1 + seat),
-        );
-      }
+  return noteByNote((stage, note) => {
+    const { bus, note: out, random, sampleRate } = stage;
+    const gain = velocityGain(note.velocity) / Math.sqrt(players);
+    const strike = { attack: spec.attack, gate: note.seconds, release: spec.release };
+    for (let player = 0; player < players; player++) {
+      // Cada músico de la sección entra a su aire, algo desafinado y desde su silla.
+      const alone = players === 1;
+      const cents = alone ? 0 : jitter(random, 7);
+      const late = alone ? 0 : 0.02 * random();
+      const seat = alone ? 0 : (player / (players - 1) - 0.5) * 0.9;
+      const midi = note.midi + cents / 100;
+      ring(out, stringModes(spec, midi, note.velocity, sampleRate, player), strike, sampleRate);
+      fingerNoise(out, spec, sampleRate, random, note.velocity);
+      const start = startFrame(stage, { ...note, time: note.time + late });
+      out.mixInto(bus, start, gain * Math.sqrt(1 - seat), gain * Math.sqrt(1 + seat));
     }
-  };
+  });
 }

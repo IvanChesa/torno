@@ -158,6 +158,7 @@ export const PRELUDE: Song = {
   },
   master: {
     lufs: -18,
+    mixLufs: -21.683136094312296,
     eq: [['highshelf', 4000, 3]],
     compressor: { threshold: -20, ratio: 1.6, attack: 0.03, release: 0.3, knee: 8 },
   },

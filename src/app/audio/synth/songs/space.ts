@@ -4,7 +4,7 @@
  */
 import { SynthFilter } from '../filter';
 import { sine } from '../oscillators';
-import type { Stereo } from './stereo';
+import type { Effect, Stereo } from './stereo';
 
 export interface RoomOptions {
   /** Tamaño: multiplica las 16 líneas (1 ≈ una sala de conciertos pequeña). */
@@ -50,23 +50,32 @@ const ringSize = (length: number) => 2 ** Math.ceil(Math.log2(Math.max(2, length
 /** La sala trabaja a esta frecuencia, más o menos: por encima de 11 kHz la cola no aporta nada. */
 const ROOM_RATE = 26_000;
 
+/** Muestras de la mezcla por cada una de la sala. Cada trozo que le llega tiene que ser múltiplo. */
+export const roomStep = (sampleRate: number) => Math.max(1, Math.round(sampleRate / ROOM_RATE));
+
 /**
- * Suma en `out` la sala de lo que llega por `send` (que se gasta). Las 16 líneas se mezclan entre sí
- * en cada vuelta con una matriz ortogonal (no pierde ni añade energía, y cada línea llega a todas
- * por igual) y pasan por un filtro que apaga antes los agudos. Ocho se alargan y encogen un poco,
- * muy despacio: sin eso, la cola suena metálica.
+ * La sala: suma en `out` la de lo que llega por `send` (que se gasta), los dos del mismo trozo. Las
+ * 16 líneas se mezclan entre sí en cada vuelta con una matriz ortogonal (no pierde ni añade energía,
+ * y cada línea llega a todas por igual) y pasan por un filtro que apaga antes los agudos. Ocho se
+ * alargan y encogen un poco, muy despacio: sin eso, la cola suena metálica.
  */
-export function addRoom(
-  send: Stereo,
-  out: Stereo,
+export function room(
   sampleRate: number,
   options: RoomOptions,
   gain: number,
-): void {
-  const step = Math.max(1, Math.round(sampleRate / ROOM_RATE));
+): (send: Stereo, out: Stereo) => void {
+  const hall = buildHall(sampleRate, options, gain);
+  return (send, out) => fillHall(hall, send, out);
+}
+
+/** Lo que la sala necesita en cada vuelta y lo que recuerda de la anterior. */
+type Hall = ReturnType<typeof buildHall>;
+
+function buildHall(sampleRate: number, options: RoomOptions, gain: number) {
+  const step = roomStep(sampleRate);
   const rate = sampleRate / step;
-  const count = decimate(send.left, step);
-  decimate(send.right, step);
+  const downLeft = decimator(step);
+  const downRight = decimator(step);
   const toFrames = (ms: number) => Math.max(1, Math.round((ms * rate) / 1000));
   // Las líneas y los difusores van en un solo búfer circular, cada uno en su tramo: se escribe en
   // `base − i` y se lee en `base + longitud − i`.
@@ -96,29 +105,57 @@ export function addRoom(
     poles[k] = pole;
     feedback[k] = g * (1 - pole);
   }
-  const lowpass = new Float64Array(LINES);
-  const v = new Float64Array(LINES);
   const predelay = toFrames(1000 * options.predelay);
-  const taps = EARLY.length;
   const delays = Int32Array.from(EARLY.flatMap((tap) => [toFrames(tap[0]), toFrames(tap[3])]));
   const levels = Float64Array.from(EARLY.flatMap((tap) => [tap[1], tap[2], tap[4], tap[5]]));
   const preSize = ringSize(Math.max(predelay, ...delays) + 2);
-  const preMask = preSize - 1;
-  const preLeft = new Float32Array(preSize);
-  const preRight = new Float32Array(preSize);
-  const cutLeft = new SynthFilter(rate);
-  const cutRight = new SynthFilter(rate);
-  // Vaivén de las líneas que se mueven: un tercio de milisegundo como mucho.
-  const depth = Math.min((margin - 4) / 2, 0.00032 * rate);
-  const shift = new Float64Array(MOVING);
-  const early = 0.42 * options.early * gain;
-  const late = 0.42 * gain;
-  let lastLeft = 0;
-  let lastRight = 0;
-  for (let i = 0; i < count; i++) {
+  return {
+    step,
+    rate,
+    downLeft,
+    downRight,
+    tank,
+    mask,
+    writes,
+    reads,
+    feedback,
+    poles,
+    lowpass: new Float64Array(LINES),
+    v: new Float64Array(LINES),
+    predelay,
+    delays,
+    levels,
+    preLeft: new Float32Array(preSize),
+    preRight: new Float32Array(preSize),
+    lowCut: options.lowCut,
+    cutLeft: new SynthFilter(rate),
+    cutRight: new SynthFilter(rate),
+    // Vaivén de las líneas que se mueven: un tercio de milisegundo como mucho.
+    depth: Math.min((margin - 4) / 2, 0.00032 * rate),
+    shift: new Float64Array(MOVING),
+    early: 0.42 * options.early * gain,
+    late: 0.42 * gain,
+    done: 0,
+    lastLeft: 0,
+    lastRight: 0,
+  };
+}
+
+function fillHall(hall: Hall, send: Stereo, out: Stereo): void {
+  // Con todo en constantes de la función, y no en el cierre, el bucle va una cuarta parte más rápido.
+  const { step, rate, tank, mask, writes, reads, feedback, poles, lowpass, v } = hall;
+  const { predelay, delays, levels, preLeft, preRight, lowCut, cutLeft, cutRight } = hall;
+  const { depth, shift, early, late, done } = hall;
+  const preMask = preLeft.length - 1;
+  const taps = EARLY.length;
+  let { lastLeft, lastRight } = hall;
+  const count = hall.downLeft(send.left);
+  hall.downRight(send.right);
+  for (let n = 0; n < count; n++) {
+    const i = done + n;
     const at = i & preMask;
-    preLeft[at] = cutLeft.step(send.left[i]!, options.lowCut, Math.SQRT1_2, 'highpass');
-    preRight[at] = cutRight.step(send.right[i]!, options.lowCut, Math.SQRT1_2, 'highpass');
+    preLeft[at] = cutLeft.step(send.left[n]!, lowCut, Math.SQRT1_2, 'highpass');
+    preRight[at] = cutRight.step(send.right[n]!, lowCut, Math.SQRT1_2, 'highpass');
     let earlyLeft = 0;
     let earlyRight = 0;
     for (let k = 0; k < taps; k++) {
@@ -190,7 +227,7 @@ export function addRoom(
     // De vuelta a la frecuencia de la mezcla, en recta de una muestra a la siguiente.
     const left = late * lateLeft + early * earlyLeft;
     const right = late * lateRight + early * earlyRight;
-    const start = i * step;
+    const start = n * step;
     const end = Math.min(out.left.length, start + step);
     for (let j = start; j < end; j++) {
       const f = (j - start + 1) / step;
@@ -200,21 +237,34 @@ export function addRoom(
     lastLeft = left;
     lastRight = right;
   }
+  hall.done += count;
+  hall.lastLeft = lastLeft;
+  hall.lastRight = lastRight;
 }
 
-/** Deja una de cada `step` muestras, promediadas en triángulo con sus vecinas. Devuelve cuántas. */
-function decimate(signal: Float32Array, step: number): number {
-  const count = Math.ceil(signal.length / step);
-  if (step === 1) return count;
-  for (let i = 0; i < count; i++) {
-    let sum = 0;
-    for (let k = 1 - step; k < step; k++) {
-      // Lo de la izquierda ya está pisado, pero solo hasta `i`: se lee antes de escribir encima.
-      sum += (step - Math.abs(k)) * (signal[i * step + k] ?? 0);
+/**
+ * Deja una de cada `step` muestras, promediadas en triángulo con sus vecinas, al principio del mismo
+ * trozo. Devuelve cuántas.
+ */
+function decimator(step: number): (signal: Float32Array) => number {
+  if (step === 1) return (signal) => signal.length;
+  /** Las últimas del trozo anterior: la primera de cada trozo las necesita. */
+  const before = new Float32Array(step - 1);
+  return (signal) => {
+    const count = Math.ceil(signal.length / step);
+    const last = signal.slice(1 - step);
+    for (let i = 0; i < count; i++) {
+      let sum = 0;
+      for (let k = 1 - step; k < step; k++) {
+        // Lo de la izquierda ya está pisado, pero solo hasta `i`: se lee antes de escribir encima.
+        const at = i * step + k;
+        sum += (step - Math.abs(k)) * ((at < 0 ? before[step - 1 + at] : signal[at]) ?? 0);
+      }
+      signal[i] = sum / (step * step);
     }
-    signal[i] = sum / (step * step);
-  }
-  return count;
+    before.set(last);
+    return count;
+  };
 }
 
 export interface EchoOptions {
@@ -226,16 +276,16 @@ export interface EchoOptions {
   readonly highCut: number;
 }
 
-/** Eco de lado a lado: la primera repetición, a la izquierda; la segunda, a la derecha… */
-export function addEcho(
-  send: Stereo,
-  out: Stereo,
+/**
+ * Eco de lado a lado: la primera repetición, a la izquierda; la segunda, a la derecha… Suma en `out`
+ * y también en lo que va a la sala.
+ */
+export function echo(
   sampleRate: number,
   options: EchoOptions,
   gain: number,
-  room?: Stereo,
-  roomGain = 0,
-): void {
+  hallGain: number,
+): (send: Stereo, out: Stereo, hall: Stereo) => void {
   const delay = Math.max(1, Math.round(options.seconds * sampleRate));
   const lineLeft = new Float32Array(delay);
   const lineRight = new Float32Array(delay);
@@ -245,52 +295,56 @@ export function addEcho(
   const highRight = new SynthFilter(sampleRate);
   const q = Math.SQRT1_2;
   let cursor = 0;
-  for (let i = 0; i < out.left.length; i++) {
-    const a = lineLeft[cursor]!;
-    const b = lineRight[cursor]!;
-    const x = 0.5 * (send.left[i]! + send.right[i]!) + options.feedback * b;
-    lineLeft[cursor] = lowLeft.step(
-      highLeft.step(x, options.lowCut, q, 'highpass'),
-      options.highCut,
-      q,
-      'lowpass',
-    );
-    lineRight[cursor] = lowRight.step(
-      highRight.step(options.feedback * a, options.lowCut, q, 'highpass'),
-      options.highCut,
-      q,
-      'lowpass',
-    );
-    const [left, right] = [a + 0.2 * b, b / Math.max(0.3, options.feedback) + 0.2 * a];
-    out.left[i] = out.left[i]! + gain * left;
-    out.right[i] = out.right[i]! + gain * right;
-    if (room) {
-      room.left[i] = room.left[i]! + roomGain * left;
-      room.right[i] = room.right[i]! + roomGain * right;
+  return (send, out, hall) => {
+    for (let i = 0; i < out.left.length; i++) {
+      const a = lineLeft[cursor]!;
+      const b = lineRight[cursor]!;
+      const x = 0.5 * (send.left[i]! + send.right[i]!) + options.feedback * b;
+      lineLeft[cursor] = lowLeft.step(
+        highLeft.step(x, options.lowCut, q, 'highpass'),
+        options.highCut,
+        q,
+        'lowpass',
+      );
+      lineRight[cursor] = lowRight.step(
+        highRight.step(options.feedback * a, options.lowCut, q, 'highpass'),
+        options.highCut,
+        q,
+        'lowpass',
+      );
+      const [left, right] = [a + 0.2 * b, b / Math.max(0.3, options.feedback) + 0.2 * a];
+      out.left[i] = out.left[i]! + gain * left;
+      out.right[i] = out.right[i]! + gain * right;
+      hall.left[i] = hall.left[i]! + hallGain * left;
+      hall.right[i] = hall.right[i]! + hallGain * right;
+      cursor = cursor + 1 === delay ? 0 : cursor + 1;
     }
-    cursor = cursor + 1 === delay ? 0 : cursor + 1;
-  }
+  };
 }
 
 /** Coro: dos copias que llegan tarde, cada una a un lado, con un retardo que va y viene. */
-export function chorus(bus: Stereo, sampleRate: number, mix: number): void {
+export function chorus(sampleRate: number, mix: number): Effect {
   const size = ringSize(0.04 * sampleRate);
   const mask = size - 1;
   const line = new Float32Array(size);
   const base = 0.014 * sampleRate;
   const depth = 0.0032 * sampleRate;
   const step = 0.6 / sampleRate; // Un vaivén cada 1,7 s.
-  const { left, right } = bus;
+  let done = 0;
   let phase = 0;
-  for (let i = 0; i < left.length; i++) {
-    line[i & mask] = 0.5 * (left[i]! + right[i]!);
-    const delayLeft = base + depth * sine(phase);
-    const delayRight = base * 1.27 + depth * sine(phase + 0.27);
-    left[i] = left[i]! + mix * readLine(line, i - delayLeft, mask);
-    right[i] = right[i]! + mix * readLine(line, i - delayRight, mask);
-    phase += step;
-    if (phase >= 1) phase -= 1;
-  }
+  return ({ left, right }) => {
+    for (let i = 0; i < left.length; i++) {
+      const at = done + i;
+      line[at & mask] = 0.5 * (left[i]! + right[i]!);
+      const delayLeft = base + depth * sine(phase);
+      const delayRight = base * 1.27 + depth * sine(phase + 0.27);
+      left[i] = left[i]! + mix * readLine(line, at - delayLeft, mask);
+      right[i] = right[i]! + mix * readLine(line, at - delayRight, mask);
+      phase += step;
+      if (phase >= 1) phase -= 1;
+    }
+    done += left.length;
+  };
 }
 
 function readLine(line: Float32Array, at: number, mask: number): number {
@@ -300,14 +354,15 @@ function readLine(line: Float32Array, at: number, mask: number): number {
 }
 
 /** Trémolo: el motor del vibráfono o el del piano eléctrico, que reparte entre los dos lados. */
-export function tremolo(bus: Stereo, sampleRate: number, hz: number, depth: number): void {
-  const { left, right } = bus;
+export function tremolo(sampleRate: number, hz: number, depth: number): Effect {
   const step = hz / sampleRate;
   let phase = 0;
-  for (let i = 0; i < left.length; i++) {
-    left[i] = left[i]! * (1 - depth * (0.5 + 0.5 * sine(phase)));
-    right[i] = right[i]! * (1 - depth * (0.5 + 0.5 * sine(phase + 0.36)));
-    phase += step;
-    if (phase >= 1) phase -= 1;
-  }
+  return ({ left, right }) => {
+    for (let i = 0; i < left.length; i++) {
+      left[i] = left[i]! * (1 - depth * (0.5 + 0.5 * sine(phase)));
+      right[i] = right[i]! * (1 - depth * (0.5 + 0.5 * sine(phase + 0.36)));
+      phase += step;
+      if (phase >= 1) phase -= 1;
+    }
+  };
 }

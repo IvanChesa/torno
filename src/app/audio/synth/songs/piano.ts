@@ -16,7 +16,13 @@ import { midiToFrequency } from '../music';
 import { createRandom, jitter, type Random } from '../random';
 import { curveAt, type Curve } from './curve';
 import { hiss } from './hiss';
-import { startFrame, velocityGain, type Instrument, type PlayedNote } from './instrument';
+import {
+  noteByNote,
+  startFrame,
+  velocityGain,
+  type Instrument,
+  type PlayedNote,
+} from './instrument';
 import { ring, type Mode } from './modal';
 import type { NoteBuffer } from './stereo';
 
@@ -183,11 +189,9 @@ function playPianoNote(
 
 export function piano(options: Partial<PianoOptions> = {}): Instrument {
   const settings = { ...FELT, ...options };
-  return (stage, notes) => {
-    for (const note of notes) {
-      playPianoNote(note, stage.note, stage.sampleRate, stage.random, settings);
-      const gain = velocityGain(note.velocity);
-      stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
-    }
-  };
+  return noteByNote((stage, note) => {
+    playPianoNote(note, stage.note, stage.sampleRate, stage.random, settings);
+    const gain = velocityGain(note.velocity);
+    stage.note.mixInto(stage.bus, startFrame(stage, note), gain, gain);
+  });
 }
