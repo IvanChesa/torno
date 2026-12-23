@@ -5,8 +5,8 @@
  * una vez, por franjas (`output.ts`).
  *
  * El nivel inicial sale del dispositivo (el escritorio empieza en alto y el móvil en bajo, como
- * mide §5) y **solo baja**, nunca sube solo: si los FPS no llegan mientras algo se mueve, pasa al
- * siguiente. Subir y bajar en bucle sería peor que quedarse abajo.
+ * mide §5) y **solo baja**, nunca sube solo: si los FPS no llegan mientras algo se mueve, pasa a uno
+ * que alivie (`lighterQuality`). Subir y bajar en bucle sería peor que quedarse abajo.
  */
 
 export type QualityLevel = 'low' | 'medium' | 'high';
@@ -18,7 +18,8 @@ export interface QualitySettings {
   readonly maxPixelRatio: number;
   /**
    * Lo que puede ocupar el lienzo, en MB: lo que dejan las texturas, la geometría y el entorno del
-   * nivel (32, 14 y 11 MB, medidos) hasta su presupuesto (PLAN §5: 96 MB en alto y 48 en bajo).
+   * nivel (35 MB en alto y 11 en bajo, medidos) hasta su presupuesto (PLAN §5: 96 y 48). En medio,
+   * como en alto: con menos, los mismos píxeles irían en más franjas, y bajar de nivel no aliviaría.
    */
   readonly maxCanvasMb: number;
   /** Segmentos alrededor de las piezas torneadas grandes (cuerpo, disco) y de las pequeñas. */
@@ -47,7 +48,7 @@ export const QUALITY: Readonly<Record<QualityLevel, QualitySettings>> = {
   },
   medium: {
     maxPixelRatio: 1.5,
-    maxCanvasMb: 48,
+    maxCanvasMb: 60.8,
     roundSegments: 112,
     smallSegments: 36,
     environmentSize: 128,
@@ -57,7 +58,7 @@ export const QUALITY: Readonly<Record<QualityLevel, QualitySettings>> = {
   },
   high: {
     maxPixelRatio: 2,
-    maxCanvasMb: 62,
+    maxCanvasMb: 60.8,
     roundSegments: 160,
     smallSegments: 48,
     environmentSize: 256,
@@ -90,8 +91,11 @@ export function initialQuality(device: DeviceHints): QualityLevel {
 /** Las muestras del MSAA: las del lienzo en los navegadores. Cualquier tarjeta con WebGL 2 las da. */
 export const MSAA_SAMPLES = 4;
 
-/** Las franjas, como mucho: con cada una se vuelve a pintar parte de la escena. */
-const MAX_STRIPS = 32;
+/**
+ * Las franjas, como mucho: un 5K a 2× necesita 35 para pintar todos sus píxeles. Con cada una se
+ * vuelve a recorrer la escena.
+ */
+const MAX_STRIPS = 36;
 
 /** Cómo se pinta el lienzo. */
 export interface CanvasPlan {
@@ -134,10 +138,23 @@ export function stripRows(height: number, strips: number): number {
   return strips > 1 ? 2 * Math.ceil(height / strips / 2) : height;
 }
 
-/** El nivel de debajo, o `null` si ya es el más bajo. */
-export function lowerQuality(level: QualityLevel): QualityLevel | null {
-  const index = QUALITY_LEVELS.indexOf(level);
-  return index > 0 ? QUALITY_LEVELS[index - 1]! : null;
+/**
+ * El nivel al que bajar cuando los FPS no llegan: el primero de debajo que no cueste más, o `null`.
+ * A pantalla completa, en una pantalla muy grande a 1×, todos pintan los mismos píxeles, y el bajo,
+ * con menos memoria, en muchas más franjas (en un 4K al 100 %, 36 en vez de 7): iría peor.
+ */
+export function lighterQuality(
+  level: QualityLevel,
+  devicePixelRatio: number,
+  size: { readonly width: number; readonly height: number },
+): QualityLevel | null {
+  // A ojo: los píxeles que se pintan y las veces que se recorre la escena.
+  const cost = (of: QualityLevel) => {
+    const { pixelRatio, strips } = canvasPlan(of, devicePixelRatio, size);
+    return pixelRatio ** 2 * strips;
+  };
+  const below = QUALITY_LEVELS.slice(0, QUALITY_LEVELS.indexOf(level)).reverse();
+  return below.find((lower) => cost(lower) <= cost(level)) ?? null;
 }
 
 /** Fotogramas seguidos que se miden antes de decidir (unos 2 s a 60 fps). */
@@ -151,12 +168,15 @@ const MAX_FRAME_MS = 250;
  */
 export class FrameMonitor {
   #level: QualityLevel;
+  readonly #lighter: (level: QualityLevel) => QualityLevel | null;
   #frames = 0;
   #elapsed = 0;
   #last: number | null = null;
 
-  constructor(level: QualityLevel) {
+  /** `lighter`: el nivel que alivia a otro, si lo hay (`lighterQuality`). */
+  constructor(level: QualityLevel, lighter: (level: QualityLevel) => QualityLevel | null) {
     this.#level = level;
+    this.#lighter = lighter;
   }
 
   get level(): QualityLevel {
@@ -177,7 +197,8 @@ export class FrameMonitor {
   }
 
   /**
-   * Un fotograma pintado en `time` (ms). Devuelve el nivel al que hay que bajar, o `null`.
+   * Un fotograma pintado en `time` (ms). Devuelve el nivel al que hay que bajar, o `null` si los FPS
+   * llegan o no hay ninguno que alivie.
    */
   frame(time: number): QualityLevel | null {
     const last = this.#last;
@@ -191,9 +212,9 @@ export class FrameMonitor {
     const fps = (1000 * this.#frames) / this.#elapsed;
     this.#frames = 0;
     this.#elapsed = 0;
-    const lower = lowerQuality(this.#level);
-    if (!lower || fps >= QUALITY[this.#level].minFps) return null;
-    this.reset(lower);
+    if (fps >= QUALITY[this.#level].minFps) return null;
+    const lower = this.#lighter(this.#level);
+    if (lower) this.reset(lower);
     return lower;
   }
 }

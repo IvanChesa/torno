@@ -100,6 +100,7 @@ import {
   drawingBufferBytes,
   FrameMonitor,
   initialQuality,
+  lighterQuality,
   QUALITY,
   textureBytes,
   type CanvasPlan,
@@ -221,6 +222,9 @@ interface PmremInternals {
 /** Cede el hilo al navegador entre dos tramos del arranque. */
 const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+/** Los píxeles de la pantalla por píxel CSS. */
+const screenDensity = () => globalThis.devicePixelRatio || 1;
+
 /** Lo que se sabe del dispositivo antes de crear el contexto. */
 export function deviceHints(): DeviceHints {
   const nav = navigator as Navigator & {
@@ -312,7 +316,9 @@ export class SceneEngine {
     this.#explode = options.exploded ? 1 : 0;
     // En las capturas, alta salvo que pidan otra (`?calidad=`), para medir cada nivel.
     this.#level = options.quality ?? (options.capture ? 'high' : initialQuality(deviceHints()));
-    this.#monitor = new FrameMonitor(this.#level);
+    this.#monitor = new FrameMonitor(this.#level, (level) =>
+      lighterQuality(level, screenDensity(), this.#size()),
+    );
     this.#renderer = new WebGLRenderer({
       canvas: this.#canvas,
       // El MSAA y la profundidad los lleva el destino en el que se pinta.
@@ -915,8 +921,12 @@ export class SceneEngine {
 
   /** Cómo se pinta el lienzo con el tamaño, el nivel y la pantalla de ahora. */
   #canvasPlan(): CanvasPlan {
-    const size = { width: this.#width, height: this.#height };
-    return canvasPlan(this.#level, globalThis.devicePixelRatio || 1, size);
+    return canvasPlan(this.#level, screenDensity(), this.#size());
+  }
+
+  /** El tamaño del lienzo, en píxeles CSS. */
+  #size(): { width: number; height: number } {
+    return { width: this.#width, height: this.#height };
   }
 
   #applySize(): void {
@@ -1118,9 +1128,10 @@ export class SceneEngine {
       }
       bytes += geometry.index?.array.byteLength ?? 0;
     }
-    // El entorno: RGBA de media precisión (8 bytes por texel), sin mipmaps.
+    // El entorno: RGBA de media precisión (8 bytes por texel), sin mipmaps, y la profundidad con la
+    // que lo pintó PMREM (4), que se queda reservada.
     const environment = this.#environment?.target;
-    if (environment) bytes += environment.width * environment.height * 8;
+    if (environment) bytes += environment.width * environment.height * 12;
     bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, this.#output.strips);
     return bytes;
   }

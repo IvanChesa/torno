@@ -134,6 +134,40 @@ async function averageColors(page: Page, files: readonly Buffer[]): Promise<numb
   return colors;
 }
 
+/**
+ * Los píxeles sueltos de las dos filas que se tocan en la junta: los que se apartan mucho, y hacia el
+ * mismo lado, de la fila de encima y de la de debajo. Son muchos si una franja se deja una fila sin
+ * pintar o la copia corrida (revisión de la fase 13, #13). `strips` es en cuántas se ha pintado.
+ */
+async function seamPixels(page: Page, file: Buffer, strips: number): Promise<number> {
+  const blank = await page.context().newPage();
+  const count = await blank.evaluate(
+    async ({ image, strips }) => {
+      const bytes = Uint8Array.from(atob(image), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      const { width, height } = bitmap;
+      const context = new OffscreenCanvas(width, height).getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      // Las franjas van de abajo arriba: la junta, encima de la primera.
+      const seam = height - 2 * Math.ceil(height / strips / 2);
+      const { data } = context.getImageData(0, seam - 2, width, 4);
+      const green = (x: number, y: number) => data[4 * (y * width + x) + 1]!;
+      let loose = 0;
+      for (const y of [1, 2]) {
+        for (let x = 0; x < width; x++) {
+          const above = green(x, y) - green(x, y - 1);
+          const below = green(x, y) - green(x, y + 1);
+          if (above * below > 0 && Math.min(Math.abs(above), Math.abs(below)) > 40) loose++;
+        }
+      }
+      return loose;
+    },
+    { image: file.toString('base64'), strips },
+  );
+  await blank.close();
+  return count;
+}
+
 // A pantalla completa, en una pantalla grande, el 3D no cabe de una vez en la memoria de §5 y se
 // pinta por franjas (`scene/output.ts`). El póster, una captura del propio motor, dice de qué color
 // tiene que verse cada parte del aparato en los dos sitios.
@@ -165,6 +199,7 @@ test.describe('a pantalla completa, a 2×', () => {
     expect(pixels).toBeCloseTo(2, 2);
     const full = await stage(page).screenshot();
     await page.evaluate(() => document.exitFullscreen());
+    expect(await seamPixels(page, full, 2), 'la junta de las dos franjas').toBeLessThan(20);
 
     const [reference, ...looks] = await averageColors(page, [
       await (await page.request.get(poster)).body(),

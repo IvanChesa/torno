@@ -6,13 +6,14 @@ import {
   drawingBufferBytes,
   FrameMonitor,
   initialQuality,
-  lowerQuality,
+  lighterQuality,
   MONITOR_FRAMES,
   QUALITY,
   QUALITY_LEVELS,
   stripRows,
   textureBytes,
   type DeviceHints,
+  type QualityLevel,
 } from './quality';
 
 const DESKTOP: DeviceHints = {
@@ -21,6 +22,12 @@ const DESKTOP: DeviceHints = {
   memoryGb: 8,
   saveData: false,
 };
+
+/** El aparato en la página: su caja no pasa de estos px CSS en ninguna ventana. */
+const PAGE = { width: 637, height: 510 };
+
+/** El nivel al que se baja en la página, en una pantalla corriente. */
+const lighter = (level: QualityLevel) => lighterQuality(level, 1, PAGE);
 
 /** Pasa `count` fotogramas de `ms` cada uno; devuelve el último nivel pedido (o `null`). */
 function run(
@@ -64,31 +71,29 @@ describe('niveles', () => {
   });
 
   it('la densidad tiene un techo por nivel, y en la página cabe de una vez', () => {
-    // El aparato en la página: su caja no pasa de 637 × 510 px CSS en ninguna ventana.
-    const page = { width: 637, height: 510 };
-    expect(canvasPlan('high', 3, page)).toEqual({ pixelRatio: 2, strips: 1 });
-    expect(canvasPlan('medium', 3, page)).toEqual({ pixelRatio: 1.5, strips: 1 });
-    expect(canvasPlan('low', 3, page)).toEqual({ pixelRatio: 1.25, strips: 1 });
-    expect(canvasPlan('high', 1.5, page)).toEqual({ pixelRatio: 1.5, strips: 1 });
+    expect(canvasPlan('high', 3, PAGE)).toEqual({ pixelRatio: 2, strips: 1 });
+    expect(canvasPlan('medium', 3, PAGE)).toEqual({ pixelRatio: 1.5, strips: 1 });
+    expect(canvasPlan('low', 3, PAGE)).toEqual({ pixelRatio: 1.25, strips: 1 });
+    expect(canvasPlan('high', 1.5, PAGE)).toEqual({ pixelRatio: 1.5, strips: 1 });
     // Con la página alejada (menos de 1×) se pinta más de lo que se ve, como siempre.
     for (const density of [1, 0.5, 0]) {
-      expect(canvasPlan('high', density, page)).toEqual({ pixelRatio: 1, strips: 1 });
+      expect(canvasPlan('high', density, PAGE)).toEqual({ pixelRatio: 1, strips: 1 });
     }
     // Sin tamaño aún, lo del nivel.
     expect(canvasPlan('high', 2, { width: 0, height: 0 })).toEqual({ pixelRatio: 2, strips: 1 });
   });
 
-  // Revisión de la fase 13, #4 y #9: a pantalla completa, la memoria de §5 y todos los píxeles.
+  // Revisión de la fase 13, #4, #9 y #12: a pantalla completa, la memoria de §5 y todos los píxeles.
   it('a pantalla completa, las franjas justas para que quepa con todos los píxeles', () => {
     // El aparato, en px CSS, la densidad de la pantalla y las franjas en el nivel alto.
     const screens = [
-      ['1080p al 100 %', 1105, 884, 1, 1],
+      ['1080p al 100 %', 1171, 937, 1, 1],
       ['1440p al 100 %', 1474, 1180, 1, 2],
       ['portátil de 1440 × 900 a 2×', 946, 757, 2, 3],
       ['4K al 150 %', 1474, 1180, 1.5, 5],
-      ['MacBook Pro de 16″ a 2×', 1143, 914, 2, 6],
-      ['iMac de 24″ a 2×', 1290, 1032, 2, 10],
-      ['5K a 2×', 1474, 1180, 2, 31],
+      ['MacBook Pro de 16″ a 2×', 1218, 974, 2, 8],
+      ['iMac de 24″ a 2×', 1396, 1117, 2, 19],
+      ['5K a 2×', 1474, 1180, 2, 35],
     ] as const;
     for (const [screen, width, height, density, high] of screens) {
       expect(canvasPlan('high', density, { width, height }).strips, screen).toBe(high);
@@ -108,31 +113,53 @@ describe('niveles', () => {
     // Un 6K a 2×.
     const large = { width: 1733, height: 1387 };
     const { pixelRatio, strips } = canvasPlan('high', 2, large);
-    expect(strips).toBe(32);
+    expect(strips).toBe(36);
     expect(pixelRatio).toBeGreaterThan(1.65);
     expect(pixelRatio).toBeLessThan(1.75);
     // Un 4K al 100 % en el nivel bajo: todos sus píxeles, aunque se pase por 4 MB.
     const huge = { width: 2374, height: 1899 };
-    expect(canvasPlan('low', 1, huge)).toEqual({ pixelRatio: 1, strips: 32 });
-    expect(drawingBufferBytes(huge.width, huge.height, 32) / 2 ** 20).toBeLessThan(40);
+    expect(canvasPlan('low', 1, huge)).toEqual({ pixelRatio: 1, strips: 36 });
+    expect(drawingBufferBytes(huge.width, huge.height, 36) / 2 ** 20).toBeLessThan(40);
   });
 
-  it('se baja de uno en uno y el bajo no tiene nada debajo', () => {
-    expect(lowerQuality('high')).toBe('medium');
-    expect(lowerQuality('medium')).toBe('low');
-    expect(lowerQuality('low')).toBeNull();
+  it('en la página se baja de uno en uno, y el bajo no tiene nada debajo', () => {
+    expect(QUALITY_LEVELS.map(lighter)).toEqual([null, 'low', 'medium']);
+  });
+
+  // Revisión de la fase 13, #11: en un 4K, bajar llevaba a pintar lo mismo en 32 franjas.
+  it('a pantalla completa solo se baja a un nivel que alivie', () => {
+    // El aparato, en px CSS, la densidad de la pantalla y a dónde se baja desde el nivel medio.
+    const screens = [
+      ['1440p al 100 %', 1474, 1180, 1, null],
+      ['4K al 100 %', 2374, 1899, 1, null],
+      ['4K al 125 %', 1834, 1468, 1.25, null],
+      ['4K al 150 %', 1474, 1180, 1.5, 'low'],
+      ['portátil de 1440 × 900 a 2×', 946, 757, 2, 'low'],
+      ['5K a 2×', 1474, 1180, 2, 'low'],
+    ] as const;
+    for (const [screen, width, height, density, fromMedium] of screens) {
+      const size = { width, height };
+      const [medium, high] = (['medium', 'high'] as const).map((level) =>
+        canvasPlan(level, density, size),
+      );
+      // De alto a medio se alivia siempre.
+      expect(lighterQuality('high', density, size), screen).toBe('medium');
+      expect(medium!.pixelRatio, screen).toBeLessThanOrEqual(high!.pixelRatio);
+      expect(medium!.strips, screen).toBeLessThanOrEqual(high!.strips);
+      expect(lighterQuality('medium', density, size), screen).toBe(fromMedium);
+    }
   });
 });
 
 describe('FrameMonitor', () => {
   it('a 60 fps no baja nunca', () => {
-    const monitor = new FrameMonitor('high');
+    const monitor = new FrameMonitor('high', lighter);
     expect(run(monitor, 10 * MONITOR_FRAMES, 1000 / 60)).toBeNull();
     expect(monitor.level).toBe('high');
   });
 
   it('a 30 fps baja de alto a medio tras una ventana entera, y de medio a bajo tras otra', () => {
-    const monitor = new FrameMonitor('high');
+    const monitor = new FrameMonitor('high', lighter);
     expect(run(monitor, MONITOR_FRAMES - 1, 1000 / 30)).toBeNull();
     expect(monitor.frame(MONITOR_FRAMES * (1000 / 30))).toBe('medium');
     expect(run(monitor, MONITOR_FRAMES, 1000 / 30, 10_000)).toBe('low');
@@ -142,14 +169,20 @@ describe('FrameMonitor', () => {
   });
 
   it('a 45 fps, el alto baja pero el medio aguanta', () => {
-    const high = new FrameMonitor('high');
+    const high = new FrameMonitor('high', lighter);
     expect(run(high, MONITOR_FRAMES, 1000 / 45)).toBe('medium');
-    const medium = new FrameMonitor('medium');
+    const medium = new FrameMonitor('medium', lighter);
     expect(run(medium, 5 * MONITOR_FRAMES, 1000 / 45)).toBeNull();
   });
 
+  it('si ninguno de debajo alivia, se queda donde está', () => {
+    const monitor = new FrameMonitor('high', (level) => (level === 'high' ? 'medium' : null));
+    expect(run(monitor, 5 * MONITOR_FRAMES, 1000 / 20)).toBe('medium');
+    expect(monitor.level).toBe('medium');
+  });
+
   it('los huecos entre animaciones no cuentan como fotogramas lentos', () => {
-    const monitor = new FrameMonitor('high');
+    const monitor = new FrameMonitor('high', lighter);
     let time = 0;
     for (let burst = 0; burst < 20; burst++) {
       for (let i = 0; i < 30; i++) {
@@ -166,7 +199,7 @@ describe('FrameMonitor', () => {
   });
 
   it('al cambiar el nivel a mano se empieza a medir de cero', () => {
-    const monitor = new FrameMonitor('high');
+    const monitor = new FrameMonitor('high', lighter);
     run(monitor, MONITOR_FRAMES - 5, 1000 / 20);
     monitor.reset('medium');
     expect(run(monitor, MONITOR_FRAMES - 5, 1000 / 20, 50_000)).toBeNull();

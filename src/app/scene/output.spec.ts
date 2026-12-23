@@ -28,6 +28,7 @@ function setup() {
   const scene = new Scene();
   const camera = new PerspectiveCamera(20, 1.25, 0.1, 10);
   let target: WebGLRenderTarget | null = null;
+  let copy: Mesh | null = null;
   let current: WebGLRenderTarget | null = null;
   let projection: Matrix4 | null = null;
   const strips: Strip[] = [];
@@ -46,7 +47,8 @@ function setup() {
       }
       expect(current, 'la copia, en el lienzo').toBeNull();
       this.info.render = { calls: 1, triangles: 2 };
-      const { uniforms } = (what as Mesh).material as RawShaderMaterial;
+      copy = what as Mesh;
+      const { uniforms } = copy.material as RawShaderMaterial;
       expect(uniforms['strip']!.value, 'copia lo que se acaba de pintar').toBe(target!.texture);
       const { x: first, y: rows, z: total } = uniforms['rows']!.value as Vector3;
       expect([target!.height, target!.samples]).toEqual([rows, 4]);
@@ -58,7 +60,7 @@ function setup() {
   const frame = () => {
     strips.length = 0;
     const drawn = output.render(scene, camera);
-    return { drawn, strips: [...strips], target: target! };
+    return { drawn, strips: [...strips], target: target!, copy: copy! };
   };
   return { output, frame, camera };
 }
@@ -124,16 +126,21 @@ describe('SceneOutput', () => {
   it('al cambiar de tamaño, y al final, libera lo de antes', () => {
     const { output, frame } = setup();
     output.setSize(640, 512, 1);
-    const { target } = frame();
+    const { target, copy } = frame();
     let freed = 0;
     target.addEventListener('dispose', () => freed++);
+    let copyFreed = 0;
+    copy.geometry.addEventListener('dispose', () => copyFreed++);
+    (copy.material as RawShaderMaterial).addEventListener('dispose', () => copyFreed++);
     output.setSize(640, 512, 1);
     expect(freed, 'el mismo tamaño').toBe(0);
     output.setSize(2000, 1600, 4);
     expect(freed).toBe(1);
     expect(frame().target, 'el mismo destino, con otro tamaño').toBe(target);
     expect([target.width, target.height]).toEqual([2000, 400]);
+    expect(copyFreed).toBe(0);
     output.dispose();
     expect(freed).toBe(2);
+    expect(copyFreed, 'la copia al lienzo').toBe(2);
   });
 });
