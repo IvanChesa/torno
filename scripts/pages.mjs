@@ -16,8 +16,9 @@
 // 4. Cada archivo tiene que caer en su regla de caché, por la URL en la que lo sirve Pages: el JS, el
 //    CSS y las fuentes, con hash y `immutable`; el HTML y lo del service worker, sin caché (se
 //    revalida siempre); nada sin hash, `immutable`. Y nada que empiece por punto: Pages lo publicaría.
+// 5. El `_redirects` lleva a la imagen para redes de este build, que tiene el hash en el nombre.
 //
-// Es idempotente: la plantilla se lee de public/_headers, no del build.
+// Es idempotente: las plantillas se leen de public/_headers y public/_redirects, no del build.
 // Uso: node scripts/pages.mjs   (lo lanza `npm run build`)
 import { createHash } from 'node:crypto';
 import { readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
@@ -29,6 +30,7 @@ import { headersFor, parseHeaders } from './pages-headers.mjs';
 export const PLACEHOLDER = '__SCRIPT_HASHES__';
 const ROOT = fileURLToPath(new URL('../dist/torno/browser/', import.meta.url));
 const TEMPLATE = fileURLToPath(new URL('../public/_headers', import.meta.url));
+const REDIRECTS = fileURLToPath(new URL('../public/_redirects', import.meta.url));
 
 /**
  * Límites de `_headers` en Pages (plan gratuito): 100 reglas y 2000 caracteres por línea. La CSP
@@ -109,6 +111,21 @@ export function applyScriptHashes(headers, hashes) {
   }
   const sources = [...new Set(hashes)].sort();
   return headers.replace(` ${PLACEHOLDER}`, sources.map((hash) => ` ${hash}`).join(''));
+}
+
+/** El marcador de la imagen para redes en public/_redirects. */
+export const IMAGE_PLACEHOLDER = '__OG_IMAGE__';
+
+/**
+ * Escribe la imagen para redes del build en el `_redirects` (en lugar del marcador). Tiene que haber
+ * una y solo una: si no, `null`.
+ * @param {string} redirects
+ * @param {string[]} files los archivos del build
+ * @returns {string | null}
+ */
+export function applyOgImage(redirects, files) {
+  const images = files.filter((file) => /^media\/og-[A-Z0-9]{8}\.jpg$/.test(file));
+  return images.length === 1 ? redirects.replaceAll(IMAGE_PLACEHOLDER, `/${images[0]}`) : null;
 }
 
 /**
@@ -304,6 +321,9 @@ export async function processBuild({ root = ROOT, template } = {}) {
     for (const handler of inlineHandlers(html))
       problems.push(`${page}: «${handler}» (la CSP lo bloquearía)`);
   }
+  const redirects = applyOgImage(await readFile(REDIRECTS, 'utf8'), files);
+  if (redirects === null)
+    problems.push('media/: tiene que haber una imagen para redes (og-XXXXXXXX.jpg)');
   const headers = applyScriptHashes(source, hashes);
   problems.push(...headersLimitProblems(headers));
   const rules = parseHeaders(headers);
@@ -319,6 +339,7 @@ export async function processBuild({ root = ROOT, template } = {}) {
     throw new Error(`El build no vale para Pages:\n  ${problems.join('\n  ')}`);
   }
   await writeFile(path.join(root, '_headers'), headers);
+  await writeFile(path.join(root, '_redirects'), redirects);
   return {
     moved,
     pages: pages.length,

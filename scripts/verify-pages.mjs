@@ -273,6 +273,16 @@ export async function verifyPages(base, { build } = {}) {
       `${parts.worklet} worklet, ${parts.workers} workers, ${parts.fonts} fuentes y ${parts.images} imágenes, de ${hashed.length} archivos con hash`,
     );
     assets = hashed.map(asset);
+    // La imagen para redes, desde la dirección que tenía hasta la 1.2.1 (_redirects).
+    const shared = await request('/img/og.jpg?v=1.2', 'HEAD');
+    const location = shared.headers.get('location') ?? '';
+    check(
+      '/img/og.jpg → la imagen para redes del build',
+      shared.status === 302 &&
+        hashed.includes(new URL(location, site.origin).pathname.slice(1)) &&
+        !shared.headers.has('cross-origin-resource-policy'),
+      `${shared.status} → ${location || 'sin Location'}`,
+    );
   }
   /** Si lo que se sirve es el archivo del build, byte a byte (Cloudflare podría retocarlo). */
   const compare = async (response, file) => {

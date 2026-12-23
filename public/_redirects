@@ -1,0 +1,8 @@
+# Torno: redirecciones de Cloudflare Pages.
+#
+# Angular copia esta plantilla al build y scripts/pages.mjs (tras el build) cambia el marcador por la
+# imagen de ese build. Van antes que los archivos y que la 404; la consulta (`?v=1.2`) pasa al destino.
+
+# La imagen para redes, desde la dirección que tenía hasta la 1.2.1: la piden las vistas previas que
+# ya se compartieron. Temporal (302): el nombre de la imagen cambia cada vez que cambia ella.
+/img/og.jpg __OG_IMAGE__ 302

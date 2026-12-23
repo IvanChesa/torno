@@ -125,6 +125,11 @@ test.describe('build estático', () => {
     expect(image.status()).toBe(200);
     expect(image.headers()['content-type']).toBe('image/jpeg');
     expect(image.headers()['cross-origin-resource-policy']).toBeUndefined();
+    // La de hasta la 1.2.1 lleva a ella: la piden las vistas previas que ya se compartieron.
+    const old = await request.get('/img/og.jpg?v=1.2', { maxRedirects: 0 });
+    expect(old.status()).toBe(302);
+    expect(old.headers()['location']).toBe(`${imagePath}?v=1.2`);
+    expect(old.headers()['cross-origin-resource-policy']).toBeUndefined();
   });
 
   test('una URL desconocida devuelve la página 404', async ({ page }) => {

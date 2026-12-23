@@ -10,11 +10,13 @@ import { headersFor, parseHeaders } from './pages-headers.mjs';
 import {
   addFontFaces,
   addPosterPreload,
+  applyOgImage,
   applyScriptHashes,
   cacheProblem,
   fallbackFontFaces,
   HEADERS_LIMITS,
   headersLimitProblems,
+  IMAGE_PLACEHOLDER,
   inlineHandlers,
   inlineScripts,
   OFFLINE_PAGE,
@@ -155,6 +157,8 @@ describe('el analizador de _headers', () => {
   it('la imagen Open Graph va sin CORP; lo demás, con `same-origin`', () => {
     expect(header('/media/og-XCN435NQ.jpg', 'cross-origin-resource-policy')).toBeUndefined();
     expect(header('/media/og-XCN435NQ.jpg', 'cache-control')).toBe(YEAR);
+    // Tampoco su dirección de antes, que lleva a ella (_redirects).
+    expect(header('/img/og.jpg', 'cross-origin-resource-policy')).toBeUndefined();
     expect(header('/media/escenario-56FKGA76.webp', 'cross-origin-resource-policy')).toBe(
       'same-origin',
     );
@@ -176,6 +180,21 @@ describe('el analizador de _headers', () => {
     // Pages solo reconoce https:// y, en las reglas de dominio, con ruta.
     expect(() => parseHeaders('http://torno.pages.dev/*\n  X: y')).toThrow(/tiene que ser/);
     expect(() => parseHeaders('https://torno.pages.dev\n  X: y')).toThrow(/tiene que ser/);
+  });
+});
+
+describe('public/_redirects', () => {
+  it('la imagen para redes de hasta la 1.2.1 lleva a la de este build', async () => {
+    const source = await readFile(new URL('../public/_redirects', import.meta.url), 'utf8');
+    const rulesOf = (text: string) => text.split('\n').filter((line) => /^[^#]/.test(line));
+    expect(rulesOf(source)).toEqual([`/img/og.jpg ${IMAGE_PLACEHOLDER} 302`]);
+    const files = ['index.html', 'media/og-XCN435NQ.jpg', 'media/escenario-56FKGA76.webp'];
+    expect(rulesOf(applyOgImage(source, files) ?? '')).toEqual([
+      '/img/og.jpg /media/og-XCN435NQ.jpg 302',
+    ]);
+    // Sin ella, o con dos, no se sabe a cuál.
+    expect(applyOgImage(source, ['index.html'])).toBeNull();
+    expect(applyOgImage(source, [...files, 'media/og-ABCD1234.jpg'])).toBeNull();
   });
 });
 
@@ -318,6 +337,7 @@ describe('el paso tras el build', () => {
     'sobre-el-proyecto/index.html': '<script>uno()</script><script>dos()</script>',
     '404/index.html': '<h1>Página no encontrada</h1>',
     'main-ABCDEFGH.js': '',
+    'media/og-ABCD1234.jpg': '',
     'favicon.svg': '',
   };
 
@@ -327,18 +347,23 @@ describe('el paso tras el build', () => {
       moved: ['/404', '/sobre-el-proyecto'],
       pages: 4,
       hashes: 2,
-      files: 6,
+      files: 7,
       fontFaces: 0,
     });
     expect(await list(root)).toEqual([
       '404.html',
       '_headers',
+      '_redirects',
       'favicon.svg',
       'index.html',
       'main-ABCDEFGH.js',
+      'media/og-ABCD1234.jpg',
       OFFLINE_PAGE,
       'sobre-el-proyecto.html',
     ]);
+    expect(await readFile(path.join(root, '_redirects'), 'utf8')).toContain(
+      '/img/og.jpg /media/og-ABCD1234.jpg 302',
+    );
     const written = await readFile(path.join(root, '_headers'), 'utf8');
     expect(written).not.toContain(PLACEHOLDER);
     expect(written).toContain(
@@ -349,15 +374,15 @@ describe('el paso tras el build', () => {
     expect(await readFile(path.join(root, '_headers'), 'utf8')).toBe(written);
   });
 
-  it('falla sin 404, con un atributo de evento, con un archivo sin hash o con uno oculto', async () => {
+  it('falla sin 404, sin la imagen para redes, con un atributo de evento, con un archivo sin hash o con uno oculto', async () => {
     const root = await build({
-      ...Object.fromEntries(Object.entries(ANGULAR).filter(([name]) => !name.startsWith('404'))),
+      ...Object.fromEntries(Object.entries(ANGULAR).filter(([name]) => !/^404|og-/.test(name))),
       'index.html': '<button onclick="x()">x</button>',
       'app.js': '',
       '.htaccess': '',
     });
     await expect(processBuild({ root, template: SOURCE })).rejects.toThrow(
-      /Falta 404\.html[\s\S]*onclick="x\(\)"[\s\S]*\.htaccess: empieza por punto[\s\S]*app\.js: sin hash/,
+      /Falta 404\.html[\s\S]*onclick="x\(\)"[\s\S]*una imagen para redes[\s\S]*\.htaccess: empieza por punto[\s\S]*app\.js: sin hash/,
     );
     // Si falla, el _headers del build no se completa.
     expect(await readFile(path.join(root, '_headers'), 'utf8')).toBe(SOURCE);

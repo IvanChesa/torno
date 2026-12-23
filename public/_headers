@@ -58,6 +58,10 @@ https://:project.pages.dev/*
   Cache-Control: public, max-age=86400
 
 # La imagen Open Graph (D18, fase 7), sin CORP: la cargan directamente las webs y las apps que
-# enseñan la vista previa de un enlace (revisión de la fase 4, #10).
+# enseñan la vista previa de un enlace (revisión de la fase 4, #10). Y la dirección que tenía hasta
+# la 1.2.1, que lleva a ella (_redirects): el navegador mira el CORP en cada salto.
 /media/og-*
+  ! Cross-Origin-Resource-Policy
+
+/img/og.jpg
   ! Cross-Origin-Resource-Policy
