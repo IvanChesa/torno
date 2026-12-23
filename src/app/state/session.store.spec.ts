@@ -7,6 +7,7 @@ import type {
   EngineEvent,
   EngineState,
   LayerStatus,
+  SongStatus,
   Notice,
   TornoSettings,
 } from '../audio/engine';
@@ -154,9 +155,33 @@ function layer(change: Partial<LayerStatus> = {}): LayerStatus {
   };
 }
 
+function song(change: Partial<SongStatus> = {}): SongStatus {
+  return {
+    present: false,
+    id: '',
+    source: 'library',
+    serial: 0,
+    duration: 0,
+    position: 0,
+    loaded: 0,
+    bpm: 0,
+    speed: 1,
+    level: 0.8,
+    filter: 0,
+    repeat: false,
+    rms: 0,
+    pending: false,
+    ended: false,
+    discHeld: false,
+    startBeat: 0,
+    barSeconds: 0,
+    ...change,
+  };
+}
+
 function status(change: Partial<CoreStatus> = {}, notices: Notice[] = []): CoreStatus {
   return {
-    v: 4,
+    v: 5,
     type: 'status',
     frame: 0,
     beat: 0,
@@ -169,6 +194,7 @@ function status(change: Partial<CoreStatus> = {}, notices: Notice[] = []): CoreS
     recordSeconds: 0,
     countInBeats: 0,
     layers: [layer(), layer(), layer(), layer()],
+    song: song(),
     memoryBytes: 0,
     limiterGain: 1,
     notices,

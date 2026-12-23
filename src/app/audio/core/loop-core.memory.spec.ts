@@ -2,7 +2,7 @@
 // `process()` no reserva memoria (heap estable durante 60 s simulados con todo en marcha).
 import { Session } from 'node:inspector/promises';
 import { describe, expect, it } from 'vitest';
-import { LAYER_COUNT } from './constants';
+import { LAYER_COUNT, SONG_TRACK } from './constants';
 import { MEMORY_BUDGET_BYTES, worstCaseMemory } from './memory';
 import { COPY_SAMPLES_PER_FRAME, SessionCopy } from './session-copy';
 import { PROTOCOL_VERSION, type CoreCommand } from './protocol';
@@ -13,6 +13,8 @@ import {
   loopFrames,
   seededRandom,
   sineSound,
+  songData,
+  songPages,
   sound,
   exportState,
 } from './test-harness';
@@ -119,6 +121,19 @@ function bytesUnderProcess(node: ProfileNode, inside = false): number {
   return total;
 }
 
+/** Bytes que `process()` reserva mientras se ejecuta `run`. */
+async function bytesOf(run: () => void): Promise<number> {
+  const session = new Session();
+  session.connect();
+  await session.post('HeapProfiler.startSampling', { samplingInterval: 64 });
+  run();
+  const { profile } = (await session.post('HeapProfiler.stopSampling')) as unknown as {
+    profile: { head: ProfileNode };
+  };
+  session.disconnect();
+  return bytesUnderProcess(profile.head);
+}
+
 describe('process() no reserva memoria', () => {
   it('reserva < 16 KiB por minuto simulado con todo en marcha (perfil del heap de V8)', async () => {
     const h = new Harness({ sampleRate: RATE });
@@ -188,15 +203,7 @@ describe('process() no reserva memoria', () => {
     minute();
     prepare();
     const recorded = core.layerContent(3);
-    const session = new Session();
-    session.connect();
-    await session.post('HeapProfiler.startSampling', { samplingInterval: 64 });
-    minute();
-    const { profile } = (await session.post('HeapProfiler.stopSampling')) as unknown as {
-      profile: { head: ProfileNode };
-    };
-    session.disconnect();
-    const bytes = bytesUnderProcess(profile.head);
+    const bytes = await bytesOf(minute);
     console.warn(`process(): ${(bytes / 1024).toFixed(1)} KiB reservados en 60 s simulados`);
     // La sobregrabación, el cambio en cola y la copia de la sesión se hicieron dentro de la ventana.
     expect(core.layerContent(3)).not.toBe(recorded);
@@ -204,6 +211,53 @@ describe('process() no reserva memoria', () => {
     expect(core.layerContent(1)?.source).toEqual({ kind: 'library', id: 'ruido' });
     // En V8, un número con decimales que cruza una llamada no integrada se empaqueta: unos pocos
     // bytes por segundo. A ese ritmo, el heap joven tardaría horas en llenarse una vez.
+    expect(bytes).toBeLessThan(16 * 1024);
+  }, 60_000);
+
+  it('tampoco con una canción: repetirse, cambiar de tempo, el disco y otra que entra en su compás', async () => {
+    const h = new Harness({ sampleRate: RATE });
+    const { core } = h;
+    for (let layer = 0; layer < LAYER_COUNT; layer++) {
+      h.send({ type: 'set-sound', layer, sound: sineSound(RATE, 200 + 50 * layer, 0.2) });
+    }
+    const frames = 9 * RATE;
+    const wave = (frame: number): number => 0.3 * Math.sin(frame / 20);
+    const pages = songPages(frames, wave);
+    const entry = (id: string) =>
+      songData(frames, wave, { id, bpm: 97, repeat: true, barFrame: 4321, filter: 0.3, pages });
+    h.send({ type: 'set-song', song: entry('una') }).send({ type: 'play' });
+    h.render(RATE);
+    const input = new Float32Array(BLOCK);
+    const outL = new Float32Array(BLOCK);
+    const outR = new Float32Array(BLOCK);
+    const blocks = Math.round((60 * RATE) / BLOCK);
+    const second = Math.round(RATE / BLOCK);
+    const command = (body: object) => ({ v: PROTOCOL_VERSION, ...body }) as CoreCommand;
+    const hold = command({ type: 'disc-hold', layer: SONG_TRACK });
+    const release = command({ type: 'disc-release' });
+    const tempos = [101, 97, 150, 240, 60].map((bpm) => command({ type: 'set-tempo', bpm }));
+    const moves = Array.from({ length: 40 }, (_, i) =>
+      command({ type: 'disc-move', turns: 0.4 * Math.sin(i / 3) }),
+    );
+    /** Un minuto: un tempo cada 5 s, el disco agarrado del 25 al 35 y otra canción en el 40. */
+    const minute = () => {
+      for (let b = 0; b < blocks; b++) {
+        if (b % (5 * second) === 0) core.handle(tempos[(b / (5 * second)) % tempos.length]!);
+        if (b === 25 * second) core.handle(hold);
+        if (b > 25 * second && b < 35 * second && b % 20 === 0) core.handle(moves[(b / 20) % 40]!);
+        if (b === 35 * second) core.handle(release);
+        if (b === 40 * second) core.handle(other);
+        core.process(input, outL, outR, BLOCK);
+        core.statusReady = false;
+      }
+    };
+    let other = command({ type: 'set-song', song: entry('dos') });
+    minute();
+    expect(h.status().song.id).toBe('dos');
+    other = command({ type: 'set-song', song: entry('tres') });
+    const bytes = await bytesOf(minute);
+    console.warn(`process() con canción: ${(bytes / 1024).toFixed(1)} KiB en 60 s simulados`);
+    expect(h.status().song).toMatchObject({ id: 'tres', pending: false });
     expect(bytes).toBeLessThan(16 * 1024);
   }, 60_000);
 });

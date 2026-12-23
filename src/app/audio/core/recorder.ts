@@ -156,6 +156,28 @@ export class Recorder {
     if (this.kind === 'first' && this.target) this.target.frames = Math.max(1, this.closedFrames);
   }
 
+  /**
+   * Cierra una primera toma libre con un bucle de `frames` muestras (sobre una canción, compases
+   * enteros). Se graba hasta la muestra `end` de la toma, que puede no haber llegado aún. Si ya se ha
+   * pasado, lo que sobra se quita y su principio se cruza con la junta, como si se hubiera cerrado a
+   * tiempo.
+   */
+  closeLoop(frames: number, end: number): void {
+    const target = this.target;
+    if (this.state !== 'recording' || this.closedFrames >= 0 || !target) return;
+    this.closedFrames = end;
+    target.frames = frames;
+    const data = target.data;
+    const fadeFrames = this.#junctionFrames;
+    for (let k = end; k < this.#k; k++) {
+      const tail = k - end;
+      const x = tail < fadeFrames ? data[k]! * (1 - this.#junction[tail]!) : 0;
+      data[k] = 0;
+      if (tail < fadeFrames) data[k % frames] = data[k % frames]! + x;
+      else if (k >= frames) break;
+    }
+  }
+
   /** Muestra del transporte en la que la toma se cierra sola (o la primera toma libre, a los 60 s). */
   endFrame(): number {
     const limit = this.takeFrames < 0 ? this.maxFrames : this.takeFrames;

@@ -166,8 +166,18 @@ export class LayerChannel {
   syncTimeline(clock: Clock): void {
     for (let i = 0; i < VOICES_PER_LAYER; i++) {
       const voice = this.voices[i]!;
-      if (voice.active && !voice.disc) voice.sync(clock);
+      if (voice.active && !voice.disc && !voice.detached) voice.sync(clock);
     }
+  }
+
+  /**
+   * La línea de tiempo salta al pulso `beat` mientras suena: el bucle pasa a su sitio nuevo con un
+   * fundido, y lo que sonaba se apaga por donde iba. Con el disco mantenido no hay nada que mover.
+   */
+  jump(beat: number, beatsPerFrame: number): void {
+    if (this.discHeld) return;
+    for (let i = 0; i < VOICES_PER_LAYER; i++) this.voices[i]!.detached = true;
+    this.show(this.content, beat, beatsPerFrame);
   }
 
   setReversed(reversed: boolean, beat: number, beatsPerFrame: number): void {

@@ -14,10 +14,9 @@ import type { SessionError, SessionState } from './session';
 
 /**
  * Sube con cada cambio de forma de los mensajes: un worklet viejo en la caché no se entiende con un
- * hilo principal nuevo (4: la versión del sonido de cada capa y la muestra del contexto del estado,
- * fase 6).
+ * hilo principal nuevo (5: la pista de la canción, fase 12).
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 /** Nombre con el que se registra el procesador del worklet. */
 export const PROCESSOR_NAME = 'torno';
@@ -36,6 +35,35 @@ export interface LibrarySound {
   readonly lengthBeats: number;
 }
 
+/** De dónde sale una canción: una de las incluidas o un archivo de quien toca. */
+export type SongSource = 'library' | 'file';
+
+/** Una canción a la frecuencia del contexto, con las primeras páginas (el resto, con `append-song`). */
+export interface SongData {
+  readonly id: string;
+  readonly source: SongSource;
+  /** Distinto en cada canción que se pone: dice a cuál pertenecen las páginas que llegan después. */
+  readonly serial: number;
+  /** Duración en muestras. */
+  readonly frames: number;
+  /** Su tempo. 0 si no se sabe: entonces suena a velocidad normal, vaya como vaya el transporte. */
+  readonly bpm: number;
+  /** Muestra en la que empieza su primer compás. */
+  readonly barFrame: number;
+  /** Ganancia fija con la que se iguala su volumen al de las demás. */
+  readonly gain: number;
+  readonly level: number;
+  readonly filter: number;
+  readonly repeat: boolean;
+  /**
+   * Pulso en el que empieza, para dejarla como estaba al guardar la sesión. Con `null` empieza con el
+   * primer compás o, con bucles sonando, en el siguiente que toque.
+   */
+  readonly startBeat: number | null;
+  /** Páginas de `SONG_PAGE_FRAMES` muestras: izquierda y derecha, alternadas (`Transferable`). */
+  readonly pages: readonly Int16Array[];
+}
+
 export type CoreCommand = Versioned &
   (
     | { readonly type: 'play' }
@@ -43,17 +71,22 @@ export type CoreCommand = Versioned &
     /** Mantener reproducir: parar y volver al pulso 0. */
     | { readonly type: 'stop' }
     | { readonly type: 'set-tempo'; readonly bpm: number }
+    /** Volumen de una capa o de la canción (`SONG_TRACK`). */
     | { readonly type: 'set-level'; readonly layer: number; readonly level: number }
     | { readonly type: 'set-mute'; readonly layer: number; readonly muted: boolean }
     | { readonly type: 'set-pan'; readonly layer: number; readonly pan: number }
     | { readonly type: 'set-reverse'; readonly layer: number; readonly reversed: boolean }
-    /** Brazo de expresión: 0 = sin filtro (extremo exterior), 1 = corte en 150 Hz. */
+    /**
+     * Brazo de expresión, de una capa o de la canción (`SONG_TRACK`): 0 = sin filtro (extremo
+     * exterior), 1 = corte en 150 Hz.
+     */
     | { readonly type: 'set-filter'; readonly layer: number; readonly amount: number }
     /** Cambio de sonido (o APAGADO con `null`): en marcha, espera al siguiente compás. */
     | { readonly type: 'set-sound'; readonly layer: number; readonly sound: LibrarySound | null }
     | { readonly type: 'clear-layer'; readonly layer: number }
     | { readonly type: 'undo'; readonly layer: number }
     | { readonly type: 'redo'; readonly layer: number }
+    /** Mantener el disco: una capa o la canción (`SONG_TRACK`) se quedan quietas donde están. */
     | { readonly type: 'disc-hold'; readonly layer: number }
     /** Vueltas del disco desde que se mantuvo (1 vuelta = 1 compás; negativo = atrás). */
     | { readonly type: 'disc-move'; readonly turns: number }
@@ -68,6 +101,27 @@ export type CoreCommand = Versioned &
         readonly fitTempo: boolean;
       }
     | { readonly type: 'cancel-recording' }
+    /**
+     * Poner una canción (o quitarla, con `null`). Sin bucles, el transporte toma su tempo y empieza
+     * por el principio; con bucles sonando, entra en su compás, al tempo que hay.
+     */
+    | { readonly type: 'set-song'; readonly song: SongData | null }
+    /** Las páginas siguientes de la canción `serial`, en orden. */
+    | {
+        readonly type: 'append-song';
+        readonly serial: number;
+        readonly pages: readonly Int16Array[];
+      }
+    /** La canción que está puesta, otra vez desde el principio. */
+    | { readonly type: 'restart-song' }
+    | { readonly type: 'set-song-repeat'; readonly repeat: boolean }
+    /** El tempo al que se oye la canción: lo toman ella y el transporte, sin que cambie cómo suena. */
+    | { readonly type: 'set-song-tempo'; readonly bpm: number }
+    /**
+     * Marcar el 1: el pulso `beat` de la línea de tiempo (el que se oía) pasa a ser principio de
+     * compás. La canción no se mueve; los bucles se recolocan.
+     */
+    | { readonly type: 'mark-bar'; readonly beat: number }
     | { readonly type: 'set-volume'; readonly volume: number }
     | { readonly type: 'set-input-gain'; readonly gain: number }
     | { readonly type: 'set-metronome'; readonly enabled: boolean }
@@ -112,6 +166,10 @@ export type NoticeCode =
   | 'rejected'
   /** La salida se ha apagado del todo tras pausar o parar. */
   | 'stopped'
+  /** Ha entrado una canción, o la misma desde el principio (`value` = muestra del transporte). */
+  | 'song-started'
+  /** La canción ha llegado al final sin repetirse. */
+  | 'song-ended'
   /** La calibración ha terminado: su grabación sale en un `CalibrationEvent`. */
   | 'calibrated'
   /** Calibración interrumpida (`reason`: cancelled o standby). */
@@ -167,6 +225,36 @@ export interface LayerStatus {
   contentVersion: number;
 }
 
+/** La pista de la canción. Los tiempos, en segundos de la canción a su velocidad original. */
+export interface SongStatus {
+  /** Hay una canción puesta (o esperando a su compás). */
+  present: boolean;
+  id: string;
+  source: SongSource;
+  serial: number;
+  duration: number;
+  position: number;
+  /** Lo que ha llegado ya, desde el principio. */
+  loaded: number;
+  /** Su tempo (0: no se sabe). */
+  bpm: number;
+  /** Velocidad a la que se lee (1 = la suya). */
+  speed: number;
+  level: number;
+  filter: number;
+  repeat: boolean;
+  /** RMS desde el último estado, en escala ±1. */
+  rms: number;
+  /** Espera al compás en el que entra. */
+  pending: boolean;
+  /** Ha llegado al final y los bucles siguen. */
+  ended: boolean;
+  discHeld: boolean;
+  /** Pulso en el que empieza y segundo en el que cae su 1: con eso, la sesión guarda su sitio. */
+  startBeat: number;
+  barSeconds: number;
+}
+
 export interface CoreStatus extends Versioned {
   readonly type: 'status';
   /** Muestra y pulso del transporte. */
@@ -188,6 +276,7 @@ export interface CoreStatus extends Versioned {
   /** Pulsos que faltan para que empiece a grabar. */
   countInBeats: number;
   readonly layers: LayerStatus[];
+  readonly song: SongStatus;
   /** Memoria de audio en uso, en bytes. */
   memoryBytes: number;
   /** Ganancia mínima del limitador desde el último estado (1 = no ha limitado). */

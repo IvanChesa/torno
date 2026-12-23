@@ -12,6 +12,7 @@
 import { RECORDING_SOURCE, type LayerContent } from './content';
 import { PROTOCOL_VERSION, type SessionCopyEvent } from './protocol';
 import type { LayerState, SessionState } from './session';
+import type { SongContent } from './song';
 
 /** Muestras que se copian por cada muestra que se procesa (con bloques de 128: 32.768). */
 export const COPY_SAMPLES_PER_FRAME = 256;
@@ -26,6 +27,15 @@ export interface CopySnapshot {
   readonly sampleRate: number;
   readonly bpm: number;
   readonly layers: readonly CopyLayer[];
+  readonly song: CopySong | null;
+}
+
+/** La canción que está puesta, sin copiar. */
+export interface CopySong {
+  readonly content: SongContent;
+  readonly startBeat: number;
+  readonly level: number;
+  readonly filter: number;
 }
 
 export interface CopyLayer {
@@ -53,7 +63,12 @@ export class SessionCopy {
     };
     const layer = { content, level: 1, muted: false, pan: 0, reversed: false, filter: 0 };
     for (let round = 0; round < 16; round++) {
-      const copy = new SessionCopy(-1, { sampleRate: 48_000, bpm: 90, layers: [layer] });
+      const copy = new SessionCopy(-1, {
+        sampleRate: 48_000,
+        bpm: 90,
+        layers: [layer],
+        song: null,
+      });
       while (!copy.done) copy.pump(frames);
     }
   }

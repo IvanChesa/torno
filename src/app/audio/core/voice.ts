@@ -17,15 +17,15 @@ import { Ramp, wrap } from './dsp';
 import type { Clock } from './transport';
 
 /** Muestras del PCM que se filtran antes de la posición de lectura al encender el filtro. */
-const ANTIALIAS_PREROLL = 512;
+export const ANTIALIAS_PREROLL = 512;
 /** Histéresis: se enciende un 2 % por encima del umbral y se apaga en el umbral. */
-const ANTIALIAS_HYSTERESIS = 1.02;
+export const ANTIALIAS_HYSTERESIS = 1.02;
 /**
  * El diseño del filtro sigue a la velocidad de lectura como mucho un 2 % por bloque: un salto de
  * tempo grande (MARCAR TEMPO, por ejemplo) rediseñado de golpe deja un transitorio que se oye; a
  * pasos pequeños, el TPT no lo deja. De 240 a 110 BPM tarda ≈ 0,1 s.
  */
-const DESIGN_GLIDE = 1.02;
+export const DESIGN_GLIDE = 1.02;
 /** Saltos de la posición (en muestras) que el filtro sigue sin volver a empezar. */
 const MAX_BACKWARD_JUMP = 3;
 const MAX_FORWARD_JUMP = 512;
@@ -35,6 +35,8 @@ export class Voice {
   reversed = false;
   /** Sigue al disco en vez de a la línea de tiempo. */
   disc = false;
+  /** Se apaga por donde iba, sin seguir ya a una línea de tiempo que ha saltado (`LayerChannel.jump`). */
+  detached = false;
   /** Posición hacia delante en el PCM, en [0, frames). En reverso se lee su espejo. */
   position = 0;
   /** Pulso en el que está la cabeza del disco. */
@@ -109,6 +111,7 @@ export class Voice {
     this.#framesPerBeat = content.frames / content.lengthBeats;
     this.reversed = reversed;
     this.disc = disc;
+    this.detached = false;
     this.headBeat = beat;
     this.discTarget = beat;
     this.#dcIn = 0;
