@@ -13,8 +13,8 @@
 export * from './catalog';
 export {
   renderSong,
+  songLayout,
   songSeconds,
-  songTiming,
   streamSong,
   type RenderedSong,
   type Section,

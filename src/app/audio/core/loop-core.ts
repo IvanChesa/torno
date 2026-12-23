@@ -776,9 +776,9 @@ export class LoopCore {
 
   /**
    * «Marcar el 1»: el pulso que se oía al pulsar pasa a ser principio de compás. La canción no se
-   * mueve. Si ya se había marcado otro unos compases antes, entre los dos tiene que haber un número
-   * entero de compases, y con eso se afina el tempo: las pulsaciones se quedan a un 1 o 2 % del de
-   * verdad, y en un minuto los bucles se irían más de medio segundo.
+   * mueve. En un archivo, si ya se había marcado otro unos compases antes, entre los dos tiene que
+   * haber un número entero de compases, y con eso se afina el tempo: las pulsaciones se quedan a un
+   * 1 o 2 % del de verdad, y en un minuto los bucles se irían más de medio segundo.
    */
   #markBar(beat: number): void {
     const track = this.#song;
@@ -786,14 +786,20 @@ export class LoopCore {
     const transport = this.#transport;
     if (!content || track.pending) return this.#reject('mark-bar', 'empty');
     if (track.discHeld) return this.#reject('mark-bar', 'disc');
-    const marked = track.positionAt(beat);
+    let marked = track.positionAt(beat);
     if (!isNumberIn(marked, 0, content.frames)) return this.#reject('mark-bar', 'range');
     const position = track.positionAt(transport.beat);
+    if (content.source === 'library') {
+      // El tempo de las incluidas es exacto: la pulsación solo dice cuál de sus pulsos es el 1.
+      const beats = Math.round((marked - content.barFrame) / track.framesPerBeat);
+      marked = content.barFrame + beats * track.framesPerBeat;
+    }
     // Con `NaN` (no hay otro marcado) ninguna comparación se cumple.
     const span = (marked - content.markFrame) / track.framesPerBeat;
     const whole = Math.round(span / BEATS_PER_BAR) * BEATS_PER_BAR;
     const ratio = whole / span;
     const refine =
+      content.source === 'file' &&
       content.bpm > 0 &&
       Math.abs(whole) >= REFINE_BARS * BEATS_PER_BAR &&
       Math.abs(span - whole) <= REFINE_BEATS;

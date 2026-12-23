@@ -6,20 +6,12 @@
  * Es determinista: la misma canción a la misma frecuencia de muestreo da siempre los mismos bytes,
  * de una vez (`renderSong`) o por trozos (`streamSong`).
  */
+import { integratedLoudness, weightedBlocks } from '../../core/loudness';
 import { dbToGain } from '../effects';
 import { createRandom } from '../random';
 import { openChannel, type Channel, type Pump } from './desk';
 import type { Instrument, Stage } from './instrument';
-import {
-  compressor,
-  equalizer,
-  integratedLoudness,
-  limit,
-  warm,
-  weightedBlocks,
-  type Band,
-  type CompressorOptions,
-} from './mastering';
+import { compressor, equalizer, limit, warm, type Band, type CompressorOptions } from './mastering';
 import { perform, secondsAt, type PlayStyle, type Timing } from './performance';
 import type { ScoreNote } from './score';
 import { room, roomStep, type RoomOptions } from './space';
@@ -113,6 +105,14 @@ function songFrames(song: Song, sampleRate: number): number {
   return Math.round(songSeconds(song) * sampleRate);
 }
 
+/** Lo que mide la canción, en muestras, y en cuál empieza su primer compás. */
+export function songLayout(song: Song, sampleRate: number): { frames: number; barFrame: number } {
+  return {
+    frames: songFrames(song, sampleRate),
+    barFrame: secondsAt(0, songTiming(song)) * sampleRate,
+  };
+}
+
 /** Una canción entera, y lo que sonaba su mezcla antes del acabado (lo que va en `mixLufs`). */
 export interface RenderedSong extends Stereo {
   readonly mixLufs: number;
@@ -122,7 +122,7 @@ export interface RenderedSong extends Stereo {
 export function renderSong(song: Song, sampleRate: number): RenderedSong {
   const frames = songFrames(song, sampleRate);
   const mix = gather(glue(mixdown(song, sampleRate), song, sampleRate), frames);
-  const mixLufs = integratedLoudness(weightedBlocks(mix, sampleRate));
+  const mixLufs = integratedLoudness(weightedBlocks(mix.left, mix.right, sampleRate));
   return { ...gather(finish([mix], song, sampleRate, mixLufs), frames), mixLufs };
 }
 

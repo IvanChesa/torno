@@ -1,5 +1,5 @@
 // La mezcla y el acabado: la sala que dura lo que se le pide, el eco de lado a lado, los filtros, el
-// compresor, la sonoridad según la norma (con las señales de prueba de la UER) y el limitador.
+// compresor y el limitador.
 import { describe, expect, it } from 'vitest';
 import { spectrum } from '../../core/analysis';
 import { dbToGain, gainToDb, peakOf, rmsOf } from '../effects';
@@ -9,12 +9,9 @@ import {
   biquad,
   compressor,
   equalizer,
-  integratedLoudness,
   limit,
-  powerToLufs,
   truePeak,
   warm,
-  weightedBlocks,
   type Band,
 } from './mastering';
 import { chorus, echo, room, tremolo, type RoomOptions } from './space';
@@ -283,48 +280,6 @@ describe('los filtros y la dinámica', () => {
     const before = Float32Array.from(soft.left);
     warm(soft, 1);
     expect(peakOf(soft.left.map((x, i) => x - before[i]!))).toBeLessThan(1e-6);
-  });
-});
-
-describe('la sonoridad', () => {
-  const lufs = (bus: Stereo, rate = RATE) => integratedLoudness(weightedBlocks(bus, rate));
-
-  // EBU Tech 3341, señales 1 a 4: un seno de 1 kHz en estéreo, con tolerancia de 0,1 LU.
-  it.each([
-    ['−23 dBFS', [[20, -23]], -23],
-    ['−33 dBFS', [[20, -33]], -33],
-    [
-      'la puerta relativa',
-      [
-        [10, -36],
-        [60, -23],
-        [10, -36],
-      ],
-      -23,
-    ],
-    [
-      'la puerta absoluta',
-      [
-        [10, -72],
-        [10, -36],
-        [60, -23],
-        [10, -36],
-        [10, -72],
-      ],
-      -23,
-    ],
-  ] as const)('mide como pide la norma: %s', (_name, parts, expected) => {
-    // A 48 y a 24 kHz: los filtros se calculan para cada frecuencia de muestreo.
-    expect(Math.abs(lufs(tone(1000, parts)) - expected)).toBeLessThan(0.1);
-    expect(Math.abs(lufs(tone(1000, parts, 24_000), 24_000) - expected)).toBeLessThan(0.1);
-  });
-
-  it('un solo canal cuenta la mitad, y el silencio no rompe nada', () => {
-    const bus = tone(1000, [[10, -23]]);
-    bus.right.fill(0);
-    expect(lufs(bus)).toBeCloseTo(-26, 1);
-    expect(lufs(createStereo(RATE))).toBeLessThan(-100);
-    expect(powerToLufs(1)).toBeCloseTo(-0.69, 2);
   });
 });
 

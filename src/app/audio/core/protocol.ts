@@ -6,8 +6,8 @@
  *   propio worklet (`WorkletRequest`: copia de la sesión y cierre).
  * - Worklet → hilo principal: el estado agrupado (`CoreStatus`, ≤ 30/s) con los avisos discretos,
  *   la copia de la sesión y la grabación de la calibración (`WorkletEvent`).
- * - Hilo principal ↔ workers: los sonidos de la biblioteca (`synth.worker`) y la exportación a WAV
- *   (`export.worker`).
+ * - Hilo principal ↔ workers: los sonidos de la biblioteca y las canciones (`synth.worker`) y la
+ *   exportación a WAV (`export.worker`).
  */
 import type { TakeBars } from './constants';
 import type { SessionError, SessionState } from './session';
@@ -341,14 +341,42 @@ export interface RenderSoundResponse extends Versioned {
   readonly renderMs: number;
 }
 
+/** Renderizar una canción incluida. Contesta con un `SongHeadResponse` y, después, sus páginas. */
+export interface RenderSongRequest extends Versioned {
+  readonly type: 'render-song';
+  readonly id: number;
+  readonly song: string;
+  readonly sampleRate: number;
+}
+
+/** Lo que mide la canción: como en `SongData`. */
+export interface SongHeadResponse extends Versioned {
+  readonly type: 'song';
+  readonly id: number;
+  readonly frames: number;
+  readonly bpm: number;
+  readonly barFrame: number;
+}
+
+/** La página siguiente, en cuanto está: así la canción suena mientras se renderiza lo demás. */
+export interface SongPageResponse extends Versioned {
+  readonly type: 'song-page';
+  readonly id: number;
+  /** Como las de `SongData.pages`; llega como `Transferable`. */
+  readonly page: Int16Array<ArrayBuffer>;
+  /** Lo que se lleva renderizando, para saber a qué ritmo va. */
+  readonly renderMs: number;
+}
+
 export interface WorkerErrorResponse extends Versioned {
   readonly type: 'error';
   readonly id: number;
   readonly message: string;
 }
 
-export type SynthWorkerRequest = RenderSoundRequest;
-export type SynthWorkerResponse = RenderSoundResponse | WorkerErrorResponse;
+export type SynthWorkerRequest = RenderSoundRequest | RenderSongRequest;
+export type SynthWorkerResponse =
+  RenderSoundResponse | SongHeadResponse | SongPageResponse | WorkerErrorResponse;
 
 // --- Hilo principal ↔ worker de exportación ---------------------------------------------------
 

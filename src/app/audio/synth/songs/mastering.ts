@@ -1,6 +1,6 @@
 /**
- * Mezcla y acabado: ecualización, compresión, medida de sonoridad (LUFS, ITU-R BS.1770) y
- * limitador con anticipación que vigila el pico real (el que hay entre muestras).
+ * Mezcla y acabado: ecualización, compresión y limitador con anticipación que vigila el pico real
+ * (el que hay entre muestras). La sonoridad se mide con `core/loudness.ts`.
  */
 import { dbToGain, softClip } from '../effects';
 import { createStereo, slice, type Effect, type Stereo } from './stereo';
@@ -161,72 +161,6 @@ export function warm(bus: Stereo, drive: number): void {
     left[i] = softClip(drive * left[i]!) / drive;
     right[i] = softClip(drive * right[i]!) / drive;
   }
-}
-
-/** Los dos filtros de la ponderación K (BS.1770-4), a cualquier frecuencia de muestreo. */
-function kWeighting(sampleRate: number): readonly [Biquad, Biquad] {
-  const k1 = Math.tan((Math.PI * 1681.974450955533) / sampleRate);
-  const q1 = 0.7071752369554196;
-  const vh = 10 ** (3.999843853973347 / 20);
-  const vb = vh ** 0.4996667741545416;
-  const a0 = 1 + k1 / q1 + k1 * k1;
-  const shelf: Biquad = [
-    (vh + (vb * k1) / q1 + k1 * k1) / a0,
-    (2 * (k1 * k1 - vh)) / a0,
-    (vh - (vb * k1) / q1 + k1 * k1) / a0,
-    (2 * (k1 * k1 - 1)) / a0,
-    (1 - k1 / q1 + k1 * k1) / a0,
-  ];
-  const k2 = Math.tan((Math.PI * 38.13547087602444) / sampleRate);
-  const q2 = 0.5003270373238773;
-  const b0 = 1 + k2 / q2 + k2 * k2;
-  return [shelf, [1, -2, 1, (2 * (k2 * k2 - 1)) / b0, (1 - k2 / q2 + k2 * k2) / b0]];
-}
-
-/** Energía ponderada K de cada tramo de 100 ms (la suma de los dos canales). */
-export function weightedBlocks(bus: Stereo, sampleRate: number): Float64Array {
-  const [first, second] = kWeighting(sampleRate);
-  const step = Math.round(0.1 * sampleRate);
-  const blocks = new Float64Array(Math.floor(bus.left.length / step));
-  for (const channel of [bus.left, bus.right]) {
-    const [b0, b1, b2, a1, a2] = first;
-    const [, , , c1, c2] = second;
-    let s1 = 0;
-    let s2 = 0;
-    let t1 = 0;
-    let t2 = 0;
-    for (let block = 0; block < blocks.length; block++) {
-      let sum = 0;
-      for (let i = block * step; i < (block + 1) * step; i++) {
-        const x = channel[i]!;
-        const y = b0 * x + s1;
-        s1 = b1 * x - a1 * y + s2;
-        s2 = b2 * x - a2 * y;
-        const z = y + t1;
-        t1 = -2 * y - c1 * z + t2;
-        t2 = y - c2 * z;
-        sum += z * z;
-      }
-      blocks[block] = blocks[block]! + sum / step;
-    }
-  }
-  return blocks;
-}
-
-/** Sonoridad de una energía ponderada, en LUFS. */
-export const powerToLufs = (power: number) => -0.691 + 10 * Math.log10(power + 1e-12);
-
-/** Sonoridad integrada (BS.1770-4): tramos de 400 ms con las dos puertas, la absoluta y la relativa. */
-export function integratedLoudness(blocks: Float64Array): number {
-  const windows: number[] = [];
-  for (let k = 0; k + 4 <= blocks.length; k++) {
-    windows.push((blocks[k]! + blocks[k + 1]! + blocks[k + 2]! + blocks[k + 3]!) / 4);
-  }
-  const mean = (values: readonly number[]) =>
-    values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
-  const audible = windows.filter((power) => powerToLufs(power) > -70);
-  const gate = powerToLufs(mean(audible)) - 10;
-  return powerToLufs(mean(audible.filter((power) => powerToLufs(power) > gate)));
 }
 
 /** Muestras que mira el pico real antes y después de cada una. */

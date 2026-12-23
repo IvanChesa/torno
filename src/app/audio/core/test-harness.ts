@@ -13,7 +13,7 @@ import {
   type Notice,
   type SongData,
 } from './protocol';
-import { songPageCount, songPageFrames } from './song';
+import { songPageCount, songPageFrames } from './song-pages';
 
 type Body<C> = C extends unknown ? Omit<C, 'v'> : never;
 /** Un comando sin la versión (el arnés la pone). */

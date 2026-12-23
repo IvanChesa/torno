@@ -3,8 +3,9 @@
  * recortar, que se abre en estéreo y que unas partes suenan más fuerte que otras. Lo usan los tests
  * y el script que exporta los WAV; no entra en ningún bundle del navegador.
  */
+import { integratedLoudness, weightedBlocks } from '../../core/loudness';
 import { gainToDb } from '../effects';
-import { integratedLoudness, truePeak, weightedBlocks } from './mastering';
+import { truePeak } from './mastering';
 import { secondsAt } from './performance';
 import { songTiming, type Song } from './render';
 import type { Stereo } from './stereo';
@@ -30,7 +31,7 @@ export interface SongReport {
 
 export function measureSong(song: Song, audio: Stereo, sampleRate: number): SongReport {
   const seconds = audio.left.length / sampleRate;
-  const blocks = weightedBlocks(audio, sampleRate);
+  const blocks = weightedBlocks(audio.left, audio.right, sampleRate);
   const timing = songTiming(song);
   // La primera parte cuenta desde el principio, con su anacrusa.
   const starts = song.sections.map(({ bar }) =>
@@ -44,7 +45,7 @@ export function measureSong(song: Song, audio: Stereo, sampleRate: number): Song
     sections: song.sections.map(({ name }, index) => {
       const at = starts[index]!;
       const until = starts[index + 1] ?? seconds;
-      const part = blocks.subarray(Math.round(10 * at), Math.round(10 * until));
+      const part = blocks.slice(Math.round(10 * at), Math.round(10 * until));
       return { name, at, lufs: integratedLoudness(part) };
     }),
   };

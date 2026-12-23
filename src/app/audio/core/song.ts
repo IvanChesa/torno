@@ -11,21 +11,12 @@ import {
   SONG_PAGE_FRAMES,
 } from './constants';
 import type { SongData, SongSource } from './protocol';
+import { songPageCount, songPageFrames } from './song-pages';
 
 /** `muestra >> PAGE_SHIFT` es su página y `muestra & PAGE_MASK`, su sitio dentro de ella. */
 const PAGE_SHIFT = Math.log2(SONG_PAGE_FRAMES);
 const PAGE_MASK = SONG_PAGE_FRAMES - 1;
 const BYTES_PER_FRAME = 2 * Int16Array.BYTES_PER_ELEMENT;
-
-/** Páginas de una canción de `frames` muestras. */
-export function songPageCount(frames: number): number {
-  return Math.ceil(frames / SONG_PAGE_FRAMES);
-}
-
-/** Muestras de la página `page` (todas van llenas menos la última). */
-export function songPageFrames(frames: number, page: number): number {
-  return Math.min(SONG_PAGE_FRAMES, frames - page * SONG_PAGE_FRAMES);
-}
 
 /** Memoria que ocupa una canción de `frames` muestras. */
 export function songBytes(frames: number): number {

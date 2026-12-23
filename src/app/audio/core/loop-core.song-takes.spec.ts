@@ -324,7 +324,7 @@ describe('el tempo y el 1 de un archivo', () => {
       layer: 0,
       sound: sound('seno', frames, 8, (i) => 0.5 * Math.sin((2 * Math.PI * cycles * i) / frames)),
     });
-    h.send({ type: 'set-song', song: songData(60 * RATE, () => 0, { bpm: 90 }) });
+    h.send({ type: 'set-song', song: songData(60 * RATE, () => 0, { source: 'file', bpm: 90 }) });
     h.send({ type: 'play' });
     const own = maxJump(h.render(RATE).left);
     for (const beat of [1.37, 0.61, 2.9]) {
@@ -362,6 +362,22 @@ describe('el tempo y el 1 de un archivo', () => {
     // Una marca que no cuadra (otro pulso del compás) no toca el tempo: solo recoloca.
     mark(181.5);
     expect(h.core.bpm).toBeCloseTo(123.4, 3);
+  });
+
+  it('en una canción incluida, elige uno de sus pulsos y no toca el tempo', () => {
+    const h = playing(6, { barFrame: BEAT / 2 });
+    const { beat } = h.status();
+    expect(beat).toBeCloseTo(5.5, 9);
+    // Se marca, con prisa, el tercer pulso del segundo compás.
+    h.send({ type: 'mark-bar', beat: 5.2 });
+    expect(h.status().beat).toBeCloseTo(4.5, 9);
+    expect(h.status().song).toMatchObject({ position: 6 * (2 / 3), bpm: 90, speed: 1 });
+    expect(h.status().song.barSeconds).toBeCloseTo((1.5 * 2) / 3, 9);
+    h.render(40 * BEAT);
+    // Y mucho después, otra vez el mismo, tarde.
+    h.send({ type: 'mark-bar', beat: 44.3 });
+    expect(h.status().beat).toBeCloseTo(44.5, 9);
+    expect(h.core.bpm).toBe(90);
   });
 
   it('sin canción, con el disco agarrado o fuera de ella, se rechaza', () => {
