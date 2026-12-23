@@ -51,6 +51,11 @@ try {
     deviceScaleFactor: 1,
     locale: 'es-ES',
     reducedMotion: 'no-preference',
+    // Como quien vuelve: en la primera visita, la guía «Tu primer bucle» señala un control.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: server.url, localStorage: [{ name: 'torno.guia', value: 'vista' }] }],
+    },
   });
   const page = await context.newPage();
   await page.goto(`${server.url}/`);
