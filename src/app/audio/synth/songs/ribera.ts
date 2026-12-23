@@ -93,7 +93,7 @@ const SECOND_VOICE = {
   m5: 'B4:3 D5:1 E5:1 F#5:1 G5:2,',
   m6: 'E5:3 D5:1 D#5:4,',
   m7: 'E5:1 D5:1 B4:1 D5:1 E5:2, B4:2',
-  m8: 'C5:1 B4:1 A4:1 G4:1 F#4:2 .:1 D#4:1',
+  m8: 'C5:1 B4:1 A4:1 G4:1 F#4:2 .:2',
 };
 
 /** El estribillo, en sol mayor: más alto y más largo. */
@@ -446,7 +446,14 @@ export const RIBERA: Song = {
         { beat: (OUTRO - 1.5) * BAR, beats: (BARS - OUTRO + 3) * BAR, midi: 60, velocity: 0.72 },
       ],
       style: { loose: 0, uneven: 0 },
-      channel: { db: -22 },
+      // Se oye entre las notas de la guitarra sola, y cuando calla se queda él.
+      channel: {
+        db: -11,
+        fader: [
+          [(BARS - 1) * BAR, 0],
+          [(BARS + 1) * BAR, 4],
+        ],
+      },
     },
   ],
 };

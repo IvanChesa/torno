@@ -19,15 +19,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Lo que Iván lee de cada canción; lo demás (duración, partes y tono) sale de la partitura. */
 const NOTES = {
   candil:
-    'Original. Jazz tranquilo de madrugada: piano eléctrico, vibráfono, contrabajo y escobillas, con una ocarina que primero contesta y al final canta el tema.',
+    'Original. Jazz tranquilo de madrugada: piano eléctrico, vibráfono, contrabajo y escobillas, con una ocarina que primero contesta y al final canta el tema. De fondo, grillos y el crepitar de una llama.',
   ronda:
     'Original. Electrónica de noche, la más movida: un arpegio que se abre, un gancho que se repite, una calma a mitad de camino y un estribillo final con todo.',
   ribera:
-    'Original. Canción de camino junto a un río: guitarra, ocarina y percusión de cántaro, con una danza de marimba y kalimba en medio.',
+    'Original. Canción de camino junto a un río, que se oye al empezar y al acabar: guitarra, ocarina y percusión de cántaro, con una danza de marimba y kalimba en medio.',
   prelude:
     'Clásico. Empieza el piano solo y la orquesta va llegando por debajo. Está entero, sin quitar una nota, y por eso pasa de los dos minutos: si lo quieres más corto, dilo.',
   elise:
-    'Clásico. De una caja de música a un piano con cuerda, contrabajo y escobillas, y de vuelta a la caja de música, que acaba sola.',
+    'Clásico. De una caja de música a un piano con cuerda, contrabajo y escobillas, y de vuelta a la caja de música, que se va parando.',
   gymnopedie: 'Clásico. Como un trío de madrugada: piano, ocarina, contrabajo y escobillas.',
 };
 

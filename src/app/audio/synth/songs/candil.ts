@@ -60,7 +60,7 @@ const COMP = {
   i1: chords('Dm9:8 Bb9:8'),
   i2: chords('Gm9:8 Asus:4 A7:4'),
   o3: chords('Bb9:8 A7b9:8'),
-  // En la vuelta con todos, cada acorde llega una corchea antes que el bajo.
+  // En la vuelta con todos, muchos acordes llegan una corchea antes que el bajo.
   p1: chords('Dm9:4 .:2 Bb9:6 .:2 Gm9:2'),
   p2: chords('-:4 .:2 Asus:5 .:1 A7:4'),
   p3: chords('Dm9:3 .:3 Bb9:6 .:2 Gm9:2'),
@@ -472,14 +472,22 @@ export const CANDIL: Song = {
       instrument: crickets(),
       notes: [ambienceNote(-0.2, 5, 0.6), ambienceNote(OUTRO - 0.5, BARS + 1.3, 0.6)],
       style: { loose: 0, uneven: 0 },
-      channel: { db: -23, room: -8 },
+      // Se oyen entre los acordes de la entrada, y al final se quedan solos.
+      channel: {
+        db: -14,
+        room: -8,
+        fader: [
+          [(BARS - 1) * BAR, 0],
+          [(BARS + 1) * BAR, 4],
+        ],
+      },
     },
     {
       name: 'llama',
       instrument: embers(),
       notes: [ambienceNote(-0.2, BARS + 1.3, 0.7)],
       style: { loose: 0, uneven: 0 },
-      channel: { db: -26 },
+      channel: { db: -20 },
     },
   ],
 };
