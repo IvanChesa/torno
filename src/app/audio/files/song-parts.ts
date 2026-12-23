@@ -1,0 +1,99 @@
+/**
+ * Decodifica un archivo por partes y las une sin que se note (PLAN fase 12, 12.d). De una vez, seis
+ * minutos ocupan medio giga un momento en Chromium: el navegador hace varias copias de la música en
+ * coma flotante. Así solo hay unos segundos a la vez.
+ *
+ * Cada parte empieza un segundo antes de donde toca, para que el decodificador llegue ya lanzado, y
+ * acaba un poco después: en la junta, las dos dicen lo mismo. Se comprueba siempre. Si en algún
+ * navegador no casan, se renuncia y el archivo se decodifica entero.
+ */
+import type { AudioParts } from './media';
+
+/** Los canales de una parte, ya a la frecuencia del contexto. */
+export type Channels = readonly Float32Array[];
+
+export interface PartsJob {
+  readonly parts: AudioParts;
+  /** Frecuencia del archivo y la del contexto, a la que decodifica el navegador. */
+  readonly fileRate: number;
+  readonly sampleRate: number;
+  readonly decode: (bytes: Uint8Array<ArrayBuffer>) => Promise<Channels>;
+  /** Recibe la música por orden, sin huecos: las muestras de `from` a `to`. */
+  readonly push: (channels: Channels, from: number, to: number) => Promise<void>;
+}
+
+/** Lo que dura una parte y lo que lleva de más por delante y por detrás. */
+export const PART_SECONDS = 15;
+export const LEAD_SECONDS = 1;
+const TAIL_SECONDS = 0.06;
+/** Muestras de una junta: donde se comprueba que las dos partes casan, y se funden. */
+const JOIN_FRAMES = 1024;
+/** Cuánto pueden diferir, en energía. Una muestra de desfase ya da más que esto. */
+const MAX_JOIN_ERROR = 1e-4;
+/** Por debajo de esto (−90 dB) es silencio, y siempre casa. */
+const SILENCE_ENERGY = 1e-9;
+
+/** `false` si las partes no casan: lo que haya recibido `push` no vale. */
+export async function decodeInParts(job: PartsJob): Promise<boolean> {
+  const { parts, fileRate, sampleRate, decode, push } = job;
+  const { unit } = parts;
+  // Cada parte se remuestrea por su cuenta: para que las muestras de todas caigan en los mismos
+  // instantes, empiezan cada tantas unidades, las que duran un número entero de muestras de salida.
+  const grid = fileRate / gcd(fileRate, unit * sampleRate);
+  if (grid * unit > (PART_SECONDS / 2) * fileRate) return false;
+  const unitsIn = (seconds: number) => Math.ceil((seconds * fileRate) / unit / grid) * grid;
+  const framesOf = (units: number) => Math.round((units * unit * sampleRate) / fileRate);
+  const lead = unitsIn(LEAD_SECONDS);
+  const body = unitsIn(PART_SECONDS);
+  const tail = Math.ceil((TAIL_SECONDS * fileRate) / unit);
+  /** La música, en muestras de salida: lo de antes y lo de después lo mete el codificador. */
+  const first = Math.round((parts.skip * sampleRate) / fileRate);
+  const last = first + Math.round((parts.frames * sampleRate) / fileRate);
+
+  let before: Channels = [];
+  for (let from = 0; ; from += body) {
+    const start = Math.max(0, from - lead);
+    const to = from + body + tail;
+    const part = await parts.read(start, to);
+    if (part.units === 0) return false;
+    const channels = await decode(part.bytes);
+    const length = channels[0]!.length;
+    /** Lo que se usa de esta parte: desde la junta con la anterior hasta la siguiente. */
+    const begin = framesOf(from - start);
+    const ended = part.units < to - start;
+    const end = ended ? length : framesOf(from + body - start);
+    if (from > 0 && !join(before, channels, begin)) return false;
+    if (!ended && end + JOIN_FRAMES > length) return false;
+    // Dónde cae el principio de esta parte en la canción.
+    const offset = framesOf(start) - first;
+    await push(channels, Math.max(begin, -offset), Math.min(end, last - framesOf(start)));
+    if (ended || offset + end >= last - first) return true;
+    before = channels.map((data) => data.slice(end, end + JOIN_FRAMES));
+  }
+}
+
+/** Funde el final de una parte con el sitio de la siguiente en el que cae, si dicen lo mismo. */
+function join(before: Channels, after: Channels, at: number): boolean {
+  if (before.length !== after.length || at + JOIN_FRAMES > after[0]!.length) return false;
+  let error = 0;
+  let energy = 0;
+  before.forEach((old, channel) => {
+    const data = after[channel]!;
+    for (let i = 0; i < JOIN_FRAMES; i++) {
+      error += (old[i]! - data[at + i]!) ** 2;
+      energy += old[i]! ** 2;
+    }
+  });
+  const silence = SILENCE_ENERGY * JOIN_FRAMES * before.length;
+  if (error > MAX_JOIN_ERROR * energy + silence) return false;
+  before.forEach((old, channel) => {
+    const data = after[channel]!;
+    for (let i = 0; i < JOIN_FRAMES; i++) {
+      const mix = (i + 0.5) / JOIN_FRAMES;
+      data[at + i] = old[i]! + mix * (data[at + i]! - old[i]!);
+    }
+  });
+  return true;
+}
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));

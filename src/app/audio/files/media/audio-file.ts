@@ -1,0 +1,105 @@
+/**
+ * Un archivo de audio, visto por fuera (PLAN fase 12, 12.d): qué es, cuánto dura y cómo se parte,
+ * sin decodificarlo. Una hora de música decodificada llenaría la memoria, así que la duración se
+ * mira antes, en las cabeceras, y se leen solo los trozos que hacen falta.
+ */
+
+export type AudioFormat = 'mp3' | 'wav' | 'm4a' | 'ogg';
+
+export interface AudioFile {
+  readonly format: AudioFormat;
+  /** Su tipo con su códec, para preguntarle al navegador si lo lee. */
+  readonly mime: string;
+  readonly seconds: number;
+  readonly sampleRate: number;
+  readonly channels: number;
+  /** Para decodificarlo por partes; `null` si solo se puede entero. */
+  readonly parts: AudioParts | null;
+}
+
+export type AudioFileError =
+  /** No es de ninguno de esos formatos, o va protegido. */
+  | 'format'
+  /** Parece de uno de ellos, pero está cortado o sus cabeceras no cuadran. */
+  | 'damaged';
+
+/**
+ * Un archivo por partes: cada una es, a su vez, un archivo que se decodifica solo. Así no hace falta
+ * tener toda la música en coma flotante a la vez.
+ */
+export interface AudioParts {
+  /** Muestras de cada unidad: un cuadro en los comprimidos, una muestra en los WAV. */
+  readonly unit: number;
+  /** Muestras del principio que no son música: las mete el codificador. */
+  readonly skip: number;
+  /** Las que sí lo son (`Infinity`: hasta el final). */
+  readonly frames: number;
+  /** Un archivo con las unidades de `from` a `to`; menos, si se acaban antes. */
+  read(from: number, to: number): Promise<AudioPart>;
+}
+
+export interface AudioPart {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  /** Unidades que lleva. */
+  readonly units: number;
+}
+
+/** De dónde salen los bytes (en el navegador, de un `Blob`). */
+export interface ByteSource {
+  readonly size: number;
+  /** Los bytes desde `offset`: menos de `length` si el archivo se acaba antes. */
+  read(offset: number, length: number): Promise<Uint8Array>;
+}
+
+/** Se lee por ventanas: lo que se busca son campos de pocos bytes, casi siempre seguidos. */
+export const WINDOW_BYTES = 65_536;
+/** Trozos, cajas o páginas que se recorren como mucho: un archivo roto no puede dar vueltas aquí. */
+export const MAX_PARTS = 4096;
+export const TWO_32 = 2 ** 32;
+
+export class Reader {
+  readonly #source: ByteSource;
+  #start = 0;
+  #bytes: Uint8Array = new Uint8Array(0);
+
+  constructor(source: ByteSource) {
+    this.#source = source;
+  }
+
+  get size(): number {
+    return this.#source.size;
+  }
+
+  /** `length` bytes desde `at`, o `null` si el archivo se acaba antes. */
+  async view(at: number, length: number): Promise<DataView | null> {
+    if (at + length > this.size) return null;
+    if (at < this.#start || at + length > this.#start + this.#bytes.length) {
+      this.#bytes = await this.#source.read(at, Math.max(length, WINDOW_BYTES));
+      this.#start = at;
+      if (this.#bytes.length < length) return null;
+    }
+    const { buffer, byteOffset } = this.#bytes;
+    return new DataView(buffer, byteOffset + at - this.#start, length);
+  }
+
+  /** Copia en `target`, desde `to`, `length` bytes del archivo. */
+  async copy(at: number, length: number, target: Uint8Array, to: number): Promise<boolean> {
+    const view = await this.view(at, length);
+    if (view) target.set(new Uint8Array(view.buffer, view.byteOffset, length), to);
+    return view !== null;
+  }
+}
+
+/** `length` bytes como texto ASCII: las marcas de los formatos son de cuatro letras. */
+export function text(view: DataView, at: number, length = 4): string {
+  let out = '';
+  for (let i = at; i < at + length && i < view.byteLength; i++) {
+    out += String.fromCharCode(view.getUint8(i));
+  }
+  return out;
+}
+
+export const uint64 = (view: DataView, at: number, littleEndian = false) =>
+  littleEndian
+    ? view.getUint32(at, true) + view.getUint32(at + 4, true) * TWO_32
+    : view.getUint32(at) * TWO_32 + view.getUint32(at + 4);

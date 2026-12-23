@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import type { AudioParts } from './media';
+import { decodeInParts, LEAD_SECONDS, PART_SECONDS, type Channels } from './song-parts';
+
+/** Música que no se repite: así, una junta mal puesta se nota. */
+const music = (t: number) =>
+  0.3 * Math.sin(2 * Math.PI * 220 * t) * Math.sin(0.7 * t) + 0.2 * Math.sin(1500 * t + 5 * t * t);
+
+interface Options {
+  readonly fileRate: number;
+  readonly sampleRate: number;
+  readonly unit: number;
+  /** Unidades que tiene el archivo. */
+  readonly units: number;
+  readonly skip?: number;
+  readonly frames?: number;
+  /** Cambia lo que sale del decodificador en la parte número `index`. */
+  readonly spoil?: (channels: Float32Array[], index: number) => Float32Array[];
+  readonly at?: (t: number) => number;
+}
+
+/**
+ * Un archivo y un decodificador de mentira: los bytes dicen desde qué unidad va cada parte, y al
+ * decodificarla salen las muestras de esos instantes. Como los de verdad, al principio de cada parte
+ * va perdido un par de unidades.
+ */
+async function run(options: Options) {
+  const { fileRate, sampleRate, unit, units, skip = 0, frames = Infinity } = options;
+  const { spoil = (channels) => channels, at = music } = options;
+  const parts: AudioParts = {
+    unit,
+    skip,
+    frames,
+    read: (from, to) => {
+      const count = Math.max(0, Math.min(to, units) - from);
+      const bytes = new Uint8Array(Float64Array.of(from, count).buffer);
+      return Promise.resolve({ bytes, units: count });
+    },
+  };
+  const reads: [number, number][] = [];
+  const pieces: Float32Array[] = [];
+  let longest = 0;
+  const done = await decodeInParts({
+    parts,
+    fileRate,
+    sampleRate,
+    decode: (bytes) => {
+      const [from = 0, count = 0] = new Float64Array(bytes.buffer);
+      reads.push([from, count]);
+      const length = Math.floor((count * unit * sampleRate) / fileRate);
+      longest = Math.max(longest, length);
+      const start = (from * unit) / fileRate;
+      const lost = from > 0 && unit > 1 ? (2 * unit * sampleRate) / fileRate : 0;
+      const data = Float32Array.from({ length }, (_, i) =>
+        i < lost ? 0 : at(start + i / sampleRate),
+      );
+      const other = data.map((x) => -0.5 * x);
+      return Promise.resolve(spoil([data, other], reads.length - 1));
+    },
+    push: (channels: Channels, from, to) => {
+      if (to > from) pieces.push(channels[0]!.slice(from, to));
+      return Promise.resolve();
+    },
+  });
+  const song = new Float32Array(pieces.reduce((sum, piece) => sum + piece.length, 0));
+  let next = 0;
+  for (const piece of pieces) {
+    song.set(piece, next);
+    next += piece.length;
+  }
+  return { done, song, reads, longest };
+}
+
+/** Lo más que se aparta la canción de la música de verdad, que empieza en `from` segundos. */
+function worstError(song: Float32Array, sampleRate: number, from = 0): number {
+  let worst = 0;
+  song.forEach((x, i) => (worst = Math.max(worst, Math.abs(x - music(from + i / sampleRate)))));
+  return worst;
+}
+
+const MP3 = { fileRate: 44_100, sampleRate: 48_000, unit: 1152 };
+
+describe('decodeInParts', () => {
+  it.each([
+    ['un MP3 de 44,1 kHz en un equipo a 48', MP3, 3000],
+    ['uno de 48 en un equipo a 44,1', { fileRate: 48_000, sampleRate: 44_100, unit: 1152 }, 3000],
+    ['uno sin nada que remuestrear', { fileRate: 48_000, sampleRate: 48_000, unit: 1152 }, 3000],
+    ['un M4A', { fileRate: 44_100, sampleRate: 48_000, unit: 1024 }, 3400],
+    ['un WAV de 96 kHz', { fileRate: 96_000, sampleRate: 48_000, unit: 1 }, 6_000_001],
+    ['un MP3 de voz, a 22,05 kHz', { fileRate: 22_050, sampleRate: 48_000, unit: 576 }, 3000],
+  ])('%s da lo mismo por partes que entero', async (_, kind, units) => {
+    const { done, song, reads, longest } = await run({ ...kind, units });
+    expect(done).toBe(true);
+    expect(reads.length).toBeGreaterThan(4);
+    const seconds = (units * kind.unit) / kind.fileRate;
+    expect(Math.abs(song.length - seconds * kind.sampleRate)).toBeLessThanOrEqual(1);
+    expect(worstError(song, kind.sampleRate)).toBeLessThan(1e-6);
+    // Y sin tener nunca más que unos segundos en coma flotante.
+    expect(longest / kind.sampleRate).toBeLessThan(PART_SECONDS + LEAD_SECONDS + 5);
+  });
+
+  it('acabe donde acabe el archivo, llega hasta el final y no se repite nada', async () => {
+    const rate = { fileRate: 48_000, sampleRate: 48_000, unit: 1152 };
+    const { reads } = await run({ ...rate, units: 5000 });
+    const body = reads[2]![0] - reads[1]![0];
+    for (const extra of [-1, 0, 1, 2, 3, 4, 5, 60]) {
+      for (const units of [body + extra, 2 * body + extra]) {
+        const { done, song } = await run({ ...rate, units });
+        expect(done).toBe(true);
+        expect(song.length).toBe(units * 1152);
+        expect(worstError(song, 48_000)).toBeLessThan(1e-6);
+      }
+    }
+    expect((await run({ ...rate, units: 1 })).song).toHaveLength(1152);
+  });
+
+  it('quita lo que mete el codificador, por delante y por detrás', async () => {
+    const frames = 2_000_000;
+    const { done, song } = await run({ ...MP3, units: 1800, skip: 1105, frames });
+    expect(done).toBe(true);
+    expect(song).toHaveLength(Math.round((frames * 48_000) / 44_100));
+    // Media muestra de margen al redondear el principio.
+    const start = Math.round((1105 * 48_000) / 44_100) / 48_000;
+    expect(worstError(song, 48_000, start)).toBeLessThan(1e-6);
+    // Aunque lo que sobre por detrás ocupe parte de la última junta.
+    const short = await run({ ...MP3, units: 1800, skip: 1105, frames: 44_100 * PART_SECONDS });
+    expect(short.done).toBe(true);
+    expect(short.song).toHaveLength(48_000 * PART_SECONDS);
+  });
+
+  it('un decodificador que se come siempre lo mismo del principio no deja saltos', async () => {
+    const eaten = (channels: Float32Array[]) => channels.map((data) => data.slice(529));
+    const { done, song } = await run({ ...MP3, units: 3000, spoil: eaten });
+    expect(done).toBe(true);
+    expect(worstError(song, 48_000, 529 / 48_000)).toBeLessThan(1e-6);
+  });
+
+  it('si las partes no casan, renuncia', async () => {
+    const spoilers: ((channels: Float32Array[], index: number) => Float32Array[])[] = [
+      // Se come el principio solo de algunas.
+      (channels, index) => (index === 2 ? channels.map((data) => data.slice(40)) : channels),
+      // Otro volumen, otros canales, menos música de la que toca.
+      (channels, index) => (index === 1 ? channels.map((d) => d.map((x) => 0.9 * x)) : channels),
+      (channels, index) => (index === 1 ? channels.slice(0, 1) : channels),
+      (channels, index) => (index === 1 ? channels.map((data) => data.slice(0, 5000)) : channels),
+      (channels) => channels.map((data) => data.slice(0, -4000)),
+    ];
+    for (const spoil of spoilers) {
+      expect((await run({ ...MP3, units: 3000, spoil })).done).toBe(false);
+    }
+  });
+
+  it('unas muestras que se redondean de otra forma no son un salto', async () => {
+    const rounded = (channels: Float32Array[], index: number) =>
+      channels.map((data) => data.map((x) => Math.round(x * 32_767 + 0.3 * (index % 2)) / 32_767));
+    const { done, song } = await run({ ...MP3, units: 3000, spoil: rounded });
+    expect(done).toBe(true);
+    expect(worstError(song, 48_000)).toBeLessThan(1.5 / 32_767);
+  });
+
+  it('en silencio, todo casa', async () => {
+    const { done, song } = await run({ ...MP3, units: 3000, at: () => 0 });
+    expect(done).toBe(true);
+    expect(song.every((x) => x === 0)).toBe(true);
+  });
+
+  it('con unas frecuencias que no casan nunca, ni lo intenta', async () => {
+    const { done, reads } = await run({ ...MP3, sampleRate: 48_001, units: 3000 });
+    expect(done).toBe(false);
+    expect(reads).toEqual([]);
+    expect((await run({ ...MP3, units: 0 })).done).toBe(false);
+  });
+});
