@@ -8,42 +8,56 @@
 import { SynthFilter } from '../filter';
 import { sine } from '../oscillators';
 import { jitter, noise, type Random } from '../random';
-import { velocityGain, type Instrument, type PlayedNote, type Stage } from './instrument';
-import { fadeIn, fadeOut } from './modal';
-import type { NoteBuffer } from './stereo';
+import { startFrame, velocityGain, type Instrument } from './instrument';
 
-/** Convierte un ambiente que llena un búfer en un instrumento, con entrada y salida suaves. */
+/** Donde suena un ambiente. `add` suma una muestra con la entrada y la salida suaves ya puestas. */
+interface Air {
+  readonly frames: number;
+  readonly sampleRate: number;
+  readonly random: Random;
+  add(frame: number, left: number, right: number): void;
+}
+
+/**
+ * Convierte un ambiente en un instrumento. Escribe en el bus sin pasar por la nota en construcción:
+ * un ambiente dura lo que la canción, y ese búfer ocuparía más que la propia canción.
+ */
 const ambience =
-  (fill: (out: NoteBuffer, sampleRate: number, random: Random) => void, fade: number): Instrument =>
-  (stage: Stage, notes: readonly PlayedNote[]) => {
+  (fill: (air: Air) => void, fade: number): Instrument =>
+  (stage, notes) => {
+    const { bus, sampleRate, random } = stage;
     for (const note of notes) {
-      stage.note.reset(Math.round(note.seconds * stage.sampleRate));
-      fill(stage.note, stage.sampleRate, stage.random);
-      const edge = Math.round(Math.min(fade, note.seconds / 2) * stage.sampleRate);
-      fadeIn(stage.note, edge);
-      fadeOut(stage.note, edge);
+      const start = startFrame(stage, note);
+      const frames = Math.round(note.seconds * sampleRate);
+      const edge = Math.round(Math.min(fade, note.seconds / 2) * sampleRate);
       const gain = velocityGain(note.velocity);
-      stage.note.mixInto(stage.bus, Math.round(note.time * stage.sampleRate), gain, gain);
+      const add = (frame: number, left: number, right: number) => {
+        const at = start + frame;
+        if (frame >= frames || at < 0 || at >= bus.left.length) return;
+        const near = Math.min(frame, frames - 1 - frame);
+        const g = near < edge ? gain * (0.5 - 0.5 * Math.cos((Math.PI * near) / edge)) : gain;
+        bus.left[at] = bus.left[at]! + g * left;
+        bus.right[at] = bus.right[at]! + g * right;
+      };
+      fill({ frames, sampleRate, random, add });
     }
   };
 
 /** Suma un sonido corto (`wave(t)`, t en segundos) en su sitio del estéreo. */
 function drop(
-  out: NoteBuffer,
-  sampleRate: number,
+  air: Air,
   at: number,
   seconds: number,
   pan: number,
   wave: (t: number) => number,
 ): void {
-  const start = Math.round(at * sampleRate);
-  const end = Math.min(out.length, start + Math.round(seconds * sampleRate));
+  const start = Math.round(at * air.sampleRate);
+  const end = Math.min(air.frames, start + Math.round(seconds * air.sampleRate));
   const left = Math.sqrt((1 - pan) / 2);
   const right = Math.sqrt((1 + pan) / 2);
   for (let i = Math.max(0, start); i < end; i++) {
-    const x = wave((i - start) / sampleRate);
-    out.left[i] = out.left[i]! + left * x;
-    out.right[i] = out.right[i]! + right * x;
+    const x = wave((i - start) / air.sampleRate);
+    air.add(i, left * x, right * x);
   }
 }
 
@@ -56,8 +70,9 @@ const CRICKETS = [
 
 /** Noche de verano: tres grillos, cada uno a su ritmo, que callan de vez en cuando. */
 export const crickets = (): Instrument =>
-  ambience((out, sampleRate, random) => {
-    const seconds = out.length / sampleRate;
+  ambience((air) => {
+    const { frames, sampleRate, random } = air;
+    const seconds = frames / sampleRate;
     for (const [hz, every, pulses, pan, level] of CRICKETS) {
       let at = every * random();
       while (at < seconds) {
@@ -65,7 +80,7 @@ export const crickets = (): Instrument =>
         for (let pulse = 0; pulse < pulses; pulse++) {
           const gain = level * (0.55 + (0.45 * pulse) / (pulses - 1)) * (0.85 + 0.3 * random());
           const pitch = hz * (1 + jitter(random, 0.004));
-          drop(out, sampleRate, at + 0.034 * pulse, 0.019, pan, (t) => {
+          drop(air, at + 0.034 * pulse, 0.019, pan, (t) => {
             const window = Math.sin((Math.PI * t) / 0.019) ** 2;
             return gain * window * sine((pitch * (1 - 0.6 * t) * t) % 1);
           });
@@ -77,13 +92,15 @@ export const crickets = (): Instrument =>
 
 /** Una llama pequeña: chasquidos sueltos, casi todos flojos, sobre un soplo muy leve. */
 export const embers = (): Instrument =>
-  ambience((out, sampleRate, random) => {
-    const seconds = out.length / sampleRate;
+  ambience((air) => {
+    const { frames, sampleRate, random } = air;
+    const seconds = frames / sampleRate;
     const left = new SynthFilter(sampleRate);
     const right = new SynthFilter(sampleRate);
-    for (let i = 0; i < out.length; i++) {
-      out.left[i] = 0.05 * left.step(noise(random), 480, 0.6, 'bandpass');
-      out.right[i] = 0.05 * right.step(noise(random), 520, 0.6, 'bandpass');
+    for (let i = 0; i < frames; i++) {
+      const x = 0.05 * left.step(noise(random), 480, 0.6, 'bandpass');
+      const y = 0.05 * right.step(noise(random), 520, 0.6, 'bandpass');
+      air.add(i, x, y);
     }
     let at = 0;
     while (at < seconds) {
@@ -92,7 +109,7 @@ export const embers = (): Instrument =>
       const hz = 1300 + 3600 * random();
       const decay = 0.0008 + 0.003 * random();
       const phase = random();
-      drop(out, sampleRate, at, 9 * decay, jitter(random, 0.8), (t) => {
+      drop(air, at, 9 * decay, jitter(random, 0.8), (t) => {
         const window = Math.exp(-t / decay) * Math.min(1, t / 0.0002);
         return (0.12 + 0.88 * force) * window * sine((hz * t + phase) % 1);
       });
@@ -101,20 +118,25 @@ export const embers = (): Instrument =>
 
 /** Un río tranquilo: el rumor del agua, que nunca se está quieto, y las burbujas de la orilla. */
 export const stream = (): Instrument =>
-  ambience((out, sampleRate, random) => {
-    const seconds = out.length / sampleRate;
-    for (const channel of [out.left, out.right]) {
+  ambience((air) => {
+    const { frames, sampleRate, random } = air;
+    const seconds = frames / sampleRate;
+    for (const [left, right] of [
+      [1, 0],
+      [0, 1],
+    ] as const) {
       const low = new SynthFilter(sampleRate);
       const high = new SynthFilter(sampleRate);
       const [a, b, c] = [random(), random(), random()];
-      for (let i = 0; i < out.length; i++) {
+      for (let i = 0; i < frames; i++) {
         const t = i / sampleRate;
         const x = noise(random);
         const swell = 0.7 + 0.2 * sine(0.11 * t + a) + 0.1 * sine(0.37 * t + b);
         const splash = 0.6 + 0.4 * sine(0.23 * t + c);
-        channel[i] =
+        const water =
           0.32 * swell * low.step(x, 520, 0.5, 'bandpass') +
           0.13 * splash * high.step(x, 2400, 0.6, 'bandpass');
+        air.add(i, left * water, right * water);
       }
     }
     // Cada burbuja suena como un seno que sube y se apaga: más grave y más larga cuanto mayor es.
@@ -125,7 +147,7 @@ export const stream = (): Instrument =>
       const decay = 0.028 * (420 / hz) ** 0.6;
       const gain = 0.24 * random() ** 2.5;
       const rise = 1.5 + 4 * random();
-      drop(out, sampleRate, at, 6 * decay, jitter(random, 0.85), (t) => {
+      drop(air, at, 6 * decay, jitter(random, 0.85), (t) => {
         const window = Math.exp(-t / decay) * Math.min(1, t / 0.002);
         return gain * window * sine((hz * (1 + rise * t) * t) % 1);
       });

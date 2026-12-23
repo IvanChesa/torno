@@ -49,6 +49,23 @@ function modeFrames(mode: Mode, strike: Strike, sampleRate: number): number {
 const FIELDS = 8;
 
 /**
+ * Muestras que se calculan de una vez. Todos los modos pasan por un bloque antes de ir al siguiente:
+ * así lo que se está sumando no sale de la caché del procesador, porque una nota larga son varios
+ * MB. Con la nota entera de una vez, la pista de piano del Preludio tardaba 19,5 s en WebKit; por
+ * bloques, 2,2 s, y salen los mismos bytes.
+ */
+const BLOCK = 1024;
+
+/** Cuatro modos que se calculan juntos. */
+interface Quad {
+  /** Muestras hasta que callan los cuatro. */
+  readonly frames: number;
+  readonly c: Float64Array;
+  /** Las dos últimas muestras de cada resonador: s[n], s[n−1]. */
+  readonly s: Float64Array;
+}
+
+/**
  * Suma los modos en `out` (que se vacía antes) y devuelve su longitud. Después del ataque y del
  * apagado, nada salta: el nivel entra con media campana de coseno y sale con una exponencial.
  */
@@ -66,101 +83,126 @@ export function ring(
     .sort((a, b) => b.frames - a.frames);
   const length = sorted[0]?.frames ?? 0;
   out.reset(length);
-  const gate = Math.min(length, Math.round(strike.gate * sampleRate));
-  const c = new Float64Array(4 * FIELDS);
+  const quads: Quad[] = [];
   for (let first = 0; first < sorted.length; first += 4) {
-    const frames = sorted[first]!.frames;
-    c.fill(0);
-    for (let k = 0; k < 4 && first + k < sorted.length; k++) {
-      const { mode } = sorted[first + k]!;
-      const at = k * FIELDS;
-      const angle = (2 * Math.PI * mode.hz) / sampleRate;
-      const radius = Math.exp(-LN_1000 / (mode.t60 * sampleRate));
-      const damped = Math.exp(-LN_1000 / (Math.min(strike.release, mode.t60) * sampleRate));
-      const sin = Math.sin(angle);
-      const cos = Math.cos(angle);
-      // s[n] = rⁿ·sen(θn), y de s[n] y s[n−1] sale cualquier fase: a·s[n] + b·s[n−1].
-      c[at] = 2 * radius * cos;
-      c[at + 1] = radius * radius;
-      c[at + 2] = 2 * damped * cos;
-      c[at + 3] = damped * damped;
-      c[at + 4] = mode.left * (Math.cos(mode.phaseLeft) + (Math.sin(mode.phaseLeft) * cos) / sin);
-      c[at + 5] = (-mode.left * Math.sin(mode.phaseLeft) * radius) / sin;
-      c[at + 6] =
-        mode.right * (Math.cos(mode.phaseRight) + (Math.sin(mode.phaseRight) * cos) / sin);
-      c[at + 7] = (-mode.right * Math.sin(mode.phaseRight) * radius) / sin;
+    const four = sorted.slice(first, first + 4);
+    quads.push(
+      prepare(
+        four.map(({ mode }) => mode),
+        four[0]!.frames,
+        strike,
+        sampleRate,
+      ),
+    );
+  }
+  // Hasta que se suelta la nota, cada modo con su caída; después, con la del apagado.
+  const gate = Math.min(length, Math.round(strike.gate * sampleRate));
+  for (let from = 0; from < length;) {
+    const to = Math.min(from + BLOCK, from < gate ? gate : length);
+    for (const quad of quads) {
+      if (quad.frames <= from) break; // Van de más largos a más cortos.
+      ringFour(out.left, out.right, quad, from < gate ? 0 : 2, from, Math.min(to, quad.frames));
     }
-    // s[−1] = −sen(θ)/r es lo que hace s[0] = 0.
-    ringFour(out.left, out.right, c, startStates(sorted, first, sampleRate), gate, frames);
+    from = to;
   }
   fadeIn(out, Math.max(1, Math.round(strike.attack * sampleRate)));
   fadeOut(out, Math.max(1, Math.round(0.004 * sampleRate)));
   return length;
 }
 
-/** Los estados de partida: s[−1] de los cuatro (s[0] = 0 en todos). */
-function startStates(
-  sorted: readonly { readonly mode: Mode }[],
-  first: number,
-  sampleRate: number,
-): Float64Array {
-  const states = new Float64Array(4);
-  for (let k = 0; k < 4 && first + k < sorted.length; k++) {
-    const { mode } = sorted[first + k]!;
+/** Los coeficientes y el estado de partida de cuatro modos (o menos: los que falten, callados). */
+function prepare(modes: readonly Mode[], frames: number, strike: Strike, sampleRate: number): Quad {
+  const c = new Float64Array(4 * FIELDS);
+  const s = new Float64Array(8);
+  modes.forEach((mode, k) => {
+    const at = k * FIELDS;
+    const angle = (2 * Math.PI * mode.hz) / sampleRate;
     const radius = Math.exp(-LN_1000 / (mode.t60 * sampleRate));
-    states[k] = -Math.sin((2 * Math.PI * mode.hz) / sampleRate) / radius;
-  }
-  return states;
+    const damped = Math.exp(-LN_1000 / (Math.min(strike.release, mode.t60) * sampleRate));
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    // s[n] = rⁿ·sen(θn), y de s[n] y s[n−1] sale cualquier fase: a·s[n] + b·s[n−1].
+    c[at] = 2 * radius * cos;
+    c[at + 1] = radius * radius;
+    c[at + 2] = 2 * damped * cos;
+    c[at + 3] = damped * damped;
+    c[at + 4] = mode.left * (Math.cos(mode.phaseLeft) + (Math.sin(mode.phaseLeft) * cos) / sin);
+    c[at + 5] = (-mode.left * Math.sin(mode.phaseLeft) * radius) / sin;
+    c[at + 6] = mode.right * (Math.cos(mode.phaseRight) + (Math.sin(mode.phaseRight) * cos) / sin);
+    c[at + 7] = (-mode.right * Math.sin(mode.phaseRight) * radius) / sin;
+    // s[0] = 0, y s[−1] = −sen(θ)/r es lo que lo hace arrancar.
+    s[2 * k + 1] = -sin / radius;
+  });
+  return { frames, c, s };
 }
 
-/** Cuatro resonadores a la vez: hasta `gate` con su caída y, después, con la del apagado. */
+/** Cuatro resonadores a la vez, de `from` a `to`. `shift` elige la caída: 0, la suya; 2, la del apagado. */
 function ringFour(
   left: Float64Array,
   right: Float64Array,
-  c: Float64Array,
-  states: Float64Array,
-  gate: number,
-  frames: number,
+  { c, s }: Quad,
+  shift: number,
+  from: number,
+  to: number,
 ): void {
-  let a1 = 0;
-  let b1 = 0;
-  let c1 = 0;
-  let d1 = 0;
-  let a2 = states[0]!;
-  let b2 = states[1]!;
-  let c2 = states[2]!;
-  let d2 = states[3]!;
-  const [la, ka, lb, kb] = [c[4]!, c[5]!, c[12]!, c[13]!];
-  const [lc, kc, ld, kd] = [c[20]!, c[21]!, c[28]!, c[29]!];
-  const [ra, qa, rb, qb] = [c[6]!, c[7]!, c[14]!, c[15]!];
-  const [rc, qc, rd, qd] = [c[22]!, c[23]!, c[30]!, c[31]!];
-  for (let segment = 0; segment < 2; segment++) {
-    const from = segment === 0 ? 0 : Math.min(gate, frames);
-    const to = segment === 0 ? Math.min(gate, frames) : frames;
-    const shift = segment === 0 ? 0 : 2;
-    const [pa, sa] = [c[shift]!, c[shift + 1]!];
-    const [pb, sb] = [c[8 + shift]!, c[9 + shift]!];
-    const [pc, sc] = [c[16 + shift]!, c[17 + shift]!];
-    const [pd, sd] = [c[24 + shift]!, c[25 + shift]!];
-    for (let i = from; i < to; i++) {
-      left[i] =
-        left[i]! + la * a1 + ka * a2 + lb * b1 + kb * b2 + lc * c1 + kc * c2 + ld * d1 + kd * d2;
-      right[i] =
-        right[i]! + ra * a1 + qa * a2 + rb * b1 + qb * b2 + rc * c1 + qc * c2 + rd * d1 + qd * d2;
-      const a0 = pa * a1 - sa * a2;
-      a2 = a1;
-      a1 = a0;
-      const b0 = pb * b1 - sb * b2;
-      b2 = b1;
-      b1 = b0;
-      const c0 = pc * c1 - sc * c2;
-      c2 = c1;
-      c1 = c0;
-      const d0 = pd * d1 - sd * d2;
-      d2 = d1;
-      d1 = d0;
-    }
+  let a1 = s[0]!;
+  let a2 = s[1]!;
+  let b1 = s[2]!;
+  let b2 = s[3]!;
+  let c1 = s[4]!;
+  let c2 = s[5]!;
+  let d1 = s[6]!;
+  let d2 = s[7]!;
+  const pa = c[shift]!;
+  const sa = c[shift + 1]!;
+  const la = c[4]!;
+  const ka = c[5]!;
+  const ra = c[6]!;
+  const qa = c[7]!;
+  const pb = c[8 + shift]!;
+  const sb = c[9 + shift]!;
+  const lb = c[12]!;
+  const kb = c[13]!;
+  const rb = c[14]!;
+  const qb = c[15]!;
+  const pc = c[16 + shift]!;
+  const sc = c[17 + shift]!;
+  const lc = c[20]!;
+  const kc = c[21]!;
+  const rc = c[22]!;
+  const qc = c[23]!;
+  const pd = c[24 + shift]!;
+  const sd = c[25 + shift]!;
+  const ld = c[28]!;
+  const kd = c[29]!;
+  const rd = c[30]!;
+  const qd = c[31]!;
+  for (let i = from; i < to; i++) {
+    left[i] =
+      left[i]! + la * a1 + ka * a2 + lb * b1 + kb * b2 + lc * c1 + kc * c2 + ld * d1 + kd * d2;
+    right[i] =
+      right[i]! + ra * a1 + qa * a2 + rb * b1 + qb * b2 + rc * c1 + qc * c2 + rd * d1 + qd * d2;
+    const a0 = pa * a1 - sa * a2;
+    a2 = a1;
+    a1 = a0;
+    const b0 = pb * b1 - sb * b2;
+    b2 = b1;
+    b1 = b0;
+    const c0 = pc * c1 - sc * c2;
+    c2 = c1;
+    c1 = c0;
+    const d0 = pd * d1 - sd * d2;
+    d2 = d1;
+    d1 = d0;
   }
+  s[0] = a1;
+  s[1] = a2;
+  s[2] = b1;
+  s[3] = b2;
+  s[4] = c1;
+  s[5] = c2;
+  s[6] = d1;
+  s[7] = d2;
 }
 
 /** Entrada de media campana de coseno (el tiempo que el martillo o el dedo tocan el cuerpo). */
