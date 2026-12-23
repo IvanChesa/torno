@@ -7,9 +7,14 @@
  *   10  2 B   reservado (0)
  *   12  4 B   longitud H de la cabecera (u32 LE), ≤ 64 KiB
  *   16  H B   cabecera JSON en ASCII (lo que no lo es va escapado como `\uXXXX`): tempo, frecuencia,
- *             ajustes y, por capa, muestras, duración, fase, origen y mezcla
+ *             ajustes, por capa, muestras, duración, fase, origen y mezcla y, si hay una puesta, la
+ *             canción (`SavedSong`)
  *   …         relleno con ceros hasta un múltiplo de 4
  *   …         PCM float32 LE de cada capa con sonido, en orden
+ *
+ * De la canción solo van los datos, no el audio: una incluida se vuelve a preparar y un archivo propio
+ * se vuelve a pedir (el audio de otros no se copia en algo que se comparte). La versión sigue siendo
+ * la 1: sin canción sale el mismo archivo de siempre, y un Torno anterior abre los bucles.
  *
  * Todo lo que llega de fuera se valida **entero** antes de devolver nada: tamaños, límites, tipos,
  * `NaN`/`Infinity` y versión. No se guarda el historial de deshacer.
@@ -19,9 +24,13 @@ import {
   MAX_BPM,
   MAX_INPUT_GAIN,
   MAX_LAYER_SECONDS,
+  MAX_SONG_BPM,
+  MAX_SONG_SECONDS,
   MIN_BPM,
+  MIN_SONG_BPM,
 } from '../core/constants';
 import type { LayerSource } from '../core/content';
+import type { SongSource } from '../core/protocol';
 import {
   validateSessionState,
   type LayerState,
@@ -58,9 +67,28 @@ export const DEFAULT_SETTINGS: TornoSettings = {
   inputGain: 1,
 };
 
+/** La canción que había puesta, sin su audio. */
+export interface SavedSong {
+  readonly source: SongSource;
+  /** El id de una incluida o el nombre del archivo. */
+  readonly id: string;
+  /** Lo que dura, en segundos. */
+  readonly seconds: number;
+  readonly level: number;
+  readonly filter: number;
+  readonly repeat: boolean;
+  /** Pulso de los bucles en el que empieza; `null` si aún esperaba su compás. */
+  readonly startBeat: number | null;
+  /** Su tempo; 0 si no se ha marcado. */
+  readonly bpm: number;
+  /** Dónde empieza su compás, en segundos de la canción. */
+  readonly barSeconds: number;
+}
+
 export interface TornoFile {
   readonly session: SessionState;
   readonly settings: TornoSettings;
+  readonly song: SavedSong | null;
 }
 
 /** Por qué no vale un archivo. */
@@ -71,6 +99,7 @@ export type TornoError =
   | 'version'
   | 'header'
   | 'settings'
+  | 'song'
   | 'size'
   | SessionError;
 
@@ -92,14 +121,16 @@ interface Header {
   readonly bpm: number;
   readonly settings: TornoSettings;
   readonly layers: readonly LayerHeader[];
+  readonly song?: SavedSong;
 }
 
 // --- Escribir ---------------------------------------------------------------------------------
 
-/** Serializa una sesión (ya válida) con sus ajustes. */
+/** Serializa una sesión (ya válida) con sus ajustes y, si hay una puesta, su canción. */
 export function writeTorno(
   session: SessionState,
   settings: TornoSettings,
+  song: SavedSong | null = null,
 ): Uint8Array<ArrayBuffer> {
   const header: Header = {
     app: 'torno',
@@ -123,6 +154,7 @@ export function writeTorno(
       reversed: layer.reversed,
       filter: layer.filter,
     })),
+    ...(song && { song: cleanSong(song) }),
   };
   const json = asciiBytes(JSON.stringify(header));
   const dataStart = align4(PREAMBLE + json.length);
@@ -204,7 +236,7 @@ export function readTorno(input: ArrayBuffer | Uint8Array): TornoFile | TornoErr
     { checkSamples: true },
   );
   if (typeof session === 'string') return session;
-  return { session, settings: header.settings };
+  return { session, settings: header.settings, song: header.song ?? null };
 }
 
 /** ¿Es un error de `readTorno`? */
@@ -214,10 +246,11 @@ export function isTornoError(result: TornoFile | TornoError): result is TornoErr
 
 function checkHeader(value: unknown): Header | TornoError {
   if (!isRecord(value) || value['app'] !== 'torno') return 'header';
-  const { sampleRate, bpm, settings, layers } = value;
+  const { sampleRate, bpm, settings, layers, song } = value;
   if (!isInteger(sampleRate, 8000, 384_000)) return 'sample-rate';
   if (!isNumber(bpm, MIN_BPM, MAX_BPM)) return 'bpm';
   if (!isSettings(settings)) return 'settings';
+  if (song !== undefined && !isSong(song)) return 'song';
   if (!Array.isArray(layers) || layers.length !== LAYER_COUNT) return 'layer-count';
   const checked: LayerHeader[] = [];
   for (const layer of layers as unknown[]) {
@@ -255,6 +288,7 @@ function checkHeader(value: unknown): Header | TornoError {
     bpm,
     settings: { takeBars, countIn, metronome, fitTempo, inputGain },
     layers: checked,
+    ...(song && { song: cleanSong(song) }),
   };
 }
 
@@ -268,6 +302,30 @@ function isSettings(value: unknown): value is TornoSettings {
     typeof fitTempo === 'boolean' &&
     isNumber(inputGain, 0, MAX_INPUT_GAIN)
   );
+}
+
+function isSong(value: unknown): value is SavedSong {
+  if (!isRecord(value)) return false;
+  const { source, id, seconds, level, filter, repeat, startBeat, bpm, barSeconds } = value;
+  // Un segundo de margen: la duración máxima se redondea a muestras enteras.
+  const longest = MAX_SONG_SECONDS + 1;
+  return (
+    (source === 'library' || source === 'file') &&
+    typeof id === 'string' &&
+    id.length <= 64 &&
+    isNumber(seconds, 0, longest) &&
+    isNumber(level, 0, 1) &&
+    isNumber(filter, 0, 1) &&
+    typeof repeat === 'boolean' &&
+    (startBeat === null || isNumber(startBeat, -1e6, 1e6)) &&
+    (bpm === 0 || isNumber(bpm, MIN_SONG_BPM, MAX_SONG_BPM)) &&
+    isNumber(barSeconds, 0, longest)
+  );
+}
+
+function cleanSong(song: SavedSong): SavedSong {
+  const { source, id, seconds, level, filter, repeat, startBeat, bpm, barSeconds } = song;
+  return { source, id, seconds, level, filter, repeat, startBeat, bpm, barSeconds };
 }
 
 function cleanSource(source: LayerSource): LayerSource {
