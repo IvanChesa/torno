@@ -8,7 +8,7 @@ import {
 } from '../../instrument';
 import { SessionStore } from '../../state';
 import { FirstLoopGuide } from './first-loop';
-import { FIRST_LOOP_CONTENT, FIRST_LOOP_CUES } from './first-loop.content';
+import { FIRST_LOOP_AWAY, FIRST_LOOP_CONTENT, FIRST_LOOP_CUES } from './first-loop.content';
 import { FirstLoopProgress } from './first-loop-progress';
 
 // La guía «Tu primer bucle» en Angular: cuándo sale, cuándo pasa de paso y qué recuerda. Las reglas
@@ -138,6 +138,17 @@ describe('«Tu primer bucle»', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it('si su control no se ve en el 3D, dice cómo verlo; en cuanto se ve, sigue donde iba', () => {
+      const fixture = TestBed.createComponent(FirstLoopGuide);
+      fixture.componentRef.setInput('away', true);
+      TestBed.tick();
+      expect(cue(fixture)).toBe(FIRST_LOOP_AWAY.join(''));
+      expect(element(fixture).textContent).toContain('1 de 5');
+      fixture.componentRef.setInput('away', false);
+      TestBed.tick();
+      expect(cue(fixture)).toBe(FIRST_LOOP_CUES['play-first'](1).join(''));
     });
 
     it('«Saltar paso» llega al final y ahí desaparece: el foco pasa a «Cerrar»', () => {

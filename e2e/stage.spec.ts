@@ -1,5 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  FIRST_LOOP_AWAY,
+  FIRST_LOOP_CUES,
+} from '../src/app/features/instrument-common/first-loop.content';
 import { audioCalls, instrumentAudio, streamCount } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
 import { expectTipBehaves } from './support/tips';
@@ -839,6 +843,40 @@ test.describe('la primera visita, en 3D', () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(2, 2);
     await expect.poll(shown).toBe('');
+  });
+
+  // Revisión de la fase 13, #6: en el móvil, «Controles» deja fuera los diales de las capas 1 y 2.
+  test('si el control del paso no se ve desde donde está la cámara, dice cómo verlo', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInstrument(page);
+    const cue = guide(page).locator('.cue p').last();
+    const view = (name: string) => page.getByRole('button', { name, exact: true });
+    // El botón que dice la frase.
+    const whole = view(FIRST_LOOP_AWAY[1].slice(1, -1));
+    const skip = guide(page).getByRole('button', { name: 'Saltar paso' });
+    await skip.click();
+    await skip.click();
+    const level = FIRST_LOOP_CUES['level'](1).join('');
+    await expect(cue).toHaveText(level);
+    await expect(zone(page, 'layer-0')).toBeVisible();
+    // Fuera del cuadro; y despiezado, donde no hay ningún control.
+    for (const name of ['Controles', 'Despiezar']) {
+      await view(name).click();
+      await expect(cue, name).toHaveText(FIRST_LOOP_AWAY.join(''), { timeout: 20_000 });
+      await expect(zone(page, 'layer-0')).toBeHidden();
+      await whole.click();
+      await expect(cue).toHaveText(level, { timeout: 20_000 });
+      await expect(zone(page, 'layer-0')).toBeVisible();
+    }
+    // Lo que sí se ve en «Controles» se dice como siempre.
+    await skip.click();
+    await view('Controles').click();
+    await expect(stage(page)).toHaveAttribute('data-camara', 'controles');
+    await page.waitForTimeout(1500);
+    await expect(cue).toHaveText(FIRST_LOOP_CUES['shape'](1).join(''));
   });
 
   test('en pantalla completa también cabe todo, y pasa axe', async ({ page }) => {

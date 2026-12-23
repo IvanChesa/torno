@@ -55,7 +55,10 @@ const ORBIT_KEY_STEP = { azimuth: 10, elevation: 5 } as const;
 const FRONT: Orbit = { azimuth: 0, elevation: 40 };
 /** Con `?captura=1&encuadre=inspeccionar`: tres cuartos desde la derecha, algo bajo. */
 const CAPTURE_ORBIT: Orbit = { azimuth: 35, elevation: 28 };
-/** Tras girar, otra mirada a qué controles tapa otra pieza (el motor la hace 10 veces por segundo). */
+/**
+ * Lo que tarda en darse la cámara por parada: entonces se sabe qué controles no se ven y, tras girar,
+ * se mira otra vez cuáles tapa otra pieza (el motor lo hace 10 veces por segundo).
+ */
 const SETTLE_MS = 120;
 /**
  * Lo que espera «Ver en el instrumento» a que su control asome mientras la cámara viaja (650 ms) o
@@ -180,7 +183,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
         </div>
         <trn-instrument-screen [display]="store.display()" />
         @if (guide.open()) {
-          <trn-first-loop />
+          <trn-first-loop [away]="guidedAway()" />
         }
         <trn-stage-toolbar
           [camera]="camera()"
@@ -425,6 +428,13 @@ export class InstrumentStage {
   protected readonly fullscreen = signal(false);
   /** El control del anillo de luz (lo dice `StageControls`). */
   protected readonly highlight = signal<ControlId | null>(null);
+  /** Los controles que no se ven desde donde se ha parado la cámara: fuera del cuadro o tapados. */
+  private readonly unseen = signal<readonly ControlId[]>([]);
+  /** El que señala la guía es uno de ellos: lo dice ella. */
+  protected readonly guidedAway = computed(() => {
+    const id = this.guide.control();
+    return id !== null && this.unseen().includes(id);
+  });
 
   /** Lo que encuadra la cámara (la barra y el motor). */
   protected readonly camera = signal<CameraGoal>({ kind: 'shot', shot: 'completo' });
@@ -833,9 +843,12 @@ export class InstrumentStage {
   private placeControls(engine: SceneEngine): void {
     this.controls()?.place(engine.project());
     this.focusSpotlight();
-    if (engine.camera.kind !== 'orbit') return;
     clearTimeout(this.settleTimer);
-    this.settleTimer = setTimeout(() => this.controls()?.place(engine.project()), SETTLE_MS);
+    this.settleTimer = setTimeout(() => {
+      const boxes = engine.project();
+      if (engine.camera.kind === 'orbit') this.controls()?.place(boxes);
+      this.unseen.set(boxes.filter((box) => !box.visible).map((box) => box.id));
+    }, SETTLE_MS);
   }
 
   /** El foco al control de «Ver en el instrumento», si lo espera y ya está a la vista. */

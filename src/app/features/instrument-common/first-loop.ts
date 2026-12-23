@@ -6,10 +6,11 @@ import {
   ElementRef,
   inject,
   Injector,
+  input,
   viewChild,
 } from '@angular/core';
 import type { ControlId } from '../../instrument';
-import { FIRST_LOOP_CONTENT, FIRST_LOOP_CUES } from './first-loop.content';
+import { FIRST_LOOP_AWAY, FIRST_LOOP_CONTENT, FIRST_LOOP_CUES } from './first-loop.content';
 import { FIRST_LOOP_TEXT_ID, FirstLoopProgress } from './first-loop-progress';
 
 /** Lo que se ve el paso hecho antes de pasar al siguiente. */
@@ -173,6 +174,9 @@ const DONE_MS = 900;
   `,
 })
 export class FirstLoopGuide {
+  /** El control que señala no se ve desde donde está la cámara del 3D: dice cómo verlo. */
+  readonly away = input(false);
+
   protected readonly guide = inject(FirstLoopProgress);
   protected readonly text = FIRST_LOOP_CONTENT;
   protected readonly textId = FIRST_LOOP_TEXT_ID;
@@ -184,7 +188,7 @@ export class FirstLoopGuide {
   protected readonly spokenStep = computed(() => (this.guide.ended() ? '' : this.step('step')));
   protected readonly cue = computed(() => {
     const { id, layer } = this.guide.cue();
-    return FIRST_LOOP_CUES[id](layer);
+    return this.away() ? FIRST_LOOP_AWAY : FIRST_LOOP_CUES[id](layer);
   });
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

@@ -3,8 +3,8 @@ import type { FirstLoopCueId } from '../../instrument';
 /**
  * «Tu primer bucle» (PLAN fase 13.a): los textos de la guía de la primera visita. Cada frase dice qué
  * tocar y qué pasa; los nombres del menú, en mayúsculas, como salen en la pantalla. Caben en dos
- * líneas en el escritorio y en tres en el móvil (`--stage-guide-height`). Pendientes de que los
- * revise Iván.
+ * líneas en el escritorio y en tres en el móvil (`--stage-guide-height`); en los más estrechos (a 320
+ * px, o tumbado), con las más largas la fila crece una. Pendientes de que los revise Iván.
  */
 export const FIRST_LOOP_CONTENT = {
   reviewed: false,
@@ -22,6 +22,13 @@ export const FIRST_LOOP_CONTENT = {
 
 /** Una frase en tres partes: la de en medio, lo que hay que tocar, va destacada. */
 export type FirstLoopText = readonly [before: string, target: string, after: string];
+
+/** En vez de la del paso, si su control no se ve en el 3D: de cerca, girado o despiezado. */
+export const FIRST_LOOP_AWAY: FirstLoopText = [
+  'El control de este paso no se ve desde aquí. Pulsa ',
+  '«Completo»',
+  ' para ver el aparato entero.',
+];
 
 /** Lo que dice la guía en cada momento; `layer` es la capa de la que habla (1–4). */
 export const FIRST_LOOP_CUES: Readonly<Record<FirstLoopCueId, (layer: number) => FirstLoopText>> = {
@@ -68,7 +75,7 @@ export const FIRST_LOOP_CUES: Readonly<Record<FirstLoopCueId, (layer: number) =>
   'level-menu': (layer) => [
     'Baja y sube el ',
     `dial de la capa ${layer}`,
-    ': es su nivel. Para cerrar el menú, mantén pulsado el dial principal.',
+    ': es su nivel. Para volver atrás en el menú, mantén pulsado el dial principal.',
   ],
 
   'pick-sounding': (layer) => [
