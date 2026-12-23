@@ -177,7 +177,7 @@ Las 17 que se saltan en un servidor corren en el otro. Una de `estatico` falló 
 | Worklet · exportación · síntesis | ≤ 60 kB cada uno | 41,0 · 41,9 · 17,4 kB | 41,0 · 41,9 · 17,4 kB |
 | Fuentes | ≤ 150 kB | 74,3 kB | 74,3 kB |
 | Primera visita a `/`, sin el 3D | ≤ 650 kB | 536,4 kB | 541,6 kB |
-| Primera visita a `/`, con el 3D | ≤ 1,5 MB | 1359,4 kB (en la fase 11) | 1393,1 kB |
+| Primera visita a `/`, con el 3D | ≤ 1,5 MB | 1359,4 kB (en la fase 11) | 1390,5 kB |
 | VRAM a 1× (alta · media · baja) | ≤ 96 MB alta · ≤ 48 baja | 44,5 · 26,8 · 23,3 MB | 46,9 · 29,2 · 25,8 MB |
 | FPS a 1× (alta · media · baja) | ≥ 55 en el escritorio | 142 · 143,7 · 144,2 | 144 · 143,9 · 144,1 |
 | Generación del modelo (con el equipo cargado) | ≤ 150 ms | 150 ms (105–370) | 149 ms (105–218) |
@@ -292,11 +292,22 @@ CLS: 0,001 en `/` y 0,0003 en `/sobre-el-proyecto`, en los dos builds. Lighthous
 
 ### Junto con la fase 12
 
-Las dos ramas, juntas en una copia aparte y sin tocar ninguna (la fase 12, en `304cab2` y aún a medias):
-- **Un solo conflicto,** en `docs/PENDIENTES.md`: cada fase añade su apartado. Con `main`, ninguno.
-- **Todo pasa:** lint, tipos, 1113 pruebas en Node, 156 en Angular, el build y los presupuestos (JS inicial de `/`, 328,8 kB; primera visita, 541,7). En el navegador, la guía con sus cinco pasos (24 recorridos), la accesibilidad y el modo sin conexión entero.
-- **CANCIÓN va delante de SONIDO en el menú.** La guía ya lo buscaba por su nombre y lo encuentra; tres pruebas suyas contaban con que fuera lo primero y se han corregido (`747b6be`).
-- **Para quien fusione segundo** quedan dos retoques en las pruebas: `song: null` y `songLoading: null` en el estado de `features/instrument-common/first-loop.spec.ts`, y los números de `MENU` en `e2e/support/instrument.ts`.
+Las dos ramas, juntas en una copia aparte y sin tocar ninguna (la fase 12, en `7f0d1a1` y aún a medias). Con `main`, ningún conflicto. Con ella, cuatro archivos, y en todos se queda lo de las dos:
+- `docs/PENDIENTES.md`: un apartado de cada fase.
+- `instrument-notices.ts`: los `import`, el comentario y los campos de la clase.
+- `home-page.ts`: la altura de la guía va en el bloque de 37,49 rem, y la de la barra, en el suyo de 29,99.
+- `tokens.css`: `--stage-guide-height` de aquí y `--stage-toolbar-height` de la 12.
+
+**Todo pasa:** tipos, 1143 pruebas en Node, 176 en Angular, el build y los presupuestos (JS inicial de `/`, 329,1 kB, para un aviso en 330; primera visita, 542,7). En el navegador, la guía con sus cinco pasos, la accesibilidad, las páginas, la primera visita en 3D, la pantalla completa y el modo sin conexión.
+
+**Para quien fusione segundo** quedan cuatro retoques, todos en pruebas:
+- `e2e/offline.spec.ts:202`: `MENU.exportItems.export` en lugar de `2`, porque «EXPORTAR» tiene una opción más. Si no, falla a los tres minutos;
+- en `features/instrument-common/`:
+  - `first-loop.spec.ts`: `song: null` y `songLoading: null` en el estado del audio;
+  - `instrument-notices.spec.ts`: `headphones: signal(false)` y `missingSong: signal(null)` en la sesión falsa, y `song: null` en su audio;
+  - `instrument-shell.spec.ts`: el aviso de versión nueva tiene su propia región viva (`.update`), y la prueba de los auriculares no debe contarla.
+
+CANCIÓN va delante de SONIDO en el menú, y la guía lo encuentra igual: lo busca por su nombre (`747b6be`).
 
 ## 7. Capturas
 
@@ -348,7 +359,7 @@ Una guía para la primera visita, el aparato más nítido, y Torno instalable y 
 
 ### Cambiado
 - Los cantos del aparato, lisos también en pantallas a 1,5× y 2×, en la página y a pantalla completa.
-- A pantalla completa en un monitor de 1440p o 4K, el aparato gasta mucha menos memoria de vídeo.
+- A pantalla completa en un monitor 4K al 100 o al 125 %, el aparato gasta menos de la mitad de memoria de vídeo.
 - El vinilo, igual de negro en el móvil que en el escritorio.
 - En «Controles», la cámara se acerca y el estado se lee en la pantalla del aparato. En el móvil quedan fuera los diales de las capas 1 y 2 y el reposo, que siguen en «Completo».
 - Las etiquetas de los botones de icono se cierran con Escape y no se van al pasar el puntero por encima.
