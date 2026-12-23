@@ -19,6 +19,11 @@ import {
   type InstrumentState,
   type InstrumentStatus,
 } from './instrument';
+import { INSTRUMENT_CONTENT } from './instrument.content';
+import { MENU } from './menu';
+
+/** Lo que se gira, al abrir el menú, para llegar a SONIDO: no tiene por qué ser lo primero. */
+const TO_SOUND = MENU.items.findIndex((item) => item.label === INSTRUMENT_CONTENT.menu.sound);
 
 const EMPTY: InstrumentLayerStatus = {
   hasContent: false,
@@ -127,7 +132,7 @@ describe('el recorrido entero', () => {
     // 2 · El menú, paso a paso, hasta poner un bajo en la capa 2 (la que queda elegida).
     visit.next();
     expect(visit.says).toBe('open-menu main 2');
-    visit.do(press('main'));
+    visit.do(press('main'), turn('main', TO_SOUND));
     expect(visit.says).toBe('root main 2');
     visit.do(press('main'));
     expect(visit.says).toBe('families main 2');
@@ -241,7 +246,9 @@ describe('el sonido de otra capa', () => {
   });
 
   it('en otra parte del menú, cómo volver a SONIDO', () => {
-    const visit = playing().next().do(press('main'), turn('main', 2));
+    const visit = playing()
+      .next()
+      .do(press('main'), turn('main', TO_SOUND + 2));
     expect(visit.says).toBe('root-turn main 2');
     visit.do(press('main'));
     expect(visit.says).toBe('other-menu main 2');
@@ -253,7 +260,7 @@ describe('el sonido de otra capa', () => {
     const visit = playing()
       .audio({ layers: [take(), take(), take(), take()] })
       .next()
-      .do(press('main'), press('main'), press('main'), press('main'));
+      .do(press('main'), turn('main', TO_SOUND), press('main'), press('main'), press('main'));
     expect(visit.state.menu.confirm).not.toBeNull();
     expect(visit.says).toBe('question main 2');
   });

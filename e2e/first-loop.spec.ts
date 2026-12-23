@@ -44,6 +44,9 @@ class Guide {
   }
 }
 
+/** Lo que se arrastra el dial, despacio, para un solo paso: más del umbral (6 px) y menos de dos (8). */
+const ONE_ITEM_PX = 7;
+
 /** Las manos: cómo se pulsa y cómo se gira cada cosa. */
 interface Hands {
   press(control: string): Promise<void>;
@@ -70,6 +73,11 @@ async function walk(page: Page, hands: Hands): Promise<void> {
   await guide.says('open-menu', 'main', 2);
   await driver.expectScreen('EN MARCHA');
   await hands.press('main');
+  // Hasta SONIDO: no tiene por qué ser lo primero del menú.
+  for (let i = 0; i < MENU.sound; i++) {
+    await guide.says('root-turn', 'main');
+    await hands.nextItem();
+  }
   await guide.says('root', 'main');
   await hands.press('main');
   await guide.says('families', 'main');
@@ -115,20 +123,21 @@ test.describe('«Tu primer bucle»', () => {
     await instrumentAudio(page);
     const driver = new InstrumentDriver(page);
     await driver.open();
-    /** Arrastra despacio desde el centro (un arrastre rápido mueve más). */
-    const drag = async (id: string, dx: number, dy: number) => {
+    /** Arrastra desde el centro. Rápido mueve más: en un movimiento, tras la pausa, lo justo. */
+    const drag = async (id: string, dx: number, dy: number, steps = 8) => {
       await driver.control(id).scrollIntoViewIfNeeded();
       const box = (await driver.control(id).boundingBox())!;
       const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
       await page.mouse.move(x, y);
       await page.mouse.down();
-      await page.mouse.move(x + dx, y + dy, { steps: 8 });
+      await page.waitForTimeout(50);
+      await page.mouse.move(x + dx, y + dy, { steps });
       await page.mouse.up();
     };
     const { axis } = PLATE.arm;
     await walk(page, {
       press: (id) => driver.control(id).click(),
-      nextItem: () => drag('main', 9, 0),
+      nextItem: () => drag('main', ONE_ITEM_PX, 0, 1),
       lower: () => drag('layer-1', 0, 60),
       slideArm: () => drag('arm', 60 * axis.x, 60 * axis.y),
       leaveMenu: async () => {
@@ -146,16 +155,16 @@ test.describe('«Tu primer bucle»', () => {
       const driver = new InstrumentDriver(page);
       await driver.open();
       const cdp = await page.context().newCDPSession(page);
-      const swipe = async (id: string, dx: number, dy: number, holdMs = 0) => {
+      const swipe = async (id: string, dx: number, dy: number, steps = 8, holdMs = 50) => {
         await driver.control(id).scrollIntoViewIfNeeded();
         const box = (await driver.control(id).boundingBox())!;
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-        if (holdMs > 0) await page.waitForTimeout(holdMs);
-        for (let i = 1; i <= 8 && holdMs === 0; i++) {
+        await page.waitForTimeout(holdMs);
+        for (let i = 1; i <= steps; i++) {
           await cdp.send('Input.dispatchTouchEvent', {
             type: 'touchMove',
-            touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }],
+            touchPoints: [{ x: x + (dx * i) / steps, y: y + (dy * i) / steps }],
           });
         }
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -163,11 +172,11 @@ test.describe('«Tu primer bucle»', () => {
       const { axis } = PLATE.arm;
       await walk(page, {
         press: (id) => driver.control(id).tap(),
-        nextItem: () => swipe('main', 9, 0),
+        nextItem: () => swipe('main', ONE_ITEM_PX, 0, 1),
         lower: () => swipe('layer-1', 0, 60),
         slideArm: () => swipe('arm', 60 * axis.x, 60 * axis.y),
         leaveMenu: async () => {
-          for (let i = 0; i < 3; i++) await swipe('main', 0, 0, 700);
+          for (let i = 0; i < 3; i++) await swipe('main', 0, 0, 0, 700);
         },
       });
     });
