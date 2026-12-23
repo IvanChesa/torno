@@ -1,8 +1,8 @@
 # Informe: Fase 13 (mejoras)
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
-- **Fecha:** 2026-12-22 (empezada)
-- **Estado:** en curso
+- **Fecha:** 2026-12-22 y 2026-12-23
+- **Estado:** listo para revisión
 
 ## 0. Plan de la fase
 
@@ -61,6 +61,16 @@ De paso ha salido y se ha arreglado un fallo que ya estaba en la versión public
 
 La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fase empezada.
 
+## 2. Criterios de aceptación
+
+| Criterio | ✅/❌ | Evidencia |
+|---|---|---|
+| La guía: se completa con ratón, con dedo y con teclado; se salta y no vuelve; nunca suena nada sin un gesto (e2e); axe sin violaciones | ✅ | `e2e/first-loop.spec.ts`, en `ng serve` y en el build: «con el ratón, los cinco pasos; al final se cierra y no vuelve», «con el dedo, los cinco pasos», «con el teclado, los cinco pasos», «se salta con una pulsación por paso, sin que suene nada, y no vuelve» y axe con la guía a la vista. En el 3D, «la primera visita, en 3D» (`e2e/stage.spec.ts`). Los pasos, en `guia-pasos-1440.jpg`, `guia-pasos-375.jpg` y `guia-pasos-plato.jpg` |
+| El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5 | ✅ | `antes/` y `despues/`, `aparato-*-1,5x.jpg` y `aparato-*-2x.jpg`, y los cantos ampliados en `cantos-1,5x.png`. A 1,5× y 2×, 60 y 81,6 MB en el nivel alto (≤ 96) y 30,3 MB en el bajo (≤ 48), a la frecuencia de la pantalla (144 Hz) en los tres niveles: §6. Lo vigila «el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo» |
+| Instalado y sin red: la portada carga, el 3D sale y se puede tocar y grabar (e2e sin conexión). Tras un build nuevo, la versión instalada se actualiza | ✅ | `e2e/offline.spec.ts`: «sin red: la portada, el 3D, tocar, grabar y la otra página» y «una versión nueva llega a la primera a quien ya lo tenía, y también sin red». Además, cuatro publicaciones seguidas con builds de verdad, incluida la vuelta atrás a la 1.2: §6 |
+| 0 cookies y 0 peticiones a terceros; los presupuestos de §5, sin cambios | ✅ | «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas (`e2e/static.spec.ts`). Los límites de §5 y de `check-bundles` son los mismos, y se cumplen. Con un matiz: en este equipo, el LCP de `/` en Lighthouse está justo en el límite, con `main` y con la rama (2,48 y 2,52 s, para 2,5): §6 |
+| `npm run check` y el e2e entero, en verde | ✅ | 699 pruebas en Node, 117 en Angular y 271 e2e: §6 |
+
 ## 3. Tareas del plan
 
 | Tarea | Estado | Notas |
@@ -70,7 +80,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 | 13.c · Instalable y sin conexión | hecha | el build, `123f3af`; la aplicación, `d804fcd`; las pruebas, `43607f9` y `9996ef0` |
 | 13.d · Accesibilidad pendiente | hecha | las etiquetas, `c3705ab`; los colores forzados, `785cbe9`; las pruebas, `d17e61d`. El diagrama de las capas no necesita cambios (§4) y la franja de lectura ya no pisaba nada: ahora lo vigila un e2e |
 | 13.e · Cabos sueltos | hecha | los puertos, `9cdbfb3`; las imágenes con hash y `verify-pages`, `82bf3ce`; §9, `70b88b1` |
-| 13.f · Cierre | en curso | |
+| 13.f · Cierre | en curso | las comprobaciones y las capturas, hechas (§6 y §7); falta la revisión independiente |
 
 ## 4. Desviaciones del plan y motivo
 
@@ -100,7 +110,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 - **D-13.8 · El vinilo, en el material y no por pantalla.** Desde arriba, el encuadre del móvil recogía el techo del estudio en el barniz y el disco se veía gris. Ahora refleja poco (`specularIntensity` 0,15 y `clearcoat` 0,1) y la luz que da la pone su color. La pantalla, igual: casi sin reflejos. Las luces no cambian.
 - **D-13.9 · De cerca, la pantalla enseña otra cosa.** En «Controles» el pintor escribe dos filas cortas a todo el alto, sin los carriles: la capa con el tempo, y el estado con la toma. La cámara se acerca (de 14° y 46° a 12° y 50°).
 - **D-13.10 · Las imágenes de detalle, con su propia vista** (`?captura=1&vista=detalle`), que solo existe para los guiones de imágenes. `noche.webp` no la pinta el motor y no cambia.
-- **D-13.11 · Las imágenes de la web se importan desde el código** (`src/images/`, con `with { loader: 'file' }`): el build les pone el hash y las deja en `/media/`, que ya era inmutable. *Alternativas:* la opción `loader` de `angular.json`, que también cambia las importaciones de las dependencias; o revalidarlas siempre, que añade una petición por imagen en cada visita. Las direcciones viejas `/img/…` dejan de existir: solo las usaba la propia web.
+- **D-13.11 · Las imágenes de la web se importan desde el código** (`src/images/`, con `with { loader: 'file' }`): el build les pone el hash y las deja en `/media/`, que ya era inmutable. *Alternativas:* la opción `loader` de `angular.json`, que vale para toda una extensión y no se ve en el código; o revalidarlas siempre, que añade una petición por imagen en cada visita. Las direcciones viejas `/img/…` dejan de existir: solo las usaba la propia web.
 
 **Instalable y sin conexión**
 
@@ -109,7 +119,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 - **D-13.14 · Los archivos los lista un guion propio** (`scripts/service-worker.mjs`), después de `scripts/pages.mjs`, que cambia el HTML. El generador de Angular corre antes y habría apuntado unas huellas que ya no valen. El formato es el suyo, y su código (`ngsw-worker.js`), también.
 - **D-13.15 · El aviso, solo cuando hace falta:** con la página abierta mientras se publica otra versión, o abierta sin red. No sale mientras se graba o se guarda, ni antes de contestar a «Recuperar la sesión». «Recargar» autoguarda antes, y si no puede, no recarga. «Ahora no» vale para esa versión.
 - **D-13.16 · Se puede retirar.** Si algún día se publica sin `ngsw.json`, o se vuelve a la 1.2, el que haya instalado borra lo suyo y se da de baja solo en la siguiente visita. Está probado con e2e y con builds de verdad.
-- **D-13.17 · Instalado, se abre en el aparato** (`start_url: "/#instrumento"`) y el 3D llega sin esperar a un gesto. Los iconos los renderiza `scripts/render-icons.mjs` a partir del favicon. No hay botón de «Instalar» en la web: lo ofrece el navegador, y la pregunta frecuente dice dónde.
+- **D-13.17 · Instalado, se abre en el aparato** (`start_url: "/#instrumento"`) y el 3D llega sin esperar a un gesto. Los iconos los renderiza `scripts/render-icons.mjs` a partir del favicon. El manifiesto va declarado en el HTML, aunque a Lighthouse le cueste una décima (§6). No hay botón de «Instalar» en la web: lo ofrece el navegador, y la pregunta frecuente dice dónde.
 
 **Accesibilidad**
 
@@ -117,4 +127,207 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 - **D-13.19 · Con los colores forzados, contornos y colores del sistema,** sin una hoja aparte: lo que no tenía filo lleva uno, lo pulsado va en `SelectedItem` y el plato se dibuja a línea. axe no entiende este modo (mezcla los colores del sistema con los fondos de la hoja de estilos, y da contrastes que no son), así que lo comprueban un e2e propio, con tema oscuro y claro, y las capturas.
 - **D-13.20 · Los textos de la «Anatomía» viajan con ella.** La portada solo necesita el titular para reservar el sitio. Son 1,5 kB menos en el JS inicial, que compensan lo que ha entrado.
 
-**Skills consultadas:** `design:ux-copy`, `frontend-design` y `taste-skill` para la guía y sus textos; `threejs-performance`, `threejs-materials` y `threejs-lighting` para el aparato; `design:accessibility-review`, `web-design-guidelines` y `accessible-animation` para la accesibilidad; `modern-web-guidance` para las etiquetas, los colores forzados y la instalación; `webapp-testing` para los e2e. `micro-interaction` no está instalada (ni en `.claude/skills` ni en `~/.claude`).
+**Skills consultadas:** `design:ux-copy`, `frontend-design` y `taste-skill` para la guía y sus textos; `threejs-performance`, `threejs-materials` y `threejs-lighting` para el aparato; `design:accessibility-review`, `web-design-guidelines` y `accessible-animation` para la accesibilidad; `modern-web-guidance` para las etiquetas, los colores forzados y la instalación; `cloudflare:web-perf` para comparar la carga con la de `main`; `webapp-testing` para los e2e. `micro-interaction` no está instalada (ni en `.claude/skills` ni en `~/.claude`).
+
+## 6. Salida de los checks
+
+**`npm run check`**, con el código final (sus cuatro partes por separado, para no cargar más el equipo):
+
+```
+✔ lint         ng lint y Prettier, sin avisos
+✔ test         Node: 49 archivos, 699 pruebas · Angular: 17 archivos, 117 pruebas
+✔ build        4 páginas (CSP con 4 hashes) · 8 @font-face · caché comprobada en 53 archivos
+               39 archivos en ngsw.json (1,63 MB)
+✔ presupuestos JS inicial 328,6 (/) · 326,3 (/sobre-el-proyecto) · 308,7 kB (/404)
+               primera visita 541,4 · 460,8 · 425,7 kB · chunk 3D 671,2 kB · fuentes 74,3 kB
+```
+
+**El e2e entero**, por proyectos y con los puertos de esta fase. El 3D, con la tarjeta gráfica en vez de por software (como el CI es distinto, ahí se verá otra vez):
+
+| Proyecto | Pasan | Se saltan a propósito | Fallan |
+|---|---|---|---|
+| `estatico` y `webkit` | 118 | 0 | 0 |
+| `dev` | 69 | 0 | 0 |
+| `escena-estatico` (con `offline.spec.ts`) | 51 | 4 | 0 |
+| `escena-dev` | 33 | 12 | 0 |
+| **Total** | **271** | **16** | **0** |
+
+Las 16 que se saltan en un servidor corren en el otro. Una de `estatico` falló a la primera, y era la prueba: contaba una región de aviso y ahora hay dos, la del audio y la de la versión nueva (`c987df4`). La regresión visual se ha pasado aparte, comparando los builds de antes y de ahora: §9.
+
+### Los presupuestos de §5
+
+| Presupuesto | Límite | Antes (`de6804e`) | Ahora |
+|---|---|---|---|
+| JS inicial de `/` · `/sobre-el-proyecto` · `/404` | aviso > 330 kB | 328,6 · 325,6 · 308,1 kB | 328,6 · 326,3 · 308,7 kB |
+| Desbloqueo de audio en el inicial | < 2 kB | 1,9 kB | 1,9 kB |
+| Chunk 3D | aviso > 800 kB | 669,1 kB | 671,2 kB |
+| Motor de audio | ≤ 60 kB | 25,4 kB | 25,6 kB |
+| Worklet · exportación · síntesis | ≤ 60 kB cada uno | 41,0 · 41,9 · 17,4 kB | 41,0 · 41,9 · 17,4 kB |
+| Fuentes | ≤ 150 kB | 74,3 kB | 74,3 kB |
+| Primera visita a `/`, sin el 3D | ≤ 650 kB | 536,4 kB | 541,4 kB |
+| Primera visita a `/`, con el 3D | ≤ 1,5 MB | 1359,4 kB (en la fase 11) | 1387,7 kB |
+| VRAM a 1× (alta · media · baja) | ≤ 96 MB alta · ≤ 48 baja | 44,5 · 26,8 · 23,3 MB | 44,5 · 26,8 · 23,3 MB |
+| FPS a 1× (alta · media · baja) | ≥ 55 en el escritorio | 142 · 143,7 · 144,2 | 143,4 · 143 · 143 |
+| Generación del modelo (con el equipo cargado) | ≤ 150 ms | 150 ms (105–370) | 149 ms (105–218) |
+| Tarea más larga al llegar el 3D (con el equipo cargado) | < 200 ms | 110 ms (0–290) | 85 ms (50–257) |
+| Reposo | 0 fps | 0 | 0 (`e2e/stage.spec.ts`: «el 3D sigue lo que se toca (pose) sin pintar en reposo») |
+
+**La generación y la tarea más larga** son la mediana, y entre paréntesis de la mejor a la peor, de 20 cargas en frío de cada build, alternadas, con otras sesiones trabajando en el mismo equipo (la CPU, del 34 al 91 % durante las cargas en que se apuntó). Con esa carga las dos versiones rondan el límite y son iguales; la mejor de cada una, también (105 ms). En la fase 11, con el equipo libre, eran 91–109 ms, y esta fase no cambia nada de lo que se genera.
+
+El motor de audio crece 0,2 kB sin que se haya tocado `src/app/audio/`: es la 1.2.1, que llegó con `main`.
+
+### El aparato, por densidad y nivel
+
+Chromium con la GPU de verdad (RTX 3060, pantalla de 144 Hz), a 1440 × 900, con la caja de 637 × 510 px. FPS, durante 5 s pintando seguido.
+
+| Densidad | Nivel | Antes: lienzo · suavizado · VRAM · FPS | Ahora: lienzo · suavizado · VRAM · FPS |
+|---|---|---|---|
+| 1× | alta | 637 × 509 · sí · 44,5 MB · 142 | igual · sí · 44,5 MB · 140,9 |
+| 1× | media | 637 × 509 · sí · 26,8 MB · 143,7 | igual · sí · 26,8 MB · 143,9 |
+| 1× | baja | 637 × 509 · sí · 23,3 MB · 144,2 | igual · sí · 23,3 MB · 143,9 |
+| 1,5× | alta | 956 × 764 · **no** · 40,5 MB · 144 | igual · **sí** · 60 MB · 144,2 |
+| 1,5× | media | 956 × 764 · **no** · 22,7 MB · 144 | igual · **sí** · 42,3 MB · 144,2 |
+| 1,5× | baja | 796 × 637 · sí · 30,3 MB · 144 | igual · sí · 30,3 MB · 143,7 |
+| 2× | alta | 1274 × 1019 · **no** · 47 MB · 144 | igual · **sí** · 81,6 MB · 143,3 |
+| 2× | media | 956 × 764 · **no** · 22,7 MB · 144 | igual · **sí** · 42,3 MB · 143,7 |
+| 2× | baja | 796 × 637 · sí · 30,3 MB · 144 | igual · sí · 30,3 MB · 144,2 |
+
+El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. Sin el tope de la pantalla, la GPU tarda 0,18 ms por fotograma a 1,5× sin suavizar y 0,27 suavizado; a 2×, 0,52 y 0,64. En el móvil (375 px, densidad 2, nivel alto forzado), 53,6 MB.
+
+**A pantalla completa** la densidad es la mayor que cabe en 62 MB de lienzo (nivel alto):
+
+| Ventana | Aparato | Densidad, con una pantalla a 2× | VRAM |
+|---|---|---|---|
+| 1280 × 720 | 721 × 577 | 1,98× | ≤ 96 MB |
+| 1536 × 864 | 901 × 721 | 1,58× | ≤ 96 MB |
+| 1440 × 900 | 946 × 757 | 1,51× | 94,4 MB (antes, 64,9 a 2× y sin suavizar) |
+| 1920 × 1080 | 1171 × 937 | 1,22× | 94,4 MB (antes, 82,3 a 2× y sin suavizar) |
+| 2560 × 1440 | 1474 × 1180 | 1× (el mínimo) | 98,4 MB, lo mismo que antes a 1× |
+
+El último caso pasa de 96 MB por 2,4, y ya pasaba: en una pantalla a 1×, ocupa lo mismo que antes. Bajar de 1× se vería peor que pasarse.
+
+**El vinilo**, luminancia mediana del disco en la captura (0 es negro y 255, blanco):
+
+| Encuadre | Antes | Ahora |
+|---|---|---|
+| «Completo», 1440 px | 22 | 23 |
+| «Completo», 375 px | **85** | 33 |
+| «Controles», 1440 px | 36 | 24 |
+| «Controles», 375 px | **84** | 34 |
+
+**La pantalla en «Controles».** La letra del estado mide 11,5 px como poco a 1440 (antes, de 4,5 a 5) y 8,4–8,8 a 375. Las teclas crecen: de 54 × 44 a 59 × 49 px a 1440, y de 32 × 29 a 44 × 40 a 375.
+
+**La lectura, en ventanas bajas,** no pisa ninguna pieza: a 1280 × 515, 1024 × 515 y 1366 × 600 quedan 107 px libres en «Completo», 95 en «Capas» y 54 en «Controles».
+
+### Cuatro publicaciones seguidas
+
+Builds de verdad, servidos en el mismo sitio, con un navegador que ya había entrado (el plato HTML, en `localhost`):
+
+| Publicación | Qué versión ve quien vuelve | *Service worker* · archivos guardados | Lo que baja la visita |
+|---|---|---|---|
+| 1. La 1.2 | 1.2 | 0 · 0 | 708 kB |
+| 2. Sale esta rama y vuelve | la nueva | 0 · 0 | 599 kB |
+| … y toca | la nueva | 1 · 39 | 1029 kB más (413 con gzip) |
+| 3. Sale otra versión y vuelve | **la siguiente, a la primera y sin aviso** | 1 · 39 | 1125 kB |
+| … y vuelve otra vez | la siguiente | 1 · 39 | 94 kB |
+| 4. Se deshace todo: se publica la 1.2 | **la 1.2, a la primera** | 0 · 0: se retira solo | 87 kB |
+
+**Por qué se puede garantizar que una publicación llega:** el HTML sale siempre de la red; todo lo demás lleva el hash en el nombre; `ngsw.json` y `ngsw-worker.js` se piden sin caché, y si `ngsw.json` desaparece, el que haya instalado se borra y se da de baja solo.
+
+**Lo que cuesta:**
+- Quien solo mira la web no se descarga nada de más. Al tocar, con el 3D, 24 peticiones y 420 kB (253 con gzip).
+- La navegación, en local (primer byte, mediana de 12 cargas): 3,7 ms sin *service worker*, 10,8 con él en marcha y 29,2 si estaba parado.
+- Un cambio de texto cambia 19 de los 39 archivos.
+
+**Lo que hay que saber** (§4): el *service worker* mira si hay versión nueva por su cuenta. En la primera visita, a los 0,5 y a los 1,7 s de reproducir, y nada después mientras se grababa (de 10,3 a 16,5 s). Al recargar, a los 0,5 y a los 2,5 s, y otra vez unos 5 s después de la última petición. La descarga de los archivos (39, 1,62 MB sin comprimir) también cae en esos primeros segundos. Al retirarse, si la página se cierra antes de unos 5 s, quedan 1,6 MB que ya nadie lee.
+
+### Lighthouse frente a `main`
+
+En el móvil, alternando los dos builds en el mismo rato, con el equipo cargado por otras sesiones (CPU del 44 al 95 %). Rendimiento, el de la mediana; LCP, la mediana y, entre paréntesis, de la mejor a la peor.
+
+| | `main` (`de6804e`) | Esta rama |
+|---|---|---|
+| **Como en el CI** (HTTP/1.1, 6 pasadas): `/` | 94,5 · 100 · 100 · LCP 2,48 s (2,40–2,95) | 94 · 100 · 100 · LCP 2,52 s (2,50–2,56) |
+| `/sobre-el-proyecto` | 96 · 100 · 100 · LCP 2,22 s (2,18–3,08) | 96 · 100 · 100 · LCP 2,32 s (2,16–2,54) |
+| **Como en producción** (HTTP/2 y brotli, 3 pasadas): `/` | 98 · LCP 1,98 s (las tres) | 98 · LCP 2,08 s (1,95–2,09) |
+| `/sobre-el-proyecto` | 98 · LCP 1,83 s (1,83–1,98) | 97 · LCP 1,88 s (1,80–2,14) |
+
+CLS: 0,001 en `/` y 0,0003 en `/sobre-el-proyecto`, en los dos builds.
+
+**La rama cuesta entre media décima y una décima de LCP en la simulación,** y es por el manifiesto: el navegador lo pide solo (1,4 kB) antes de acabar de pintar, y Lighthouse lo cuenta en la cadena. Con el mismo build sin esa línea, `/` da 2,41 s (2,40–2,52). No retrasa lo que se ve, porque no hace falta para pintar nada.
+
+- **En este equipo `/` ya estaba en el límite antes de empezar** (2,51 s de mediana en la medida de partida), así que `npm run lighthouse` puede fallar aquí por dos centésimas, con la rama y con `main`. En el CI, donde se decide, `main` da 2,03 s: hay margen, y habrá que mirarlo en la primera pasada.
+- **Se podría ahorrar añadiendo el manifiesto con JavaScript al acabar de cargar, y no se ha hecho.** Firefox en Android lo busca una sola vez, al terminar de leer la página (`ContentDelegateChild`, en su código), y puede no verlo: se perdería la instalación por una cifra de laboratorio.
+
+## 7. Capturas
+
+En `docs/informes/img/fase-13/`:
+
+- **Antes y después** (`antes/` y `despues/`, las mismas 14 con el mismo guion; `antes/` es el build de `de6804e`):
+  - el aparato en «Completo» y en «Controles», a 1440 px con densidad 1, 1,5 y 2, y a 375 px;
+  - la portada y el plato HTML, a 1440 y a 375 px;
+  - la portada y el plato, con los colores forzados de Windows (tema oscuro).
+- `cantos-1,5x.png`: los cantos a 1,5×, ampliados cuatro veces.
+- `guia-pasos-1440.jpg`, `guia-pasos-375.jpg` y `guia-pasos-plato.jpg`: la guía, paso a paso.
+- `aviso-version-1440.jpg` y `aviso-version-375.jpg`: «Hay una versión nueva».
+- `instalada-1280.jpg`: Torno en su propia ventana.
+- Las vistas y los encuadres del 3D (`npm run capturas -- --fase=13 --solo=escenario`), en escritorio y en móvil: `escenario-*.jpg` e `instrumento3d-*.jpg`, con sus hojas.
+- El GIF del README, grabado otra vez.
+
+## 8. Dependencias añadidas
+
+| Paquete | Versión | Motivo | ¿Está en la lista permitida? |
+|---|---|---|---|
+| `@angular/service-worker` | 22.2.4 | Instalable y sin conexión (13.c) | Sí: es `@angular/*`, y lo pide el plan |
+
+## 9. Pendientes y `TODO(ivan)`
+
+También en `docs/PENDIENTES.md`.
+- **TODO(ivan): el OK para fusionar y publicar** (§10).
+- **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
+- **TODO(ivan): en tus móviles**, las pruebas 27, 28 y 29 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno y abrirlo en modo avión), y otra vez la 20 (el vinilo, negro).
+- **El primer CI**, tras fusionar o subir la rama: cinco referencias visuales se han borrado porque cambian (la guía y la ficha de la portada, en escritorio y en móvil, y el 3D del móvil). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera una décima más (§6).
+- **A pantalla completa no se ven la chuleta de «Atajos» ni los avisos.** Ya pasaba en la versión publicada. No se ha tocado: §10.
+
+## 10. Propuestas de cambio al plan
+
+- **La versión: 1.3.0**, si esta fase se fusiona antes que la 12. La entrada del `CHANGELOG`, lista para copiar al publicar:
+
+```
+## [1.3.0] - AAAA-MM-DD
+
+Una guía para la primera visita, el aparato más nítido, y Torno instalable y sin conexión. El audio no cambia.
+
+### Añadido
+- «Tu primer bucle»: una guía de cinco pasos para la primera visita. Señala qué tocar, avanza sola, se salta y se cierra; se relanza en «Atajos».
+- Torno se instala y se toca sin conexión. Si sale una versión nueva con la página abierta, avisa y autoguarda antes de recargar.
+- Los temas de contraste de Windows: los botones, las fichas y el plato HTML se ven enteros.
+
+### Cambiado
+- Los cantos del aparato, lisos también en pantallas a 1,5× y 2×. A pantalla completa y en una pantalla muy densa, el aparato se pinta con algo menos de detalle a cambio.
+- El vinilo, igual de negro en el móvil que en el escritorio.
+- En «Controles», la cámara se acerca y el estado se lee en la pantalla del aparato. En el móvil quedan fuera los diales de las capas 1 y 2 y el reposo, que siguen en «Completo».
+- Las etiquetas de los botones de icono se cierran con Escape y no se van al pasar el puntero por encima.
+- Las imágenes de detalle, renderizadas de cerca con el propio motor.
+
+### Arreglado
+- En el instrumento sin WebGL, con el dedo, los diales de las capas se soltaban solos al arrastrarlos.
+```
+
+- **La chuleta y los avisos a pantalla completa:** una tarea corta, aparte. Hoy van fuera del bloque que se pone a pantalla completa. No toca el audio, pero sí archivos que también lleva la fase 12: mejor después de fusionar las dos.
+- **Un suavizado que ocupe menos,** para la pantalla completa en pantallas densas: ya está en §9, el 7.
+
+## 11. Cómo probarlo
+
+```
+cd "../torno-fase-13"
+npm run build
+node scripts/serve-pages.mjs --port 4418
+```
+
+Abre `http://localhost:4418` en una ventana de incógnito:
+1. **La guía:** sale debajo de la lectura. Sigue los cinco pasos, o ciérrala y recarga: no vuelve. Se relanza en «Atajos» (la tecla `?`).
+2. **El aparato:** pon Windows al 150 % y mira los cantos. Pulsa «Controles» y reproduce: el estado se lee en la pantalla ámbar.
+3. **Instalarlo** (en una ventana normal, no de incógnito): el icono de instalar está en la barra de direcciones de Chrome. Ábrelo desde su icono, pulsa reproducir, espera medio minuto, para el servidor y vuelve a abrirlo: sigue funcionando.
+4. **El contraste forzado:** Windows, Configuración → Accesibilidad → Temas de contraste.
+5. **Las etiquetas:** pasa el ratón por el icono de pantalla completa y pulsa Escape.
