@@ -540,6 +540,9 @@ test.describe('instrumento HTML', () => {
           Math.min(box.width, box.height),
           `${name} a ${viewport.width} px`,
         ).toBeGreaterThanOrEqual(44);
+        // Y con el dedo se arrastra entero: si la página pudiera desplazarse, a los 20 px le quitaba
+        // el gesto (pasaba en los diales de las capas hasta la fase 13).
+        await expect(control, name!).toHaveCSS('touch-action', 'none');
       }
     }
   });

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { audioCalls, instrumentAudio, streamCount } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
+import { FIRST_VISIT } from './support/torno';
 
 // El escenario 3D de la portada (PLAN fases 5.b y 6): llega en `@defer` con su póster y se funde al
 // primer fotograma; con `?sin3d=1` no se carga; sin WebGL, la portada pone el instrumento HTML. En el
@@ -622,6 +623,125 @@ function overlap(a: ZoneBox, b: ZoneBox): boolean {
     Math.abs(a.y - b.y) < (a.height + b.height) / 2 - 0.5
   );
 }
+
+// «Tu primer bucle» (PLAN fase 13.a): la guía de la primera visita, con el 3D. El recorrido entero, en
+// first-loop.spec.ts (con el plato, que no depende del WebGL por software).
+test.describe('la primera visita, en 3D', () => {
+  test.use({ storageState: FIRST_VISIT });
+  const guide = (page: Page) => page.getByRole('region', { name: 'Tu primer bucle' });
+
+  test('el marcador le reserva su sitio: al llegar el 3D no se mueve nada, y no tapa el aparato', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'escena-dev',
+      'En desarrollo, debajo del 3D va el panel de la escena, que el marcador no reserva',
+    );
+    test.setTimeout(150_000);
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 768],
+      [375, 812],
+      [667, 375],
+    ] as const) {
+      const where = `a ${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.waitForLoadState('networkidle');
+      /** Las filas de debajo del aparato, medidas desde él (la página se puede desplazar). */
+      const rows = (selectors: Record<string, string>) =>
+        page.evaluate((wanted) => {
+          const top = document.querySelector('#instrumento')!.getBoundingClientRect().top;
+          return Object.fromEntries(
+            Object.entries(wanted).map(([name, selector]) => {
+              const box = document.querySelector(selector)!.getBoundingClientRect();
+              return [name, [Math.round(box.top - top), Math.round(box.height)]];
+            }),
+          );
+        }, selectors);
+      const marker = 'trn-stage-placeholder:not(.stage__reserve)';
+      const before = await rows({
+        stage: `${marker} .box`,
+        reading: `${marker} .reading`,
+        guide: `${marker} .guide`,
+        bar: `${marker} .bar`,
+        all: '#instrumento',
+      });
+      await approach(page);
+      await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+      await expect(guide(page)).toBeVisible();
+      const after = await rows({
+        stage: '.stage3d',
+        reading: 'trn-instrument-screen',
+        guide: 'trn-first-loop',
+        bar: 'trn-stage-toolbar',
+        all: '#instrumento',
+      });
+      expect(after, where).toEqual(before);
+      expect(await overflowX(page), where).toBe(0);
+    }
+  });
+
+  test('el anillo de luz es del control que señala; al cerrarla, vuelve al foco y al puntero', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'escena-dev', 'El panel de la escena, en desarrollo');
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 800, height: 600 });
+    await openInstrument(page);
+    const shown = () => panel(page).getAttribute('data-resaltado');
+    await expect.poll(shown).toBe('play');
+    // Ni el puntero ni el foco se lo quitan.
+    await zone(page, 'arm').hover();
+    await zone(page, 'layer-0').focus();
+    await page.keyboard.press('Tab');
+    await expect(zone(page, 'layer-1')).toBeFocused();
+    await expect.poll(shown).toBe('play');
+    // Reproducir lleva al paso siguiente: el dial principal (con el teclado; sin mover la página).
+    await page.keyboard.press(' ');
+    await expect.poll(shown, { timeout: 20_000 }).toBe('main');
+    // Despiezado no hay anillo; al montarlo, vuelve.
+    const explode = page.getByRole('button', { name: 'Despiezar', exact: true });
+    await explode.click();
+    await expect.poll(shown).toBe('');
+    await explode.click();
+    await expect.poll(shown, { timeout: 10_000 }).toBe('main');
+    await guide(page).getByRole('button', { name: 'Cerrar la guía' }).click();
+    await expect(guide(page)).toHaveCount(0);
+    // El foco pasa al dial principal, que ya tiene su anillo; sin foco ni puntero, ninguno.
+    await expect(zone(page, 'main')).toBeFocused();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.mouse.move(2, 2);
+    await expect.poll(shown).toBe('');
+  });
+
+  test('en pantalla completa también cabe todo, y pasa axe', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openInstrument(page);
+    const results = await new AxeBuilder({ page })
+      .include('#instrumento')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
+    await page.getByRole('button', { name: 'Pantalla completa' }).click();
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await page.waitForTimeout(300);
+    let bottom = 0;
+    for (const part of [
+      stage(page),
+      page.locator('trn-instrument-screen'),
+      page.locator('trn-first-loop'),
+      page.locator('trn-stage-toolbar'),
+    ]) {
+      const box = (await part.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(bottom - 0.5);
+      bottom = box.y + box.height;
+    }
+    expect(bottom).toBeLessThanOrEqual(720.5);
+    await page.evaluate(() => document.exitFullscreen());
+  });
+});
 
 test.describe('el instrumento 3D: ratón y teclado', () => {
   // Una ventana más pequeña que la de siempre, aún de escritorio (desde 768 px): el WebGL por

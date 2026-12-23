@@ -4,6 +4,9 @@ import { isTornoError, readTorno, type TornoFile } from '../../src/app/audio/fil
 import { downloadBytes } from './audio';
 import { InstrumentDriver, MENU } from './instrument';
 
+/** Una primera visita: sin `torno.guia` (los proyectos la traen puesta), sale «Tu primer bucle». */
+export const FIRST_VISIT = { cookies: [], origins: [] };
+
 /** Guarda la sesión desde el menú (SESIÓN → GUARDAR) y la lee con el formato del proyecto. */
 export async function saveSession(
   driver: InstrumentDriver,

@@ -27,6 +27,17 @@ const CI = !!process.env['CI'];
 const VISUAL = CI || !!process.env['VISUAL'];
 const FAKE_MIC = path.resolve('e2e/.generated/fake-mic.wav');
 
+/**
+ * Quien ya ha visto la guía «Tu primer bucle» (fase 13): en las pruebas de siempre no sale. Las de la
+ * primera visita (first-loop.spec.ts y las suyas de stage.spec.ts) piden FIRST_VISIT
+ * (support/torno.ts).
+ */
+const site = (port: number) => {
+  const origin = `http://localhost:${port}`;
+  const localStorage = [{ name: 'torno.guia', value: 'vista' }];
+  return { baseURL: origin, storageState: { cookies: [], origins: [{ origin, localStorage }] } };
+};
+
 const chromium = {
   ...devices['Desktop Chrome'],
   permissions: ['microphone'],
@@ -60,19 +71,19 @@ export default defineConfig({
   projects: [
     {
       name: 'dev',
-      use: { ...chromium, baseURL: `http://localhost:${DEV_PORT}` },
+      use: { ...chromium, ...site(DEV_PORT) },
       testIgnore: /(static|hydration|webkit|headers|stage|budgets|a11y|visual)\.spec\.ts$/,
     },
     {
       name: 'estatico',
-      use: { ...chromium, baseURL: `http://localhost:${STATIC_PORT}` },
+      use: { ...chromium, ...site(STATIC_PORT) },
       testIgnore: /(webkit|stage|visual)\.spec\.ts$/,
     },
     ...(VISUAL
       ? [
           {
             name: 'visual',
-            use: { ...chromium, baseURL: `http://localhost:${STATIC_PORT}` },
+            use: { ...chromium, ...site(STATIC_PORT) },
             testMatch: /visual\.spec\.ts$/,
             fullyParallel: false,
           },
@@ -80,19 +91,19 @@ export default defineConfig({
       : []),
     {
       name: 'webkit',
-      use: { ...devices['Desktop Safari'], baseURL: `http://localhost:${STATIC_PORT}` },
+      use: { ...devices['Desktop Safari'], ...site(STATIC_PORT) },
       testMatch: /webkit\.spec\.ts$/,
     },
     {
       name: 'escena-dev',
-      use: { ...chromium, baseURL: `http://localhost:${DEV_PORT}` },
+      use: { ...chromium, ...site(DEV_PORT) },
       testMatch: /stage\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ['dev', 'estatico'],
     },
     {
       name: 'escena-estatico',
-      use: { ...chromium, baseURL: `http://localhost:${STATIC_PORT}` },
+      use: { ...chromium, ...site(STATIC_PORT) },
       testMatch: /stage\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ['escena-dev'],
