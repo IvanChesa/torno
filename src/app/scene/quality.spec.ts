@@ -79,15 +79,23 @@ describe('niveles', () => {
     for (const level of QUALITY_LEVELS) {
       const ratio = pixelRatioFor(level, 2, full);
       const bytes = drawingBufferBytes(full.width * ratio, full.height * ratio, full.samples);
-      if (ratio > 1)
-        expect(bytes / 2 ** 20, level).toBeLessThanOrEqual(QUALITY[level].maxCanvasMb + 1e-6);
+      expect(bytes / 2 ** 20, level).toBeLessThanOrEqual(QUALITY[level].maxCanvasMb + 1e-6);
     }
     expect(pixelRatioFor('high', 2, full)).toBeCloseTo(1.22, 2);
-    // Nunca menos de un píxel por píxel CSS, y sin MSAA cabe entero.
-    expect(pixelRatioFor('low', 2, full)).toBe(1);
+    // Sin MSAA cabe entero.
     expect(pixelRatioFor('high', 2, { ...full, samples: 0 })).toBe(2);
     // Sin tamaño aún, el del nivel.
     expect(pixelRatioFor('high', 2, { width: 0, height: 0, samples: 4 })).toBe(2);
+  });
+
+  // Revisión de la fase 13, #4: el mismo 4K al 150 % se pasaba 2,4 MB del límite.
+  it('en una pantalla densa baja de 1 si hace falta; en una a 1×, no: se vería borroso', () => {
+    // 2560 × 1440 px CSS: un 4K al 150 %, un 5K al 200 %… o un monitor a 1×.
+    const large = { width: 1474, height: 1180, samples: 4 };
+    expect(pixelRatioFor('high', 1.5, large)).toBeCloseTo(0.967, 3);
+    expect(pixelRatioFor('high', 1, large)).toBe(1);
+    // Con la página alejada tampoco: se pinta más de lo que se ve, como siempre.
+    expect(pixelRatioFor('high', 0.5, large)).toBe(1);
   });
 
   it('se baja de uno en uno y el bajo no tiene nada debajo', () => {

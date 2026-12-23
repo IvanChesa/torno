@@ -97,18 +97,23 @@ export interface CanvasSize {
  * Píxeles por píxel CSS para un nivel: los de la pantalla, hasta el tope del nivel y sin que el
  * lienzo pase de su memoria. En la página caben siempre; el límite solo baja a pantalla completa en
  * pantallas grandes y densas. Ahí se prefiere pintar algo menos y con los cantos suaves: hasta la
- * fase 13, desde 1,5 se pintaba sin MSAA y los cantos se veían dentados. Nunca menos de 1.
+ * fase 13, desde 1,5 se pintaba sin MSAA y los cantos se veían dentados.
+ *
+ * En una pantalla densa puede bajar de 1: el lienzo tiene los mismos píxeles con cualquier escala del
+ * sistema (un 4K al 125, al 150 o al 200 %). En una a 1×, nunca, aunque se pase de la memoria: pintar
+ * menos de los que tiene y estirarlos se ve borroso.
  */
 export function pixelRatioFor(
   level: QualityLevel,
   devicePixelRatio: number,
   { width, height, samples }: CanvasSize,
 ): number {
+  if (!(devicePixelRatio > 1)) return 1;
   const { maxPixelRatio, maxCanvasMb } = QUALITY[level];
   // La memoria crece con el cuadrado de lo que se pinta por píxel CSS.
   const atOne = drawingBufferBytes(width, height, samples);
   const fits = atOne > 0 ? Math.sqrt((maxCanvasMb * 2 ** 20) / atOne) : Infinity;
-  return Math.max(1, Math.min(devicePixelRatio || 1, maxPixelRatio, fits));
+  return Math.min(devicePixelRatio, maxPixelRatio, fits);
 }
 
 /** El nivel de debajo, o `null` si ya es el más bajo. */
