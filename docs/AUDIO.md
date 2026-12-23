@@ -176,24 +176,26 @@ Seis canciones de uno a dos minutos (el Preludio, 2:12), por síntesis propia y 
 
 **De la partitura al sonido:**
 1. **Partitura** (`score.ts`): notas en pulsos, escritas en una notación corta. El lector comprueba que cada compás cuadra.
-2. **Interpretación** (`performance.ts`): *swing*, peso de cada parte del compás, acordes que se abren, pedal, *rubato* que vuelve a la rejilla al acabar cada frase y final que se estira. Con azar de semilla fija y sin apartarse de la rejilla más de unas centésimas, para que se pueda tocar encima.
+2. **Interpretación** (`performance.ts`): *swing*, peso de cada parte del compás, acordes que se abren, pedal, *rubato* que vuelve a la rejilla al acabar cada frase y final que se estira. Con azar de semilla fija y sin apartarse de la rejilla más de unas centésimas (28 ms de *rubato* como mucho, en los clásicos), para que se pueda tocar encima. La excepción es el final: todas menos RONDA estiran los últimos compases, y ahí un bucle se descuadraría.
 3. **Instrumentos:** síntesis modal (`modal.ts`: piano de fieltro, arpa, guitarra de nailon, contrabajo, pizzicato, láminas, platillos), cuerda, coro y colchón con varias voces por nota (`ensemble.ts`), viento (`winds.ts`), piano eléctrico y sintetizadores (`electric.ts`), batería y escobillas (`percussion.ts`) y ambientes (`ambience.ts`).
 4. **Mesa** (`render.ts`): cada pista pasa por su canal (ecualizador, compresor, saturación, coro, trémolo, volumen con curva, eco) y va a la mezcla y a una sala común, una reverberación de 16 líneas (`space.ts`).
-5. **Acabado** (`mastering.ts`): ecualización, compresión, sonoridad fijada en LUFS (ITU-R BS.1770-4, comprobada con los casos de la EBU Tech 3341) y limitador con anticipación que vigila el pico real, con el techo en −1,2 dBTP.
+5. **Acabado** (`mastering.ts`): ecualización, compresión, sonoridad fijada en LUFS (ITU-R BS.1770-4, comprobada con los casos de la EBU Tech 3341), saturación suave en las originales y limitador con anticipación que vigila el pico real, con el techo en −1,2 dBTP. El compresor de RONDA no escucha por debajo de 180 Hz: así, el bombo no agacha todo lo demás.
 
-**El tempo y el tono van por parejas.** Los bucles de la colección están en Re menor a 90 BPM y, como en un disco, al cambiar el tempo cambia su tono: a 120 BPM suenan en Sol menor; a 101, en Mi menor; a 75,7, en Si menor, y a 67,5, en La menor. Cada canción está en ese tono o en su relativo mayor, con 2 cents de diferencia como mucho, así que cualquier bucle encaja encima.
+**El tempo y el tono van por parejas.** Los bucles de la colección están en Re menor a 90 BPM y, como en un disco, al cambiar el tempo cambia su tono: a 120 BPM suenan en Sol menor; a 101, en Mi menor; a 75,7, en Si menor, y a 67,5, en La menor. Cada canción está en ese tono o en su relativo mayor, con 2 cents de diferencia como mucho, así que ningún bucle suena desafinado encima. Los acordes son otra cosa: en las originales, entre el 87 y el 93 % de lo que suena está en el acorde del bucle; en los clásicos, que tienen su propia armonía, del 63 al 71 %, y en uno de cada tres pulsos hay un choque de semitono. Encima de ellos van mejor la batería y las texturas. Además, «Para Elisa» va en 3/8 y la Gymnopédie en 3/4: un bucle de 4/4 solo vuelve a coincidir con su primer tiempo cada 24 pulsos.
 
 **Determinismo.** La misma canción a la misma frecuencia da los mismos bytes en la misma máquina. Entre sistemas puede cambiar el último bit: `Math.pow` sale de la biblioteca de C de cada uno. Por eso los tests no comparan bytes, sino una huella del nivel cada medio segundo, en milésimas de dB. Es la misma en Node con Windows, Node con Linux, Chromium y WebKit.
 
-**Cifras** (48 kHz, en un worker y con el código empaquetado como en la web; un AMD Ryzen 7 5700G casi al 100 % por otras tareas, así que son pesimistas):
+**Cifras** (48 kHz, con el código empaquetado como en la web; un AMD Ryzen 7 5700G al 100 % por otras tareas, así que las de reloj son pesimistas):
 
 | Medida | Resultado |
 |---|---|
-| Render de una canción, Chromium 156 | de 5,5 s («Para Elisa») a 12,5 s (el Preludio); con menos carga, de 3,3 a 8,9 s |
-| Render de una canción, WebKit 27.2 | de 7,0 s (la Gymnopédie) a 14,8 s (el Preludio) |
+| CPU de un render, en Node | de 5,0 s (la Gymnopédie) a 12,6 s (RONDA) de procesador |
+| En un worker de Chromium 156, de reloj | de 5,5 s (RIBERA) a 11,4 s (RONDA) |
+| En un worker de WebKit 27.2, de reloj | de 8,5 s (la Gymnopédie) a 20,4 s (RONDA) |
 | Con la CPU frenada ×4, Chromium | la Gymnopédie, 15,9 s; RONDA, 49,1 s |
-| Memoria de búferes durante el render | pico de 212 MB (CANDIL, 114 s): seis de 22 MB para la mezcla, la sala y el bus, uno más para el limitador y los golpes de la batería |
-| Código de las canciones, minificado | 81,4 kB (30,3 kB con gzip), en su propio trozo |
+| Memoria de búferes durante el render | de 162 MB (la Gymnopédie) a 243 MB (el Preludio) de pico: la mezcla, la sala, el bus y el limitador, a la duración de la canción, y las notas sueltas |
+| Código de las canciones, minificado | 85,2 kB (31,8 kB con gzip) |
 
 - **Por bloques.** La síntesis modal calcula todos los modos de una nota en bloques de 1024 muestras. Con la nota entera de una vez, la pista de piano del Preludio tardaba 19,5 s en WebKit; por bloques, 2,2 s, con los mismos bytes.
+- **El ruido, a cualquier frecuencia.** El de las canciones (`hiss.ts`) pesa lo mismo a 24 que a 96 kHz. El de los bucles de la fase 3 (`drums.ts`) no se compensa: a 88,2 o 96 kHz, los platos y el aire quedan unos 3 dB más flojos que a 44,1 o 48.
 - **Los renders enteros se prueban aparte** (`npm run test:songs`, archivos `*.render.spec.ts`), sin cobertura: con ella van unas seis veces más lentos.
