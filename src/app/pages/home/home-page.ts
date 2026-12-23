@@ -33,7 +33,7 @@ import {
   isExplodeRequest,
 } from '../../features/product/guide-target';
 import { LoopAnatomy } from '../../features/product/loop-anatomy';
-import { LOOP_ANATOMY_CONTENT } from '../../features/product/loop-anatomy.content';
+import { LOOP_ANATOMY_INTRO } from '../../features/product/loop-anatomy-intro.content';
 import { Night } from '../../features/product/night';
 import { ProductIntro } from '../../features/product/intro';
 import { Showcase } from '../../features/product/showcase';
@@ -480,7 +480,7 @@ import { HOME_CONTENT } from './home.content';
 })
 export class HomePage {
   protected readonly text = HOME_CONTENT;
-  protected readonly anatomy = LOOP_ANATOMY_CONTENT;
+  protected readonly anatomy = LOOP_ANATOMY_INTRO;
   protected readonly anchorId = INSTRUMENT_ANCHOR;
   protected readonly anchor = `#${INSTRUMENT_ANCHOR}`;
   private readonly spotlight = inject(InstrumentSpotlight);
