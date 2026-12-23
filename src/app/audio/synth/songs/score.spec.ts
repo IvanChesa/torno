@@ -2,18 +2,7 @@
 // libros de compases y las curvas de matices.
 import { describe, expect, it } from 'vitest';
 import { curveAt } from './curve';
-import {
-  arrange,
-  DYNAMICS,
-  louder,
-  pitch,
-  read,
-  reader,
-  shape,
-  steps,
-  tie,
-  type ScoreNote,
-} from './score';
+import { arrange, louder, pitch, read, reader, shape, steps, tie, type ScoreNote } from './score';
 
 const SIXTEENTHS = { unit: 0.25, bar: 1 };
 /** Pulso, pulsos y nota de cada una, para comparar de un vistazo. */
@@ -69,17 +58,14 @@ describe('las notas', () => {
     expect(read('C4:1, D4', SIXTEENTHS)[1]!.beat).toBe(0.25);
   });
 
-  it('la fuerza: de partida, con indicaciones, acentos y notas flojas', () => {
-    const velocities = read('C4 C4! C4? f C4 pp C4', { ...SIXTEENTHS, velocity: 0.5 }).map(
+  it('la fuerza: la misma para todas, salvo los acentos y las notas flojas', () => {
+    const velocities = read('C4 C4! C4? C4', { ...SIXTEENTHS, velocity: 0.5 }).map(
       (note) => note.velocity,
     );
     expect(velocities[0]).toBe(0.5);
     expect(velocities[1]).toBeGreaterThan(0.5);
     expect(velocities[2]).toBeLessThan(0.5);
-    expect(velocities[3]).toBe(DYNAMICS['f']);
-    expect(velocities[4]).toBe(DYNAMICS['pp']);
-    const order = ['pp', 'p', 'mp', 'mf', 'f', 'ff'].map((name) => DYNAMICS[name]!);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(velocities[3]).toBe(0.5);
   });
 });
 

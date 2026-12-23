@@ -78,14 +78,19 @@ export function equalize(bus: Stereo, sampleRate: number, bands: readonly Band[]
 }
 
 export interface CompressorOptions {
-  /** Umbral en dB (nivel eficaz de los dos canales juntos). */
+  /** Umbral en dB. Se compara con el pico de los dos canales juntos, cada 16 muestras. */
   readonly threshold: number;
   readonly ratio: number;
   readonly attack: number;
   readonly release: number;
   /** Anchura de la rodilla, en dB. */
   readonly knee: number;
+  /** Por debajo de estos Hz no escucha: así, un golpe de bombo no agacha todo lo demás. */
+  readonly lowCut?: number;
 }
+
+/** Un filtro que no hace nada. */
+const THROUGH: Biquad = [1, 0, 0, 0, 0];
 
 /** Compresor de bus: los dos canales con la misma ganancia, para que nada se mueva de sitio. */
 export function compress(bus: Stereo, sampleRate: number, options: CompressorOptions): void {
@@ -94,13 +99,28 @@ export function compress(bus: Stereo, sampleRate: number, options: CompressorOpt
   const block = 16;
   const attack = Math.exp(-block / (options.attack * sampleRate));
   const release = Math.exp(-block / (options.release * sampleRate));
+  const [b0, b1, b2, a1, a2] = options.lowCut
+    ? biquad(['highpass', options.lowCut], sampleRate)
+    : THROUGH;
+  let l1 = 0;
+  let l2 = 0;
+  let r1 = 0;
+  let r2 = 0;
   let reduction = 0;
   let gain = 1;
   for (let start = 0; start < left.length; start += block) {
     const end = Math.min(left.length, start + block);
     let power = 0;
     for (let i = start; i < end; i++) {
-      power = Math.max(power, left[i]! * left[i]! + right[i]! * right[i]!);
+      const x = left[i]!;
+      const y = right[i]!;
+      const l = b0 * x + l1;
+      l1 = b1 * x - a1 * l + l2;
+      l2 = b2 * x - a2 * l;
+      const r = b0 * y + r1;
+      r1 = b1 * y - a1 * r + r2;
+      r2 = b2 * y - a2 * r;
+      power = Math.max(power, l * l + r * r);
     }
     const level = 10 * Math.log10(power / 2 + 1e-12);
     const over = level - threshold;
@@ -214,13 +234,11 @@ function truePeakAt(signal: Float32Array, i: number): number {
   return peak;
 }
 
-/** Pico real de los dos canales (solo se calcula donde puede pasar de `floor`). */
-export function truePeak(bus: Stereo, floor = 0): number {
+/** Pico real de los dos canales. */
+export function truePeak(bus: Stereo): number {
   let peak = 0;
   for (const channel of [bus.left, bus.right]) {
-    for (let i = 0; i < channel.length; i++) {
-      if (Math.abs(channel[i]!) >= floor) peak = Math.max(peak, truePeakAt(channel, i));
-    }
+    for (let i = 0; i < channel.length; i++) peak = Math.max(peak, truePeakAt(channel, i));
   }
   return peak;
 }

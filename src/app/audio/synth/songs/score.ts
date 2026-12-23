@@ -9,7 +9,6 @@
  * - `[C4 E4 G4]:4`: un acorde. `.`: silencio. `-`: la nota anterior sigue sonando.
  * - `!` detrás de la nota: acento; `?`: más floja.
  * - `,` al final: se respira después (la nota se acorta un poco y la siguiente vuelve a empezar).
- * - `pp`, `p`, `mp`, `mf`, `f`, `ff`: la fuerza desde ahí.
  * - `|`: final de compás. Si no cae donde toca, lanza un error con el número de compás.
  */
 import { curveAt, type Curve } from './curve';
@@ -32,21 +31,11 @@ export interface ReadOptions {
   readonly bar: number;
   /** Pulso en el que empieza el texto (0). */
   readonly from?: number;
-  /** Fuerza de partida (0,55). */
+  /** Fuerza de las notas sin marca (0,55). */
   readonly velocity?: number;
   /** Semitonos que se suman a todo (0). */
   readonly transpose?: number;
 }
-
-/** Las indicaciones de fuerza de siempre. */
-export const DYNAMICS: Readonly<Record<string, number>> = {
-  pp: 0.34,
-  p: 0.44,
-  mp: 0.54,
-  mf: 0.64,
-  f: 0.76,
-  ff: 0.88,
-};
 
 const ACCENT = 0.12;
 const GHOST = 0.16;
@@ -68,12 +57,11 @@ const EPSILON = 1e-6;
 
 /** Lee una voz. Las notas salen por orden de entrada. */
 export function read(text: string, options: ReadOptions): ScoreNote[] {
-  const { unit, bar, transpose = 0 } = options;
+  const { unit, bar, velocity = 0.55, transpose = 0 } = options;
   const start = options.from ?? 0;
   const notes: ScoreNote[] = [];
   let beat = start;
   let units = 1;
-  let level = options.velocity ?? 0.55;
   let measure = 1;
   let last = 0; // Primera nota del último acorde: lo que alarga un «-».
   for (const [token] of text.matchAll(/\[[^\]]*\]\S*|\S+/g)) {
@@ -83,11 +71,6 @@ export function read(text: string, options: ReadOptions): ScoreNote[] {
         throw new RangeError(`El compás ${measure} no cuadra: acaba en el pulso ${beat}`);
       }
       measure++;
-      continue;
-    }
-    const dynamic = DYNAMICS[token];
-    if (dynamic !== undefined) {
-      level = dynamic;
       continue;
     }
     const match = /^(\[[^\]]*\]|[^:!?,]+)([!?])?(?::([\d.]+))?(,)?$/.exec(token);
@@ -102,10 +85,10 @@ export function read(text: string, options: ReadOptions): ScoreNote[] {
       }
     } else if (body !== '.') {
       const names = body!.startsWith('[') ? body!.slice(1, -1).trim().split(/\s+/) : [body!];
-      const velocity = level + (mark === '!' ? ACCENT : mark === '?' ? -GHOST : 0);
+      const strength = velocity + (mark === '!' ? ACCENT : mark === '?' ? -GHOST : 0);
       last = notes.length;
       for (const name of names) {
-        notes.push({ beat, beats, midi: pitch(name) + transpose, velocity });
+        notes.push({ beat, beats, midi: pitch(name) + transpose, velocity: strength });
       }
     }
     if (comma) {

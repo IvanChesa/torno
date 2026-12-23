@@ -273,12 +273,13 @@ export function addEcho(
 }
 
 /** Coro: dos copias que llegan tarde, cada una a un lado, con un retardo que va y viene. */
-export function chorus(bus: Stereo, sampleRate: number, mix: number, rate = 0.6): void {
+export function chorus(bus: Stereo, sampleRate: number, mix: number): void {
   const size = ringSize(0.04 * sampleRate);
   const mask = size - 1;
   const line = new Float32Array(size);
   const base = 0.014 * sampleRate;
   const depth = 0.0032 * sampleRate;
+  const step = 0.6 / sampleRate; // Un vaivén cada 1,7 s.
   const { left, right } = bus;
   let phase = 0;
   for (let i = 0; i < left.length; i++) {
@@ -287,7 +288,7 @@ export function chorus(bus: Stereo, sampleRate: number, mix: number, rate = 0.6)
     const delayRight = base * 1.27 + depth * sine(phase + 0.27);
     left[i] = left[i]! + mix * readLine(line, i - delayLeft, mask);
     right[i] = right[i]! + mix * readLine(line, i - delayRight, mask);
-    phase += rate / sampleRate;
+    phase += step;
     if (phase >= 1) phase -= 1;
   }
 }

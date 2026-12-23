@@ -96,6 +96,58 @@ describe('la sala', () => {
     expect(level(48_000, 45)).toBeLessThan(level(48_000, 600) - 12);
   });
 
+  it('la del navegador, que trabaja a la mitad de la frecuencia, es la misma que la de los tests', () => {
+    /** Nivel por octavas de la sala de un golpe de ruido, idéntico a las dos frecuencias. */
+    const bands = (rate: number) => {
+      const send = createStereo(2 * rate);
+      const random = createRandom(11);
+      // El golpe: 200 senos entre 100 Hz y 9 kHz que se apagan en una décima.
+      for (let k = 0; k < 200; k++) {
+        const hz = 100 * 90 ** ((k + random()) / 200);
+        const phase = 2 * Math.PI * random();
+        for (let i = 0; i < 0.5 * rate; i++) {
+          const t = i / rate;
+          send.left[i]! += 0.02 * Math.exp(-t / 0.1) * Math.sin(2 * Math.PI * hz * t + phase);
+        }
+      }
+      send.right.set(send.left);
+      const wet = createStereo(2 * rate);
+      addRoom(send, wet, rate, HALL, 1);
+      const { magnitude, binHz } = spectrum(
+        slice(wet.left, 0, 2, rate),
+        rate,
+        (1 << 16) * (rate / 24_000),
+      );
+      return [125, 250, 500, 1000, 2000, 4000, 8000].map((hz) => {
+        const band = magnitude.slice(
+          Math.round(hz / 1.41 / binHz),
+          Math.round((hz * 1.41) / binHz),
+        );
+        return 10 * Math.log10(band.reduce((sum, x) => sum + x * x, 0));
+      });
+    };
+    const [tests, browser] = [bands(24_000), bands(48_000)];
+    browser!.forEach((db, index) => {
+      // Al bajar y subir la frecuencia se pierde algo de lo más agudo, que en una sala no se echa en falta.
+      expect(db - tests![index]!, `octava ${index + 1}`).toBeGreaterThan(index < 5 ? -1 : -4.5);
+      expect(db - tests![index]!, `octava ${index + 1}`).toBeLessThan(1);
+    });
+  });
+
+  it('lo que no cabe en la sala no vuelve como otra nota', () => {
+    const level = (hz: number, at: number) => {
+      const wet = createStereo(2 * RATE);
+      addRoom(tone(hz, [[2, 0]]), wet, RATE, HALL, 1);
+      const { magnitude, binHz } = spectrum(slice(wet.left, 0.5, 2), RATE, 1 << 17);
+      const around = magnitude.slice(Math.round((at - 40) / binHz), Math.round((at + 40) / binHz));
+      return gainToDb(Math.max(...around));
+    };
+    // 18 kHz, al quedarse con una de cada dos muestras, caería en 6 kHz.
+    expect(level(18_000, 6000)).toBeLessThan(level(6000, 6000) - 12);
+    // Y al volver a subir, 6 kHz se reflejaría en 18.
+    expect(level(6000, 18_000)).toBeLessThan(level(6000, 6000) - 12);
+  });
+
   it('con una sala larguísima no se dispara', () => {
     const wet = createStereo(12 * 24_000);
     const send = createStereo(12 * 24_000);
@@ -206,13 +258,25 @@ describe('los filtros y la dinámica', () => {
       compress(bus, RATE, options);
       return gainToDb(rmsOf(slice(bus.left, 0.5, 1))) + 3.01;
     };
-    // El detector mira el pico de los dos canales juntos: un seno de −7 dBFS está 10 dB por encima.
+    // El detector mira el pico de los dos canales juntos: un seno de −7 dBFS está 13 dB por encima.
     expect(level(-7)).toBeGreaterThan(-14);
     expect(level(-7)).toBeLessThan(-11);
     expect(level(-40)).toBeCloseTo(-40, 1);
     // En la rodilla, algo intermedio.
     expect(level(-17)).toBeLessThan(-17.05);
     expect(level(-17)).toBeGreaterThan(-18.5);
+  });
+
+  it('el compresor puede no hacer caso de los graves, para que el bombo no agache lo demás', () => {
+    const options = { threshold: -20, ratio: 4, attack: 0.005, release: 0.05, knee: 6 };
+    const change = (hz: number, lowCut?: number) => {
+      const bus = tone(hz, [[1, -6]]);
+      compress(bus, RATE, lowCut ? { ...options, lowCut } : options);
+      return gainToDb(rmsOf(slice(bus.left, 0.5, 1))) + 3.01 + 6;
+    };
+    expect(change(45)).toBeLessThan(-9);
+    expect(change(45, 180)).toBeGreaterThan(-2);
+    expect(change(1500, 180)).toBeCloseTo(change(1500), 0);
   });
 
   it('la saturación redondea los picos y no cambia lo flojo', () => {
@@ -278,8 +342,6 @@ describe('el pico', () => {
     }
     expect(gainToDb(peakOf(bus.left))).toBeCloseTo(-3.01, 1);
     expect(Math.abs(gainToDb(truePeak(bus)))).toBeLessThan(0.35);
-    // Con un suelo por encima de las muestras no mira ninguna.
-    expect(truePeak(bus, 0.8)).toBe(0);
   });
 
   it('el limitador no deja pasar nada del techo y no toca lo que no llega', () => {
