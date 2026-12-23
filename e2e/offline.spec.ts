@@ -191,6 +191,27 @@ test.describe('instalable y sin conexión', () => {
     await expect(updateNotice(page)).toHaveCount(0);
   });
 
+  test('abierta sin red, avisa cuando vuelve la conexión y ya hay otra versión', async ({
+    page,
+  }) => {
+    await playPlate(page, site);
+    await expect.poll(() => autosavedAt(page)).not.toBeNull();
+    await site.disconnect();
+    await page.goto(`${site.url}/?sin3d=1`);
+    await expect(lead(page)).not.toContainText(NEXT_LEAD);
+    const recover = page.getByRole('button', { name: 'Recuperar la sesión anterior' });
+    await expect(recover).toBeVisible();
+    await publish(nextBuild());
+    await site.connect();
+    // Al abrirla no contestó nadie: al volver a la pestaña se pregunta otra vez, sin esperar una hora.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expectSaved(page);
+    // Una cosa cada vez: primero, la sesión anterior.
+    await expect(updateNotice(page)).toHaveCount(0);
+    await recover.click();
+    await expect(updateNotice(page)).toBeVisible();
+  });
+
   test('«Recargar» autoguarda antes lo que hay y trae la versión nueva', async ({ page }) => {
     const driver = await playPlate(page, site);
     await publish(nextBuild());
