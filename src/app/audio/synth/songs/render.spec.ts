@@ -155,6 +155,17 @@ describe('el canal', () => {
     expect(level(left, 3.6, 4.4)).toBeCloseTo(PLAIN - 20, 1);
   });
 
+  it('si el final se estira, la curva va con él y no se adelanta', () => {
+    // De los pulsos 0 a 16 se suman 16 s: el pulso 4 cae en el segundo 3,5 y no en el 2,5.
+    const fader = [
+      [4, 0],
+      [4.1, -20],
+    ] as const;
+    const { left } = stem({ fader }, { ending: [0, 16] });
+    expect(level(left, 2.6, 3.4)).toBeCloseTo(PLAIN, 1);
+    expect(level(left, 3.7, 4.4)).toBeCloseTo(PLAIN - 20, 1);
+  });
+
   it('se agacha con cada golpe y vuelve, solo si la canción lleva golpes', () => {
     const pump = { beats: [4], seconds: 0.4 };
     const { left } = stem({ duck: 12 }, { pump });

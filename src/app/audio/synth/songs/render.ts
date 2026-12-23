@@ -211,13 +211,13 @@ function playChannel(
   }
 }
 
-/** Mueve el volumen según la curva (en dB, cada 64 muestras). */
+/** Mueve el volumen según la curva (en dB, cada 64 muestras), al tempo que lleve la canción. */
 function ride(bus: Stereo, curve: Curve, timing: Timing, sampleRate: number): void {
+  const inSeconds: Curve = curve.map(([beat, db]) => [secondsAt(beat, timing), db]);
   const block = 64;
-  let gain = dbToGain(curveAt(curve, 0));
+  let gain = dbToGain(curveAt(inSeconds, 0));
   for (let start = 0; start < bus.left.length; start += block) {
-    const beat = ((start / sampleRate - timing.lead) * timing.bpm) / 60;
-    const target = dbToGain(curveAt(curve, beat));
+    const target = dbToGain(curveAt(inSeconds, start / sampleRate));
     const end = Math.min(bus.left.length, start + block);
     const slope = (target - gain) / (end - start);
     for (let i = start; i < end; i++) {

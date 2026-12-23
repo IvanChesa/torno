@@ -2,8 +2,8 @@
  * «Para Elisa», WoO 59, de Ludwig van Beethoven (1810), con arreglo propio: empieza una caja de
  * música, el piano le quita la melodía y se le van sumando el contrabajo y la cuerda; en el episodio
  * en fa entran el arpa, la celesta y las escobillas; el tema vuelve con una voz nueva por encima
- * (escrita para este arreglo), y en la última vuelta se le suma la caja de música, que sigue sola
- * hasta quedarse sin cuerda.
+ * (escrita para este arreglo), y en la última vuelta se le suma la caja de música, que sigue cuando
+ * el piano calla y se va parando.
  *
  * Son el tema, su segunda parte y el primer episodio; falta el segundo, el de las notas repetidas en
  * el bajo. La edición consultada, en docs/FUENTES.md.
@@ -209,14 +209,14 @@ const pedalLeft = lifts(
 
 /**
  * La caja de música: las dos manos, una octava por encima. En la última vuelta del tema vuelve a
- * sonar, muy bajito, encima del piano: cuando él calla, ella sigue.
+ * sonar, bajito, encima del piano: cuando él calla, ella sigue.
  */
 const musicBox = [
   ...pickup(0.5, BOX),
   ...shape(play(RIGHT, `${THEME} a8`, BOX, 0.55, OCTAVE), breathe(BOX, 0.05)),
   ...play(LEFT, THEME_LEFT, BOX, 0.36, OCTAVE),
-  ...pickup(0.24, LAST_TURN),
-  ...play(RIGHT, 'a1 a2 a7', LAST_TURN, 0.28, OCTAVE),
+  ...pickup(0.36, LAST_TURN),
+  ...play(RIGHT, 'a1 a2 a7', LAST_TURN, 0.42, OCTAVE),
   ...pickup(0.42, CODA),
   ...play(RIGHT, 'a1', CODA, 0.4, OCTAVE),
   { beat: (CODA + 1) * BAR, beats: 3, midi: pitch('A5'), velocity: 0.36 },
@@ -431,7 +431,7 @@ export const ELISE: Song = {
           [(CODA - 2) * BAR, 0],
           [CODA * BAR, -4],
           [(CODA + 1) * BAR, -4],
-          [(BARS + 2) * BAR, -28],
+          [(BARS + 1) * BAR, -28],
         ],
       },
     },
@@ -445,7 +445,7 @@ export const ELISE: Song = {
         room: -5,
         fader: [
           [(CODA + 1) * BAR, 0],
-          [(BARS + 2) * BAR, -24],
+          [(BARS + 1) * BAR, -24],
         ],
       },
     },
