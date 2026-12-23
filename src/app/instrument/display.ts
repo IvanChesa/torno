@@ -4,16 +4,20 @@
  * los pilotos de las capas y un resumen en frases para la región `aria-live` (la interfaz lo emite
  * con antirrebote).
  */
-import { TAKE_BARS } from './constants';
+import { SONG_TARGET, TAKE_BARS } from './constants';
 import { INSTRUMENT_CONTENT } from './instrument.content';
 import {
+  discTarget,
   initialState,
   menuItem,
   settingValue,
+  songOn,
   type InstrumentState,
   type InstrumentStatus,
 } from './instrument';
 import { listAt, type MenuItem } from './menu';
+import { SONG_CONTENT } from './song.content';
+import { clock, songTitle } from './songs';
 import { soundLabel } from './sounds';
 
 export interface DisplayRow {
@@ -42,6 +46,8 @@ export interface DisplayModel {
   /** Línea de estado de abajo: cola, toma, disco o un aviso. */
   readonly status: string;
   readonly pilots: readonly LayerPilot[];
+  /** Hay una canción puesta, o preparándose. */
+  readonly song: boolean;
   /** El estado en una frase, para leerlo en voz (sin mayúsculas de pantalla). */
   readonly summary: string;
 }
@@ -59,6 +65,7 @@ export interface DisplayContext {
 
 const d = INSTRUMENT_CONTENT.display;
 const m = INSTRUMENT_CONTENT.menu;
+const s = SONG_CONTENT.display;
 
 const decimal = (value: number, digits = 0) =>
   value.toFixed(digits).replace('.', ',').replace('-', '−');
@@ -76,7 +83,23 @@ export function displayModel(
     pending: layer.pending,
   }));
   const statusLine = statusText(state, status, context);
+  const spokenStatus = statusText(state, status, context, true);
   const menu = state.menu;
+  const model = (
+    mode: DisplayModel['mode'],
+    title: string,
+    lines: readonly string[],
+    rows: readonly DisplayRow[],
+  ): DisplayModel => ({
+    mode,
+    title,
+    lines,
+    rows,
+    status: statusLine,
+    pilots,
+    song: songOn(status) !== null,
+    summary: summary(title, lines, rows, spokenStatus),
+  });
   if (menu.open && menu.confirm) {
     const question = confirmQuestion(menu.confirm.action);
     const rows = [m.cancel, question.action].map((label, i) => ({
@@ -85,13 +108,13 @@ export function displayModel(
       selected: (i === 1) === menu.confirm!.yes,
       editing: false,
     }));
-    return model('confirm', '', [question.question], rows, statusLine, pilots);
+    return model('confirm', '', [question.question], rows);
   }
   if (menu.open) {
     const list = listAt(menu.path);
     const item = menuItem(menu);
     if (menu.reading && item?.kind === 'text') {
-      return model('text', item.label, item.lines, [], statusLine, pilots);
+      return model('text', item.label, item.lines, []);
     }
     const rows = list.items.map((entry, i) => ({
       label: entry.label,
@@ -102,19 +125,17 @@ export function displayModel(
       selected: i === menu.cursor,
       editing: i === menu.cursor && menu.edit !== null,
     }));
-    return model('menu', list.label, [], rows, statusLine, pilots);
+    return model('menu', list.label, [], rows);
   }
-  return model('main', '', mainLines(state, status), [], statusLine, pilots);
+  return model('main', '', mainLines(state, status), []);
 }
 
-function model(
-  mode: DisplayModel['mode'],
+function summary(
   title: string,
   lines: readonly string[],
   rows: readonly DisplayRow[],
   status: string,
-  pilots: readonly LayerPilot[],
-): DisplayModel {
+): string {
   const parts: string[] = [];
   if (title) parts.push(title);
   parts.push(...lines);
@@ -124,7 +145,7 @@ function model(
     parts.push(value ? `${selected.label}: ${value}` : selected.label);
   }
   if (status) parts.push(status);
-  return { mode, title, lines, rows, status, pilots, summary: sentences(parts) };
+  return sentences(parts);
 }
 
 /**
@@ -144,31 +165,43 @@ function mainLines(state: InstrumentState, status: InstrumentStatus): string[] {
     : status.transport === 'playing'
       ? d.playing
       : d.paused;
+  const tempo = `${d.bpm(decimal(state.controls.bpm))} · ${transport}`;
+  const song = songOn(status);
+  if (song && discTarget(state, status) === SONG_TARGET) {
+    return [tempo, `${s.song} · ${songTitle(song.source, song.id).toLocaleUpperCase('es-ES')}`];
+  }
   const layer = status.layers[state.selected];
   const controls = state.controls.layers[state.selected];
   let content: string = d.empty;
   if (layer?.source === 'recording') content = d.recording;
   else if (layer?.source === 'library') content = soundLabel(layer.soundId);
   const muted = controls?.muted ? ` · ${d.muted}` : '';
-  return [
-    `${d.bpm(decimal(state.controls.bpm))} · ${transport}`,
-    `${d.layer(state.selected + 1)} · ${content}${muted}`,
-  ];
+  return [tempo, `${d.layer(state.selected + 1)} · ${content}${muted}`];
 }
 
+/** `aloud`: para leerla en voz, sin las cifras que cambian solas mientras suena la canción. */
 function statusText(
   state: InstrumentState,
   status: InstrumentStatus,
   context: DisplayContext,
+  aloud = false,
 ): string {
   if (context.message) return context.message;
   if (context.mic === 'requesting') return d.micRequest;
   if (status.recording === 'count-in')
     return d.countIn(Math.max(1, Math.ceil(context.countInBeats)));
   if (status.recording === 'recording') return d.recordingNow(decimal(context.recordSeconds, 1));
-  if (state.discHeld) return d.disc;
+  const { song, songLoading: loading } = status;
+  const onSong = song !== null && discTarget(state, status) === SONG_TARGET;
+  if (state.discHeld) return onSong && !aloud ? s.disc(clock(song.position)) : d.disc;
+  if (loading) {
+    if (loading.progress === null) return s.reading;
+    return aloud ? s.preparing : s.progress(Math.round(loading.progress * 100));
+  }
+  if (song?.pending) return s.queued;
   const queued = status.layers.findIndex((layer) => layer.pending);
   if (queued >= 0) return d.queued(queued + 1);
+  if (onSong) return aloud ? '' : s.time(clock(song.position), clock(song.duration));
   return d.takeLengths[TAKE_BARS.indexOf(state.settings.takeBars)] ?? '';
 }
 
@@ -190,6 +223,10 @@ function itemValue(
       const current = layer?.source === 'library' ? layer.soundId : layer?.hasContent ? '' : null;
       return item.sound === current ? '•' : '';
     }
+    case 'song': {
+      const current = songOn(status);
+      return current?.source === 'library' && current.id === item.song ? '•' : '';
+    }
     case 'action':
       if (item.action === 'latencyAuto') {
         return latency.mode === 'auto' ? `${decimal(context.autoLatencyMs)} MS •` : '';
@@ -197,7 +234,12 @@ function itemValue(
       if (item.action === 'calibrate') {
         return latency.mode === 'calibrated' ? `${decimal(latency.ms, 1)} MS •` : '';
       }
-      if (item.action === 'tapTempo') return d.bpm(decimal(state.controls.bpm));
+      if (item.action === 'tapTempo') {
+        return status.song?.source === 'file' && status.song.bpm === 0
+          ? s.noTempo
+          : d.bpm(decimal(state.controls.bpm));
+      }
+      if (item.action === 'openSong') return songOn(status)?.source === 'file' ? '•' : '';
       return '';
     case 'text':
       return '';
@@ -211,6 +253,7 @@ function formatSetting(item: MenuItem, value: number): string {
     case 'pan':
       return value === 0 ? 'C' : value < 0 ? `I ${-value}` : `D ${value}`;
     case 'inputGain':
+    case 'songLevel':
       return `${value} %`;
     case 'latencyManual':
       return `${value} MS`;
@@ -238,9 +281,9 @@ function confirmQuestion(action: NonNullable<InstrumentState['menu']['confirm']>
 /**
  * La pantalla en reposo (fase 11; revisión de estrategia, punto 2): la principal tal como sale al
  * abrir el instrumento (el tempo de partida en pausa, la capa 1 vacía y la toma de partida), sin
- * nada grabado, en cola ni grabando y sin avisos. La del aparato 3D enseña entonces «torno» en
- * grande, que se lea de lejos (la portada, los pósteres y la imagen para compartir); al primer
- * cambio, el estado. Debajo del aparato, la lectura (`InstrumentScreen`) lo dice siempre.
+ * canción, sin nada grabado, en cola ni grabando y sin avisos. La del aparato 3D enseña entonces
+ * «torno» en grande, que se lea de lejos (la portada, los pósteres y la imagen para compartir); al
+ * primer cambio, el estado. Debajo del aparato, la lectura (`InstrumentScreen`) lo dice siempre.
  */
 export function restingDisplay(display: DisplayModel): boolean {
   const [tempo, layer] = RESTING.lines;
@@ -249,6 +292,7 @@ export function restingDisplay(display: DisplayModel): boolean {
     display.lines[0] === tempo &&
     display.lines[1] === layer &&
     display.status === RESTING.status &&
+    !display.song &&
     display.pilots.every((pilot) => !pilot.hasContent && !pilot.pending && !pilot.recording)
   );
 }

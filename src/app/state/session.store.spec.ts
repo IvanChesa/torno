@@ -7,8 +7,9 @@ import type {
   EngineEvent,
   EngineState,
   LayerStatus,
-  SongStatus,
   Notice,
+  SongLoading,
+  SongStatus,
   TornoSettings,
 } from '../audio/engine';
 import {
@@ -72,6 +73,20 @@ class FakeEngine {
   async setSound(layer: number, id: string | null): Promise<void> {
     this.#log('setSound', layer, id);
     if (this.soundGate) await this.soundGate;
+  }
+  /** La canción que se está preparando, como la cuenta la platina. */
+  songLoading: SongLoading | null = null;
+  playSong(id: string, options: unknown): void {
+    this.#log('playSong', id, options);
+    this.loadingSong({ source: 'library', id, progress: 0 });
+  }
+  playSongFile(file: File, options: unknown): void {
+    this.#log('playSongFile', file.name, options);
+    this.loadingSong({ source: 'file', id: file.name, progress: null });
+  }
+  loadingSong(loading: SongLoading | null): void {
+    this.songLoading = loading;
+    this.emit({ type: 'song', loading });
   }
   setLatency(setting: unknown): void {
     this.#log('setLatency', setting);
@@ -386,8 +401,9 @@ describe('SessionStore', () => {
   it('cada pulsación lleva su momento (para el tempo por pulsaciones)', async () => {
     const { store, engine } = await setup();
     // BUCLE → MARCAR TEMPO y dos pulsaciones a 500 ms: 120 BPM.
+    // BUCLE → MARCAR TEMPO.
     store.input({ type: 'press', control: 'main' });
-    store.input({ type: 'turn', control: 'main', steps: 1 });
+    store.input({ type: 'turn', control: 'main', steps: 2 });
     store.input({ type: 'press', control: 'main' });
     store.input({ type: 'turn', control: 'main', steps: 5 });
     store.input({ type: 'press', control: 'main', at: 1000 });
@@ -484,8 +500,9 @@ describe('SessionStore', () => {
     vi.useFakeTimers();
     const { store, engine } = await setup();
     engine.latency = { mode: 'auto', ms: 0 };
+    // ENTRADA → LATENCIA → CALIBRAR.
     store.input({ type: 'press', control: 'main' });
-    for (const steps of [2, 0, 1, 0, 1, 0]) {
+    for (const steps of [3, 0, 1, 0, 1, 0]) {
       if (steps) store.input({ type: 'turn', control: 'main', steps });
       else store.input({ type: 'press', control: 'main' });
     }
@@ -496,8 +513,9 @@ describe('SessionStore', () => {
   it('una calibración cancelada a propósito (reposo) no avisa de ningún error', async () => {
     const { store, engine } = await setup();
     engine.calibrated = null;
+    // ENTRADA → LATENCIA → CALIBRAR.
     store.input({ type: 'press', control: 'main' });
-    for (const steps of [2, 0, 1, 0, 1, 0]) {
+    for (const steps of [3, 0, 1, 0, 1, 0]) {
       if (steps) store.input({ type: 'turn', control: 'main', steps });
       else store.input({ type: 'press', control: 'main' });
     }
@@ -715,6 +733,7 @@ describe('SessionStore', () => {
     vi.advanceTimersByTime(STATUS_INTERVAL_MS);
     // En el menú: sin la flecha de los submenús, y el sonido de la capa dicho con palabras.
     store.input({ type: 'press', control: 'main' });
+    store.input({ type: 'turn', control: 'main', steps: 1 });
     vi.advanceTimersByTime(700);
     expect(store.announcement()).toBe('Menú. Sonido. Toma libre.');
     store.input({ type: 'press', control: 'main' });
@@ -771,5 +790,206 @@ describe('SessionStore', () => {
     engine.emit({ type: 'status', status: playing });
     store.input({ type: 'press', control: 'play' });
     expect(engine.sent().at(-1)).toEqual({ type: 'pause' });
+  });
+});
+
+describe('SessionStore: la canción', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const CANDIL = song({
+    present: true,
+    id: 'candil',
+    serial: 1,
+    duration: 113.6,
+    loaded: 113.6,
+    bpm: 90,
+  });
+  const OPTIONS = { level: 0.8, filter: 0, repeat: false, play: true };
+  /** Lo que haría el motor al llegarle la canción: el estado que la trae y, detrás, «ya está». */
+  const arrive = (engine: FakeEngine, change: Partial<CoreStatus> = {}) => {
+    engine.emit({ type: 'status', status: status({ song: CANDIL, ...change }) });
+    engine.loadingSong(null);
+  };
+
+  it('poner una: se pide con sus ajustes y la pantalla lo cuenta hasta que suena, sin parpadear', async () => {
+    const { store, engine } = await setup();
+    store.input({ type: 'choose-song', song: 'candil' });
+    expect(engine.calls).toContainEqual(['playSong', 'candil', OPTIONS]);
+    expect(store.display().lines[1]).toBe('CANCIÓN · CANDIL');
+    expect(store.display().status).toBe('PREPARANDO 0 %');
+    // El estado que la trae llega antes que el aviso de que ya está, y los dos se ven a la vez.
+    arrive(engine, { transport: 'playing' });
+    expect(store.audio()).toMatchObject({
+      songLoading: null,
+      song: { source: 'library', id: 'candil', bpm: 90, duration: 113.6, pending: false },
+    });
+    expect(store.display().status).toBe('0:00 / 1:53');
+  });
+
+  it('su progreso llega a los signals como mucho 10 veces por segundo', async () => {
+    const { store, engine } = await setup();
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    store.input({ type: 'choose-song', song: 'candil' });
+    const progress = () => store.audio().songLoading?.progress;
+    engine.loadingSong({ source: 'library', id: 'candil', progress: 0.2 });
+    expect(progress()).toBe(0);
+    vi.advanceTimersByTime(STATUS_INTERVAL_MS);
+    engine.loadingSong({ source: 'library', id: 'candil', progress: 0.4 });
+    expect(progress()).toBe(0.4);
+    // Otra canción se ve al momento.
+    engine.loadingSong({ source: 'library', id: 'ronda', progress: 0 });
+    expect(store.audio().songLoading?.id).toBe('ronda');
+  });
+
+  it('la primera vez, la pantalla lo dice antes de que llegue el motor; si no llega, deja de decirlo', async () => {
+    let deliver: (engine: AudioEngine | null) => void = () => undefined;
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AUDIO_ENGINE_API,
+          useValue: {
+            load: () =>
+              new Promise<AudioEngine>((resolve, reject) => {
+                deliver = (engine) => (engine ? resolve(engine) : reject(new Error('red')));
+              }),
+            ...new FakeAutosave().api,
+          },
+        },
+      ],
+    });
+    const store = TestBed.inject(SessionStore);
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    store.input({ type: 'choose-song', song: 'ronda' });
+    expect(store.display().status).toBe('PREPARANDO 0 %');
+    deliver(null);
+    await settle();
+    expect(store.audio().songLoading).toBeNull();
+    expect(store.engineState()).toBe('error');
+    // La segunda vez llega; también con un archivo propio.
+    store.openSong(new File(['x'], 'Mi tema.mp3'));
+    expect(store.display().lines[1]).toBe('CANCIÓN · MI TEMA');
+    const engine = new FakeEngine();
+    deliver(engine as unknown as AudioEngine);
+    await settle();
+    expect(engine.calls).toContainEqual(['playSongFile', 'Mi tema.mp3', OPTIONS]);
+  });
+
+  it('un archivo propio: el selector se abre en el gesto y el archivo va al motor', async () => {
+    const { store, engine } = await setup();
+    const picked: string[] = [];
+    store.setFilePicker((kind) => picked.push(kind));
+    store.input({ type: 'open-song' });
+    expect(picked).toEqual(['song']);
+    store.openSong(new File(['x'], 'Mi tema.mp3'));
+    expect(engine.calls).toContainEqual(['playSongFile', 'Mi tema.mp3', OPTIONS]);
+    expect(store.state().onSong).toBe(true);
+    // Durante una toma no se abre ninguno.
+    engine.emit({
+      type: 'status',
+      status: status({ recording: 'recording', recordLayer: 0, transport: 'playing' }),
+    });
+    const calls = engine.calls.length;
+    store.openSong(new File(['x'], 'Otra.mp3'));
+    expect(engine.calls.slice(calls)).toEqual([]);
+    expect(store.message()?.screen).toBe('BLOQUEADO EN LA TOMA');
+  });
+
+  it('en reposo, ponerla despierta el audio dentro del gesto', async () => {
+    const { store, engine } = await setup();
+    engine.state = 'standby';
+    store.input({ type: 'choose-song', song: 'candil' });
+    expect(engine.calls.map((call) => call[0]).slice(-2)).toEqual(['wake', 'playSong']);
+  });
+
+  it('volumen, repetir, tempo, disco y quitar llegan al núcleo', async () => {
+    const { store, engine } = await setup();
+    const before = engine.sent().length;
+    store.input({ type: 'choose-song', song: 'candil' });
+    arrive(engine);
+    store.input({ type: 'turn', control: 'arm', steps: 30 });
+    store.input({ type: 'grab' });
+    store.input({ type: 'drop' });
+    store.input({ type: 'remove-song' });
+    expect(engine.sent().slice(before)).toEqual([
+      { type: 'set-filter', layer: 4, amount: 0.3 },
+      { type: 'disc-hold', layer: 4 },
+      { type: 'disc-release' },
+      { type: 'set-song', song: null },
+    ]);
+    expect(store.state().controls.song.filter).toBe(0);
+    // Ya sin ella, quitarla otra vez se dice.
+    engine.emit({ type: 'status', status: status() });
+    store.input({ type: 'remove-song' });
+    expect(store.message()?.screen).toBe('NO HAY CANCIÓN');
+    expect(engine.sent().slice(before)).toHaveLength(4);
+  });
+
+  it('los controles de la canción vuelven a lo que dice el audio', async () => {
+    const { store, engine } = await setup();
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    engine.emit({
+      type: 'status',
+      status: status({ song: { ...CANDIL, level: 0.5, filter: 0.2, repeat: true } }),
+    });
+    vi.advanceTimersByTime(STATUS_INTERVAL_MS);
+    expect(store.state().controls.song).toEqual({ level: 0.5, filter: 0.2, repeat: true });
+  });
+
+  it('marcar el 1 manda el pulso que se oía al pulsar, no el del último estado', async () => {
+    const { store, engine } = await setup();
+    const now = performance.now();
+    vi.spyOn(engine, 'heardAt').mockReturnValue(now);
+    const markAt = (at: number) => {
+      store.input({ type: 'escape' });
+      store.input({ type: 'escape' });
+      store.input({ type: 'press', control: 'main' });
+      store.input({ type: 'press', control: 'main' });
+      store.input({ type: 'turn', control: 'main', steps: 10 });
+      store.input({ type: 'press', control: 'main', at });
+    };
+    arrive(engine, { transport: 'playing', beat: 12, bpm: 120 });
+    markAt(now + 250);
+    // A 120 BPM, un cuarto de segundo es medio pulso.
+    expect(engine.sent().at(-1)).toEqual({ type: 'mark-bar', beat: 12.5 });
+    expect(store.message()?.screen).toBe('1 MARCADO');
+    // Parada, el pulso no avanza.
+    arrive(engine, { beat: 7, bpm: 120 });
+    markAt(now + 500);
+    expect(engine.sent().at(-1)).toEqual({ type: 'mark-bar', beat: 7 });
+    engine.emit({
+      type: 'status',
+      status: status({ song: CANDIL }, [notice({ command: 'mark-bar', reason: 'disc' })]),
+    });
+    expect(store.message()?.screen).toBe('NO SE HA MARCADO');
+  });
+
+  it('con el micrófono abierto y una canción, el aviso de los auriculares dura toda la toma', async () => {
+    const { store, engine } = await setup();
+    const taking = { recording: 'recording', recordLayer: 0, transport: 'playing' } as const;
+    const publish = async (change: Partial<CoreStatus>) => {
+      engine.emit({ type: 'status', status: status(change) });
+      await new Promise((resolve) => setTimeout(resolve, STATUS_INTERVAL_MS + 10));
+    };
+    engine.emit({ type: 'mic', mic: 'on' });
+    await publish(taking);
+    expect(store.headphones()).toBe(false);
+    await publish({ ...taking, song: CANDIL });
+    expect(store.headphones()).toBe(true);
+    engine.emit({ type: 'mic', mic: 'off' });
+    expect(store.headphones()).toBe(false);
+  });
+
+  it('agarrar el disco de una canción que se acaba de ir no dice que no hay nada que deshacer', async () => {
+    const { store, engine } = await setup();
+    engine.emit({
+      type: 'status',
+      status: status({}, [notice({ command: 'disc-hold', reason: 'empty' })]),
+    });
+    expect(store.message()).toBeNull();
+    engine.emit({
+      type: 'status',
+      status: status({}, [notice({ command: 'undo', reason: 'empty' })]),
+    });
+    expect(store.message()?.screen).toBe('NADA QUE DESHACER');
   });
 });

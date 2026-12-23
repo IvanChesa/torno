@@ -41,6 +41,8 @@ function status(change: Partial<InstrumentStatus> = {}): InstrumentStatus {
     recordLayer: -1,
     standby: false,
     layers: [LIBRARY, EMPTY, RECORDING, EMPTY],
+    song: null,
+    songLoading: null,
     ...change,
   };
 }
@@ -182,23 +184,26 @@ describe('diales, brazo, rueda y disco', () => {
   });
 });
 
+/** Las listas del menú, por su sitio. */
+const [, SOUND, LOOP, INPUT, SESSION, HELP] = [0, 1, 2, 3, 4, 5];
+
 describe('menú', () => {
   const open = press('main');
 
   it('se abre al pulsar; girar solo recorre (nunca cambia el audio); mantener vuelve y cierra', () => {
     const { state, intents } = play([open, turn('main', 2), turn('main', 50), turn('main', -1)]);
     expect(intents).toEqual([]);
-    expect(state.menu).toMatchObject({ open: true, path: [], cursor: 3 });
+    expect(state.menu).toMatchObject({ open: true, path: [], cursor: SESSION });
     const entered = play([press('main'), turn('main', 1), press('main')], status(), state).state;
-    expect(entered.menu.path).toEqual([3]);
+    expect(entered.menu.path).toEqual([SESSION]);
     const back = play([hold('main')], status(), entered).state;
-    expect(back.menu).toMatchObject({ path: [], cursor: 3 });
+    expect(back.menu).toMatchObject({ path: [], cursor: SESSION });
     expect(play([{ type: 'escape' }], status(), back).state.menu.open).toBe(false);
   });
 
   it('un ajuste se prueba al girar, se deja al pulsar y se deshace con Esc', () => {
-    // BUCLE (1) → METRÓNOMO (2): pulsar, girar a SÍ, pulsar.
-    const loop = [open, turn('main', 1), press('main'), turn('main', 2), press('main')];
+    // BUCLE → METRÓNOMO (2): pulsar, girar a SÍ, pulsar.
+    const loop = [open, turn('main', LOOP), press('main'), turn('main', 2), press('main')];
     const kept = play([...loop, turn('main', 1), press('main')]);
     expect(kept.intents).toEqual([{ type: 'set-metronome', enabled: true }]);
     expect(kept.state.settings.metronome).toBe(true);
@@ -212,7 +217,7 @@ describe('menú', () => {
   });
 
   it('duración de la toma, panorama y reverso de la capa elegida', () => {
-    const loop = [{ type: 'select', layer: 1 } as const, open, turn('main', 1), press('main')];
+    const loop = [{ type: 'select', layer: 1 } as const, open, turn('main', LOOP), press('main')];
     const result = play([
       ...loop,
       press('main'),
@@ -235,8 +240,9 @@ describe('menú', () => {
   });
 
   it('elegir un sonido: en una capa de la biblioteca o vacía, directo; sobre una grabación, pide confirmación con «Cancelar» primero', () => {
-    // SONIDO (0) → BAJO (1) → RAÍZ (0).
-    const choose = [open, press('main'), turn('main', 1), press('main'), press('main')];
+    const sound = [open, turn('main', SOUND), press('main')];
+    // SONIDO → BAJO (1) → RAÍZ (0).
+    const choose = [...sound, turn('main', 1), press('main'), press('main')];
     expect(play(choose).intents).toEqual([{ type: 'set-sound', layer: 0, sound: 'raiz' }]);
     const onRecording = [{ type: 'select', layer: 2 } as const, ...choose];
     const asked = play(onRecording);
@@ -248,13 +254,13 @@ describe('menú', () => {
       { type: 'set-sound', layer: 2, sound: 'raiz' },
     ]);
     // APAGADO (el último de la lista).
-    expect(
-      play([open, press('main'), press('main'), turn('main', 5), press('main')]).intents,
-    ).toEqual([{ type: 'set-sound', layer: 0, sound: null }]);
+    expect(play([...sound, press('main'), turn('main', 5), press('main')]).intents).toEqual([
+      { type: 'set-sound', layer: 0, sound: null },
+    ]);
   });
 
   it('sesión: guardar, cargar y exportar al momento; borrar capa y sesión nueva confirman', () => {
-    const session = [open, turn('main', 3), press('main')];
+    const session = [open, turn('main', SESSION), press('main')];
     expect(play([...session, press('main')]).intents).toEqual([{ type: 'save' }]);
     expect(play([...session, turn('main', 1), press('main')]).intents).toEqual([{ type: 'open' }]);
     expect(play([...session, turn('main', 3), press('main')]).intents).toEqual([
@@ -290,12 +296,12 @@ describe('menú', () => {
   });
 
   it('durante una toma, los archivos están bloqueados', () => {
-    const session = [open, turn('main', 3), press('main')];
+    const session = [open, turn('main', SESSION), press('main')];
     expect(play([...session, press('main')], TAKING).intents).toEqual([{ type: 'locked' }]);
   });
 
   it('entrada: ganancia de 0 a 200 % y latencia automática, calibrada o manual', () => {
-    const input = [open, turn('main', 2), press('main')];
+    const input = [open, turn('main', INPUT), press('main')];
     expect(play([...input, press('main'), turn('main', 4), press('main')]).intents).toEqual([
       { type: 'set-input-gain', gain: 1.2 },
     ]);
@@ -318,7 +324,7 @@ describe('menú', () => {
   });
 
   it('ayuda: se abre un texto y se vuelve', () => {
-    const { state } = play([open, turn('main', 4), press('main'), press('main')]);
+    const { state } = play([open, turn('main', HELP), press('main'), press('main')]);
     expect(state.menu.reading).toBe(true);
     expect(play([press('main')], status(), state).state.menu.reading).toBe(false);
   });
@@ -363,7 +369,7 @@ describe('pantalla', () => {
   });
 
   it('menú: filas con su valor, la elegida y la que se ajusta', () => {
-    const { state } = play([press('main'), turn('main', 1), press('main'), press('main')]);
+    const { state } = play([press('main'), turn('main', LOOP), press('main'), press('main')]);
     const view = displayModel(state, status(), CONTEXT);
     expect(view.mode).toBe('menu');
     expect(view.title).toBe('BUCLE');
@@ -388,7 +394,7 @@ describe('pantalla', () => {
   it('confirmación: la pregunta y las dos opciones, con «Cancelar» elegida', () => {
     const { state } = play([
       press('main'),
-      turn('main', 3),
+      turn('main', SESSION),
       press('main'),
       turn('main', 5),
       press('main'),
@@ -473,7 +479,7 @@ describe('valor de los controles para los lectores de pantalla', () => {
   });
 
   it('con el menú abierto, el dial principal dice el elemento y su valor', () => {
-    const { state } = play([press('main'), turn('main', 1), press('main')]);
+    const { state } = play([press('main'), turn('main', LOOP), press('main')]);
     expect(controlValue('main', state, status())?.text).toBe('Menú: duración: libre');
   });
 });

@@ -1,8 +1,8 @@
 /**
  * Teclado (PLAN §0.1 y §4.7): flechas, Mayús ×10, Re Pág/Av Pág, Inicio/Fin, Intro = pulsar,
  * Mayús+Intro = mantener, Esc = volver y Espacio en el disco = mantenerlo. Y los atajos con el foco
- * dentro del instrumento (WCAG 2.1.4): Espacio, R, Z, 1–4 y `?`. Si el control enfocado usa la
- * tecla, manda el control.
+ * dentro del instrumento (WCAG 2.1.4): Espacio, R, Z, 1–4, 0 (la canción) y `?`. Si el control
+ * enfocado usa la tecla, manda el control.
  */
 import { BIG_STEP } from './constants';
 import type { ControlSpec } from './catalog';
@@ -87,6 +87,7 @@ export type Shortcut =
   | { readonly type: 'record' }
   | { readonly type: 'undo' }
   | { readonly type: 'select'; readonly layer: number }
+  | { readonly type: 'select-song' }
   | { readonly type: 'help' };
 
 /**
@@ -106,5 +107,6 @@ export function shortcutFor(input: KeyInput, focused: ControlSpec | null): Short
   if (lower === 'r') return { type: 'record' };
   if (lower === 'z') return { type: 'undo' };
   if (key >= '1' && key <= '4') return { type: 'select', layer: Number(key) - 1 };
+  if (key === '0') return { type: 'select-song' };
   return null;
 }

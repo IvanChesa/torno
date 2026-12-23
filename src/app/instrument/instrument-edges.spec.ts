@@ -49,6 +49,8 @@ const IDLE_AUDIO: InstrumentStatus = {
   recordLayer: -1,
   standby: false,
   layers: [LIBRARY, EMPTY, RECORDING, EMPTY],
+  song: null,
+  songLoading: null,
 };
 const TAKING: InstrumentStatus = { ...IDLE_AUDIO, recording: 'count-in', recordLayer: 0 };
 const CONTEXT: DisplayContext = {
@@ -81,6 +83,8 @@ const turn = (c: ControlId, steps: number): InstrumentInput => ({
   control: c,
   steps,
 });
+/** Las listas del menú, por su sitio. */
+const [SONG, SOUND, LOOP, INPUT, SESSION, HELP] = [0, 1, 2, 3, 4, 5] as const;
 /** Abre el menú y entra por `path` (índices). */
 const into = (...path: number[]): InstrumentInput[] => [
   press('main'),
@@ -127,32 +131,32 @@ describe('entradas que no hacen nada', () => {
 
 describe('bloqueos durante una toma (también en la cuenta previa)', () => {
   it.each([
-    ['calibrar', [2, 1, 1]],
-    ['guardar', [3, 0]],
-    ['cargar', [3, 1]],
-    ['exportar la mezcla', [3, 2, 2]],
-    ['exportar las pistas', [3, 3]],
-    ['borrar la capa', [3, 4]],
-    ['sesión nueva', [3, 5]],
-    ['elegir un sonido', [0, 0, 0]],
+    ['calibrar', [INPUT, 1, 1]],
+    ['guardar', [SESSION, 0]],
+    ['cargar', [SESSION, 1]],
+    ['exportar la mezcla', [SESSION, 2, 2]],
+    ['exportar las pistas', [SESSION, 3]],
+    ['borrar la capa', [SESSION, 4]],
+    ['sesión nueva', [SESSION, 5]],
+    ['elegir un sonido', [SOUND, 0, 0]],
   ])('%s', (_name, path) => {
     expect(play(into(...path), TAKING).intents).toEqual([{ type: 'locked' }]);
   });
 
   it('el reverso de la capa, el tempo y el disco', () => {
     // BUCLE → REVERSO: entrar a ajustarlo se puede; girarlo, no.
-    expect(play([...into(1, 3), turn('main', 1)], TAKING).intents).toEqual([{ type: 'locked' }]);
+    expect(play([...into(LOOP, 3), turn('main', 1)], TAKING).intents).toEqual([{ type: 'locked' }]);
     expect(play([{ type: 'set', control: 'main', value: 100 }], TAKING).intents).toEqual([
       { type: 'locked' },
     ]);
   });
 
   it('borrar el autoguardado sí se puede; una confirmación que llega durante la toma, no', () => {
-    const asked = play(into(3, 6)).state;
+    const asked = play(into(SESSION, 6)).state;
     expect(play([turn('main', 1), press('main')], TAKING, asked).intents).toEqual([
       { type: 'clear-autosave' },
     ]);
-    const clear = play(into(3, 4)).state;
+    const clear = play(into(SESSION, 4)).state;
     expect(play([turn('main', 1), press('main')], TAKING, clear).intents).toEqual([
       { type: 'locked' },
     ]);
@@ -161,16 +165,16 @@ describe('bloqueos durante una toma (también en la cuenta previa)', () => {
 
 describe('volver en el menú', () => {
   it('desde una confirmación (girar a la izquierda es «Cancelar»), un texto y un ajuste numérico', () => {
-    const asked = play(into(3, 4)).state;
+    const asked = play(into(SESSION, 4)).state;
     const left = play([turn('main', 1), turn('main', -1)], IDLE_AUDIO, asked).state;
     expect(left.menu.confirm?.yes).toBe(false);
     expect(play([hold('main')], IDLE_AUDIO, asked).state.menu.confirm).toBeNull();
-    const reading = play(into(4, 1)).state;
+    const reading = play(into(HELP, 1)).state;
     expect(reading.menu.reading).toBe(true);
     expect(play([turn('main', 1)], IDLE_AUDIO, reading).state).toEqual(reading);
     expect(play([{ type: 'escape' }], IDLE_AUDIO, reading).state.menu.reading).toBe(false);
     // PANORAMA: se prueba a la derecha y Esc lo devuelve al centro.
-    const pan = play([...into(1, 4), turn('main', 3), { type: 'escape' }]);
+    const pan = play([...into(LOOP, 4), turn('main', 3), { type: 'escape' }]);
     expect(pan.intents).toEqual([
       { type: 'set-pan', layer: 0, pan: 0.15 },
       { type: 'set-pan', layer: 0, pan: 0 },
@@ -179,12 +183,13 @@ describe('volver en el menú', () => {
 
   it('un ajuste en el tope no cambia nada', () => {
     // GANANCIA ya en 100 %: Inicio no existe en el menú, pero girar mucho se queda en 200 %.
-    const { intents } = play([...into(2, 0), turn('main', 100), turn('main', 1)]);
+    const { intents } = play([...into(INPUT, 0), turn('main', 100), turn('main', 1)]);
     expect(intents).toEqual([{ type: 'set-input-gain', gain: 2 }]);
   });
 
   it('un camino que no lleva a una lista devuelve la última lista válida', () => {
-    expect(listAt([0, 0, 0])).toBe(listAt([0, 0]));
+    expect(listAt([SOUND, 0, 0])).toBe(listAt([SOUND, 0]));
+    expect(listAt([SONG, 0])).toBe(listAt([SONG]));
     expect(listAt([99])).toBe(MENU);
   });
 });
@@ -198,7 +203,7 @@ describe('pantalla', () => {
   });
 
   it('la latencia: automática con su estimación, calibrada o manual', () => {
-    const latency = play(into(2, 1)).state;
+    const latency = play(into(INPUT, 1)).state;
     expect(displayModel(latency, IDLE_AUDIO, CONTEXT).rows.map((r) => r.value)).toEqual([
       '42 MS •',
       '',
@@ -216,7 +221,7 @@ describe('pantalla', () => {
   });
 
   it('los sonidos marcan el que suena en la capa (o APAGADO si está vacía)', () => {
-    const drums = play(into(0, 0)).state;
+    const drums = play(into(SOUND, 0)).state;
     expect(displayModel(drums, IDLE_AUDIO, CONTEXT).rows).toEqual([
       { label: 'ALFAR', value: '•', selected: true, editing: false },
       { label: 'HORNO', value: '', selected: false, editing: false },
@@ -240,7 +245,7 @@ describe('pantalla', () => {
   });
 
   it('el panorama, la ganancia y las listas', () => {
-    const loop = play([...into(1, 4), turn('main', -4)]).state;
+    const loop = play([...into(LOOP, 4), turn('main', -4)]).state;
     expect(displayModel(loop, IDLE_AUDIO, CONTEXT).rows[4]).toEqual({
       label: 'PANORAMA',
       value: 'I 20',
@@ -249,7 +254,7 @@ describe('pantalla', () => {
     });
     const right = play([turn('main', 8), press('main')], IDLE_AUDIO, loop).state;
     expect(displayModel(right, IDLE_AUDIO, CONTEXT).rows[4]?.value).toBe('D 20');
-    const input = play(into(2)).state;
+    const input = play(into(INPUT)).state;
     expect(displayModel(input, IDLE_AUDIO, CONTEXT).rows.map((r) => r.value)).toEqual([
       '100 %',
       '›',
@@ -257,13 +262,13 @@ describe('pantalla', () => {
   });
 
   it('las confirmaciones: borrar la capa, el autoguardado y sustituir una grabación', () => {
-    expect(displayModel(play(into(3, 4)).state, IDLE_AUDIO, CONTEXT).lines).toEqual([
+    expect(displayModel(play(into(SESSION, 4)).state, IDLE_AUDIO, CONTEXT).lines).toEqual([
       '¿BORRAR LA CAPA 1?',
     ]);
-    expect(displayModel(play(into(3, 6)).state, IDLE_AUDIO, CONTEXT).lines).toEqual([
+    expect(displayModel(play(into(SESSION, 6)).state, IDLE_AUDIO, CONTEXT).lines).toEqual([
       '¿BORRAR EL AUTOGUARDADO?',
     ]);
-    const replace = play([{ type: 'select', layer: 2 }, ...into(0, 1, 0)]).state;
+    const replace = play([{ type: 'select', layer: 2 }, ...into(SOUND, 1, 0)]).state;
     expect(displayModel(replace, IDLE_AUDIO, CONTEXT).lines).toEqual([
       '¿SUSTITUIR LA GRABACIÓN DE LA CAPA 3?',
     ]);
@@ -277,9 +282,9 @@ describe('valores para los lectores de pantalla', () => {
       controls: { ...initialState().controls, bpm: 115.2 },
     };
     expect(controlValue('main', fitted, IDLE_AUDIO)?.text).toBe('115,2 pulsos por minuto');
-    const gain = play([...into(2, 0), turn('main', 2)]).state;
+    const gain = play([...into(INPUT, 0), turn('main', 2)]).state;
     expect(controlValue('main', gain, IDLE_AUDIO)?.text).toBe('Menú: ganancia: 110');
-    const list = play(into(3)).state;
+    const list = play(into(SESSION)).state;
     expect(controlValue('main', list, IDLE_AUDIO)?.text).toBe('Menú: guardar');
     const held = { ...play([{ type: 'select', layer: 2 }]).state, discHeld: true };
     const audio = {

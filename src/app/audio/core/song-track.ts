@@ -215,13 +215,14 @@ export class SongTrack {
     this.setFilter(0);
   }
 
-  /** Corta todo en seco (cargar una sesión con la salida ya apagada). */
+  /** Corta todo en seco y vuelve a los ajustes de partida (al cargar una sesión, sin salida). */
   silence(): void {
     for (let i = 0; i < SONG_VOICES; i++) this.#voices[i]!.release();
     this.#current = -1;
     this.remove();
-    this.#filterL.settle();
-    this.#filterR.settle();
+    this.level = DEFAULT_SONG_LEVEL;
+    this.repeat = false;
+    this.settle();
   }
 
   /** ¿Suena alguna voz que sigue al disco (agarrado o apagándose al soltarlo)? */

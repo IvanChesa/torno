@@ -42,6 +42,8 @@ function status(change: Partial<InstrumentStatus> = {}): InstrumentStatus {
     recordLayer: -1,
     standby: false,
     layers: [SOUND, EMPTY, EMPTY, EMPTY],
+    song: null,
+    songLoading: null,
     ...change,
   };
 }

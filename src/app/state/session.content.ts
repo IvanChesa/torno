@@ -1,7 +1,8 @@
 /**
  * Textos de los avisos del instrumento: el corto (pantalla, en mayúsculas) y la frase para leer.
  * El motor y el núcleo devuelven códigos; aquí se convierten en texto. Revisados por Iván (05-11),
- * menos el aviso del reposo, que cambia en la fase 11.
+ * menos el aviso del reposo, que cambia en la fase 11, y los de la canción (`noSong`, `bar…`,
+ * `headphones` y los problemas `song-…`), que son de la 12.
  */
 export interface MessageText {
   /** Para la pantalla del aparato. */
@@ -37,6 +38,15 @@ export const SESSION_CONTENT = {
     autosaveCleared: message('AUTOGUARDADO BORRADO', 'Autoguardado borrado de este navegador.'),
     calibrated: (ms: string) =>
       message(`LATENCIA ${ms} MS`, `Latencia calibrada: ${ms} milisegundos.`),
+    noSong: message(
+      'NO HAY CANCIÓN',
+      'Primero pon una canción, del menú CANCIÓN o de «Poner una canción».',
+    ),
+    barMarked: message('1 MARCADO', 'El compás de la canción empieza ahí.'),
+    barFailed: message(
+      'NO SE HA MARCADO',
+      'Para marcar el 1, pulsa mientras suena la canción y con el disco suelto.',
+    ),
     calibrating: message('CALIBRANDO', 'Calibrando: no toques nada mientras suenan los clics.'),
     exporting: message('EXPORTANDO', 'Exportando…'),
   },
@@ -116,6 +126,9 @@ export const SESSION_CONTENT = {
     standby: 'En reposo: pulsa «Reproducir» para volver.',
     retry: 'Reintentar',
   },
+
+  /** Con una canción puesta y el micrófono abierto, durante toda la toma. */
+  headphones: 'Usa auriculares: sin ellos, la toma graba también la canción.',
 
   recovery: {
     question: (date: string) => `Hay una sesión autoguardada en este navegador (${date}).`,

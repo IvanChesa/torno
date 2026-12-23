@@ -422,7 +422,8 @@ describe('sesiones y memoria', () => {
     expect(h.core.beat).toBe(-1.5);
     h.send({ type: 'reset' });
     h.render(RATE / 10);
-    expect(h.status().song.present).toBe(false);
+    // Todo vuelve a su punto de partida: también el volumen y «repetir», que se quedan al quitarla.
+    expect(h.status().song).toMatchObject({ present: false, level: 0.8, repeat: false });
     expect(h.core.beat).toBe(0);
   });
 

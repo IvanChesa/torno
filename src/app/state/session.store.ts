@@ -28,6 +28,8 @@ import {
   type EngineState,
   type MicState,
   type Notice,
+  type SongLoading,
+  type SongOptions,
   type TornoSettings,
 } from '../audio/engine';
 import {
@@ -43,6 +45,7 @@ import {
   type InstrumentState,
   type InstrumentStatus,
   type LayerControls,
+  type SongControls,
 } from '../instrument';
 import { SESSION_CONTENT, type MessageText } from './session.content';
 
@@ -127,6 +130,9 @@ const FIRST_SOUNDS_KEPT = 8;
  */
 const EVENT_CLOCK_SLACK_MS = 60_000;
 
+/** Lo que se abre con el selector de archivos: una sesión o un archivo de audio propio. */
+export type PickedFile = 'session' | 'song';
+
 export interface StoreMessage extends MessageText {
   readonly id: number;
   readonly tone: 'info' | 'error';
@@ -147,6 +153,8 @@ const SILENT_STATUS: InstrumentStatus = {
     lengthBeats: 0,
     positionBeats: 0,
   })),
+  song: null,
+  songLoading: null,
 };
 
 const text = SESSION_CONTENT;
@@ -188,6 +196,10 @@ export class SessionStore {
   /** Un toque llegó antes de poder activar el sonido: hay que pedir otro. */
   readonly needsGesture = computed(
     () => this.#needsGesture() || this.#engineState() === 'needs-gesture',
+  );
+  /** Se graba con el micrófono y suena una canción: sin auriculares, la toma la graba también. */
+  readonly headphones = computed(
+    () => this.#mic() === 'on' && this.#audio().recording !== 'idle' && this.#audio().song !== null,
   );
   /** Lo que se lee en voz, con antirrebote (para la región `aria-live`). */
   readonly announcement = this.#announcement.asReadonly();
@@ -233,7 +245,12 @@ export class SessionStore {
   /** Cuándo se movió un control por última vez (`-Infinity`: nunca, o ya no cuenta). */
   #lastLocalChange = -Infinity;
   #nextMessageId = 1;
-  #filePicker: (() => void) | null = null;
+  #filePicker: ((kind: PickedFile) => void) | null = null;
+  /** El archivo que se acaba de elegir para ponerlo como canción. */
+  #songFile: File | null = null;
+  /** La canción que se prepara, y cuándo pasó por última vez a los signals. */
+  #songLoading: SongLoading | null = null;
+  #songLoadingAt = -Infinity;
   /**
    * La primera reproducción está esperando a que su sonido llegue a la capa. Mientras, otro
    * «reproducir» no hace nada (si no, el transporte arrancaría vacío y el sonido entraría en cola un
@@ -307,8 +324,15 @@ export class SessionStore {
   }
 
   /** Abre el selector de archivos (lo registra el instrumento: tiene que abrirse en el gesto). */
-  setFilePicker(open: (() => void) | null): void {
+  setFilePicker(open: ((kind: PickedFile) => void) | null): void {
     this.#filePicker = open;
+  }
+
+  /** Pone como canción un archivo de audio elegido en el selector. No sale del dispositivo. */
+  openSong(file: File): void {
+    this.#songFile = file;
+    this.input({ type: 'choose-song-file' });
+    this.#songFile = null;
   }
 
   // --- Diagnóstico (`?diagnostico=1`) -----------------------------------------------------------
@@ -512,9 +536,13 @@ export class SessionStore {
       case 'locked':
         this.#show(text.messages.locked);
         return;
+      case 'no-song':
+        this.#show(text.messages.noSong);
+        return;
       case 'open':
+      case 'open-song':
         // El selector de archivos tiene que abrirse dentro del gesto.
-        this.#filePicker?.();
+        this.#filePicker?.(intent.type === 'open' ? 'session' : 'song');
         return;
       case 'wake':
         // Reanudar el contexto, también dentro del gesto.
@@ -525,8 +553,10 @@ export class SessionStore {
         return;
       case 'play':
       case 'start-with-sound':
+      case 'set-song':
+      case 'set-song-file':
         // Reproducir también saca del reposo, dentro del gesto: su botón va en la trasera del aparato
-        // y desde delante no se ve (revisión de la fase 11, #2).
+        // y desde delante no se ve (revisión de la fase 11, #2). Poner una canción es reproducirla.
         if (this.#engine?.state === 'standby') this.#engine.wake();
         break;
       case 'set-level':
@@ -535,14 +565,31 @@ export class SessionStore {
       case 'set-reverse':
       case 'set-filter':
       case 'set-tempo':
+      case 'set-song-repeat':
+      case 'set-song-tempo':
+      case 'remove-song':
         this.#lastLocalChange = performance.now();
         break;
     }
-    if (this.#engine) this.#run(this.#engine, intent);
-    else void this.start().then((engine) => engine && this.#run(engine, intent));
+    if (this.#engine) {
+      this.#run(this.#engine, intent, this.#songFile);
+      return;
+    }
+    const file = this.#songFile;
+    // Mientras llega el motor (la primera vez), la pantalla ya dice qué canción se prepara.
+    if (intent.type === 'set-song') {
+      this.#showSongLoading({ source: 'library', id: intent.song, progress: 0 });
+    } else if (file) {
+      this.#showSongLoading({ source: 'file', id: file.name, progress: null });
+    }
+    void this.start().then((engine) => {
+      if (engine) this.#run(engine, intent, file);
+      else this.#showSongLoading(null);
+    });
   }
 
-  #run(engine: AudioEngine, intent: InstrumentIntent): void {
+  /** `file`: el archivo elegido, si la intención es ponerlo como canción. */
+  #run(engine: AudioEngine, intent: InstrumentIntent, file: File | null): void {
     switch (intent.type) {
       case 'play':
         if (this.#startingWithSound) return;
@@ -593,8 +640,28 @@ export class SessionStore {
         this.#autosave();
         return;
       case 'set-tempo':
-        engine.send({ type: 'set-tempo', bpm: intent.bpm });
+      case 'set-song-tempo':
+        engine.send({ type: intent.type, bpm: intent.bpm });
         this.#autosave();
+        return;
+      case 'set-song':
+        engine.playSong(intent.song, this.#songOptions());
+        this.#showSongLoading(engine.songLoading);
+        return;
+      case 'set-song-file':
+        if (file) engine.playSongFile(file, this.#songOptions());
+        this.#showSongLoading(engine.songLoading);
+        return;
+      case 'remove-song':
+        engine.send({ type: 'set-song', song: null });
+        this.#autosave();
+        return;
+      case 'set-song-repeat':
+        engine.send({ type: 'set-song-repeat', repeat: intent.repeat });
+        this.#autosave();
+        return;
+      case 'mark-bar':
+        this.#markBar(engine, intent.at);
         return;
       case 'set-volume':
         engine.send({ type: 'set-volume', volume: intent.volume });
@@ -646,6 +713,21 @@ export class SessionStore {
       default:
         return;
     }
+  }
+
+  /** Una canción que se pone suena en cuanto está, con el volumen y el filtro que hay. */
+  #songOptions(): SongOptions {
+    return { ...this.#state().controls.song, play: true };
+  }
+
+  /** «Marcar el 1»: el pulso que salía por el altavoz en `at` es principio de compás. */
+  #markBar(engine: AudioEngine, at: number): void {
+    const status = this.#latest;
+    if (!status) return;
+    const elapsed = status.transport === 'playing' ? at - this.#latestAt : 0;
+    engine.send({ type: 'mark-bar', beat: status.beat + (elapsed * status.bpm) / 60_000 });
+    this.#show(text.messages.barMarked);
+    this.#autosave();
   }
 
   async #task(busy: Busy, run: () => Promise<void>): Promise<void> {
@@ -734,6 +816,9 @@ export class SessionStore {
         for (let i = 0; i < event.status.noticeCount; i++) this.#onNotice(event.status.notices[i]!);
         this.#scheduleStatus();
         return;
+      case 'song':
+        this.#showSongLoading(event.loading);
+        return;
       case 'mic':
         this.#mic.set(event.mic);
         return;
@@ -741,6 +826,20 @@ export class SessionStore {
         this.#show(text.problems[event.code], 'error');
         return;
     }
+  }
+
+  /** La canción que se prepara: su progreso llega a los signals como mucho 10 veces por segundo. */
+  #showSongLoading(loading: SongLoading | null): void {
+    const before = this.#songLoading;
+    this.#songLoading = loading;
+    const same = before?.id === loading?.id && before?.source === loading?.source;
+    const now = performance.now();
+    if (same && (!loading || now - this.#songLoadingAt < STATUS_INTERVAL_MS)) return;
+    this.#songLoadingAt = now;
+    // Al entrar la canción, el estado que la trae pasa a la vez: la pantalla no parpadea.
+    this.#flushStatus();
+    this.#audio.update((audio) => ({ ...audio, songLoading: loading }));
+    if (!same) this.#announce();
   }
 
   #syncEngineState(engine: AudioEngine): void {
@@ -766,8 +865,12 @@ export class SessionStore {
           if (notice.reason === 'too-long') this.#show(m.tooLong, 'error');
           else if (notice.reason === 'no-memory') this.#show(m.noMemory, 'error');
           else if (notice.reason === 'disc') this.#show(m.releaseDisc, 'error');
-        } else if (notice.reason === 'empty') {
-          this.#show(notice.command === 'redo' ? m.nothingToRedo : m.nothingToUndo);
+        } else if (notice.command === 'mark-bar') {
+          this.#show(m.barFailed, 'error');
+        } else if (notice.command === 'undo' && notice.reason === 'empty') {
+          this.#show(m.nothingToUndo);
+        } else if (notice.command === 'redo' && notice.reason === 'empty') {
+          this.#show(m.nothingToRedo);
         } else if (notice.command === 'calibrate') {
           this.#show(m.stopFirst, 'error');
         } else if (notice.command === 'load-session') {
@@ -783,6 +886,7 @@ export class SessionStore {
         return;
       case 'take-committed':
       case 'sound-applied':
+      case 'song-started':
         this.#autosave();
         return;
       default:
@@ -813,6 +917,7 @@ export class SessionStore {
     if (before.transport !== status.transport || before.recording !== status.recording) {
       this.#announce();
     }
+    const { song } = status;
     this.#audio.set({
       transport: status.transport,
       recording: status.recording,
@@ -828,6 +933,17 @@ export class SessionStore {
         lengthBeats: layer.lengthBeats,
         positionBeats: layer.positionBeats,
       })),
+      song: song.present
+        ? {
+            source: song.source,
+            id: song.id,
+            bpm: song.bpm,
+            position: song.position,
+            duration: song.duration,
+            pending: song.pending,
+          }
+        : null,
+      songLoading: this.#songLoading,
     });
     const details = this.#details();
     if (
@@ -896,8 +1012,14 @@ export class SessionStore {
       const { level, muted, pan, reversed, filter } = layer;
       return { level, muted, pan, reversed, filter };
     });
+    let { song }: { song: SongControls } = state.controls;
+    const { level, filter, repeat } = status.song;
+    if (song.level !== level || song.filter !== filter || song.repeat !== repeat) {
+      changed = true;
+      song = { level, filter, repeat };
+    }
     if (changed) {
-      this.#state.set({ ...state, controls: { ...state.controls, layers, bpm: status.bpm } });
+      this.#state.set({ ...state, controls: { ...state.controls, layers, song, bpm: status.bpm } });
     }
   }
 

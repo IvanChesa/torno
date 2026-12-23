@@ -227,6 +227,7 @@ describe('la pantalla', () => {
     rows: [],
     status: 'TOMA LIBRE',
     pilots: [],
+    song: false,
     summary: '',
     ...change,
   });

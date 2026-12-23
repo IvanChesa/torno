@@ -5,6 +5,7 @@
  */
 import { BIG_STEP, DEFAULT_BPM, LAYER_COUNT, MAX_BPM, MIN_BPM } from './constants';
 import { INSTRUMENT_CONTENT } from './instrument.content';
+import { SONG_CONTENT } from './song.content';
 
 export type ControlId =
   | 'play'
@@ -39,7 +40,7 @@ export interface ControlSpec {
   readonly gestures: readonly Gesture[];
 }
 
-const text = INSTRUMENT_CONTENT.controls;
+const text = { ...INSTRUMENT_CONTENT.controls, ...SONG_CONTENT.controls };
 
 function key(id: ControlId, content: { name: string; hint: string }, hold = true): ControlSpec {
   return {

@@ -428,8 +428,9 @@ export class AudioEngine {
         this.#status = event;
         for (let i = 0; i < event.noticeCount; i++) this.#onNotice(event.notices[i]!);
         for (const waiter of this.#statusWaiters) waiter(event);
-        this.#songs.onStatus(event);
         this.#emit({ type: 'status', status: event });
+        // Después: cuando diga que la canción ya está, quien escucha tiene el estado que la trae.
+        this.#songs.onStatus(event);
         return;
       case 'session':
         this.#sessions.get(event.id)?.(event.session);
@@ -819,6 +820,11 @@ export class AudioEngine {
   }
 
   // --- Canción ----------------------------------------------------------------------------------
+
+  /** La canción que se está preparando, o `null`. */
+  get songLoading(): SongLoading | null {
+    return this.#songs.loading;
+  }
 
   /** Pone una canción incluida. Si ya es la que está puesta, vuelve al principio. */
   playSong(id: string, options: SongOptions): void {

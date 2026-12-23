@@ -340,6 +340,8 @@ describe('la pose en el modelo', () => {
       lengthBeats: 0,
       positionBeats: 0,
     })),
+    song: null,
+    songLoading: null,
   };
   const display = displayModel(state, audio, {
     recordSeconds: 0,

@@ -16,4 +16,6 @@ export * from './menu';
 export * from './motion';
 export * from './plate';
 export * from './pose';
+export * from './song.content';
+export * from './songs';
 export * from './sounds';
