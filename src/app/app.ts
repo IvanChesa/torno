@@ -13,6 +13,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { APP_CONTENT } from './app.content';
 import { applyCaptureMode, isCaptureMode } from './core/capture-mode';
+import { closeTipsOnEscape } from './core/icon-tips';
 import { MotionPreference } from './core/motion';
 import { startReveal } from './core/reveal';
 import { SITE_CONFIG } from './core/site.config';
@@ -306,6 +307,7 @@ export class App {
     inject(ViewportScroller).setOffset(() => anchorOffset(this.document));
     afterNextRender(() => {
       applyCaptureMode(this.document);
+      destroyRef.onDestroy(closeTipsOnEscape(this.document));
       // La aparición escalonada, solo con movimiento y fuera de las capturas (core/reveal.ts).
       const main = this.document.getElementById(MAIN_ID);
       if (main && !this.motion.still() && !isCaptureMode(location.search)) {
