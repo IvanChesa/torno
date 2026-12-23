@@ -1,8 +1,8 @@
 # Informe: Fase 12 (canciones)
 
 - **Rama:** `fase-12-canciones` (desde el `main` local, `de6804e`), solo en local: sin fusionar, sin push y sin etiqueta
-- **Fecha:** 12.a, 2026-12-23
-- **Estado:** en curso. **Entrega 12.a terminada: parada prevista** hasta que Iván escuche las canciones y diga cuáles se quedan. Las entregas 12.b a 12.h, sin empezar
+- **Fecha:** 12.a, 2026-12-23; de la 12.b a la 12.h, desde el 2026-12-23
+- **Estado:** en curso. Iván escuchó las canciones el 23-12 («Se quedan todas», sin cambios) y la fase sigue con las entregas 12.b a 12.h, hasta la parada de antes de fusionar
 
 ## 0. Plan de la fase
 
@@ -20,6 +20,17 @@
 **Riesgos:** que suenen a demo (no se arregla con código: por eso la parada va aquí); el tiempo de render en el móvil; y que los tests, con seis canciones de casi dos minutos, alarguen `npm run check`.
 
 **Skills consultadas:** `dataviz`, para la figura de §7. No hay skill de audio.
+
+**Plan de las entregas 12.b a 12.h** (desde el 23-12, con el OK de Iván a las canciones y con la 1.2.1 ya en la rama):
+1. **12.b, el motor.** Una pista estéreo aparte de las capas (`audio/core/song*.ts`), en Int16 y por páginas, con sus voces, su filtro y su volumen; el protocolo sube a la versión 5. El render pasa a ir por orden de tiempo, para que la canción empiece a sonar sin esperar a que esté entera, y se comprueba que salen los mismos bytes que escuchó Iván. Medir la memoria antes de seguir.
+2. **12.c, el tempo.** La canción se ata a los pulsos del transporte, con su BPM si lo tiene y a velocidad normal si no. «Tempo por pulsaciones» y «Marcar el 1» para un archivo propio.
+3. **12.d, el archivo propio** (`audio/engine/`): la duración antes de decodificar, los errores a la vista y nada por la red.
+4. **12.e, el instrumento:** el menú CANCIÓN, el destino del disco y del brazo, la pantalla, la etiqueta del disco, el plato HTML y «Poner una canción».
+5. **12.f, las sesiones:** `.torno`, autoguardado y exportar.
+6. **12.g, los textos,** con `reviewed: false`.
+7. **12.h, el cierre:** tests, e2e, axe, medidas, capturas, revisión independiente y parada **antes de fusionar**.
+
+**Riesgos de estas entregas:** la memoria en el móvil; el JS inicial, que va a 1,4 kB de su aviso; y que dos relojes (la canción y los bucles) se separen: por eso la canción no lleva reloj propio, sino que su posición sale siempre del pulso del transporte.
 
 ## 1. Resumen
 
@@ -47,7 +58,7 @@ En la web no cambia nada todavía: las canciones no están conectadas al instrum
 
 | Criterio | Estado | Evidencia |
 |---|---|---|
-| Iván ha elegido las canciones tras escucharlas | ⏳ | Es la parada de ahora |
+| Iván ha elegido las canciones tras escucharlas | ✅ | El 23-12, después de escuchar los seis WAV: «Se quedan todas», sin pedir cambios |
 | Poner una canción cuesta dos pulsaciones como mucho y nada suena antes | — | 12.e |
 | Disco, brazo y tempo, sin clics ni deriva | — | 12.b y 12.c |
 | 0 peticiones de red con un archivo propio | — | 12.d |
@@ -61,7 +72,7 @@ En la web no cambia nada todavía: las canciones no están conectadas al instrum
 | Tarea | Estado | Notas |
 |---|---|---|
 | 12.a Las canciones | hecha, salvo la conexión con el worker | El render en `synth.worker` y el aviso de carga pasan a la 12.b (§4, 1) |
-| 12.b a 12.h | no empezadas | Esperan a que Iván elija |
+| 12.b a 12.h | en curso | Desde el 23-12 |
 
 ### Las seis canciones
 
@@ -102,7 +113,7 @@ Errores que salieron midiendo y ya están corregidos:
 ## 4. Desviaciones del plan y motivo
 
 1. **El render en `synth.worker`, el trozo aparte y el aviso de carga pasan a la 12.b.** El plan los pone en la 12.a, pero necesitan mensajes nuevos en `protocol.ts` y `PROTOCOL_VERSION` + 1, que son de la 12.b, y no hay dónde elegir una canción hasta la 12.e. Lo que sí está comprobado es que funcionará: las canciones se renderizan en un worker de Chromium y de WebKit, y Angular las saca a su propio trozo con un `import()` dentro de `synth.worker` (§10, 1).
-2. **El Preludio dura 2:12**, doce segundos más de los dos minutos. Tocado entero no baja de ahí sin correr o sin cambiar el tempo que lo empareja con los bucles. Prefiero dejarlo entero y que lo decida Iván: la alternativa es quitar cuatro compases.
+2. **El Preludio dura 2:12**, doce segundos más de los dos minutos. Tocado entero no baja de ahí sin correr o sin cambiar el tempo que lo empareja con los bucles. **Desviación aceptada por Iván el 23-12:** se queda entero.
 3. **Dos clásicos van recortados.** A «Para Elisa» le falta el segundo episodio, el de las notas repetidas en el bajo. La Gymnopédie toca los compases 1 a 31 y el segundo final, porque la pieza repite casi lo mismo dos veces. Las dos quedan por debajo de los dos minutos.
 4. **`npm test` tiene una parte más, `npm run test:songs`.** Renderiza las seis canciones enteras, sin cobertura. Dentro de `test:node`, la cobertura las hacía unas seis veces más lentas: los tests de Node pasaban de unos 30 s a 100.
 
@@ -154,8 +165,7 @@ Ninguna.
 
 ## 9. Pendientes y `TODO(ivan)`
 
-- `TODO(ivan):` **escuchar los seis WAV** de `torno-canciones\` y decir cuáles se quedan y qué cambiaría.
-- `TODO(ivan):` **el Preludio**, ¿entero (2:12) o recortado para bajar de dos minutos?
+- Hecho el 23-12: Iván ha escuchado los seis WAV de `torno-canciones\`. «Se quedan todas», y el Preludio, entero, con sus 2:12.
 
 ## 10. Propuestas para la 12.b
 
