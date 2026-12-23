@@ -1,4 +1,4 @@
-// Niveles de calidad del 3D (PLAN §4.6 y §5): el nivel inicial, el DPR, el MSAA, la bajada
+// Niveles de calidad del 3D (PLAN §4.6 y §5): el nivel inicial, el DPR, las franjas, la bajada
 // automática cuando los FPS no llegan y la memoria de vídeo estimada.
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,6 +10,7 @@ import {
   MONITOR_FRAMES,
   QUALITY,
   QUALITY_LEVELS,
+  stripRows,
   textureBytes,
   type DeviceHints,
 } from './quality';
@@ -62,58 +63,58 @@ describe('niveles', () => {
     expect(initialQuality({ ...DESKTOP, cores: 0, memoryGb: 0 })).toBe('high');
   });
 
-  it('la densidad tiene un techo por nivel, y en la página cabe con MSAA', () => {
+  it('la densidad tiene un techo por nivel, y en la página cabe de una vez', () => {
     // El aparato en la página: su caja no pasa de 637 × 510 px CSS en ninguna ventana.
-    const page = { width: 637, height: 510, samples: 4 };
-    expect(canvasPlan('high', 3, page)).toEqual({ pixelRatio: 2, samples: 4 });
-    expect(canvasPlan('medium', 3, page)).toEqual({ pixelRatio: 1.5, samples: 4 });
-    expect(canvasPlan('low', 3, page)).toEqual({ pixelRatio: 1.25, samples: 4 });
-    expect(canvasPlan('high', 1.5, page)).toEqual({ pixelRatio: 1.5, samples: 4 });
+    const page = { width: 637, height: 510 };
+    expect(canvasPlan('high', 3, page)).toEqual({ pixelRatio: 2, strips: 1 });
+    expect(canvasPlan('medium', 3, page)).toEqual({ pixelRatio: 1.5, strips: 1 });
+    expect(canvasPlan('low', 3, page)).toEqual({ pixelRatio: 1.25, strips: 1 });
+    expect(canvasPlan('high', 1.5, page)).toEqual({ pixelRatio: 1.5, strips: 1 });
     // Con la página alejada (menos de 1×) se pinta más de lo que se ve, como siempre.
     for (const density of [1, 0.5, 0]) {
-      expect(canvasPlan('high', density, page)).toEqual({ pixelRatio: 1, samples: 4 });
+      expect(canvasPlan('high', density, page)).toEqual({ pixelRatio: 1, strips: 1 });
     }
     // Sin tamaño aún, lo del nivel.
-    const none = { width: 0, height: 0, samples: 4 };
-    expect(canvasPlan('high', 2, none)).toEqual({ pixelRatio: 2, samples: 4 });
+    expect(canvasPlan('high', 2, { width: 0, height: 0 })).toEqual({ pixelRatio: 2, strips: 1 });
   });
 
-  // El aparato a pantalla completa, en px CSS, y la densidad de la pantalla.
-  it('a pantalla completa, si el MSAA no cabe, todos los píxeles y el filtro', () => {
-    const plan = (density: number, width: number, height: number) =>
-      canvasPlan('high', density, { width, height, samples: 4 });
-    // Un monitor de 1080p al 100 %: el MSAA aún cabe.
-    expect(plan(1, 1105, 884)).toEqual({ pixelRatio: 1, samples: 4 });
-    // Uno de 1440p al 100 y al 125 %, un portátil a 2× y un 4K al 150 %: ya no.
-    expect(plan(1, 1474, 1180)).toEqual({ pixelRatio: 1, samples: 0 });
-    expect(plan(1.25, 1260, 1008)).toEqual({ pixelRatio: 1.25, samples: 0 });
-    expect(plan(2, 946, 757)).toEqual({ pixelRatio: 2, samples: 0 });
-    expect(plan(1.5, 1474, 1180)).toEqual({ pixelRatio: 1.5, samples: 0 });
-  });
-
-  // Revisión de la fase 13, #4: la memoria de §5 se cumple en todas las pantallas densas.
-  it('si tampoco así caben, se pinta lo que cabe; a 1×, no: se vería borroso', () => {
-    // Un 4K al 200 y al 125 %, y un 5K a 2×.
-    for (const [density, width, height] of [
-      [2, 1171, 937],
-      [1.25, 1836, 1468],
-      [2, 1474, 1180],
-    ] as const) {
+  // Revisión de la fase 13, #4 y #9: a pantalla completa, la memoria de §5 y todos los píxeles.
+  it('a pantalla completa, las franjas justas para que quepa con todos los píxeles', () => {
+    // El aparato, en px CSS, la densidad de la pantalla y las franjas en el nivel alto.
+    const screens = [
+      ['1080p al 100 %', 1105, 884, 1, 1],
+      ['1440p al 100 %', 1474, 1180, 1, 2],
+      ['portátil de 1440 × 900 a 2×', 946, 757, 2, 3],
+      ['4K al 150 %', 1474, 1180, 1.5, 5],
+      ['MacBook Pro de 16″ a 2×', 1143, 914, 2, 6],
+      ['iMac de 24″ a 2×', 1290, 1032, 2, 10],
+      ['5K a 2×', 1474, 1180, 2, 31],
+    ] as const;
+    for (const [screen, width, height, density, high] of screens) {
+      expect(canvasPlan('high', density, { width, height }).strips, screen).toBe(high);
       for (const level of QUALITY_LEVELS) {
-        const { pixelRatio, samples } = canvasPlan(level, density, { width, height, samples: 4 });
-        const bytes = drawingBufferBytes(width * pixelRatio, height * pixelRatio, samples);
-        expect(bytes / 2 ** 20, `${level}, ${width}`).toBeLessThanOrEqual(
-          QUALITY[level].maxCanvasMb + 1e-6,
-        );
+        const { maxPixelRatio, maxCanvasMb } = QUALITY[level];
+        const { pixelRatio, strips } = canvasPlan(level, density, { width, height });
+        expect(pixelRatio, `${screen}, ${level}`).toBe(Math.min(density, maxPixelRatio));
+        const megabytes = (count: number) =>
+          drawingBufferBytes(width * pixelRatio, height * pixelRatio, count) / 2 ** 20;
+        expect(megabytes(strips), `${screen}, ${level}`).toBeLessThanOrEqual(maxCanvasMb);
+        if (strips > 1) expect(megabytes(strips - 1)).toBeGreaterThan(maxCanvasMb);
       }
     }
-    expect(canvasPlan('high', 2, { width: 1171, height: 937, samples: 4 }).pixelRatio).toBeCloseTo(
-      1.924,
-      3,
-    );
-    // Un 4K al 100 %: todos sus píxeles, aunque se pase.
-    const large = { width: 2374, height: 1899, samples: 4 };
-    expect(canvasPlan('high', 1, large)).toEqual({ pixelRatio: 1, samples: 0 });
+  });
+
+  it('si ni por franjas cabe, se pinta algo menos; a 1×, no: se vería borroso', () => {
+    // Un 6K a 2×.
+    const large = { width: 1733, height: 1387 };
+    const { pixelRatio, strips } = canvasPlan('high', 2, large);
+    expect(strips).toBe(32);
+    expect(pixelRatio).toBeGreaterThan(1.65);
+    expect(pixelRatio).toBeLessThan(1.75);
+    // Un 4K al 100 % en el nivel bajo: todos sus píxeles, aunque se pase por 4 MB.
+    const huge = { width: 2374, height: 1899 };
+    expect(canvasPlan('low', 1, huge)).toEqual({ pixelRatio: 1, strips: 32 });
+    expect(drawingBufferBytes(huge.width, huge.height, 32) / 2 ** 20).toBeLessThan(40);
   });
 
   it('se baja de uno en uno y el bajo no tiene nada debajo', () => {
@@ -183,8 +184,20 @@ describe('memoria de vídeo', () => {
     );
   });
 
-  it('el lienzo: el suyo, dos veces, y el del destino, con su profundidad; con MSAA, el triple', () => {
-    expect(drawingBufferBytes(100, 100, 0)).toBe(4 * 4 * 10_000);
-    expect(drawingBufferBytes(100, 100, 4)).toBe(3 * 4 * 4 * 10_000);
+  it('el lienzo: el suyo, dos veces, y el destino de una franja, con su profundidad y su MSAA', () => {
+    expect(drawingBufferBytes(100, 100, 1)).toBe(4 * 100 * (200 + 10 * 100));
+    expect(drawingBufferBytes(100, 100, 5)).toBe(4 * 100 * (200 + 10 * 20));
+  });
+
+  it('las franjas tapan todo el alto y sus filas son pares; de una vez, las que haya', () => {
+    expect(stripRows(1181, 1)).toBe(1181);
+    for (const height of [1180, 1181, 1769, 2360]) {
+      for (let strips = 2; strips <= 32; strips++) {
+        const rows = stripRows(height, strips);
+        expect(rows % 2).toBe(0);
+        expect(rows * strips).toBeGreaterThanOrEqual(height);
+        expect((rows - 2) * strips).toBeLessThan(height);
+      }
+    }
   });
 });

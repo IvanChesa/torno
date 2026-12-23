@@ -128,7 +128,8 @@ export class StageDev {
     if (!stats) return '';
     return [
       `${stats.quality} ${Math.round(stats.pixelRatio * 100) / 100}×`,
-      stats.samples ? `MSAA ${stats.samples}` : 'filtro',
+      `MSAA ${stats.samples}`,
+      `${stats.strips} ${stats.strips === 1 ? 'franja' : 'franjas'}`,
       `${stats.drawCalls} llamadas`,
       `${stats.triangles} triángulos`,
       `${stats.geometries} geometrías`,

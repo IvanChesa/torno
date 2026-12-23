@@ -93,7 +93,7 @@ import {
   type SceneMotion,
   type Waveform,
 } from './options';
-import { SceneOutput } from './output';
+import { SceneOutput, type Drawn } from './output';
 import { controlShapes, projectControls, type ControlShape } from './projection';
 import {
   canvasPlan,
@@ -134,8 +134,10 @@ export type SceneEvent =
 export interface SceneStats {
   readonly quality: QualityLevel;
   readonly pixelRatio: number;
-  /** Las muestras del MSAA (`0`: sin él, con el filtro de `SceneOutput`). */
+  /** Las muestras del MSAA, según la tarjeta. */
   readonly samples: number;
+  /** En cuántas franjas se pinta (`SceneOutput`). */
+  readonly strips: number;
   readonly drawCalls: number;
   readonly triangles: number;
   readonly geometries: number;
@@ -241,8 +243,6 @@ export class SceneEngine {
   readonly #camera = new PerspectiveCamera(FOV, 1, 0.01, 10);
   readonly #onEvent: ((event: SceneEvent) => void) | undefined;
   readonly #capture: boolean;
-  /** Las muestras de MSAA que da la tarjeta (4, como el del lienzo de los navegadores). */
-  readonly #samples: number;
   readonly #monitor: FrameMonitor;
   #level: QualityLevel;
   #pose: InstrumentPose;
@@ -273,8 +273,7 @@ export class SceneEngine {
   /** El `requestAnimationFrame` pedido, o 0. */
   #frame = 0;
   #frames = 0;
-  /** Lo del último fotograma, sin la copia al lienzo. */
-  #drawn = { calls: 0, triangles: 0 };
+  #drawn: Drawn = { calls: 0, triangles: 0 };
   #buildMs = 0;
   #ready = false;
   #lost = false;
@@ -322,7 +321,6 @@ export class SceneEngine {
       alpha: true,
       powerPreference: 'high-performance',
     });
-    this.#samples = Math.min(4, this.#renderer.capabilities.maxSamples);
     this.#output = new SceneOutput(this.#renderer);
     this.#renderer.setClearColor(0x000000, 0);
     this.#renderer.toneMapping = NeutralToneMapping;
@@ -527,12 +525,12 @@ export class SceneEngine {
     if (this.#disposed || width <= 0 || height <= 0) return;
     // El mismo tamaño otra vez (el `ResizeObserver` avisa siempre al empezar a observar), salvo
     // decimales de píxel: nada que pintar.
-    const { pixelRatio, samples } = this.#canvasPlan();
+    const { pixelRatio, strips } = this.#canvasPlan();
     const same =
       Math.abs(width - this.#width) < 0.5 &&
       Math.abs(height - this.#height) < 0.5 &&
       pixelRatio === this.#renderer.getPixelRatio() &&
-      samples === this.#output.samples;
+      strips === this.#output.strips;
     if (same) return;
     this.#width = width;
     this.#height = height;
@@ -546,6 +544,7 @@ export class SceneEngine {
       quality: this.#level,
       pixelRatio: this.#renderer.getPixelRatio(),
       samples: this.#output.samples,
+      strips: this.#output.strips,
       drawCalls: this.#drawn.calls,
       triangles: this.#drawn.triangles,
       geometries: info.memory.geometries,
@@ -916,16 +915,16 @@ export class SceneEngine {
 
   /** Cómo se pinta el lienzo con el tamaño, el nivel y la pantalla de ahora. */
   #canvasPlan(): CanvasPlan {
-    const size = { width: this.#width, height: this.#height, samples: this.#samples };
+    const size = { width: this.#width, height: this.#height };
     return canvasPlan(this.#level, globalThis.devicePixelRatio || 1, size);
   }
 
   #applySize(): void {
     if (this.#width <= 0 || this.#height <= 0) return;
-    const { pixelRatio, samples } = this.#canvasPlan();
+    const { pixelRatio, strips } = this.#canvasPlan();
     this.#renderer.setPixelRatio(pixelRatio);
     this.#renderer.setSize(this.#width, this.#height, false);
-    this.#output.setSize(this.#canvas.width, this.#canvas.height, samples);
+    this.#output.setSize(this.#canvas.width, this.#canvas.height, strips);
     this.#camera.aspect = this.#width / this.#height;
     this.#camera.updateProjectionMatrix();
     const build = this.#build;
@@ -1036,10 +1035,7 @@ export class SceneEngine {
       const disc = build.model.controls.get('disc');
       if (disc) disc.rotation.y = (time / 1000) * Math.PI;
     }
-    this.#output.render(this.#scene, this.#camera);
-    const { calls, triangles } = this.#renderer.info.render;
-    this.#drawn = { calls, triangles };
-    this.#output.present();
+    this.#drawn = this.#output.render(this.#scene, this.#camera);
     this.#frames++;
     if (!this.#ready) {
       this.#ready = true;
@@ -1125,7 +1121,7 @@ export class SceneEngine {
     // El entorno: RGBA de media precisión (8 bytes por texel), sin mipmaps.
     const environment = this.#environment?.target;
     if (environment) bytes += environment.width * environment.height * 8;
-    bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, this.#output.samples);
+    bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, this.#output.strips);
     return bytes;
   }
 }

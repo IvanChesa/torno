@@ -102,8 +102,9 @@ for (const density of [1.5, 2]) {
   });
 }
 
-/** El color medio (RGB) de cada imagen. Se leen en una página en blanco: en la web, la CSP lo impide. */
-async function averageColors(page: Page, files: readonly Buffer[]): Promise<number[][]> {
+/** Cada imagen, en una cuadrícula de 5 × 4: el color medio (RGB) de cada celda, de arriba abajo. */
+async function averageColors(page: Page, files: readonly Buffer[]): Promise<number[][][]> {
+  // En una página en blanco: en la web, la CSP no deja leer una imagen así.
   const blank = await page.context().newPage();
   const colors = await blank.evaluate(
     (images) =>
@@ -111,12 +112,20 @@ async function averageColors(page: Page, files: readonly Buffer[]): Promise<numb
         images.map(async (image) => {
           const bytes = Uint8Array.from(atob(image), (char) => char.charCodeAt(0));
           const bitmap = await createImageBitmap(new Blob([bytes]));
-          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+          const { width, height } = bitmap;
+          const context = new OffscreenCanvas(width, height).getContext('2d')!;
           context.drawImage(bitmap, 0, 0);
-          const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-          const sum = [0, 0, 0];
-          for (let i = 0; i < data.length; i++) if (i % 4 < 3) sum[i % 4]! += data[i]!;
-          return sum.map((value) => value / (data.length / 4));
+          const { data } = context.getImageData(0, 0, width, height);
+          const cells = Array.from({ length: 20 }, () => ({ sum: [0, 0, 0], count: 0 }));
+          for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+              const cell = cells[Math.floor((4 * y) / height) * 5 + Math.floor((5 * x) / width)]!;
+              const pixel = 4 * (y * width + x);
+              for (let i = 0; i < 3; i++) cell.sum[i]! += data[pixel + i]!;
+              cell.count++;
+            }
+          }
+          return cells.map(({ sum, count }) => sum.map((value) => value / count));
         }),
       ),
     files.map((file) => file.toString('base64')),
@@ -125,13 +134,13 @@ async function averageColors(page: Page, files: readonly Buffer[]): Promise<numb
   return colors;
 }
 
-// A pantalla completa, en una pantalla grande, el MSAA no cabe en la memoria de §5: se pintan todos
-// los píxeles y los cantos los suaviza un filtro (`scene/output.ts`). El póster, una captura del
-// propio motor, dice de qué color tiene que verse el aparato en los dos sitios.
+// A pantalla completa, en una pantalla grande, el 3D no cabe de una vez en la memoria de §5 y se
+// pinta por franjas (`scene/output.ts`). El póster, una captura del propio motor, dice de qué color
+// tiene que verse cada parte del aparato en los dos sitios.
 test.describe('a pantalla completa, a 2×', () => {
   test.use({ deviceScaleFactor: 2, viewport: { width: 1280, height: 720 } });
 
-  test('el aparato se pinta con todos los píxeles y con el filtro, y se ve como en la página y en su póster', async ({
+  test('el aparato se pinta por franjas, con todos los píxeles, y se ve como en la página y en su póster', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
@@ -142,39 +151,33 @@ test.describe('a pantalla completa, a 2×', () => {
       .locator('.stage3d__poster')
       .evaluate((image: HTMLImageElement) => image.currentSrc);
     const figures = page.locator('trn-stage-dev .dev__line').first();
-    /** El aparato entero y el centro de su tecla de reproducir. */
-    const look = async () => {
-      const box = (await page.locator('trn-stage-controls [data-control="play"]').boundingBox())!;
-      const [width, height] = [box.width / 3, box.height / 3];
-      const clip = { x: box.x + width, y: box.y + height, width, height };
-      return [await stage(page).screenshot(), await page.screenshot({ clip })];
-    };
-    await expect(figures).toContainText('high 2× · MSAA 4');
-    const inPage = await look();
+    await expect(figures).toContainText('high 2× · MSAA 4 · 1 franja ·');
+    const inPage = await stage(page).screenshot();
 
     await page.getByRole('button', { name: 'Pantalla completa' }).click();
     await page.waitForFunction(() => document.fullscreenElement !== null);
-    await expect(figures).toContainText('high 2× · filtro', { timeout: 15_000 });
+    await expect(figures).toContainText('high 2× · MSAA 4 · 2 franjas ·', { timeout: 15_000 });
     const memory = Number(/([\d.]+) MB/.exec((await figures.textContent())!)![1]);
     expect(memory).toBeLessThanOrEqual(96);
     const pixels = await stage(page)
       .locator('canvas')
       .evaluate((canvas: HTMLCanvasElement) => canvas.width / canvas.clientWidth);
     expect(pixels).toBeCloseTo(2, 2);
-    const full = await look();
+    const full = await stage(page).screenshot();
     await page.evaluate(() => document.exitFullscreen());
 
-    const [reference, ...colors] = await averageColors(page, [
+    const [reference, ...looks] = await averageColors(page, [
       await (await page.request.get(poster)).body(),
-      ...inPage,
-      ...full,
+      inPage,
+      full,
     ]);
-    for (const [whole, key] of [colors.slice(0, 2), colors.slice(2)] as [number[], number[]][]) {
-      for (const channel of [0, 1, 2]) {
-        expect(Math.abs(whole[channel]! - reference![channel]!)).toBeLessThan(3);
+    for (const [index, look] of looks.entries()) {
+      for (const [cell, color] of look.entries()) {
+        for (const [channel, value] of color.entries()) {
+          const difference = Math.abs(value - reference![cell]![channel]!);
+          expect(difference, `${['página', 'completa'][index]}, celda ${cell}`).toBeLessThan(4);
+        }
       }
-      // La tecla, cobalto, en su sitio.
-      expect(key[2]! - key[0]!).toBeGreaterThan(80);
     }
   });
 });

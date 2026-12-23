@@ -1,8 +1,8 @@
 /**
  * Niveles de calidad del 3D (PLAN §4.6 y §5): lo que se pinta por píxel CSS, los segmentos de las
  * piezas torneadas y el tamaño del entorno y de las texturas. Lógica pura, sin `three`: se prueba en
- * Node. Los cantos se suavizan siempre, en todos los niveles: con MSAA si cabe en la memoria y, si
- * no, con un filtro (`output.ts`).
+ * Node. Los cantos se suavizan siempre, en todos los niveles, con MSAA: si no cabe en la memoria de
+ * una vez, por franjas (`output.ts`).
  *
  * El nivel inicial sale del dispositivo (el escritorio empieza en alto y el móvil en bajo, como
  * mide §5) y **solo baja**, nunca sube solo: si los FPS no llegan mientras algo se mueve, pasa al
@@ -87,42 +87,51 @@ export function initialQuality(device: DeviceHints): QualityLevel {
   return weak ? 'medium' : 'high';
 }
 
-/** El lienzo en la página: su tamaño en píxeles CSS y las muestras de MSAA que da la tarjeta. */
-export interface CanvasSize {
-  readonly width: number;
-  readonly height: number;
-  readonly samples: number;
-}
+/** Las muestras del MSAA: las del lienzo en los navegadores. Cualquier tarjeta con WebGL 2 las da. */
+export const MSAA_SAMPLES = 4;
+
+/** Las franjas, como mucho: con cada una se vuelve a pintar parte de la escena. */
+const MAX_STRIPS = 32;
 
 /** Cómo se pinta el lienzo. */
 export interface CanvasPlan {
   /** Los píxeles por píxel CSS. */
   readonly pixelRatio: number;
-  /** Las muestras del MSAA; con `0`, los cantos los suaviza un filtro (`SceneOutput`). */
-  readonly samples: number;
+  /** En cuántas franjas (`SceneOutput`). */
+  readonly strips: number;
 }
 
 /**
- * Cómo se pinta el lienzo en un nivel: con los píxeles de la pantalla, hasta el tope del nivel, y con
- * MSAA si cabe en su memoria. En la página cabe siempre. A pantalla completa, en una pantalla grande,
- * no: ahí se suaviza con el filtro, que ocupa la tercera parte, y si tampoco así caben, se pinta algo
- * menos.
+ * Cómo se pinta el lienzo en un nivel: con los píxeles de la pantalla, hasta el tope del nivel, y en
+ * las franjas que hagan falta para que quepa en su memoria. En la página, de una vez; a pantalla
+ * completa, en 3 en un portátil de 1440 × 900 a 2× y en 7 en un 4K al 100 %.
  *
- * Menos de los que tiene la pantalla, solo en las densas: a 1× los píxeles son grandes, y estirarlos
- * se ve borroso. Ahí se pintan todos aunque no quepan: pasa con un 4K al 100 %, con 101 MB en total.
+ * Si ni con todas cabe (de un 6K en adelante), se pinta algo menos, pero no por debajo de un píxel
+ * por píxel CSS: estirar píxeles tan grandes se ve borroso. Por eso un 4K al 100 % en el nivel bajo
+ * se pasa un poco.
  */
 export function canvasPlan(
   level: QualityLevel,
   devicePixelRatio: number,
-  { width, height, samples }: CanvasSize,
+  { width, height }: { readonly width: number; readonly height: number },
 ): CanvasPlan {
   const { maxPixelRatio, maxCanvasMb } = QUALITY[level];
   const wanted = devicePixelRatio > 1 ? Math.min(devicePixelRatio, maxPixelRatio) : 1;
-  // Los píxeles por píxel CSS que caben: la memoria crece con su cuadrado.
-  const fits = (count: number) =>
-    Math.sqrt((maxCanvasMb * 2 ** 20) / drawingBufferBytes(width, height, count));
-  if (fits(samples) >= wanted) return { pixelRatio: wanted, samples };
-  return { pixelRatio: wanted > 1 ? Math.min(wanted, fits(0)) : 1, samples: 0 };
+  const bytes = (strips: number) => drawingBufferBytes(width * wanted, height * wanted, strips);
+  const limit = maxCanvasMb * 2 ** 20;
+  let strips = 1;
+  while (strips < MAX_STRIPS && bytes(strips) > limit) strips++;
+  // Lo que hay que encoger cada lado: la memoria crece con el producto de los dos.
+  const scale = Math.min(1, Math.sqrt(limit / bytes(strips)));
+  return { pixelRatio: Math.max(1, wanted * scale), strips };
+}
+
+/**
+ * Las filas de cada franja. Pares: la tarjeta decide en bloques de 2 × 2 píxeles qué mipmap toca, y
+ * con los bloques en el mismo sitio sale lo mismo que de una vez.
+ */
+export function stripRows(height: number, strips: number): number {
+  return strips > 1 ? 2 * Math.ceil(height / strips / 2) : height;
 }
 
 /** El nivel de debajo, o `null` si ya es el más bajo. */
@@ -205,9 +214,9 @@ export function textureBytes({ width, height, bytesPerTexel, mipmaps }: TextureS
 }
 
 /**
- * El lienzo (el que se ve y el de detrás) y el destino en el que se pinta (`SceneOutput`): su color y
- * su profundidad y, con MSAA, otra vez los dos por cada muestra. A 4 bytes por píxel cada uno.
+ * El lienzo (el que se ve y el de detrás) y el destino en el que se pinta cada franja (`SceneOutput`):
+ * su color y su profundidad, y otra vez los dos por cada muestra. A 4 bytes por píxel cada uno.
  */
-export function drawingBufferBytes(width: number, height: number, samples: number): number {
-  return 4 * width * height * (4 + 2 * samples);
+export function drawingBufferBytes(width: number, height: number, strips: number): number {
+  return 4 * width * (2 * height + (2 + 2 * MSAA_SAMPLES) * stripRows(height, strips));
 }
