@@ -34,7 +34,7 @@
 | 2 | media | 956 × 764 | **no** | 22,7 MB |
 | 2 | baja | 796 × 637 | sí | 30,3 MB |
 
-  Todas, a 144 fps (el tope del monitor). El nivel bajo ya se suaviza a cualquier densidad, porque su densidad tiene el techo en 1,25; los dentados son de los niveles alto y medio.
+  Todas, a 144 fps (el tope del monitor). La VRAM, como la daba el panel, sin la profundidad del entorno: en §6 va sumada. El nivel bajo ya se suaviza a cualquier densidad, porque su densidad tiene el techo en 1,25; los dentados son de los niveles alto y medio.
 - **La franja de lectura en ventanas bajas ya no pisa ninguna tecla:** 0 px a 1024 × 515, 1280 × 515 y 1280 × 540 en los tres encuadres. Lo arregló D-11.23 al darle su propia fila; la nota de la revisión de la fase 11 es de antes. Falta la prueba que lo vigile.
 - **Lighthouse** en el móvil (tres pasadas, la mediana, en este equipo): `/` 95 · 100 · 100, con LCP 2,51 s y CLS 0,001; `/sobre-el-proyecto` 96 · 100 · 100, con LCP 2,22 s y CLS 0,0003. El LCP de `/` está en el límite de §5 (2,5 s) antes de tocar nada: las tres pasadas dan 2,40, 2,51 y 2,53 s (en el CI, 2,03).
 - El «antes» en capturas: `img/fase-13/antes/`.
@@ -66,17 +66,17 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 | Criterio | ✅/❌ | Evidencia |
 |---|---|---|
 | La guía: se completa con ratón, con dedo y con teclado; se salta y no vuelve; nunca suena nada sin un gesto (e2e); axe sin violaciones | ✅ | `e2e/first-loop.spec.ts`, en `ng serve` y en el build: «con el ratón, los cinco pasos; al final se cierra y no vuelve», «con el dedo, los cinco pasos», «con el teclado, los cinco pasos», «se salta con una pulsación por paso, sin que suene nada, y no vuelve» y axe con la guía a la vista. En el 3D, «la primera visita, en 3D» (`e2e/stage.spec.ts`). Los pasos, en `guia-pasos-1440.jpg`, `guia-pasos-375.jpg` y `guia-pasos-plato.jpg` |
-| El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5 | ✅ | `antes/` y `despues/`, `aparato-*-1,5x.jpg` y `aparato-*-2x.jpg`, y los cantos ampliados en `cantos-1,5x.png` y, a pantalla completa, en `cantos-completa.png`. A 1,5× y 2×, 65,5 y 91,5 MB en el nivel alto (≤ 96) y 34,1 MB en el bajo (≤ 48), a la frecuencia de la pantalla (144 Hz) en los tres niveles. A pantalla completa, 94 MB como mucho en el nivel alto, también en un 4K y en un 5K; en el bajo solo se pasa un 4K al 100 % (50,8, para 48): §6. Lo vigilan «el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo» y «a pantalla completa, a 2×» |
+| El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5 | ✅ | `antes/` y `despues/`, `aparato-*-1,5x.jpg` y `aparato-*-2x.jpg`, y los cantos ampliados en `cantos-1,5x.png` y, a pantalla completa, en `cantos-completa.png`. A 1,5× y 2×, 68,5 y 94,5 MB en el nivel alto (≤ 96) y 34,5 MB en el bajo (≤ 48), a la frecuencia de la pantalla (144 Hz) en los tres niveles. A pantalla completa, 95,9 MB como mucho en el nivel alto, también en un 4K y en un 5K; en el bajo solo se pasa un 4K al 100 % (50,6, para 48): §6. Lo vigilan «el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo» y «a pantalla completa, a 2×» |
 | Instalado y sin red: la portada carga, el 3D sale y se puede tocar y grabar (e2e sin conexión). Tras un build nuevo, la versión instalada se actualiza | ✅ | `e2e/offline.spec.ts`: «sin red: la portada, el 3D, tocar, grabar y la otra página» y «una versión nueva llega a la primera a quien ya lo tenía, y también sin red». Además, cuatro publicaciones seguidas con builds de verdad, incluida la vuelta atrás a la 1.2: §6 |
 | 0 cookies y 0 peticiones a terceros; los presupuestos de §5, sin cambios | ✅ | «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas (`e2e/static.spec.ts`). Los límites de §5 y de `check-bundles` son los mismos, y se cumplen. Con un matiz: en este equipo, el LCP de `/` en Lighthouse está justo en el límite, igual con `main` que con la rama (2,50 s, para 2,5): §6 |
-| `npm run check` y el e2e entero, en verde | ✅ | 706 pruebas en Node, 118 en Angular y 275 e2e: §6 |
+| `npm run check` y el e2e entero, en verde | ✅ | 708 pruebas en Node, 118 en Angular y 275 e2e: §6 |
 
 ## 3. Tareas del plan
 
 | Tarea | Estado | Notas |
 |---|---|---|
 | 13.a · «Tu primer bucle» | hecha | los pasos, `90aa7e6`; el 3D y el plato, `707807b`; las pruebas, `9ec023e` |
-| 13.b · El aparato, más nítido | hecha | el suavizado, `7c192d5` y, a pantalla completa, `06b82cf`; el vinilo, la pantalla y «Controles», `b9845fa` y `24c0ea4`; las imágenes, `338b89d` |
+| 13.b · El aparato, más nítido | hecha | el suavizado, `7c192d5` y, a pantalla completa, `06b82cf` y `9793e84`; el vinilo, la pantalla y «Controles», `b9845fa` y `24c0ea4`; las imágenes, `338b89d` |
 | 13.c · Instalable y sin conexión | hecha | el build, `123f3af`; la aplicación, `d804fcd`; las pruebas, `43607f9` y `9996ef0` |
 | 13.d · Accesibilidad pendiente | hecha | las etiquetas, `c3705ab`; los colores forzados, `785cbe9`; las pruebas, `d17e61d`. El diagrama de las capas no necesita cambios (§4) y la franja de lectura ya no pisaba nada: ahora lo vigila un e2e |
 | 13.e · Cabos sueltos | hecha | los puertos, `9cdbfb3`; las imágenes con hash y `verify-pages`, `82bf3ce`; §9, `70b88b1` |
@@ -87,9 +87,9 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 - **«Controles» ya no enseña el aparato entero en el móvil.** Para que el estado se lea en su pantalla, la cámara se acerca: fuera quedan los diales de las capas 1 y 2 y el botón de reposo, que siguen en «Completo» (y los diales, en «Capas»). En el escritorio se ven los doce controles, como antes.
 - **A pantalla completa, en una pantalla grande, el aparato se pinta por franjas** (D-13.7). El MSAA de la página no cabe de una vez en §5; por franjas sí, con todos los píxeles y la misma imagen. Frente a la 1.2.1 (§6):
   - a 1,5× y a 2×, donde no se suavizaba nada, los cantos salen lisos, hasta en un 5K;
-  - en un monitor de 1440p o 4K al 100 o al 125 %, se ve igual y gasta menos: de 78 a 91 MB, y antes de 98 a 204.
+  - en un monitor de 1440p o 4K al 100 o al 125 %, se ve igual y gasta menos: de 81,5 a 94,3 MB, y antes de 101,5 a 207,1.
 
-  Quedan dos excepciones. En el nivel bajo, un 4K al 100 % gasta 50,8 MB, para 48 (en la 1.2.1, unos 183). Y en un 6K se pinta el 83 % de los píxeles de ancho.
+  Quedan dos excepciones. En el nivel bajo, un 4K al 100 % gasta 50,6 MB, para 48 (en la 1.2.1, unos 183). Y en un 6K se pinta el 83 % de los píxeles de ancho.
 - **El diagrama de las capas (§9, n.º 8) no se toca.** Era de «Barro», con anillos de colores. En «Marfil» cada fila lleva su número y su nombre, y las cuatro ondas son del mismo tono: ya no depende del color.
 - **La guía la verá una vez quien ya usaba la 1.2.** No hay forma de saber que no es su primera visita sin mirar el autoguardado, y se cierra con una pulsación.
 - **El *service worker* hace dos cosas por su cuenta que no se pueden configurar,** y conviene saberlas porque §5 pide «0 peticiones de red al grabar»: el navegador y él miran de vez en cuando si hay versión nueva, con peticiones sin ningún dato al propio sitio, y eso puede coincidir con una toma. En la primera visita, además, baja la copia para tocar sin red cuando lleva 5 s sin peticiones, o a los 30 como mucho: quien graba enseguida la tiene dentro de la toma (revisión, #2). La toma sale bien y son archivos de la propia web, sin ningún dato. Grabar, guardar y exportar siguen sin pedir nada por su cuenta (el e2e de siempre, con el *service worker* apagado, y uno nuevo con él: «con la web ya guardada, grabar no pide nada»). Medido en §6.
@@ -113,12 +113,14 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 
 **El aparato**
 
-- **D-13.7 · Suavizado siempre, y por franjas si no cabe de una vez.** El MSAA del lienzo se elige al crear el contexto y ya no se puede quitar, y a pantalla completa en una pantalla grande no cabe en §5. Por eso el 3D se pinta en un destino propio, con MSAA de 4 muestras (`scene/output.ts`), y de ahí se copia al lienzo. `canvasPlan` decide cómo con la memoria de lienzo que tiene cada nivel (62, 48 y 36 MB):
+- **D-13.7 · Suavizado siempre, y por franjas si no cabe de una vez.** El MSAA del lienzo se elige al crear el contexto y ya no se puede quitar, y a pantalla completa en una pantalla grande no cabe en §5. Por eso el 3D se pinta en un destino propio, con MSAA de 4 muestras (`scene/output.ts`), y de ahí se copia al lienzo. `canvasPlan` decide cómo con la memoria de lienzo que tiene cada nivel (60,8 MB en alto y en medio, y 36 en bajo):
   - si cabe, de una vez. En la página cabe siempre, y sale igual que con el MSAA del lienzo: 0 píxeles distintos en los tres niveles, a 1× y a 2×;
-  - si no, por franjas: se pinta una, se copia, y la siguiente va al mismo sitio. Las justas para que quepa: 2 en un monitor de 1440p, 7 en un 4K al 100 % y 31 en un 5K;
-  - si ni con 32 cabe (un 6K), con algo menos de densidad. En una pantalla a 1×, nunca: se vería borroso.
+  - si no, por franjas: se pinta una, se copia, y la siguiente va al mismo sitio. Las justas para que quepa: 2 en un monitor de 1440p, 7 en un 4K al 100 % y 35 en un 5K;
+  - si ni con 36 cabe (un 6K), con algo menos de densidad. En una pantalla a 1×, nunca: se vería borroso.
 
-  `three` trata ese destino como la pantalla gracias a una marca que usa con WebXR, así que los materiales no cambian. Si una versión futura la quitara, el aparato saldría de otros colores: lo vigila un e2e que los compara con los del póster, celda a celda. También caza una franja fuera de su sitio. *Alternativas,* las dos hechas y medidas en esta fase: bajar la densidad hasta que quepa el MSAA (`7c192d5`), que se veía más borroso que sin suavizar; o un filtro que suaviza los cantos de la imagen ya pintada (FXAA, `30bc923`), que ocupa la tercera parte y emborrona los detalles finos.
+  Cuando los FPS no llegan, el motor baja solo a un nivel que alivie (`lighterQuality`). El bajo, con menos memoria, pintaría en un 4K al 100 % los mismos píxeles en 36 franjas, y ahí se queda en medio (tercera revisión, #11).
+
+  `three` trata ese destino como la pantalla gracias a una marca que usa con WebXR, así que los materiales no cambian. Si una versión futura la quitara, el aparato saldría de otros colores: lo vigila un e2e que los compara con los del póster, celda a celda. También caza una franja fuera de su sitio y una junta mal cosida. *Alternativas,* las dos hechas y medidas en esta fase: bajar la densidad hasta que quepa el MSAA (`7c192d5`), que se veía más borroso que sin suavizar; o un filtro que suaviza los cantos de la imagen ya pintada (FXAA, `30bc923`), que ocupa la tercera parte y emborrona los detalles finos.
 - **D-13.8 · El vinilo, en el material y no por pantalla.** Desde arriba, el encuadre del móvil recogía el techo del estudio en el barniz y el disco se veía gris. Ahora refleja poco (`specularIntensity` 0,15 y `clearcoat` 0,1) y la luz que da la pone su color. La pantalla, igual: casi sin reflejos. Las luces no cambian.
 - **D-13.9 · De cerca, la pantalla enseña otra cosa.** En «Controles» el pintor escribe dos filas cortas a todo el alto, sin los carriles: la capa con el tempo, y el estado con la toma. La cámara se acerca (de 14° y 46° a 12° y 50°).
 - **D-13.10 · Las imágenes de detalle, con su propia vista** (`?captura=1&vista=detalle`), que solo existe para los guiones de imágenes. `noche.webp` no la pinta el motor y no cambia.
@@ -147,11 +149,11 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 
 ```
 ✔ lint         ng lint y Prettier, sin avisos
-✔ test         Node: 50 archivos, 706 pruebas · Angular: 17 archivos, 118 pruebas
+✔ test         Node: 50 archivos, 708 pruebas · Angular: 17 archivos, 118 pruebas
 ✔ build        4 páginas (CSP con 4 hashes) · 8 @font-face · caché comprobada en 53 archivos
                39 archivos en ngsw.json (1,63 MB)
 ✔ presupuestos JS inicial 328,7 (/) · 326,3 (/sobre-el-proyecto) · 308,7 kB (/404)
-               primera visita 541,6 · 460,8 · 425,7 kB · chunk 3D 673,6 kB · fuentes 74,3 kB
+               primera visita 541,6 · 460,8 · 425,7 kB · chunk 3D 673,8 kB · fuentes 74,3 kB
 ```
 
 **El e2e entero**, por proyectos y con los puertos de esta fase. El 3D, con la tarjeta gráfica; en el CI va por software:
@@ -172,13 +174,13 @@ Las 17 que se saltan en un servidor corren en el otro. Una de `estatico` falló 
 |---|---|---|---|
 | JS inicial de `/` · `/sobre-el-proyecto` · `/404` | aviso > 330 kB | 328,6 · 325,6 · 308,1 kB | 328,7 · 326,3 · 308,7 kB |
 | Desbloqueo de audio en el inicial | < 2 kB | 1,9 kB | 1,9 kB |
-| Chunk 3D | aviso > 800 kB | 669,1 kB | 673,6 kB |
+| Chunk 3D | aviso > 800 kB | 669,1 kB | 673,8 kB |
 | Motor de audio | ≤ 60 kB | 25,4 kB | 25,6 kB |
 | Worklet · exportación · síntesis | ≤ 60 kB cada uno | 41,0 · 41,9 · 17,4 kB | 41,0 · 41,9 · 17,4 kB |
 | Fuentes | ≤ 150 kB | 74,3 kB | 74,3 kB |
 | Primera visita a `/`, sin el 3D | ≤ 650 kB | 536,4 kB | 541,6 kB |
 | Primera visita a `/`, con el 3D | ≤ 1,5 MB | 1359,4 kB (en la fase 11) | 1390,5 kB |
-| VRAM a 1× (alta · media · baja) | ≤ 96 MB alta · ≤ 48 baja | 44,5 · 26,8 · 23,3 MB | 46,9 · 29,2 · 25,8 MB |
+| VRAM a 1× (alta · media · baja) | ≤ 96 MB alta · ≤ 48 baja | 47,5 · 27,5 · 23,6 MB | 49,9 · 30 · 26,1 MB |
 | FPS a 1× (alta · media · baja) | ≥ 55 en el escritorio | 142 · 143,7 · 144,2 | 144 · 143,9 · 144,1 |
 | Generación del modelo (con el equipo cargado) | ≤ 150 ms | 150 ms (105–370) | 149 ms (105–218) |
 | Tarea más larga al llegar el 3D (con el equipo cargado) | < 200 ms | 110 ms (0–290) | 85 ms (50–257) |
@@ -194,40 +196,43 @@ Chromium con la GPU de verdad (RTX 3060, pantalla de 144 Hz), a 1440 × 900, con
 
 | Densidad | Nivel | Antes: lienzo · suavizado · VRAM · FPS | Ahora: lienzo · suavizado · VRAM · FPS |
 |---|---|---|---|
-| 1× | alta | 637 × 509 · sí · 44,5 MB · 142 | igual · sí · 46,9 MB · 144 |
-| 1× | media | 637 × 509 · sí · 26,8 MB · 143,7 | igual · sí · 29,2 MB · 143,9 |
-| 1× | baja | 637 × 509 · sí · 23,3 MB · 144,2 | igual · sí · 25,8 MB · 144,1 |
-| 1,5× | alta | 956 × 764 · **no** · 40,5 MB · 144 | igual · **sí** · 65,5 MB · 143,9 |
-| 1,5× | media | 956 × 764 · **no** · 22,7 MB · 144 | igual · **sí** · 47,8 MB · 144,1 |
-| 1,5× | baja | 796 × 637 · sí · 30,3 MB · 144 | igual · sí · 34,1 MB · 144,1 |
-| 2× | alta | 1274 × 1019 · **no** · 47 MB · 144 | igual · **sí** · 91,5 MB · 143,9 |
-| 2× | media | 956 × 764 · **no** · 22,7 MB · 144 | igual · **sí** · 47,8 MB · 144 |
-| 2× | baja | 796 × 637 · sí · 30,3 MB · 144 | igual · sí · 34,1 MB · 143,9 |
+| 1× | alta | 637 × 509 · sí · 47,5 MB · 142 | igual · sí · 49,9 MB · 144 |
+| 1× | media | 637 × 509 · sí · 27,5 MB · 143,7 | igual · sí · 30 MB · 143,9 |
+| 1× | baja | 637 × 509 · sí · 23,6 MB · 144,2 | igual · sí · 26,1 MB · 144,1 |
+| 1,5× | alta | 956 × 764 · **no** · 43,5 MB · 144 | igual · **sí** · 68,5 MB · 143,9 |
+| 1,5× | media | 956 × 764 · **no** · 23,5 MB · 144 | igual · **sí** · 48,6 MB · 144,1 |
+| 1,5× | baja | 796 × 637 · sí · 30,6 MB · 144 | igual · sí · 34,5 MB · 144,1 |
+| 2× | alta | 1274 × 1019 · **no** · 50 MB · 144 | igual · **sí** · 94,5 MB · 143,9 |
+| 2× | media | 956 × 764 · **no** · 23,5 MB · 144 | igual · **sí** · 48,6 MB · 144 |
+| 2× | baja | 796 × 637 · sí · 30,6 MB · 144 | igual · sí · 34,5 MB · 143,9 |
 
-El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. La memoria cuenta el destino propio: 8 bytes por píxel del lienzo y 40 por píxel de la franja, que en la página es el lienzo entero; el lienzo de antes, 40 con MSAA y 12 sin él.
+El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. La memoria cuenta el destino propio: 8 bytes por píxel del lienzo y 40 por píxel de la franja, que en la página es el lienzo entero; el lienzo de antes, 40 con MSAA y 12 sin él. Y en las dos columnas va sumada la profundidad del entorno, que el panel no contaba hasta la tercera revisión (#12): 3 MB en alto, 0,75 en medio y 0,3 en bajo.
 
-**Lo que cuesta.** Sin el tope de la pantalla, un fotograma entero de la página tarda de 0,8 a 1,5 ms con el motor de antes y de 0,9 a 1,4 con el de ahora; por software, como en un equipo sin tarjeta gráfica, entre un 1 y un 2 % más. A pantalla completa, de 1,8 a 4 ms, y en la 1.2.1 de 1,2 a 2,3: las piezas que caen en varias franjas se pintan varias veces. Un fotograma a 144 Hz dura 7. Por software en 1440p, lo mismo que antes: 578 ms, y 572 en la 1.2.1.
+**Lo que cuesta.** Sin el tope de la pantalla, un fotograma entero de la página tarda de 0,8 a 1,5 ms con el motor de antes y de 0,9 a 1,4 con el de ahora; por software, como en un equipo sin tarjeta gráfica, entre un 1 y un 2 % más. A pantalla completa, de 1,8 a unos 4 ms, y en la 1.2.1 de 1,2 a 2,3: las piezas que caen en varias franjas se pintan varias veces. Un fotograma a 144 Hz dura 7. Por software en 1440p, lo mismo que antes: 578 ms, y 572 en la 1.2.1.
 
 **A pantalla completa** (nivel alto). «Parecido», de 0 a 1: cuánto se parecen los detalles finos a los de la imagen ideal, pintada con 16 veces más muestras (la correlación de lo que queda al quitar un desenfoque).
 
 | Pantalla | Aparato, en px CSS | La 1.2.1: suavizado · VRAM · parecido | Ahora, siempre con MSAA: franjas · VRAM · FPS · parecido |
 |---|---|---|---|
-| 1080p al 100 % | 1171 × 937 | MSAA · 74 MB · 0,93 | 1 · 82,3 MB · 144 · 0,93 |
-| 1440p al 100 % | 1474 × 1180 | MSAA · **98,5 MB** · 0,93 | 2 · 78,5 MB · 143,8 · 0,93 |
-| 1440p al 125 % | 1261 × 1009 | MSAA · **107,9 MB** · 0,93 | 2 · 85,3 MB · 143,6 · 0,93 |
-| 4K al 100 % | 2374 × 1900 | MSAA · **204,1 MB** · 0,94 | 7 · 91,3 MB · 144 · 0,94 |
-| 4K al 125 % | 1834 × 1468 | MSAA · **192,5 MB** · 0,93 | 6 · 90,9 MB · 143,2 · 0,93 |
-| 4K al 150 % | 1474 × 1180 | sin suavizar · 76,9 MB · 0,83 | 5 · 91,8 MB · 139,6 · 0,93 |
-| 4K al 200 % | 1171 × 937 | sin suavizar · 82,3 MB · 0,80 | 6 · 93,6 MB · 144 · 0,93 |
-| Portátil de 1440 × 900 a 2× | 946 × 757 | sin suavizar · 64,9 MB · 0,83 | 3 · 90,5 MB · 143,8 · 0,94 |
-| MacBook Pro de 16″ (1728 × 1117 a 2×) | 1218 × 974 | sin suavizar · 86,4 MB · 0,82 | 8 · 91 MB · 144 · 0,93 |
-| iMac de 24″ (2240 × 1260 a 2×) | 1396 × 1117 | sin suavizar · **103,5 MB** · 0,83 | 17 · 93,8 MB · 144 · 0,93 |
-| 5K (2560 × 1440 a 2×) | 1474 × 1180 | sin suavizar · **111,7 MB** · 0,82 | 31 · 93,9 MB · 143,8 · 0,94 |
+| 1080p al 100 % | 1171 × 937 | MSAA · 77 MB · 0,93 | 1 · 85,3 MB · 144 · 0,93 |
+| 1440p al 100 % | 1474 × 1180 | MSAA · **101,5 MB** · 0,93 | 2 · 81,5 MB · 144 · 0,93 |
+| 1440p al 125 % | 1261 × 1009 | MSAA · **110,9 MB** · 0,93 | 2 · 88,3 MB · 144 · 0,93 |
+| 4K al 100 % | 2374 × 1900 | MSAA · **207,1 MB** · 0,94 | 7 · 94,3 MB · 144 · 0,94 |
+| 4K al 125 % | 1834 × 1468 | MSAA · **195,5 MB** · 0,93 | 6 · 93,9 MB · 144 · 0,93 |
+| 4K al 150 % | 1474 × 1180 | sin suavizar · 79,9 MB · 0,83 | 5 · 94,8 MB · 144 · 0,93 |
+| 4K al 200 % | 1171 × 937 | sin suavizar · 85,3 MB · 0,80 | 7 · 92,5 MB · 144 · 0,93 |
+| Portátil de 1440 × 900 a 2× | 946 × 757 | sin suavizar · 67,9 MB · 0,83 | 3 · 93,5 MB · 143,8 · 0,94 |
+| MacBook Pro de 16″ (1728 × 1117 a 2×) | 1218 × 974 | sin suavizar · 89,4 MB · 0,82 | 8 · 94 MB · 143,4 · 0,93 |
+| iMac de 24″ (2240 × 1260 a 2×) | 1396 × 1117 | sin suavizar · **106,5 MB** · 0,83 | 19 · 95,3 MB · 142,8 · 0,93 |
+| 5K (2560 × 1440 a 2×) | 1474 × 1180 | sin suavizar · **114,7 MB** · 0,82 | 35 · 95,8 MB · 139,4 · 0,94 |
 
 - **Con todos los píxeles de la pantalla en las once,** hasta 2 por píxel CSS. Donde antes no se suavizaba, el error cuadrático medio baja a la mitad o menos: en el portátil a 2×, de 3,4 a 1,7 (sobre 255); en el iMac, de 2,9 a 1,3.
-- **Las franjas no se notan.** La misma escena, pintada de una vez y en 2, 3, 5, 7, 8, 10, 16 y 30 franjas: como mucho, 3 píxeles de 1,86 millones cambian más de 8 niveles, y en total cambia un 0,21 %.
-- **En el nivel bajo,** un iPad a pantalla completa queda en 34,8 MB, para 48. Un 4K al 100 % se queda en 50,8 con las 32 franjas: casi todo es ya el propio lienzo, y pintar menos píxeles a 1× se vería borroso.
-- **Los FPS, en este equipo** (RTX 3060, 144 Hz). No hay un Mac ni un iPad para medirlo: en sus tarjetas, cada franja es una pasada más. Si no llegara a 50 fps, el motor baja solo de nivel, como siempre.
+- **Las franjas no se notan.** La misma escena, pintada de una vez y en 2, 3, 5, 7, 8, 10, 16 y 30 franjas: como mucho, 3 píxeles de 1,86 millones cambian más de 8 niveles, y en total cambia un 0,21 %. La tercera revisión lo repitió en 436 comparaciones, con otros encuadres, otras densidades y alturas impares: lo peor, 85 píxeles de 3,9 millones, lejos de las juntas.
+- **En el nivel bajo,** un iPad a pantalla completa gasta de 35,2 a 46,7 MB, según el modelo y cómo se sujete, para 48. Un 4K al 100 % se queda en 50,6 con las 36 franjas: casi todo es ya el propio lienzo, y pintar menos píxeles a 1× se vería borroso.
+- **Los FPS, en este equipo** (RTX 3060, 144 Hz). No hay un Mac ni un iPad para medirlo: en sus tarjetas, cada franja es una pasada más. Si no llegara a 50 fps, el motor baja solo al nivel medio, que en un iMac son 4 franjas en vez de 19 y poco más de la mitad de los píxeles.
+- **Bajar de nivel alivia,** y donde no, no se baja (tercera revisión, #11). En un 4K al 100 %, con la CPU seis veces más lenta y el equipo ocupado por otras sesiones: antes acababa en el nivel bajo, con 32 franjas y de 4 a 9 fps; ahora se queda en el medio, con 7 y de 11 a 20. Lo que tarda un fotograma sin tarjeta gráfica, en alto, medio y bajo:
+  - 4K al 100 %: 1,48 · 1,22 · 1,28 s. Se queda en medio;
+  - 4K al 150 %: 1,54 · 1,24 · 0,75 s. Baja hasta el bajo.
 - Los recortes, en `cantos-completa.png` (§7).
 
 **El vinilo**, luminancia mediana del disco en la captura (0 es negro y 255, blanco):
@@ -414,3 +419,16 @@ Abre `http://localhost:4418` en una ventana de incógnito:
 | 8 | Menor | **Corregido:** §9 dice que en el iPhone el lienzo sin `antialias` es nuevo, por qué se espera que vaya bien y qué hacer si no. La prueba 30, con los FPS, es condición antes de la etiqueta aquí, en `PRUEBAS-MOVIL.md` y en `PENDIENTES.md` |
 | 9 | Menor | **Corregido** (`06b82cf`), y de raíz: el aparato se pinta por franjas con el MSAA de la página, así que ya no hay filtro ni nada que estirar. Del iMac de 24″ y el MacBook Pro de 16″ salen todos los píxeles, con 93,8 y 91 MB, y el parecido pasa de 0,83 y 0,82 en la 1.2.1 a 0,93. Los 4K al 125 y al 200 %, también a 0,93, sin pasar de 94 MB. No hay que decidir nada |
 | 10 | Menor | **Corregido** (`06b82cf`): ese caso baja de 78,6 a 50,8 MB. Lo que aún pasa de 48 está dicho en §2, en §4, en §6 y en el código |
+
+## Respuesta a la tercera revisión
+
+`docs/revisiones/fase-13.md`, «Tercera revisión»: APROBADA CON CAMBIOS MENORES (3 Menores y 1 Sugerencia). Los cuatro, corregidos en `9793e84`.
+
+| # | Severidad | Respuesta |
+|---|---|---|
+| 11 | Menor | **Corregido**, con algo más de lo pedido. El motor se salta los niveles que no alivian (`lighterQuality`), y el medio tiene ahora la misma memoria para el lienzo que el alto. Así, bajar de alto a medio alivia siempre: nunca son más píxeles ni más franjas. Un 4K al 100 % se queda en medio, con 7 franjas y 74,3 MB. Medido en §6 |
+| 12 | Menor | **Corregido.** El panel cuenta la profundidad del entorno, y con el tope que propone la revisión (60,8 MB y hasta 36 franjas) caben las once pantallas con todos sus píxeles: 95,8 MB como mucho. En las tablas de §6 va sumada también en la 1.2.1 |
+| 13 | Menor | **Corregido.** El e2e cuenta los píxeles sueltos de la junta, y falla con los dos builds rotos de la revisión (667 y 671, para 20). La prueba de Node comprueba que la copia al lienzo se libera |
+| 14 | Sugerencia | **Aplicada:** las cajas de verdad, con 1, 8 y 19 franjas |
+
+Las cifras de memoria de las dos respuestas anteriores son de antes de contar esos 3 MB.
