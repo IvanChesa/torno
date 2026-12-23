@@ -313,4 +313,4 @@ Exportar la mezcla, en Chromium sin ventana: lo que sube la página y lo que sub
 
 Con la pantalla de un móvil emulada, lo mismo: +38 MB el Preludio y +82 el archivo.
 
-**Código, minificado:** 89,1 kB las canciones, en su propio trozo del worker de síntesis, que solo se descarga al poner la primera (límite, 100). El worklet, 58,8 kB; el worker de exportación, 59,3; el motor, 50,9, y el worker de síntesis, 19,0 (límite de cada uno, 60). En el JS inicial no hay nada de la canción salvo el botón: 329,0 kB en la portada.
+**Código, minificado:** 89,1 kB las canciones, en su propio trozo del worker de síntesis, que solo se descarga al poner la primera (límite, 100). El worklet, 58,8 kB; el worker de exportación, 59,3; el motor, 53,8, y el worker de síntesis, 19,0 (límite de cada uno, 60). En el JS inicial no hay nada de la canción salvo el botón: 329,0 kB en la portada.
