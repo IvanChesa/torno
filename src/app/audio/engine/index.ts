@@ -18,6 +18,8 @@ export type {
   EngineErrorCode,
   EngineEvent,
   EngineState,
+  ExportMixOptions,
+  LoadedSession,
   MicState,
   RecordOptions,
 } from './engine';
@@ -35,7 +37,7 @@ export type {
   TransportState,
 } from '../core/protocol';
 
-export type { TornoSettings } from '../files/torno-format';
+export type { SavedSong, TornoSettings } from '../files/torno-format';
 export type { AutosaveDates, AutosaveSlot } from './autosave';
 export type { EngineDiagnostics } from './diagnostics';
 

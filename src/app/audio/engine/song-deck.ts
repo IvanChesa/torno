@@ -8,6 +8,9 @@
  *
  * Solo se prepara una a la vez: pedir otra, o quitarla, cancela la anterior. Durante una toma el
  * núcleo no cambia de canción, así que la que esté lista espera a que acabe.
+ *
+ * Una sesión guardada con un archivo del equipo no lo lleva dentro: hasta que se vuelve a elegir, aquí
+ * queda apuntado cuál falta (`missing`).
  */
 import { SONG_TRACK } from '../core/constants';
 import {
@@ -21,6 +24,7 @@ import {
   type SynthWorkerRequest,
   type SynthWorkerResponse,
 } from '../core/protocol';
+import type { SavedSong } from '../files/torno-format';
 import { createSynthWorker } from './synth-worker';
 
 /** Una canción que se está preparando. */
@@ -45,14 +49,16 @@ export interface SongOptions {
 
 /** El sitio de una canción en una sesión guardada. */
 export interface SongPlace {
-  /** Pulso en el que empieza. */
-  readonly startBeat: number;
+  /** Pulso en el que empieza; `null` si aún esperaba su compás: la coloca el núcleo. */
+  readonly startBeat: number | null;
   /** Tempo del transporte, que puede no ser el de la canción. */
   readonly tempo: number;
   /** El tempo que se le puso a un archivo propio (0: ninguno). Las incluidas traen el suyo. */
   readonly bpm: number;
   /** Dónde cae su compás, en segundos de la canción. */
   readonly barSeconds: number;
+  /** Lo que duraba: si el archivo que se elige no dura lo mismo, es otra canción y este no es su sitio. */
+  readonly seconds: number;
 }
 
 /** Lo que mide una canción a la frecuencia del contexto: como en `SongData`. */
@@ -72,6 +78,8 @@ export type SongErrorCode =
   | 'song-damaged'
   | 'song-too-long'
   | 'song-memory'
+  /** El archivo no es el de la canción que faltaba: ha entrado como una nueva. */
+  | 'song-other'
   /** El navegador no deja leer el archivo. */
   | 'file-read';
 
@@ -91,6 +99,8 @@ export interface SongDeckHost {
   /** A cuántas veces su velocidad sonaría una canción de `bpm`. */
   songSpeed(bpm: number): number;
   onLoading(loading: SongLoading | null): void;
+  /** Falta el archivo de la canción de la sesión (`null`: ya no falta). */
+  onMissing(song: SavedSong | null): void;
   onError(code: SongErrorCode): void;
 }
 
@@ -102,6 +112,13 @@ const RENDER_PACE = 0.7;
 const WORKER_TIMEOUT_MS = 20_000;
 /** Lo que puede medir el nombre de una canción en el núcleo. */
 const MAX_NAME = 64;
+/** La misma canción puede salir algo más corta o más larga según el navegador que la abre. */
+const SAME_SONG_SECONDS = 0.5;
+
+/** El nombre con el que se conoce un archivo: las tildes, siempre en una sola letra (en un Mac, no). */
+export function songName(file: File): string {
+  return file.name.normalize().slice(0, MAX_NAME);
+}
 
 /**
  * Cuánto de lo necesario para empezar a sonar está ya hecho (1: puede empezar), de una canción de
@@ -128,11 +145,11 @@ interface Job {
   readonly source: SongSource;
   readonly id: string;
   readonly sampleRate: number;
-  readonly place: SongPlace | undefined;
   /** El archivo del que sale, si es del equipo. */
   readonly file: File | null;
   /** Empieza a prepararla. Se repite si el núcleo no ha podido quedársela. */
   readonly start: () => void;
+  place: SongPlace | undefined;
   level: number;
   filter: number;
   repeat: boolean;
@@ -159,7 +176,9 @@ export class SongDeck {
   #next: Job | null = null;
   /** La que ya tiene el núcleo, mientras le quede música por llegar. */
   #current: Job | null = null;
-  #file: File | null = null;
+  /** El archivo de la canción que tiene el núcleo, y cuál es. */
+  #file: { readonly serial: number; readonly file: File } | null = null;
+  #missing: SavedSong | null = null;
 
   constructor(host: SongDeckHost, createWorker = () => createSynthWorker('torno-cancion')) {
     this.#host = host;
@@ -177,9 +196,20 @@ export class SongDeck {
     return this.#current !== null;
   }
 
-  /** El archivo de la canción que tiene el núcleo, si es del equipo: el autoguardado lo conserva. */
-  get file(): File | null {
-    return this.#file;
+  /** El archivo de la canción `serial`, si es la que tiene el núcleo: el autoguardado lo conserva. */
+  fileOf(serial: number): File | null {
+    return this.#file?.serial === serial ? this.#file.file : null;
+  }
+
+  /** La canción de la sesión, si aún no está su archivo. */
+  get missing(): SavedSong | null {
+    return this.#missing;
+  }
+
+  setMissing(song: SavedSong | null): void {
+    if (song === this.#missing) return;
+    this.#missing = song;
+    this.#host.onMissing(song);
   }
 
   /** Prepara una canción incluida, a la frecuencia del contexto. */
@@ -198,7 +228,7 @@ export class SongDeck {
     read: (alive: () => boolean) => Promise<ReadySong>,
     options: SongOptions,
   ): void {
-    const job = this.#begin(file.name.slice(0, MAX_NAME), file, sampleRate, options, () => {
+    const job = this.#begin(songName(file), file, sampleRate, options, () => {
       read(() => this.#next === job).then(
         ({ pages, ...head }) => {
           if (this.#next !== job) return;
@@ -238,6 +268,7 @@ export class SongDeck {
         this.cancel();
         this.#finish();
         this.#file = null;
+        this.setMissing(null);
         return;
     }
     const job = this.#next;
@@ -259,6 +290,9 @@ export class SongDeck {
         return;
       case 'set-song-repeat':
         job.repeat = command.repeat;
+        return;
+      case 'set-tempo':
+        if (job.place) job.place = { ...job.place, tempo: command.bpm };
         return;
     }
   }
@@ -408,7 +442,8 @@ export class SongDeck {
   }
 
   #put(job: Job, head: SongHead): void {
-    const { serial, source, id, level, filter, repeat, place, pages } = job;
+    const { serial, source, id, level, filter, repeat, pages } = job;
+    const place = this.#placeOf(job, head);
     job.sent = true;
     job.pages = [];
     const startBeat = place?.startBeat ?? null;
@@ -432,11 +467,20 @@ export class SongDeck {
     if (job.play) this.#host.send({ type: 'play' });
   }
 
+  /** El sitio que tenía en la sesión, si es la misma canción. */
+  #placeOf({ place, file, sampleRate }: Job, { frames }: SongHead): SongPlace | null {
+    if (!place) return null;
+    if (Math.abs(frames / sampleRate - place.seconds) <= SAME_SONG_SECONDS) return place;
+    if (file) this.#host.onError('song-other');
+    return null;
+  }
+
   /** Ya la tiene el núcleo: a la de antes no le hace falta nada más. */
   #arrived(job: Job): void {
     this.#finish();
     this.#next = null;
-    this.#file = job.file;
+    this.#file = job.file && { serial: job.serial, file: job.file };
+    this.setMissing(null);
     if (job.done !== job.head?.frames) this.#current = job;
     this.#host.onLoading(null);
   }

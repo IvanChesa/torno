@@ -29,14 +29,17 @@ import {
   type LibrarySound,
   type Notice,
   type RenderSoundResponse,
+  type SessionCopyEvent,
   type SynthWorkerRequest,
   type SynthWorkerResponse,
   type WorkletEvent,
   type WorkletRequest,
 } from '../core/protocol';
+import { MAX_SONG_MIX_SECONDS } from '../core/constants';
 import { TRANSIENT_BUDGET_BYTES } from '../core/memory';
 import type { SessionState } from '../core/session';
-import { songBytes } from '../core/song';
+import { songBytes, songFramesAt } from '../core/song';
+import { createSongPage, songPageCount } from '../core/song-pages';
 import { mixPeak, waveformPeaks } from '../core/waveform';
 import {
   isTornoError,
@@ -45,6 +48,7 @@ import {
   TORNO_EXTENSION,
   TORNO_MIME,
   writeTorno,
+  type SavedSong,
   type TornoSettings,
 } from '../files/torno-format';
 import { createZip } from '../files/zip';
@@ -68,6 +72,7 @@ import { resampleSession } from './resample';
 import {
   SongDeck,
   SongError,
+  songName,
   type SongErrorCode,
   type SongLoading,
   type SongOptions,
@@ -110,8 +115,12 @@ export type EngineErrorCode =
   | 'export-failed'
   /** No hay nada que exportar. */
   | 'export-empty'
+  /** Con la canción, la mezcla pasaría de `MAX_SONG_MIX_SECONDS`. */
+  | 'export-too-long'
   /** El navegador no deja más espacio para el autoguardado. */
   | 'autosave-quota'
+  /** Se autoguarda la sesión, pero no el archivo de su canción. */
+  | 'autosave-song'
   | SongErrorCode
   | MicrophoneErrorCode;
 
@@ -123,13 +132,32 @@ export type EngineEvent =
   | { readonly type: 'mic'; readonly mic: MicState }
   /** La canción que se está preparando (`null` al entrar, al cancelarla o si falla). */
   | { readonly type: 'song'; readonly loading: SongLoading | null }
+  /** La canción de la sesión cuyo archivo hay que elegir (`null`: ya no falta). */
+  | { readonly type: 'missing-song'; readonly song: SavedSong | null }
   /** Algo no ha salido (el motor sigue funcionando): la interfaz lo cuenta. */
   | { readonly type: 'problem'; readonly code: EngineErrorCode };
+
+/** Lo que se ha abierto de un archivo o del autoguardado. */
+export interface LoadedSession {
+  readonly settings: TornoSettings;
+  /** Su canción: no tenía, está entrando o hay que elegir su archivo. */
+  readonly song: 'none' | 'coming' | 'missing';
+}
+
+/** Copia de lo que hay en el núcleo. */
+type SessionCopy = Pick<SessionCopyEvent, 'session' | 'song'>;
 
 /** Un sonido de la biblioteca en la caché del motor. */
 interface CachedSound {
   readonly pcm: Float32Array;
   readonly lengthBeats: number;
+}
+
+export interface ExportMixOptions {
+  /** Vueltas de los bucles, 1–8. Con la canción no cuentan. */
+  readonly repeats: number;
+  readonly fadeOut: boolean;
+  readonly withSong: boolean;
 }
 
 export interface RecordOptions {
@@ -149,6 +177,8 @@ const LIKELY_SAMPLE_RATE = 48_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 /** Lo que «Grabar» espera a un audio que carga o se reanuda: más de lo que puede tardar el módulo. */
 const RECORD_WAIT_MS = 10_000;
+/** Lo que guardar y exportar esperan a que la canción acabe de llegar. */
+const SONG_WAIT_MS = 60_000;
 /** Antirrebote del autoguardado tras una edición. */
 const AUTOSAVE_DELAY_MS = 1500;
 /** Tras pedir el reposo, se espera a que la salida se apague antes de suspender el contexto. */
@@ -172,7 +202,7 @@ export class AudioEngine {
   readonly #queue: { command: CoreCommand; transfer: Transferable[] }[] = [];
   readonly #listeners = new Set<(event: EngineEvent) => void>();
   readonly #statusWaiters = new Set<(status: CoreStatus) => void>();
-  readonly #sessions = new Map<number, (session: SessionState) => void>();
+  readonly #copies = new Map<number, (copy: SessionCopy) => void>();
   #calibration: {
     resolve: (event: CalibrationEvent) => void;
     reject: (error: Error) => void;
@@ -194,6 +224,7 @@ export class AudioEngine {
     canSetSong: () => (this.#status?.recording ?? 'idle') === 'idle' && !this.#calibrationRun,
     songSpeed: (bpm) => this.#songSpeed(bpm),
     onLoading: (loading) => this.#emit({ type: 'song', loading }),
+    onMissing: (song) => this.#emit({ type: 'missing-song', song }),
     onError: (code) => this.#emit({ type: 'problem', code }),
   });
 
@@ -208,6 +239,8 @@ export class AudioEngine {
   #autosaveSlot: AutosaveSlot = 'main';
   /** Sube al cancelar: un autoguardado que ya estaba copiando la sesión no llega a escribir. */
   #autosaveGeneration = 0;
+  /** El archivo que no cabe en el autoguardado: se avisa una vez, no con cada cambio. */
+  #songNotSaved: File | null = null;
   /** Los sonidos renderizados (o renderizándose), por sonido y frecuencia: `alfar@48000`. */
   readonly #sounds = new Map<string, Promise<CachedSound>>();
   /** Ya se ha preparado en silencio (`prepare`). */
@@ -433,8 +466,8 @@ export class AudioEngine {
         this.#songs.onStatus(event);
         return;
       case 'session':
-        this.#sessions.get(event.id)?.(event.session);
-        this.#sessions.delete(event.id);
+        this.#copies.get(event.id)?.(event);
+        this.#copies.delete(event.id);
         return;
       case 'calibration':
         this.#calibration?.resolve(event);
@@ -840,10 +873,37 @@ export class AudioEngine {
   }
 
   /**
-   * Pone un archivo de audio del equipo, que se abre aquí mismo: no sale del dispositivo. La canción
-   * que suena sigue hasta que esta entra, salvo que no quepan las dos.
+   * Pone un archivo de audio del equipo. Si es el que le faltaba a la sesión (se llama igual), con la
+   * mezcla y en el sitio que tenía.
    */
   playSongFile(file: File, options: SongOptions): void {
+    const song = this.#songs.missing;
+    const same = song !== null && song.id === songName(file);
+    this.#loadSongFile(file, same ? this.#restored(song, options.play) : options);
+  }
+
+  /** El archivo que le faltaba a la sesión, se llame como se llame. No empieza a sonar solo. */
+  findSong(file: File): void {
+    const song = this.#songs.missing;
+    if (song) this.#loadSongFile(file, this.#restored(song, false));
+  }
+
+  /** La sesión sigue sin la canción que le faltaba. */
+  forgetSong(): void {
+    this.#songs.setMissing(null);
+  }
+
+  /** Cómo estaba una canción en la sesión, para volver a ponerla igual. */
+  #restored(song: SavedSong, play: boolean, tempo = this.#status?.bpm ?? song.bpm): SongOptions {
+    const { level, filter, repeat, startBeat, bpm, barSeconds, seconds } = song;
+    return { level, filter, repeat, play, place: { startBeat, tempo, bpm, barSeconds, seconds } };
+  }
+
+  /**
+   * El archivo se abre aquí mismo: no sale del dispositivo. La canción que suena sigue hasta que esta
+   * entra, salvo que no quepan las dos.
+   */
+  #loadSongFile(file: File, options: SongOptions): void {
     const rate = this.#songRate();
     if (!rate) return;
     const read = (alive: () => boolean) => {
@@ -890,18 +950,54 @@ export class AudioEngine {
    * pantalla del aparato, PLAN §0.2). Se pide solo cuando cambia el sonido de una capa.
    */
   async waveforms(bins: number): Promise<(Float32Array | null)[]> {
-    const session = await this.copySession();
+    const { session } = await this.copySession();
     return session.layers.map((layer) => (layer.pcm ? waveformPeaks(layer.pcm, bins) : null));
   }
 
-  /** Copia de la sesión que suena (para guardar, autoguardar o exportar). */
-  copySession(): Promise<SessionState> {
+  /**
+   * Copia de la sesión que suena (para guardar, autoguardar o exportar). De la canción, solo sus
+   * datos, salvo que se den páginas vacías para su audio.
+   */
+  copySession(songPages: readonly Int16Array<ArrayBuffer>[] = []): Promise<SessionCopy> {
     const id = this.#nextId++;
-    const copy = new Promise<SessionState>((resolve) => {
-      this.#sessions.set(id, resolve);
-      this.#request({ v: PROTOCOL_VERSION, type: 'copy-session', id });
+    const copy = new Promise<SessionCopy>((resolve) => {
+      this.#copies.set(id, resolve);
+      this.#request(
+        { v: PROTOCOL_VERSION, type: 'copy-session', id, songPages },
+        songPages.map((page) => page.buffer),
+      );
     });
-    return withTimeout(copy, REQUEST_TIMEOUT_MS).finally(() => this.#sessions.delete(id));
+    return withTimeout(copy, REQUEST_TIMEOUT_MS).finally(() => this.#copies.delete(id));
+  }
+
+  /** La copia con el audio de la canción, cuando ha llegado entera. */
+  async #copyWithSong(): Promise<SessionCopy> {
+    const { bpm, song } = await this.#until(
+      () => !this.#songs.loading && !this.#songs.delivering,
+      SONG_WAIT_MS,
+    );
+    if (!song.present) return this.copySession();
+    const { sampleRate } = this.#context!;
+    const frames = Math.round(song.duration * sampleRate);
+    if (songFramesAt({ frames, bpm: song.bpm }, bpm) > MAX_SONG_MIX_SECONDS * sampleRate) {
+      throw new EngineError('export-too-long');
+    }
+    const pages = Array.from({ length: songPageCount(frames) }, (_, i) =>
+      createSongPage(frames, i),
+    );
+    const copy = await this.copySession(pages);
+    // La han cambiado justo ahora, o su render se quedó a medias.
+    if (copy.song && copy.song.pages.length === 0) throw new EngineError('export-failed');
+    return copy;
+  }
+
+  /** Lo que se guarda de la canción: la que hay puesta o, si no, la que sigue sin su archivo. */
+  #savedSong({ session: { sampleRate }, song }: SessionCopy): SavedSong | null {
+    if (!song) return this.#songs.missing;
+    const { source, id, frames, level, filter, repeat, startBeat, bpm, barFrame } = song;
+    const seconds = frames / sampleRate;
+    const barSeconds = barFrame / sampleRate;
+    return { source, id, seconds, level, filter, repeat, startBeat, bpm, barSeconds };
   }
 
   /**
@@ -928,22 +1024,26 @@ export class AudioEngine {
 
   // --- Archivos ----------------------------------------------------------------------------------
 
-  /** Guarda la sesión en un `.torno` (con sus ajustes) y lo descarga. */
-  async saveFile(settings: TornoSettings): Promise<void> {
+  /** Guarda la sesión en un `.torno` (con sus ajustes) y lo descarga. Si no puede, avisa: `false`. */
+  async saveFile(settings: TornoSettings): Promise<boolean> {
     try {
-      const session = await this.copySession();
-      const bytes = writeTorno(session, settings);
+      // Una canción que se está poniendo también se guarda.
+      await this.#until(() => !this.#songs.loading, SONG_WAIT_MS).catch(() => undefined);
+      const copy = await this.copySession();
+      const bytes = writeTorno(copy.session, settings, this.#savedSong(copy));
       download(new Blob([bytes], { type: TORNO_MIME }), `torno-${fileStamp()}${TORNO_EXTENSION}`);
+      return true;
     } catch {
       this.#emit({ type: 'problem', code: 'save-failed' });
+      return false;
     }
   }
 
   /**
    * Abre un `.torno`: lo lee y lo valida entero antes de tocar nada. Si no vale, avisa y el núcleo
-   * sigue como estaba. Devuelve los ajustes del archivo (o `null`).
+   * sigue como estaba (y devuelve `null`).
    */
-  async openFile(file: Blob): Promise<TornoSettings | null> {
+  async openFile(file: Blob): Promise<LoadedSession | null> {
     if (file.size > MAX_TORNO_BYTES) {
       this.#emit({ type: 'problem', code: 'file-too-large' });
       return null;
@@ -955,10 +1055,11 @@ export class AudioEngine {
       this.#emit({ type: 'problem', code: 'file-read' });
       return null;
     }
-    return this.#loadTorno(bytes);
+    return this.#loadTorno(bytes, null);
   }
 
-  async #loadTorno(bytes: ArrayBuffer): Promise<TornoSettings | null> {
+  /** `songFile`: el archivo de su canción, si se tiene. */
+  async #loadTorno(bytes: ArrayBuffer, songFile: File | null): Promise<LoadedSession | null> {
     const result = readTorno(bytes);
     if (isTornoError(result)) {
       this.#emit({ type: 'problem', code: result === 'version' ? 'file-version' : 'file-invalid' });
@@ -970,18 +1071,37 @@ export class AudioEngine {
       this.#emit({ type: 'problem', code: 'load-failed' });
       return null;
     }
-    return result.settings;
+    const { session, settings, song } = result;
+    return { settings, song: song ? this.#restoreSong(song, session.bpm, songFile) : 'none' };
   }
 
-  /** Exporta la mezcla en un WAV estéreo de 24 bits con `repeats` vueltas (1–8). */
-  async exportMix(repeats: number, fadeOut: boolean): Promise<void> {
-    const files = await this.#export((id, session) => ({
+  /** La canción de una sesión recién cargada: una incluida se prepara; un archivo, si se tiene. */
+  #restoreSong(song: SavedSong, tempo: number, file: File | null): 'coming' | 'missing' {
+    const options = this.#restored(song, false, tempo);
+    if (song.source === 'library') {
+      this.#songs.loadLibrary(song.id, this.#context!.sampleRate, options);
+      return 'coming';
+    }
+    // Falta hasta que entra: si el archivo ya no se puede leer, se pide.
+    this.#songs.setMissing(song);
+    if (!file) return 'missing';
+    this.#loadSongFile(file, options);
+    return 'coming';
+  }
+
+  /**
+   * Exporta la mezcla en un WAV estéreo de 24 bits: tantas vueltas de los bucles (1–8) o, con la
+   * canción, ella entera con los bucles encima.
+   */
+  async exportMix({ repeats, fadeOut, withSong }: ExportMixOptions): Promise<void> {
+    const files = await this.#export(withSong, (id, { session, song }) => ({
       v: PROTOCOL_VERSION,
       type: 'export-mix',
       id,
       session,
       repeats,
       fadeOut,
+      song: withSong ? song : null,
     }));
     const mix = files?.[0];
     if (mix) {
@@ -989,9 +1109,9 @@ export class AudioEngine {
     }
   }
 
-  /** Exporta una pista mono de 24 bits por capa con sonido, juntas en un ZIP. */
+  /** Exporta una pista mono de 24 bits por capa con sonido, juntas en un ZIP (la canción no va). */
   async exportStems(): Promise<void> {
-    const files = await this.#export((id, session) => ({
+    const files = await this.#export(false, (id, { session }) => ({
       v: PROTOCOL_VERSION,
       type: 'export-stems',
       id,
@@ -1010,21 +1130,26 @@ export class AudioEngine {
   }
 
   async #export(
-    request: (id: number, session: SessionState) => ExportWorkerRequest,
+    withSong: boolean,
+    request: (id: number, copy: SessionCopy) => ExportWorkerRequest,
   ): Promise<readonly ExportedFile[] | null> {
-    let session: SessionState;
+    let copy: SessionCopy;
     try {
-      session = await this.copySession();
-    } catch {
-      this.#emit({ type: 'problem', code: 'export-failed' });
+      copy = await (withSong ? this.#copyWithSong() : this.copySession());
+    } catch (error) {
+      const code = error instanceof EngineError ? error.code : 'export-failed';
+      this.#emit({ type: 'problem', code });
       return null;
     }
-    if (session.layers.every((layer) => !layer.pcm)) {
+    const transfer: Transferable[] = [];
+    for (const { pcm } of copy.session.layers) if (pcm) transfer.push(pcm.buffer as ArrayBuffer);
+    for (const page of copy.song?.pages ?? []) transfer.push(page.buffer as ArrayBuffer);
+    if (transfer.length === 0) {
       this.#emit({ type: 'problem', code: 'export-empty' });
       return null;
     }
     const worker = this.#exportWorker();
-    const message = request(this.#nextId++, session);
+    const message = request(this.#nextId++, copy);
     try {
       const response = await new Promise<ExportWorkerResponse>((resolve, reject) => {
         worker.onmessage = (event: MessageEvent<unknown>) => {
@@ -1036,10 +1161,6 @@ export class AudioEngine {
           event.preventDefault();
           reject(new Error(event.message));
         };
-        const transfer: Transferable[] = [];
-        for (const layer of session.layers) {
-          if (layer.pcm) transfer.push(layer.pcm.buffer as ArrayBuffer);
-        }
         worker.postMessage(message, transfer);
       });
       if (response.type === 'exported') return response.files;
@@ -1067,7 +1188,7 @@ export class AudioEngine {
 
   /**
    * Pide un autoguardado (con antirrebote) tras una edición confirmada, en el hueco `slot`. Durante
-   * una toma se espera a que termine; una sesión vacía vacía ese hueco.
+   * una toma, o mientras entra una canción, se espera; una sesión vacía vacía ese hueco.
    */
   scheduleAutosave(settings: TornoSettings, slot: AutosaveSlot = 'main'): void {
     this.#autosaveSettings = settings;
@@ -1096,29 +1217,35 @@ export class AudioEngine {
     const slot = this.#autosaveSlot;
     const generation = this.#autosaveGeneration;
     if (!settings || !this.#node) return;
-    if (this.#status && this.#status.recording !== 'idle') {
+    if (this.#songs.loading || (this.#status && this.#status.recording !== 'idle')) {
       this.scheduleAutosave(settings, slot);
       return;
     }
     try {
-      const session = await this.copySession();
+      const copy = await this.copySession();
       if (generation !== this.#autosaveGeneration) return;
-      if (session.layers.every((layer) => !layer.pcm)) {
+      const song = this.#savedSong(copy);
+      if (!song && copy.session.layers.every((layer) => !layer.pcm)) {
         await clearAutosave(slot);
         return;
       }
-      const result = await saveAutosave(writeTorno(session, settings).buffer, slot);
+      const file = copy.song && this.#songs.fileOf(copy.song.serial);
+      const { buffer } = writeTorno(copy.session, settings, song);
+      const result = await saveAutosave(buffer, slot, file);
       if (result === 'quota') this.#emit({ type: 'problem', code: 'autosave-quota' });
+      if (result === 'saved-without-song' && file !== this.#songNotSaved) {
+        this.#songNotSaved = file;
+        this.#emit({ type: 'problem', code: 'autosave-song' });
+      }
     } catch {
       // Sin respuesta del núcleo (reposo, pestaña cerrándose): se intentará en la próxima edición.
     }
   }
 
-  /** Carga la sesión autoguardada en `slot`. Devuelve sus ajustes, o `null` si no hay o no vale. */
-  async recoverAutosave(slot: AutosaveSlot = 'main'): Promise<TornoSettings | null> {
+  /** Carga la sesión autoguardada en `slot`, con el archivo de su canción (`null`: no hay o no vale). */
+  async recoverAutosave(slot: AutosaveSlot = 'main'): Promise<LoadedSession | null> {
     const saved = await loadAutosave(slot);
-    if (!saved) return null;
-    return this.#loadTorno(saved.bytes);
+    return saved && this.#loadTorno(saved.bytes, saved.song);
   }
 
   // --- Eventos ---------------------------------------------------------------------------------
