@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
+import { choose, closeMenu, MENU, SOUND } from './instrument-menu.mjs';
 import { startPagesServer } from './serve-pages.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -70,8 +71,8 @@ try {
   // Un bajo en la capa 2 (SONIDO → BAJO → el primero), que entra en el compás siguiente.
   await main.focus();
   await main.press('2');
-  for (const key of ['Enter', 'Enter', 'ArrowDown', 'Enter', 'Enter']) await main.press(key);
-  for (let i = 0; i < 5; i++) await main.press('Escape');
+  await choose(main, MENU.sound, SOUND.bass, 0);
+  await closeMenu(main);
   await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
   await page.mouse.move(0, 0);
 

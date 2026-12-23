@@ -15,6 +15,11 @@
 //        fase 6, también el instrumento 3D entero en cada encuadre de «Tocar» (completo, capas y
 //        controles) y en «Inspeccionar», con su hoja de contactos.
 //
+//      npm run capturas -- --fase=12 --solo=canciones
+//      → las canciones (fase 12), en JPEG y con su hoja de contactos: la lista abierta, una puesta
+//        en el 3D y en el plato HTML, la sesión a la que le falta su archivo y la guía. Paradas al
+//        principio, para que salgan siempre iguales.
+//
 //      npm run capturas -- --medir
 //      → las cifras de PLAN §5 del escenario 3D con la GPU de verdad (Chromium, modo nuevo sin
 //        interfaz): tres primeras visitas en frío (un navegador nuevo cada vez, sin caché de
@@ -26,6 +31,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from '@playwright/test';
+import { choose, closeMenu, goTo, LOOP, MENU, SESSION, SOUND } from './instrument-menu.mjs';
 import { startPagesServer } from './serve-pages.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -157,6 +163,36 @@ async function contactSheet(browser, cells, columns, file) {
   console.log(`✔ ${path.relative(ROOT, file)}`);
 }
 
+/**
+ * El instrumento 3D entero: la caja (en el móvil, más ancha que él: de borde a borde), la lectura y
+ * la barra. Con la página ya quieta.
+ */
+async function shootStage(page, file) {
+  await page.locator('trn-instrument-stage').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const clip = await page.evaluate(() => {
+    const boxes = ['trn-instrument-stage', '.stage3d'].map((selector) =>
+      document.querySelector(selector).getBoundingClientRect(),
+    );
+    // En coordenadas de la página (la captura es de la página entera): arriba, sin limitar a la
+    // ventana, para no cortar nada; a lo ancho, la caja del móvil llega al borde.
+    const left = Math.max(0, Math.min(...boxes.map((box) => box.left)));
+    const top = Math.min(...boxes.map((box) => box.top));
+    const right = Math.min(innerWidth, Math.max(...boxes.map((box) => box.right)));
+    const bottom = Math.max(...boxes.map((box) => box.bottom));
+    return { x: left + scrollX, y: top + scrollY, width: right - left, height: bottom - top };
+  });
+  await page.screenshot({
+    path: file,
+    type: 'jpeg',
+    quality: 88,
+    animations: 'disabled',
+    fullPage: true,
+    clip,
+  });
+  console.log(`✔ ${path.relative(ROOT, file)}`);
+}
+
 /** El escenario 3D en un tamaño de pantalla: el aparato desde 4 ángulos y su hoja de contactos. */
 async function captureStage(browser, context, base, viewport) {
   const page = await context.newPage();
@@ -174,31 +210,7 @@ async function captureStage(browser, context, base, viewport) {
   for (const [shot, shotName] of STAGE_SHOTS) {
     const { stats } = await openStage(page, base, { encuadre: shot });
     const file = path.join(outDir, `instrumento3d-${shot}-${viewport}.jpg`);
-    // El instrumento entero: la caja (en el móvil, más ancha que él: de borde a borde), la lectura y
-    // la barra. Con la página ya quieta.
-    await page.locator('trn-instrument-stage').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
-    const clip = await page.evaluate(() => {
-      const boxes = ['trn-instrument-stage', '.stage3d'].map((selector) =>
-        document.querySelector(selector).getBoundingClientRect(),
-      );
-      // En coordenadas de la página (la captura es de la página entera): arriba, sin limitar a la
-      // ventana, para no cortar nada; a lo ancho, la caja del móvil llega al borde.
-      const left = Math.max(0, Math.min(...boxes.map((box) => box.left)));
-      const top = Math.min(...boxes.map((box) => box.top));
-      const right = Math.min(innerWidth, Math.max(...boxes.map((box) => box.right)));
-      const bottom = Math.max(...boxes.map((box) => box.bottom));
-      return { x: left + scrollX, y: top + scrollY, width: right - left, height: bottom - top };
-    });
-    await page.screenshot({
-      path: file,
-      type: 'jpeg',
-      quality: 88,
-      animations: 'disabled',
-      fullPage: true,
-      clip,
-    });
-    console.log(`✔ ${path.relative(ROOT, file)}`);
+    await shootStage(page, file);
     const { screenFontPx } = JSON.parse(stats ?? '{}');
     console.log(`  La pantalla del 3D (${viewport}, ${shot}): ${screenFontPx} px de cuerpo`);
     shots.push({ file, label: shotName });
@@ -230,20 +242,16 @@ async function captureStagePose(page, base, viewport) {
   await main.press('Home');
   await says('40 BPM');
   // SONIDO → BATERÍA → ALFAR, y fuera del menú.
-  for (let i = 0; i < 4; i++) await main.press('Enter');
-  for (let i = 0; i < 5; i++) await main.press('Escape');
+  await choose(main, MENU.sound, SOUND.drums, 0);
+  await closeMenu(main);
   await says('BATERÍA · ALFAR');
   await page.locator('[data-control="play"]').click();
   await says('EN MARCHA');
   // La capa 2 y su bajo: espera al compás siguiente.
   await main.focus();
   await main.press('2');
-  await main.press('Enter');
-  await main.press('Enter');
-  await main.press('ArrowDown');
-  await main.press('Enter');
-  await main.press('Enter');
-  for (let i = 0; i < 5; i++) await main.press('Escape');
+  await choose(main, MENU.sound, SOUND.bass, 0);
+  await closeMenu(main);
   await says('EN COLA');
   await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
   // El 3D se repinta con la pose nueva en el fotograma siguiente.
@@ -252,6 +260,125 @@ async function captureStagePose(page, base, viewport) {
   const file = path.join(outDir, `escenario-sonando-${viewport}.jpg`);
   await stage.screenshot({ path: file, type: 'jpeg', quality: 88, animations: 'disabled' });
   console.log(`✔ ${path.relative(ROOT, file)}`);
+}
+
+/** Un WAV de 20 s (un tono), para la canción propia de las capturas. */
+function toneWav() {
+  const rate = 44_100;
+  const frames = 20 * rate;
+  const wav = Buffer.alloc(44 + frames * 2);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + frames * 2, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); // PCM
+  wav.writeUInt16LE(1, 22); // mono
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(frames * 2, 40);
+  for (let i = 0; i < frames; i++) {
+    wav.writeInt16LE(Math.round(8000 * Math.sin((2 * Math.PI * 220 * i) / rate)), 44 + i * 2);
+  }
+  return wav;
+}
+
+/** Las canciones (fase 12): la lista, una puesta, la sesión sin su archivo y la guía. */
+async function captureSongs(browser, context, base, viewport) {
+  const page = await context.newPage();
+  const cells = [];
+  const fileFor = (name, label) => {
+    const file = path.join(outDir, `canciones-${name}-${viewport}.jpg`);
+    cells.push({ file, label });
+    return file;
+  };
+  const shoot = async (target, name, label) => {
+    const file = fileFor(name, label);
+    await target.screenshot({ path: file, type: 'jpeg', quality: 88, animations: 'disabled' });
+    console.log(`✔ ${path.relative(ROOT, file)}`);
+  };
+  const screen = page.locator('trn-instrument-screen');
+  const button = page.getByRole('button', { name: 'Poner una canción' });
+  const list = page.getByRole('group', { name: 'Canciones' });
+  const row = async (name) => {
+    await button.click();
+    await list.getByRole('button', { name }).click();
+  };
+  /** El aparato parado, y pintado así (su estado llega hasta 10 veces por segundo). */
+  const stopped = async () => {
+    await screen.getByText('PAUSA').first().waitFor();
+    await page.waitForTimeout(200);
+  };
+  /** La pone, espera a tenerla entera y la para al principio (mantener «Reproducir»). */
+  const putStopped = async (name, time) => {
+    await row(name);
+    await screen.getByText(`/ ${time}`).first().waitFor({ timeout: 30_000 });
+    await screen.getByText('PREPARANDO').waitFor({ state: 'hidden', timeout: 60_000 });
+    await page.locator('[data-control="play"]').press('Shift+Enter');
+    await stopped();
+    await screen.getByText(`0:00 / ${time}`).first().waitFor();
+  };
+  const blur = () =>
+    page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+
+  // Con el 3D: la lista abierta, tal como se ve en la pantalla, y Candil puesta.
+  await openStage(page, base, {});
+  await page.locator('trn-instrument-stage').scrollIntoViewIfNeeded();
+  await button.click();
+  await list.waitFor();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+  await shoot(page, 'lista', 'La lista');
+  await page.keyboard.press('Escape');
+  await putStopped('Candil', '1:53');
+  await blur();
+  await page.waitForTimeout(400);
+  await shootStage(page, fileFor('puesta', 'Una canción puesta'));
+
+  // El plato HTML, con la misma.
+  await openHome(page, `${base}/?captura=1&sin3d=1`);
+  await putStopped('Ribera', '1:52');
+  await blur();
+  await shoot(page.locator('#instrumento'), 'plato', 'Sin WebGL');
+
+  // Un archivo propio guardado en un .torno y vuelto a abrir: la sesión lo pide.
+  const chooseFile = async (open, file) => {
+    const chooser = page.waitForEvent('filechooser');
+    await open();
+    await (await chooser).setFiles(file);
+  };
+  const main = await openHome(page, `${base}/?captura=1&sin3d=1`);
+  await chooseFile(() => row('Tu archivo'), {
+    name: 'Mi maqueta.wav',
+    mimeType: 'audio/wav',
+    buffer: toneWav(),
+  });
+  await screen.getByText('/ 0:20').first().waitFor({ timeout: 30_000 });
+  const saved = page.waitForEvent('download');
+  await choose(main, MENU.session, SESSION.save);
+  const session = await readFile(await (await saved).path());
+  await chooseFile(() => choose(main, MENU.session, SESSION.open), {
+    name: 'sesion.torno',
+    mimeType: 'application/octet-stream',
+    buffer: session,
+  });
+  await closeMenu(main);
+  await page.getByRole('button', { name: 'Elegir el archivo' }).waitFor();
+  await stopped();
+  await blur();
+  await shoot(page.locator('#instrumento'), 'falta', 'Falta su archivo');
+
+  // La guía, con su entrada.
+  await page.getByRole('radio', { name: 'Canciones' }).check();
+  await page.locator('#guia figure img').waitFor();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+  await shoot(page.locator('#guia'), 'guia', 'La guía');
+
+  await contactSheet(browser, cells, 3, path.join(outDir, `canciones-${viewport}.jpg`));
+  await page.close();
 }
 
 /** Chromium con la GPU de verdad (el de las capturas pinta por software). */
@@ -381,8 +508,9 @@ try {
       reducedMotion: 'reduce',
       colorScheme: 'light',
     });
-    if (onlyArg === 'escenario') {
-      await captureStage(browser, context, server.url, viewport.name);
+    const only = { escenario: captureStage, canciones: captureSongs }[onlyArg];
+    if (only) {
+      await only(browser, context, server.url, viewport.name);
       await context.close();
       continue;
     }
@@ -400,10 +528,7 @@ try {
     const home = `${server.url}/?captura=1&sin3d=1`;
     let main = await openHome(page, home);
     await shootInstrument(page, 'reposo', viewport.name);
-    await main.focus();
-    await main.press('Enter');
-    await main.press('ArrowDown');
-    await main.press('Enter');
+    await choose(main, MENU.loop);
     await page.locator('trn-instrument-screen').getByText('DURACIÓN').waitFor();
     await shootInstrument(page, 'menu', viewport.name);
     main = await openHome(page, home);
@@ -419,17 +544,13 @@ try {
 
     // SONIDO → BATERÍA: los tres bucles y APAGADO.
     main = await openHome(page, home);
-    await main.focus();
-    for (let i = 0; i < 3; i++) await main.press('Enter');
+    await choose(main, MENU.sound, SOUND.drums);
     await page.locator('trn-instrument-screen').getByText('HORNO').waitFor();
     await shootInstrument(page, 'sonido', viewport.name);
     // BUCLE → MARCAR TEMPO.
     main = await openHome(page, home);
-    await main.focus();
-    await main.press('Enter');
-    await main.press('ArrowDown');
-    await main.press('Enter');
-    for (let i = 0; i < 5; i++) await main.press('ArrowDown');
+    await choose(main, MENU.loop);
+    await goTo(main, LOOP.tapTempo);
     await page.locator('trn-instrument-screen').getByText('MARCAR TEMPO').waitFor();
     await shootInstrument(page, 'marcar-tempo', viewport.name);
 
@@ -450,9 +571,8 @@ try {
     await page.clock.setFixedTime(new Date('2026-10-24T19:30:00+02:00'));
     main = await openHome(page, home);
     // SONIDO → BATERÍA → ALFAR, y fuera del menú.
-    await main.focus();
-    for (let i = 0; i < 4; i++) await main.press('Enter');
-    for (let i = 0; i < 5; i++) await main.press('Escape');
+    await choose(main, MENU.sound, SOUND.drums, 0);
+    await closeMenu(main);
     await page.locator('trn-instrument-screen').getByText('BATERÍA · ALFAR').waitFor();
     // El autoguardado espera 1,5 s tras la última edición.
     await page.waitForTimeout(2500);
@@ -466,12 +586,8 @@ try {
     await page.locator('trn-instrument-screen').getByText('EN MARCHA').waitFor();
     await main.focus();
     await main.press('2');
-    await main.press('Enter');
-    await main.press('Enter');
-    await main.press('ArrowDown');
-    await main.press('Enter');
-    await main.press('Enter');
-    for (let i = 0; i < 5; i++) await main.press('Escape');
+    await choose(main, MENU.sound, SOUND.bass, 0);
+    await closeMenu(main);
     await page.locator('trn-instrument-screen').getByText('EN COLA').waitFor();
     await shootInstrument(page, 'en-cola', viewport.name);
     // Lo tocado va al segundo hueco: al volver, el panel ofrece las dos sesiones.
@@ -482,9 +598,8 @@ try {
     await shootInstrument(page, 'recuperar-dos', viewport.name);
     // Con sonido en la sesión actual, «Recuperar» pide confirmación («Cancelar» primero).
     main = page.locator('[data-control="main"]');
-    await main.focus();
-    for (let i = 0; i < 4; i++) await main.press('Enter');
-    for (let i = 0; i < 5; i++) await main.press('Escape');
+    await choose(main, MENU.sound, SOUND.drums, 0);
+    await closeMenu(main);
     await page.locator('trn-instrument-screen').getByText('BATERÍA · ALFAR').waitFor();
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: 'Recuperar la sesión anterior' }).click();

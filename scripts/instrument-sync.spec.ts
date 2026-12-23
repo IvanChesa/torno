@@ -1,6 +1,7 @@
 // El modelo del instrumento (src/app/instrument) no puede importar el núcleo de audio (PLAN §4.2):
-// repite unos pocos límites. Este test, fuera de las capas, comprueba que no se separan, y que los
-// sonidos y las canciones del menú son los que sabe renderizar el worker de síntesis.
+// repite unos pocos límites. Este test, fuera de las capas, comprueba que no se separan, que los
+// sonidos y las canciones del menú son los que sabe renderizar el worker de síntesis y que los
+// scripts que tocan el aparato con el teclado (capturas y GIF) saben dónde está cada cosa.
 import { describe, expect, it } from 'vitest';
 import * as core from '../src/app/audio/core/constants';
 import { MAX_REPEATS as EXPORT_MAX_REPEATS } from '../src/app/audio/files/export';
@@ -9,8 +10,10 @@ import { LIBRARY_IDS, libraryCategory } from '../src/app/audio/synth/library';
 import { SONGS as SYNTH_SONGS, songSeconds } from '../src/app/audio/synth/songs';
 import * as instrument from '../src/app/instrument/constants';
 import { DEFAULT_SONG } from '../src/app/instrument/instrument';
+import { MENU, type MenuList } from '../src/app/instrument/menu';
 import { SONGS } from '../src/app/instrument/songs';
 import { SOUNDS } from '../src/app/instrument/sounds';
+import * as scripts from './instrument-menu.mjs';
 
 describe('el instrumento y el audio usan los mismos límites', () => {
   it('capas, tempo, duraciones de toma, ganancia, vueltas, latencia y disco', () => {
@@ -45,5 +48,29 @@ describe('el instrumento y el audio usan los mismos límites', () => {
       expect(bpm).toBe(song.bpm);
       expect(seconds).toBeCloseTo(songSeconds(song), 1);
     }
+  });
+});
+
+describe('el menú que recorren los scripts', () => {
+  const at = (list: MenuList, index: number) => list.items[index] as MenuList;
+
+  it('las listas están donde dicen', () => {
+    const labels = (indexes: Record<string, number>, list: MenuList) =>
+      Object.fromEntries(Object.entries(indexes).map(([key, i]) => [key, list.items[i]?.label]));
+    expect(labels(scripts.MENU, MENU)).toEqual({
+      songs: 'CANCIÓN',
+      sound: 'SONIDO',
+      loop: 'BUCLE',
+      session: 'SESIÓN',
+    });
+    expect(labels(scripts.SOUND, at(MENU, scripts.MENU.sound))).toEqual({
+      drums: 'BATERÍA',
+      bass: 'BAJO',
+    });
+    expect(labels(scripts.LOOP, at(MENU, scripts.MENU.loop))).toEqual({ tapTempo: 'MARCAR TEMPO' });
+    expect(labels(scripts.SESSION, at(MENU, scripts.MENU.session))).toEqual({
+      save: 'GUARDAR',
+      open: 'CARGAR',
+    });
   });
 });
