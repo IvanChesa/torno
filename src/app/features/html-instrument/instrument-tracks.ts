@@ -163,6 +163,18 @@ import { ControlDirective } from '../instrument-common/control.directive';
     .standby[aria-pressed='true'] {
       box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.25);
     }
+
+    /* Contraste forzado: a línea, como el resto del plato (html-instrument.css). */
+    @media (forced-colors: active) {
+      .track::before {
+        border: 1px solid ButtonText;
+      }
+
+      .standby[aria-pressed='true'] {
+        background: SelectedItem;
+        color: SelectedItemText;
+      }
+    }
   `,
   styleUrl: './plate-controls.css',
 })

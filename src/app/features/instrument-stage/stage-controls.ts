@@ -179,6 +179,11 @@ interface ZoneItem {
       outline-offset: 2px;
       box-shadow: 0 0 0 7px var(--instrument-focus-halo);
       pointer-events: none;
+      /*
+       * Con los colores forzados del sistema, el aparato (una imagen) sigue siendo marfil: con los del
+       * tema, el anillo podía no verse encima. Se queda con los suyos.
+       */
+      forced-color-adjust: none;
     }
   `,
 })

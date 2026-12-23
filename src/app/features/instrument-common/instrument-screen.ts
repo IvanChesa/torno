@@ -128,6 +128,7 @@ const keepSeparator = (text: string) => text.replaceAll(' · ', '\u00a0· ');
       .row.is-selected {
         background: SelectedItem;
         color: SelectedItemText;
+        forced-color-adjust: none;
       }
     }
 

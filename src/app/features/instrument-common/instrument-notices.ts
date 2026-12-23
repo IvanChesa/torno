@@ -178,6 +178,13 @@ import { UPDATE_CONTENT } from './update.content';
       background: var(--color-surface);
     }
 
+    /* En el modo de alto contraste no hay fondos: el panel, con su filo. */
+    @media (forced-colors: active) {
+      .panel {
+        border: 1px solid transparent;
+      }
+    }
+
     /* Sin versión nueva, solo queda su región viva: que no ocupe sitio en la rejilla. */
     .update:not(.panel) {
       display: contents;

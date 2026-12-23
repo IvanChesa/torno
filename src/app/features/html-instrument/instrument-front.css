@@ -247,3 +247,39 @@
     padding-inline: 0.75rem;
   }
 }
+
+/* Contraste forzado: a línea, como el resto del plato (`html-instrument.css`). */
+@media (forced-colors: active) {
+  .knob::after,
+  .has-content {
+    background: ButtonText;
+  }
+
+  /* La capa elegida: su anillo era una sombra. */
+  .layer.is-selected .well::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border: 3px solid Highlight;
+    border-radius: 50%;
+  }
+
+  .is-pending,
+  .is-recording,
+  .meter__fill {
+    background: Highlight;
+  }
+
+  .meter {
+    outline: 1px solid GrayText;
+  }
+
+  .key {
+    border: 1px solid ButtonText;
+  }
+
+  .key[aria-pressed='true'] {
+    background: SelectedItem;
+    color: SelectedItemText;
+  }
+}

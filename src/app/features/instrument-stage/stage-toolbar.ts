@@ -137,10 +137,19 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
       background: var(--color-surface-2);
     }
 
-    /* En el modo de alto contraste, la sombra desaparece: un borde transparente devuelve el filo. */
+    /*
+     * En el modo de alto contraste desaparecen la sombra (un borde transparente devuelve el filo) y
+     * el fondo de la puesta, que se quedaba igual que las demás (fase 13).
+     */
     @media (forced-colors: active) {
       .segment {
         border: 1px solid transparent;
+      }
+
+      .segment[aria-pressed='true'] {
+        background: SelectedItem;
+        color: SelectedItemText;
+        forced-color-adjust: none;
       }
     }
 

@@ -25,3 +25,10 @@
   outline-offset: var(--focus-offset);
   box-shadow: var(--instrument-focus-halo-shadow);
 }
+
+/* Contraste forzado: el anillo seguía al texto, que en una tecla pulsada es del color del fondo. */
+@media (forced-colors: active) {
+  [data-control]:is(:focus-visible, [data-guiado]) {
+    outline-color: Highlight;
+  }
+}

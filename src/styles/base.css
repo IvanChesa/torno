@@ -426,6 +426,28 @@ kbd {
   }
 }
 
+/*
+ * --- Contraste forzado (`forced-colors`: los temas de contraste de Windows) ---
+ * El modo pone los colores de quien lo usa y quita fondos, degradados y sombras. Un botón sin borde
+ * se quedaba en un texto suelto, y uno pulsado, igual que los demás (fase 13).
+ *
+ * Donde el fondo es del sistema (`SelectedItem`), `forced-color-adjust: none`: si no, Chromium pinta
+ * detrás del texto un recuadro del color de la página, y el texto podía ser de ese mismo color.
+ */
+@media (forced-colors: active) {
+  .button,
+  .toggle__tip,
+  kbd {
+    border: 1px solid;
+  }
+
+  .toggle[aria-pressed='true'] {
+    background: SelectedItem;
+    color: SelectedItemText;
+    forced-color-adjust: none;
+  }
+}
+
 /* --- Utilidades --- */
 .visually-hidden {
   position: absolute;

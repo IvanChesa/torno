@@ -319,6 +319,13 @@ import { GUIDE_CONTENT } from './guide.content';
       text-underline-offset: 0.2em;
     }
 
+    /* En el modo de alto contraste no es cobalto: el subrayado dice que se pulsa. */
+    @media (forced-colors: active) {
+      .panel__show {
+        text-decoration: underline;
+      }
+    }
+
     @media (max-width: 53.74rem) {
       .guide {
         grid-template-columns: minmax(0, 1fr);

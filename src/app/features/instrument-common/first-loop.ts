@@ -106,6 +106,13 @@ const DONE_MS = 900;
       border-block-end: 3px solid var(--color-accent);
     }
 
+    /* Con ellos, el paso de ahora y los hechos serían del mismo. */
+    @media (forced-colors: active) {
+      .track .is-current {
+        border-color: Highlight;
+      }
+    }
+
     h2,
     .count {
       font-family: var(--font-mono);

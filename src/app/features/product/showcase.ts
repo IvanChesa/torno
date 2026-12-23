@@ -104,6 +104,14 @@ import { SHOWCASE_CONTENT } from './showcase.content';
       inset-inline-end: var(--page-margin);
       inline-size: 8.25rem;
       block-size: 8.25rem;
+      color: var(--color-on-deep);
+    }
+
+    /* En el modo de alto contraste la banda no es azul: el sello, con el color del texto. */
+    @media (forced-colors: active) {
+      .badge {
+        color: CanvasText;
+      }
     }
 
     .badge__spin {
@@ -113,12 +121,12 @@ import { SHOWCASE_CONTENT } from './showcase.content';
 
     .badge__ring {
       fill: none;
-      stroke: var(--color-on-deep);
+      stroke: currentColor;
       stroke-width: 1;
     }
 
     .badge__text {
-      fill: var(--color-on-deep);
+      fill: currentColor;
       font-family: var(--font-mono);
       font-size: 10.5px;
       font-weight: var(--weight-medium);
