@@ -581,3 +581,27 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE G (fase 11, rediseño «Mar
 - Para la sesión de estrategia: **la ficha de Torno en ivanchesa.com** sigue con el aparato y la paleta de antes.
 
 - 22-12-2026 · Publicada con el OK de Iván («Publícalo»): la versión 1.2.0 con su entrada del CHANGELOG (`f0ff483`), las 14 referencias visuales de Linux del CI de la rama (`a7a6c5d`), la fusión con `--no-ff` (`44081ae`) y la etiqueta `v1.2.0`. El primer CI de la rama, el primero de «Marfil» en Linux, destapó dos sitios sin margen para una letra algo más ancha, corregidos antes de fusionar (`d71e18d`; informe, D-11.28). Antes de etiquetar, el póster, la imagen para compartir y el favicon pasaron a llevar la versión en la dirección (`55e8b76`, D-11.29): si no, la caché de Cloudflare del dominio podía servir un día más los del aparato anterior. El LCP de `/` en el CI, 2,03 s (2,32 en la primera vuelta), con 2,5 de límite. Al backlog, un fallo pequeño que ya estaba en la 1.1.1: «Grabar» se pierde si se pulsa nada más salir del reposo (informe, §10). Siguen para Iván: la frase de los créditos, los textos nuevos, la ficha técnica y las pruebas 15 y 17 en su móvil.
+
+### Fase 12, canciones: entrega 12.a (bloque H) · 2026-12-23 · parada prevista: Iván escucha las canciones
+
+Encargo de la sesión de estrategia: «Haz la entrega 12.a del BLOQUE H (fase 12, canciones) en modo autónomo […] Para al terminarla: Iván tiene que escuchar las canciones.» Rama `fase-12-canciones`, solo en local: sin fusionar, sin push y sin etiqueta. Informe: `docs/informes/fase-12.md`.
+
+**Hecho.**
+- **Seis canciones** de 1:39 a 2:12, por síntesis propia y deterministas (`src/app/audio/synth/songs/`): CANDIL, RONDA y RIBERA, originales; y el Preludio en do mayor de Bach, «Para Elisa» de Beethoven y la «Gymnopédie n.º 1» de Satie, con arreglo propio y las ediciones consultadas en `docs/FUENTES.md`.
+- **El motor que las toca:** partitura en texto, interpretación, 22 instrumentos nuevos, batería, ambientes, sala, mesa de mezclas y acabado con la sonoridad y el pico medidos.
+- **Los WAV,** con `npm run export:songs`, en `torno-canciones\`, fuera del repo, con un `LEEME.md`.
+- En la web no cambia nada todavía: conectarlas al instrumento es la 12.b.
+
+**Métricas:** de −15,3 a −18,0 LUFS y −1,2 dBTP de pico como mucho · 880 tests de Node, las seis canciones enteras y 98 tests de Angular, con el 98,68 % de sentencias y el 95,09 % de ramas cubiertas · la misma huella en Windows, Linux, Chromium y WebKit · 85,3 kB de código, fuera de la web por ahora (JS inicial, sin cambios) · un render a 48 kHz, de 5,0 a 12,6 s de procesador
+
+**Desviaciones** (informe, §4): el render en `synth.worker` y el aviso de carga pasan a la 12.b, con los mensajes nuevos del protocolo; el Preludio dura 2:12, doce segundos más de los dos minutos, porque va entero; a «Para Elisa» le falta el segundo episodio y la Gymnopédie no repite; y `npm test` tiene una parte nueva, `test:songs`, sin cobertura.
+
+**Segunda opinión sobre la música** (otro subagente, como si fuera un productor): de sus dos primeras rondas salen los arreglos nuevos de RONDA, RIBERA, «Para Elisa» y la Gymnopédie. En la tercera da por resueltos sus ocho puntos y dice que sí a las seis. Trabaja con medidas, como yo: oírlas de verdad le toca a Iván.
+
+**Revisión del subagente** (`docs/revisiones/fase-12.md`): CAMBIOS NECESARIOS, sin Bloqueantes. El Importante (el vibrato de la ocarina y la flauta se aceleraba según avanzaba la canción), los ocho Menores y las tres Sugerencias, corregidos (informe, «Respuesta a la revisión»). Segunda pasada: APROBADA CON CAMBIOS MENORES, con un Menor (el volumen no seguía los finales estirados) y una Sugerencia, también corregidos.
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 12»):
+- **Escuchar las seis** y decir cuáles se quedan y qué cambiarías.
+- **El Preludio:** ¿entero o recortado?
+
+**Para la sesión de estrategia, antes de la 12.b:** en un móvil, una canción tardaría entre 19 y 46 s en estar lista (medido con la CPU frenada ×4). La propuesta es que empiece a sonar en cuanto estén los primeros segundos (informe, §10). Y traer `main` a la rama, que ya va por la 1.2.1 y cambia `audio/engine/engine.ts`.

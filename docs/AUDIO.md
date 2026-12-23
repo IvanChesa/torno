@@ -185,16 +185,16 @@ Seis canciones de uno a dos minutos (el Preludio, 2:12), por síntesis propia y 
 
 **Determinismo.** La misma canción a la misma frecuencia da los mismos bytes en la misma máquina. Entre sistemas puede cambiar el último bit: `Math.pow` sale de la biblioteca de C de cada uno. Por eso los tests no comparan bytes, sino una huella del nivel cada medio segundo, en milésimas de dB. Es la misma en Node con Windows, Node con Linux, Chromium y WebKit.
 
-**Cifras** (48 kHz, con el código empaquetado como en la web; un AMD Ryzen 7 5700G al 100 % por otras tareas, así que las de reloj son pesimistas):
+**Cifras** (48 kHz, con el código empaquetado como en la web; un AMD Ryzen 7 5700G ocupado entre el 60 y el 80 % por otras tareas, así que las de reloj son algo pesimistas):
 
 | Medida | Resultado |
 |---|---|
 | CPU de un render, en Node | de 5,0 s (la Gymnopédie) a 12,6 s (RONDA) de procesador |
-| En un worker de Chromium 156, de reloj | de 5,5 s (RIBERA) a 11,4 s (RONDA) |
-| En un worker de WebKit 27.2, de reloj | de 8,5 s (la Gymnopédie) a 20,4 s (RONDA) |
-| Con la CPU frenada ×4, Chromium | la Gymnopédie, 15,9 s; RONDA, 49,1 s |
+| En un worker de Chromium 156, de reloj | de 3,7 s (la Gymnopédie) a 8,5 s (el Preludio) |
+| En un worker de WebKit 27.2, de reloj | de 3,5 s (la Gymnopédie) a 8,3 s (RONDA) |
+| Con la CPU frenada ×4, Chromium | la Gymnopédie, de 19 a 21 s; RONDA, de 41 a 46 s |
 | Memoria de búferes durante el render | de 162 MB (la Gymnopédie) a 243 MB (el Preludio) de pico: la mezcla, la sala, el bus y el limitador, a la duración de la canción, y las notas sueltas |
-| Código de las canciones, minificado | 85,2 kB (31,8 kB con gzip) |
+| Código de las canciones, minificado | 85,3 kB (31,8 kB con gzip) |
 
 - **Por bloques.** La síntesis modal calcula todos los modos de una nota en bloques de 1024 muestras. Con la nota entera de una vez, la pista de piano del Preludio tardaba 19,5 s en WebKit; por bloques, 2,2 s, con los mismos bytes.
 - **El ruido, a cualquier frecuencia.** El de las canciones (`hiss.ts`) pesa lo mismo a 24 que a 96 kHz. El de los bucles de la fase 3 (`drums.ts`) no se compensa: a 88,2 o 96 kHz, los platos y el aire quedan unos 3 dB más flojos que a 44,1 o 48.
