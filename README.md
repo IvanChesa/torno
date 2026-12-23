@@ -1,6 +1,6 @@
 # Torno
 
-**Un instrumento de bucles de cuatro capas, en 3D, que se toca en el navegador.** Cuatro capas que se repiten sobre el mismo compás: una batería, un bajo, unos acordes, una textura o lo que grabes con el micrófono. Se toca girando diales, pulsando teclas, agarrando un disco para arrastrar el tiempo y bajando un brazo que filtra el sonido. Todo el audio es propio (Web Audio API y AudioWorklet, sin librerías) y nunca sale del dispositivo.
+**Un instrumento de bucles de cuatro capas, en 3D, que se toca en el navegador.** Cuatro capas que se repiten sobre el mismo compás: una batería, un bajo, unos acordes, una textura o lo que grabes con el micrófono. Se toca girando diales, pulsando teclas, agarrando un disco para arrastrar el tiempo y bajando un brazo que filtra el sonido. Debajo de las capas puede sonar una canción: una de las seis incluidas o un archivo tuyo. Todo el audio es propio (Web Audio API y AudioWorklet, sin librerías) y nunca sale del dispositivo.
 
 Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador full stack.
 
@@ -15,14 +15,15 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 
 - **Cuatro capas en bucle**, cada una con su dial: girar = nivel, pulsar = seleccionar, mantener = silenciar. Reverso, panorama y filtro por capa.
 - **Doce bucles propios**, sintetizados en el navegador con código determinista (Re menor, 90 BPM): ni muestras ni audio generado por IA.
+- **Seis canciones incluidas**, sintetizadas igual que los bucles: tres de Torno (Candil, Ronda y Ribera) y tres arreglos propios de obras de dominio público (Bach, Beethoven y Satie). **O un archivo tuyo**: MP3, WAV, M4A u OGG de hasta 6 minutos, que se abre en el navegador y no se sube a ningún sitio.
 - **Grabación con el micrófono**: toma libre o de 1, 2 o 4 compases, cuenta previa, metrónomo y sobregrabación, con **compensación de latencia** automática y calibración por clics.
 - **Tempo de 40 a 240 BPM** (*varispeed*, con interpolación cúbica), tempo por pulsaciones y tempo a partir de la primera toma.
-- **Disco** que congela la capa y la arrastra adelante o atrás; **brazo** que la filtra con un filtro de variables de estado.
+- **Disco** que congela la capa o la canción y la arrastra adelante o atrás; **brazo** que la filtra con un filtro de variables de estado.
 - **Deshacer y rehacer** (3 estados por capa), **cambios de sonido en cola** hasta el siguiente compás y exactos a la muestra.
-- **Proyecto `.torno`** para guardar y cargar, **WAV estéreo de 24 bits** de la mezcla y de cada pista, y **autoguardado** local con recuperación.
+- **Proyecto `.torno`** para guardar y cargar, **WAV estéreo de 24 bits** de la mezcla (con la canción entera, si se quiere) y de cada pista, y **autoguardado** local con recuperación. De un archivo propio, el proyecto guarda el nombre y los ajustes, nunca el audio.
 - **Un aparato 3D de verdad**: se gira, se inspecciona, se despieza y la cámara viaja hasta cada control desde la guía.
 - **Accesible**: cada pieza del 3D es un elemento HTML enfocable con su etiqueta en español; todo se toca con teclado, con lector de pantalla y **sin WebGL** (el plato HTML).
-- **Privado**: 0 cookies, 0 analítica, 0 peticiones a terceros y 0 peticiones de red al grabar, guardar o exportar.
+- **Privado**: 0 cookies, 0 analítica, 0 peticiones a terceros y 0 peticiones de red al grabar, poner tu canción, guardar o exportar.
 
 ## Capturas
 
@@ -39,7 +40,7 @@ Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`
 - **Audio propio**: Web Audio API, un **AudioWorklet** con un núcleo DSP escrito desde cero (`LoopCore`) y *workers* para sintetizar y exportar. Sin Tone.js ni librerías de audio.
 - **Three.js 0.186**, directo y sin envoltorios: el aparato es **procedural** (geometría y texturas generadas por código, sin modelos ni texturas que descargar), con materiales físicos, `RoomEnvironment` y render bajo demanda (0 fps en reposo).
 - **CSS propio** con *custom properties* (dirección visual «Marfil», desde la fase 11), sin librerías de UI.
-- **Pruebas**: Vitest en Node (el núcleo de audio a nivel de muestras, la síntesis, los formatos de archivo y el modelo del instrumento), Vitest con jsdom (Angular), Playwright en Chromium y WebKit con micrófono sintético y AudioWorklet real, axe, regresión visual y Lighthouse en el CI.
+- **Pruebas**: Vitest en Node (el núcleo de audio a nivel de muestras, la síntesis, las notas de las canciones, los formatos de archivo y el modelo del instrumento), Vitest con jsdom (Angular), Playwright en Chromium y WebKit con micrófono sintético y AudioWorklet real, axe, regresión visual y Lighthouse en el CI.
 - **Cloudflare Pages** con GitHub Actions: se publica el build que ya ha probado el CI, con las acciones fijadas por SHA.
 
 ## Arquitectura
@@ -49,17 +50,18 @@ Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`
  ┌───────────────────────────────┐   mensajes tipados   ┌────────────────────────────┐
  │ Angular (features, pages)     │ ───── comandos ────▶ │ AudioWorklet               │
  │   │                           │                      │   LoopCore (TS puro):      │
- │   ├─ instrument/  (TS puro)   │ ◀── eventos ≤ 30/s ─ │   transporte, 4 capas,     │
- │   │   controles, gestos, menú │   (posición, niveles)│   grabación, cola, disco,  │
- │   ├─ scene/  (Three.js)       │                      │   filtro SVF, limitador    │
+ │   ├─ instrument/  (TS puro)   │ ◀── eventos ≤ 30/s ─ │   transporte, 4 capas, la  │
+ │   │   controles, gestos, menú │   (posición, niveles)│   canción, grabación, cola,│
+ │   ├─ scene/  (Three.js)       │                      │   disco, SVF, limitador    │
  │   └─ audio/engine/            │                      └────────────────────────────┘
- │       AudioContext, micro,    │   workers: síntesis de los bucles · exportación WAV
+ │       AudioContext, micro,    │   workers: síntesis de bucles y canciones · exportación WAV
  │       archivos, autoguardado  │   (el mismo LoopCore: lo que suena es lo que se exporta)
  └───────────────────────────────┘
 ```
 
 - **Un solo reloj**: el contador de muestras del worklet. La animación del 3D lee la posición del transporte; nunca al revés. El disco da una vuelta por compás.
 - **Capas vigiladas por el lint** (`no-restricted-imports`): `audio/core`, `audio/synth`, `audio/files` e `instrument` son TS puro (sin DOM, sin Web Audio y sin Angular) y se prueban en Node; `three` solo se importa en `scene/`; los componentes llegan al audio y al 3D por una API diminuta que carga la implementación con `import()`.
+- **Una canción empieza a sonar antes de estar entera**: el worker la sintetiza por páginas y se las manda al hilo de audio, el principio primero. Un MP3, un WAV o un AAC propios se decodifican a trozos de 15 s, unidos sin costura, para no tener nunca el archivo entero en coma flotante.
 - **Un único modelo del instrumento** (`instrument/`) alimenta el 3D, el plato HTML y la guía.
 - **Controles HTML proyectados**: cada pieza del 3D lleva encima un `button` o un `role="slider"` en su posición de pantalla. Puntero, dedo, teclado y lector de pantalla usan el mismo elemento.
 - **Hilo de audio sin asignaciones**: `process()` no reserva memoria, no usa `async` ni crea cierres; todo parámetro que cambia en directo se suaviza (ni clics ni chasquidos).
@@ -105,6 +107,7 @@ Por fases, con un plan escrito antes de programar y una revisión independiente 
 - `npm run e2e`: Playwright (Chromium y WebKit) contra `ng serve` y contra el build servido como en Pages (`npm run build` antes).
 - `npm run check`: lint, tests, build, presupuestos de tamaño y límites de Pages. Obligatorio antes de cerrar una fase.
 - `npm run capturas -- --fase=N`: capturas deterministas (`?captura=1`) en `docs/informes/img/fase-N/` (`npm run build` antes).
+- `npm run export:songs -- --out carpeta`: las seis canciones en WAV de 24 bits, con el código del navegador y lo que mide cada una (sonoridad, pico real y duración).
 - `node scripts/readme-gif.mjs`: el GIF de este README, grabado del build con la GPU (`npm run build` antes).
 - `node scripts/render-poster.mjs`: las imágenes de la web renderizadas con el propio motor (los pósteres del 3D, los renders de las secciones y la imagen Open Graph) en `public/img/` (`npm run build` antes y después).
 - `node scripts/loop-anatomy.mjs`: las formas de onda de «Anatomía de un bucle», con la misma síntesis (si cambia un sonido).
@@ -132,7 +135,7 @@ Quedan **fuera** de la licencia MIT, con todos los derechos reservados (lo resum
 
 Los textos de la interfaz del instrumento (las etiquetas de los controles, la pantalla, los avisos y el diagnóstico, en el resto de los `*.content.ts`) son parte del código y van con la MIT: sin ellos, el instrumento no funciona.
 
-Las fuentes (Barlow Condensed, DM Sans e IBM Plex Mono) son de sus autores, con la licencia SIL Open Font License 1.1 ([`docs/FUENTES.md`](docs/FUENTES.md)). Los sonidos se generan con el propio código.
+Las fuentes (Barlow Condensed, DM Sans e IBM Plex Mono) son de sus autores, con la licencia SIL Open Font License 1.1 ([`docs/FUENTES.md`](docs/FUENTES.md)). Los sonidos y las canciones se generan con el propio código; las notas de los tres clásicos son de obras de dominio público (también en `docs/FUENTES.md`).
 
 ## Inspiración
 
