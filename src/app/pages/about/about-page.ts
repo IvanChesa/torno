@@ -117,6 +117,10 @@ import { ThreadsDiagram } from './threads-diagram';
           <dd>{{ text.credits.sounds.text }}</dd>
         </div>
         <div>
+          <dt>{{ text.credits.songs.title }}</dt>
+          <dd>{{ text.credits.songs.text }}</dd>
+        </div>
+        <div>
           <dt>{{ text.credits.fonts.title }}</dt>
           <dd>
             @for (font of text.credits.fonts.items; track font.name; let last = $last) {

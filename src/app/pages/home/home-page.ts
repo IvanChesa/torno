@@ -41,7 +41,7 @@ import { HOME_CONTENT } from './home.content';
 
 /**
  * La portada (PLAN fase 7; «Marfil», fase 11): el titular junto al instrumento y, debajo, la web de
- * producto de la maqueta: la franja de rasgos, la idea, la banda azul, la guía de los 9 controles,
+ * producto de la maqueta: la franja de rasgos, la idea, la banda azul, la guía de los controles,
  * los detalles con la vista despiezada, la noche, la anatomía de un bucle, la ficha técnica, las
  * preguntas y el cierre.
  *

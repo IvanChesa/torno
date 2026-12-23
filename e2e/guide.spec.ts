@@ -17,19 +17,20 @@ const ENTRIES = [
   ['El brazo', 'arm'],
   ['Ajustes del bucle', 'main'],
   ['Sonidos', 'main'],
+  ['Canciones', 'main'],
   ['Sesión', 'main'],
 ] as const;
 
 test.describe('la guía', () => {
-  test('los 9 controles llevan al instrumento sin que suene nada ni se pida el micrófono', async ({
+  test('cada entrada lleva al instrumento sin que suene nada ni se pida el micrófono', async ({
     page,
   }) => {
     await instrumentAudio(page);
     await page.goto('/?sin3d=1');
     await expect(page.getByRole('heading', { name: 'Conoce tu instrumento' })).toBeVisible();
     const guide = page.locator('#guia');
-    await expect(guide.getByRole('radio')).toHaveCount(9);
-    await expect(guide.locator('button[data-ver]')).toHaveCount(9);
+    await expect(guide.getByRole('radio')).toHaveCount(ENTRIES.length);
+    await expect(guide.locator('button[data-ver]')).toHaveCount(ENTRIES.length);
     // Al principio, la primera opción, con su panel.
     await expect(guide.getByRole('radio', { name: 'Reproducir y pausar' })).toBeChecked();
     await expect(guide.getByRole('button', { name: /^Ver en el instrumento: / })).toHaveCount(1);
