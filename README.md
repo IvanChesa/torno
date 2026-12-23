@@ -29,9 +29,9 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 
 | El aparato en 3D (escritorio) | En el móvil | Sin WebGL: el plato HTML |
 |---|---|---|
-| <img src="docs/informes/img/fase-11/instrumento3d-completo-escritorio.jpg" width="300" alt="El aparato rectangular marfil visto desde delante y algo desde arriba, sobre un fondo claro: el disco negro a la izquierda, el brazo de aluminio arriba a la derecha, el dial grande del tempo, la pantalla ámbar y las tres teclas cobalto a la derecha y los cuatro diales de las capas delante a la izquierda."> | <img src="docs/informes/img/fase-11/instrumento3d-completo-movil.jpg" width="160" alt="El mismo aparato en un móvil en vertical, visto más desde arriba, con la barra de encuadres debajo."> | <img src="docs/informes/img/fase-11/despues/plato-1440.jpg" width="300" alt="La versión HTML del instrumento: un plato marfil rectangular con los mismos controles en 2D en su sitio, la pantalla encima y el foco del teclado en el dial del tempo."> |
+| <img src="docs/informes/img/fase-12/canciones-puesta-escritorio.jpg" width="300" alt="El aparato rectangular marfil visto desde delante y algo desde arriba, sobre un fondo claro, con una canción puesta: el disco negro a la izquierda, con la etiqueta en azul cobalto, el brazo de aluminio arriba a la derecha, el dial grande del tempo, la pantalla ámbar con el título de la canción y las tres teclas cobalto a la derecha y los cuatro diales de las capas delante a la izquierda. Debajo, el botón «Poner una canción» y la barra de encuadres."> | <img src="docs/informes/img/fase-12/canciones-puesta-movil.jpg" width="160" alt="El mismo aparato en un móvil en vertical, visto más desde arriba, con el tiempo de la canción, el botón «Poner una canción» y la barra de encuadres debajo."> | <img src="docs/informes/img/fase-12/canciones-plato-escritorio.jpg" width="300" alt="La versión HTML del instrumento, con una canción puesta: un plato marfil rectangular con los mismos controles en 2D en su sitio, la etiqueta del disco en azul cobalto y, debajo, la lectura de la pantalla y el botón «Poner una canción»."> |
 
-Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`](docs/informes/img/): las vistas del aparato ([fase 11](docs/informes/img/fase-11/escenario-vistas-escritorio.jpg)), los encuadres ([fase 11](docs/informes/img/fase-11/instrumento3d-encuadres-escritorio.jpg)), la web entera ([portada](docs/informes/img/fase-11/despues/inicio-pagina-1440.jpg), [caso de estudio](docs/informes/img/fase-11/despues/sobre-el-proyecto-pagina-1440.jpg)) y el antes y el después del rediseño «Marfil» ([fase 11](docs/informes/img/fase-11/)) y del tono claro ([fase 10](docs/informes/img/fase-10/)).
+Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`](docs/informes/img/): las canciones ([fase 12](docs/informes/img/fase-12/canciones-escritorio.jpg)), las vistas del aparato ([fase 11](docs/informes/img/fase-11/escenario-vistas-escritorio.jpg)), los encuadres ([fase 11](docs/informes/img/fase-11/instrumento3d-encuadres-escritorio.jpg)), la web entera ([portada](docs/informes/img/fase-11/despues/inicio-pagina-1440.jpg), [caso de estudio](docs/informes/img/fase-11/despues/sobre-el-proyecto-pagina-1440.jpg)) y el antes y el después del rediseño «Marfil» ([fase 11](docs/informes/img/fase-11/)) y del tono claro ([fase 10](docs/informes/img/fase-10/)).
 
 ## Stack
 
@@ -75,18 +75,19 @@ Solo cifras medidas, cada una con su informe (donde está cómo se midió).
 
 | Qué | Medido | Dónde |
 |---|---|---|
-| CPU del núcleo de audio (4 capas, filtros y limitador) | **218–232×** el tiempo real en Node (60 s de audio a 48 kHz en 259–275 ms); 35× en el peor caso a 240 BPM | [fase 7](docs/informes/fase-7.md) §6 |
+| CPU del núcleo de audio (4 capas, filtros y limitador) | **218–232×** el tiempo real en Node (60 s de audio a 48 kHz en 259–275 ms); 35× en el peor caso a 240 BPM. Con una canción encima, **168–182×** | [fase 7](docs/informes/fase-7.md) §6 · [fase 12](docs/informes/fase-12.md) §6 |
 | Del gesto al cambio en el audio | mediana de **0,4 ms** (tecla) y **3,9 ms** (dial), con el 3D pintando | [fase 6](docs/informes/fase-6.md) |
 | Primer sonido con el motor cargado | **10–15 ms** hasta la primera muestra en la salida (20 medidas, sin la latencia del dispositivo) | [fase 2](docs/informes/fase-2.md) |
 | Primer toque de una visita nueva, por red | **205–225 ms** hasta los altavoces (escritorio, con la latencia de salida) | [fase 8](docs/informes/fase-8.md) §6 |
+| Una canción incluida, del toque a oírla | **0,3 s** (se sintetiza en el navegador, el principio primero; entera, en 3–9 s según la canción) | [fase 12](docs/informes/fase-12.md) §6 |
 | Toma alineada tras calibrar | a **2 muestras** (0,04 ms) de su sitio, con el micrófono sintético | [fase 2](docs/informes/fase-2.md) |
 | Exactitud | cola y tomas exactas a la muestra, deriva 0 en 10 min (tests del núcleo) | [fase 1](docs/informes/fase-1.md) · [fase 8](docs/informes/fase-8.md) §6 |
 | Lighthouse móvil (`/`, mediana de tres en el CI) | **99** rendimiento · **100** accesibilidad · **100** buenas prácticas; LCP 1,8 s, CLS 0,001 | [fase 8](docs/informes/fase-8.md) |
-| Primera visita a la portada, en bruto | **536 kB** sin el 3D · **1,36 MB** con él | [fase 11](docs/informes/fase-11.md) §6 |
-| JS inicial de `/` · chunk 3D | 328,6 kB · 669,1 kB | [fase 11](docs/informes/fase-11.md) §6 |
+| Primera visita a la portada, en bruto | **540 kB** sin el 3D · **1,43 MB** con él | [fase 12](docs/informes/fase-12.md) §6 |
+| JS inicial de `/` · chunk 3D | 329,0 kB · 669,9 kB | [fase 12](docs/informes/fase-12.md) §6 |
 | 3D en el escritorio (RTX 3060) | 144 fps en los tres niveles, en una pantalla de 144 Hz; generación del aparato en 91–109 ms de mediana según el nivel (la peor de 39 cargas, 119 ms); 0 fps en reposo | [fase 11](docs/informes/fase-11.md) §6 |
 | Accesibilidad | axe: **0 violaciones** en las tres rutas, el móvil, a 320 px y con el zum al 200 % | [fase 8](docs/informes/fase-8.md) |
-| Privacidad | 0 cookies · 0 peticiones a terceros · 0 peticiones al grabar, guardar o exportar (e2e) | [fase 8](docs/informes/fase-8.md) §6 |
+| Privacidad | 0 cookies · 0 peticiones a terceros · 0 peticiones al grabar, poner un archivo propio, guardar o exportar (e2e) | [fase 8](docs/informes/fase-8.md) §6 · [fase 12](docs/informes/fase-12.md) §6 |
 
 ## Cómo se ha hecho
 
