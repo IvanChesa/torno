@@ -169,3 +169,31 @@ Cifras (48 kHz, PC de Iván, `npm run demo:sounds` y `node scripts/bench-synth.m
 | Grabación de 60 BPM leída a 240 (4×), tono de 9 kHz | < −60 dB; uno de 1 kHz, ±0,5 dB |
 | CPU del núcleo a 240 BPM, 4 capas | 65× tiempo real con bucles de 90 BPM; 36× en el peor caso (bucles de 40 BPM, 6×) |
 | CPU a 97 BPM (criterio de §5, sin filtro) | 237× |
+
+## 9. Las canciones (fase 12, `audio/synth/songs/`)
+
+Seis canciones de uno a dos minutos (el Preludio, 2:12), por síntesis propia y deterministas: `renderSong(canción, frecuencia)` devuelve el estéreo entero. Todavía no están conectadas al motor (12.b). La lista, con el tempo y el tono de cada una, en `catalog.ts`; las fuentes de los clásicos, en `docs/FUENTES.md`.
+
+**De la partitura al sonido:**
+1. **Partitura** (`score.ts`): notas en pulsos, escritas en una notación corta. El lector comprueba que cada compás cuadra.
+2. **Interpretación** (`performance.ts`): *swing*, peso de cada parte del compás, acordes que se abren, pedal, *rubato* que vuelve a la rejilla al acabar cada frase y final que se estira. Con azar de semilla fija y sin apartarse de la rejilla más de unas centésimas, para que se pueda tocar encima.
+3. **Instrumentos:** síntesis modal (`modal.ts`: piano de fieltro, arpa, guitarra de nailon, contrabajo, pizzicato, láminas, platillos), cuerda, coro y colchón con varias voces por nota (`ensemble.ts`), viento (`winds.ts`), piano eléctrico y sintetizadores (`electric.ts`), batería y escobillas (`percussion.ts`) y ambientes (`ambience.ts`).
+4. **Mesa** (`render.ts`): cada pista pasa por su canal (ecualizador, compresor, saturación, coro, trémolo, volumen con curva, eco) y va a la mezcla y a una sala común, una reverberación de 16 líneas (`space.ts`).
+5. **Acabado** (`mastering.ts`): ecualización, compresión, sonoridad fijada en LUFS (ITU-R BS.1770-4, comprobada con los casos de la EBU Tech 3341) y limitador con anticipación que vigila el pico real, con el techo en −1,2 dBTP.
+
+**El tempo y el tono van por parejas.** Los bucles de la colección están en Re menor a 90 BPM y, como en un disco, al cambiar el tempo cambia su tono: a 120 BPM suenan en Sol menor; a 101, en Mi menor; a 75,7, en Si menor, y a 67,5, en La menor. Cada canción está en ese tono o en su relativo mayor, con 2 cents de diferencia como mucho, así que cualquier bucle encaja encima.
+
+**Determinismo.** La misma canción a la misma frecuencia da los mismos bytes en la misma máquina. Entre sistemas puede cambiar el último bit: `Math.pow` sale de la biblioteca de C de cada uno. Por eso los tests no comparan bytes, sino una huella del nivel cada medio segundo, en milésimas de dB. Es la misma en Node con Windows, Node con Linux, Chromium y WebKit.
+
+**Cifras** (48 kHz, en un worker y con el código empaquetado como en la web; un AMD Ryzen 7 5700G casi al 100 % por otras tareas, así que son pesimistas):
+
+| Medida | Resultado |
+|---|---|
+| Render de una canción, Chromium 156 | de 5,5 s («Para Elisa») a 12,5 s (el Preludio); con menos carga, de 3,3 a 8,9 s |
+| Render de una canción, WebKit 27.2 | de 7,0 s (la Gymnopédie) a 14,8 s (el Preludio) |
+| Con la CPU frenada ×4, Chromium | la Gymnopédie, 15,9 s; RONDA, 49,1 s |
+| Memoria de búferes durante el render | pico de 212 MB (CANDIL, 114 s): seis de 22 MB para la mezcla, la sala y el bus, uno más para el limitador y los golpes de la batería |
+| Código de las canciones, minificado | 81,4 kB (30,3 kB con gzip), en su propio trozo |
+
+- **Por bloques.** La síntesis modal calcula todos los modos de una nota en bloques de 1024 muestras. Con la nota entera de una vez, la pista de piano del Preludio tardaba 19,5 s en WebKit; por bloques, 2,2 s, con los mismos bytes.
+- **Los renders enteros se prueban aparte** (`npm run test:songs`, archivos `*.render.spec.ts`), sin cobertura: con ella van unas seis veces más lentos.
