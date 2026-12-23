@@ -66,10 +66,10 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 | Criterio | ✅/❌ | Evidencia |
 |---|---|---|
 | La guía: se completa con ratón, con dedo y con teclado; se salta y no vuelve; nunca suena nada sin un gesto (e2e); axe sin violaciones | ✅ | `e2e/first-loop.spec.ts`, en `ng serve` y en el build: «con el ratón, los cinco pasos; al final se cierra y no vuelve», «con el dedo, los cinco pasos», «con el teclado, los cinco pasos», «se salta con una pulsación por paso, sin que suene nada, y no vuelve» y axe con la guía a la vista. En el 3D, «la primera visita, en 3D» (`e2e/stage.spec.ts`). Los pasos, en `guia-pasos-1440.jpg`, `guia-pasos-375.jpg` y `guia-pasos-plato.jpg` |
-| El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5 | ✅ | `antes/` y `despues/`, `aparato-*-1,5x.jpg` y `aparato-*-2x.jpg`, y los cantos ampliados en `cantos-1,5x.png`. A 1,5× y 2×, 60 y 81,6 MB en el nivel alto (≤ 96) y 30,3 MB en el bajo (≤ 48), a la frecuencia de la pantalla (144 Hz) en los tres niveles: §6. Lo vigila «el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo» |
+| El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5 | ✅ | `antes/` y `despues/`, `aparato-*-1,5x.jpg` y `aparato-*-2x.jpg`, y los cantos ampliados en `cantos-1,5x.png` y, a pantalla completa, en `cantos-completa.png`. A 1,5× y 2×, 65,5 y 91,5 MB en el nivel alto (≤ 96) y 34,1 MB en el bajo (≤ 48), a la frecuencia de la pantalla (144 Hz) en los tres niveles. A pantalla completa, por debajo de 96 en todas las pantallas probadas menos en un 4K al 100 % (100,9): §6. Lo vigilan «el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo» y «a pantalla completa, a 2×» |
 | Instalado y sin red: la portada carga, el 3D sale y se puede tocar y grabar (e2e sin conexión). Tras un build nuevo, la versión instalada se actualiza | ✅ | `e2e/offline.spec.ts`: «sin red: la portada, el 3D, tocar, grabar y la otra página» y «una versión nueva llega a la primera a quien ya lo tenía, y también sin red». Además, cuatro publicaciones seguidas con builds de verdad, incluida la vuelta atrás a la 1.2: §6 |
 | 0 cookies y 0 peticiones a terceros; los presupuestos de §5, sin cambios | ✅ | «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas (`e2e/static.spec.ts`). Los límites de §5 y de `check-bundles` son los mismos, y se cumplen. Con un matiz: en este equipo, el LCP de `/` en Lighthouse está justo en el límite, igual con `main` que con la rama (2,50 s, para 2,5): §6 |
-| `npm run check` y el e2e entero, en verde | ✅ | 699 pruebas en Node, 117 en Angular y 271 e2e: §6 |
+| `npm run check` y el e2e entero, en verde | ✅ | 703 pruebas en Node, 118 en Angular y 275 e2e: §6 |
 
 ## 3. Tareas del plan
 
@@ -118,7 +118,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
   - si no, con todos los píxeles y un filtro que suaviza los cantos (el algoritmo de FXAA 3.11, con código propio), que ocupa la tercera parte;
   - si tampoco así cabe, con algo menos de densidad. En una pantalla a 1×, nunca: se vería borroso.
 
-  `three` trata ese destino como la pantalla gracias a una marca que usa con WebXR, así que los materiales no cambian. Si una versión futura la quitara, el aparato saldría de otros colores: lo vigila un e2e que los compara con los del póster. *Alternativas:* bajar la densidad hasta que quepa el MSAA, que es lo que hizo primero esta fase (`7c192d5`) y a pantalla completa se veía más borroso que sin suavizar; o MSAA de dos muestras, que ocupa el doble que el filtro y no se ve mejor.
+  `three` trata ese destino como la pantalla gracias a una marca que usa con WebXR, así que los materiales no cambian. Si una versión futura la quitara, el aparato saldría de otros colores: lo vigila un e2e que los compara con los del póster. *Alternativas:* bajar la densidad hasta que quepa el MSAA, que es lo que hizo primero esta fase (`7c192d5`) y a pantalla completa se veía más borroso que sin suavizar; o MSAA de dos muestras, que ocupa el doble que el filtro y no compensa: algo menos de error en los cantos y más en los detalles finos.
 - **D-13.8 · El vinilo, en el material y no por pantalla.** Desde arriba, el encuadre del móvil recogía el techo del estudio en el barniz y el disco se veía gris. Ahora refleja poco (`specularIntensity` 0,15 y `clearcoat` 0,1) y la luz que da la pone su color. La pantalla, igual: casi sin reflejos. Las luces no cambian.
 - **D-13.9 · De cerca, la pantalla enseña otra cosa.** En «Controles» el pintor escribe dos filas cortas a todo el alto, sin los carriles: la capa con el tempo, y el estado con la toma. La cámara se acerca (de 14° y 46° a 12° y 50°).
 - **D-13.10 · Las imágenes de detalle, con su propia vista** (`?captura=1&vista=detalle`), que solo existe para los guiones de imágenes. `noche.webp` no la pinta el motor y no cambia.
@@ -147,11 +147,11 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 
 ```
 ✔ lint         ng lint y Prettier, sin avisos
-✔ test         Node: 49 archivos, 699 pruebas · Angular: 17 archivos, 117 pruebas
+✔ test         Node: 50 archivos, 703 pruebas · Angular: 17 archivos, 118 pruebas
 ✔ build        4 páginas (CSP con 4 hashes) · 8 @font-face · caché comprobada en 53 archivos
                39 archivos en ngsw.json (1,63 MB)
-✔ presupuestos JS inicial 328,6 (/) · 326,3 (/sobre-el-proyecto) · 308,7 kB (/404)
-               primera visita 541,4 · 460,8 · 425,7 kB · chunk 3D 671,2 kB · fuentes 74,3 kB
+✔ presupuestos JS inicial 328,7 (/) · 326,3 (/sobre-el-proyecto) · 308,7 kB (/404)
+               primera visita 541,6 · 460,8 · 425,7 kB · chunk 3D 676,2 kB · fuentes 74,3 kB
 ```
 
 **El e2e entero**, por proyectos y con los puertos de esta fase. El 3D, con la tarjeta gráfica; en el CI va por software:
@@ -160,26 +160,26 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 |---|---|---|---|
 | `estatico` y `webkit` | 118 | 0 | 0 |
 | `dev` | 69 | 0 | 0 |
-| `escena-estatico` (con `offline.spec.ts`) | 51 | 4 | 0 |
-| `escena-dev` | 33 | 12 | 0 |
-| **Total** | **271** | **16** | **0** |
+| `escena-estatico` (con `offline.spec.ts`) | 54 | 4 | 0 |
+| `escena-dev` | 34 | 13 | 0 |
+| **Total** | **275** | **17** | **0** |
 
-Las 16 que se saltan en un servidor corren en el otro. Una de `estatico` falló a la primera, y era la prueba: contaba una región de aviso y ahora hay dos, la del audio y la de la versión nueva (`c987df4`). La regresión visual se ha pasado aparte, comparando los builds de antes y de ahora: §9.
+Las 17 que se saltan en un servidor corren en el otro. Una de `estatico` falló a la primera, y era la prueba, de la fase 11: cambiaba el ancho de la ventana con la página abierta y contaba con que el tabulador siguiera las filas de la cabecera. Chrome 156 a veces deja de hacerlo ahí y va por el orden del HTML, que ya se aceptaba; al cargar la página las sigue siempre (576 recorridos de 576). Ahora carga en cada ancho: 90 de 90 (`a06014e`). La regresión visual se ha pasado aparte, comparando los builds de antes y de ahora: §9.
 
 ### Los presupuestos de §5
 
 | Presupuesto | Límite | Antes (`de6804e`) | Ahora |
 |---|---|---|---|
-| JS inicial de `/` · `/sobre-el-proyecto` · `/404` | aviso > 330 kB | 328,6 · 325,6 · 308,1 kB | 328,6 · 326,3 · 308,7 kB |
+| JS inicial de `/` · `/sobre-el-proyecto` · `/404` | aviso > 330 kB | 328,6 · 325,6 · 308,1 kB | 328,7 · 326,3 · 308,7 kB |
 | Desbloqueo de audio en el inicial | < 2 kB | 1,9 kB | 1,9 kB |
-| Chunk 3D | aviso > 800 kB | 669,1 kB | 671,2 kB |
+| Chunk 3D | aviso > 800 kB | 669,1 kB | 676,2 kB |
 | Motor de audio | ≤ 60 kB | 25,4 kB | 25,6 kB |
 | Worklet · exportación · síntesis | ≤ 60 kB cada uno | 41,0 · 41,9 · 17,4 kB | 41,0 · 41,9 · 17,4 kB |
 | Fuentes | ≤ 150 kB | 74,3 kB | 74,3 kB |
-| Primera visita a `/`, sin el 3D | ≤ 650 kB | 536,4 kB | 541,4 kB |
-| Primera visita a `/`, con el 3D | ≤ 1,5 MB | 1359,4 kB (en la fase 11) | 1387,7 kB |
-| VRAM a 1× (alta · media · baja) | ≤ 96 MB alta · ≤ 48 baja | 44,5 · 26,8 · 23,3 MB | 44,5 · 26,8 · 23,3 MB |
-| FPS a 1× (alta · media · baja) | ≥ 55 en el escritorio | 142 · 143,7 · 144,2 | 143,4 · 143 · 143 |
+| Primera visita a `/`, sin el 3D | ≤ 650 kB | 536,4 kB | 541,6 kB |
+| Primera visita a `/`, con el 3D | ≤ 1,5 MB | 1359,4 kB (en la fase 11) | 1393,1 kB |
+| VRAM a 1× (alta · media · baja) | ≤ 96 MB alta · ≤ 48 baja | 44,5 · 26,8 · 23,3 MB | 46,9 · 29,2 · 25,8 MB |
+| FPS a 1× (alta · media · baja) | ≥ 55 en el escritorio | 142 · 143,7 · 144,2 | 144 · 143,9 · 144,1 |
 | Generación del modelo (con el equipo cargado) | ≤ 150 ms | 150 ms (105–370) | 149 ms (105–218) |
 | Tarea más larga al llegar el 3D (con el equipo cargado) | < 200 ms | 110 ms (0–290) | 85 ms (50–257) |
 | Reposo | 0 fps | 0 | 0 (`e2e/stage.spec.ts`: «el 3D sigue lo que se toca (pose) sin pintar en reposo») |
@@ -287,6 +287,14 @@ CLS: 0,001 en `/` y 0,0003 en `/sobre-el-proyecto`, en los dos builds. Lighthous
 - **En este equipo `/` ya estaba en el límite antes de empezar** (2,51 s de mediana en la medida de partida), así que `npm run lighthouse` puede fallar aquí por unas centésimas, con la rama y con `main`. En el CI, donde se decide, `main` da 2,03 s: hay margen, y habrá que mirarlo en la primera pasada.
 - **Se podría ahorrar añadiendo el manifiesto con JavaScript al acabar de cargar, y no se ha hecho.** Firefox en Android lo busca una sola vez, al terminar de leer la página (`ContentDelegateChild`, en su código), y puede no verlo: se perdería la instalación por una cifra de laboratorio.
 
+### Junto con la fase 12
+
+Las dos ramas, juntas en una copia aparte y sin tocar ninguna (la fase 12, en `304cab2` y aún a medias):
+- **Un solo conflicto,** en `docs/PENDIENTES.md`: cada fase añade su apartado. Con `main`, ninguno.
+- **Todo pasa:** lint, tipos, 1113 pruebas en Node, 156 en Angular, el build y los presupuestos (JS inicial de `/`, 328,8 kB; primera visita, 541,7). En el navegador, la guía con sus cinco pasos (24 recorridos), la accesibilidad y el modo sin conexión entero.
+- **CANCIÓN va delante de SONIDO en el menú.** La guía ya lo buscaba por su nombre y lo encuentra; tres pruebas suyas contaban con que fuera lo primero y se han corregido (`747b6be`).
+- **Para quien fusione segundo** quedan dos retoques en las pruebas: `song: null` y `songLoading: null` en el estado de `features/instrument-common/first-loop.spec.ts`, y los números de `MENU` en `e2e/support/instrument.ts`.
+
 ## 7. Capturas
 
 En `docs/informes/img/fase-13/`:
@@ -314,7 +322,7 @@ También en `docs/PENDIENTES.md`.
 - **TODO(ivan): el OK para fusionar y publicar** (§10).
 - **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
 - **TODO(ivan): en tus móviles**, las pruebas 27 a 30 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno, abrirlo en modo avión y que el aparato se vea siempre), y otra vez la 20 (el vinilo, negro). La 30, mejor en la vista previa, antes de publicar.
-- **El primer CI**, tras fusionar o subir la rama: cinco referencias visuales se han borrado porque cambian (la guía y la ficha de la portada, en escritorio y en móvil, y el 3D del móvil). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera una décima más (§6).
+- **El primer CI**, tras fusionar o subir la rama: cinco referencias visuales se han borrado porque cambian (la guía y la ficha de la portada, en escritorio y en móvil, y el 3D del móvil). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera lo mismo o, como mucho, una décima más (§6).
 - **Safari de verdad, sin comprobar.** El 3D se pinta ahora en un lienzo sin `antialias` en todos los dispositivos (la 1.2.1, solo a 1,5× o más). El WebKit de Playwright para Windows enseña esos lienzos con un fotograma de retraso: el aparato sale en blanco hasta que algo se mueve. Es un fallo suyo: le pasa a una página mínima sin `three`, y a la 1.2.1 a 2×. Lo que se pinta en el lienzo es lo mismo que en Chrome (error medio de 0,5 sobre 255). Safari usa otro código, y MapLibre pinta así por defecto, pero aquí no hay un iPhone: es la prueba 30.
 - **A pantalla completa no se ven la chuleta de «Atajos» ni los avisos.** Ya pasaba en la versión publicada. No se ha tocado: §10.
 
@@ -334,7 +342,7 @@ Una guía para la primera visita, el aparato más nítido, y Torno instalable y 
 
 ### Cambiado
 - Los cantos del aparato, lisos también en pantallas a 1,5× y 2×, en la página y a pantalla completa.
-- A pantalla completa en un monitor de 1440p o 4K al 100 o al 125 %, los cantos se suavizan de otra forma, algo menos fina, que gasta casi la mitad de memoria de vídeo.
+- A pantalla completa en un monitor de 1440p o 4K al 100 o al 125 %, los cantos se suavizan de otra forma, algo menos fina, que gasta casi la mitad menos de memoria de vídeo.
 - El vinilo, igual de negro en el móvil que en el escritorio.
 - En «Controles», la cámara se acerca y el estado se lee en la pantalla del aparato. En el móvil quedan fuera los diales de las capas 1 y 2 y el reposo, que siguen en «Completo».
 - Las etiquetas de los botones de icono se cierran con Escape y no se van al pasar el puntero por encima.
