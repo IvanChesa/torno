@@ -127,7 +127,7 @@ export class StageDev {
     const stats = this.stats();
     if (!stats) return '';
     return [
-      `${stats.quality} ${stats.pixelRatio}×${stats.antialias ? ' MSAA' : ''}`,
+      `${stats.quality} ${Math.round(stats.pixelRatio * 100) / 100}× MSAA ${stats.samples}`,
       `${stats.drawCalls} llamadas`,
       `${stats.triangles} triángulos`,
       `${stats.geometries} geometrías`,

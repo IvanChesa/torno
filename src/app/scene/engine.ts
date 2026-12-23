@@ -95,7 +95,6 @@ import {
 } from './options';
 import { controlShapes, projectControls, type ControlShape } from './projection';
 import {
-  antialiasFor,
   drawingBufferBytes,
   FrameMonitor,
   initialQuality,
@@ -133,7 +132,8 @@ export type SceneEvent =
 export interface SceneStats {
   readonly quality: QualityLevel;
   readonly pixelRatio: number;
-  readonly antialias: boolean;
+  /** Las muestras del MSAA que ha dado el navegador (`0`: sin él). */
+  readonly samples: number;
   readonly drawCalls: number;
   readonly triangles: number;
   readonly geometries: number;
@@ -224,7 +224,6 @@ export function deviceHints(): DeviceHints {
     connection?: { saveData?: boolean };
   };
   return {
-    pixelRatio: globalThis.devicePixelRatio || 1,
     coarsePointer: matchMedia('(pointer: coarse)').matches,
     cores: nav.hardwareConcurrency || 0,
     memoryGb: nav.deviceMemory ?? 0,
@@ -239,7 +238,7 @@ export class SceneEngine {
   readonly #camera = new PerspectiveCamera(FOV, 1, 0.01, 10);
   readonly #onEvent: ((event: SceneEvent) => void) | undefined;
   readonly #capture: boolean;
-  readonly #antialias: boolean;
+  readonly #samples: number;
   readonly #monitor: FrameMonitor;
   #level: QualityLevel;
   #pose: InstrumentPose;
@@ -306,18 +305,19 @@ export class SceneEngine {
     this.#pose = options.pose;
     this.#goal = options.camera ?? { kind: 'shot', shot: 'completo' };
     this.#explode = options.exploded ? 1 : 0;
-    const hints = deviceHints();
     // En las capturas, alta salvo que pidan otra (`?calidad=`), para medir cada nivel.
-    this.#level = options.quality ?? (options.capture ? 'high' : initialQuality(hints));
-    // El MSAA se decide al crear el contexto: con el nivel de partida.
-    this.#antialias = antialiasFor(this.#level, hints.pixelRatio);
+    this.#level = options.quality ?? (options.capture ? 'high' : initialQuality(deviceHints()));
     this.#monitor = new FrameMonitor(this.#level);
     this.#renderer = new WebGLRenderer({
       canvas: this.#canvas,
-      antialias: this.#antialias,
+      // Con MSAA siempre (no se puede cambiar con el contexto ya creado): si el lienzo no cabe en su
+      // memoria, se pinta a menos píxeles (`pixelRatioFor`).
+      antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
     });
+    const gl = this.#renderer.getContext();
+    this.#samples = Number(gl.getParameter(gl.SAMPLES)) || 0;
     this.#renderer.setClearColor(0x000000, 0);
     this.#renderer.toneMapping = NeutralToneMapping;
 
@@ -514,11 +514,10 @@ export class SceneEngine {
     if (this.#disposed || width <= 0 || height <= 0) return;
     // El mismo tamaño otra vez (el `ResizeObserver` avisa siempre al empezar a observar), salvo
     // decimales de píxel: nada que pintar.
-    const ratio = pixelRatioFor(this.#level, globalThis.devicePixelRatio || 1);
     const same =
       Math.abs(width - this.#width) < 0.5 &&
       Math.abs(height - this.#height) < 0.5 &&
-      ratio === this.#renderer.getPixelRatio();
+      this.#pixelRatio(this.#width, this.#height) === this.#renderer.getPixelRatio();
     if (same) return;
     this.#width = width;
     this.#height = height;
@@ -531,7 +530,7 @@ export class SceneEngine {
     return {
       quality: this.#level,
       pixelRatio: this.#renderer.getPixelRatio(),
-      antialias: this.#antialias,
+      samples: this.#samples,
       drawCalls: info.render.calls,
       triangles: info.render.triangles,
       geometries: info.memory.geometries,
@@ -898,10 +897,15 @@ export class SceneEngine {
 
   // --- Tamaño y encuadre --------------------------------------------------------------------------
 
+  /** Los píxeles por píxel CSS de un tamaño, con el nivel y la pantalla de ahora. */
+  #pixelRatio(width: number, height: number): number {
+    const size = { width, height, samples: this.#samples };
+    return pixelRatioFor(this.#level, globalThis.devicePixelRatio || 1, size);
+  }
+
   #applySize(): void {
     if (this.#width <= 0 || this.#height <= 0) return;
-    const ratio = pixelRatioFor(this.#level, globalThis.devicePixelRatio || 1);
-    this.#renderer.setPixelRatio(ratio);
+    this.#renderer.setPixelRatio(this.#pixelRatio(this.#width, this.#height));
     this.#renderer.setSize(this.#width, this.#height, false);
     this.#camera.aspect = this.#width / this.#height;
     this.#camera.updateProjectionMatrix();
@@ -1095,9 +1099,7 @@ export class SceneEngine {
     // El entorno: RGBA de media precisión (8 bytes por texel), sin mipmaps.
     const environment = this.#environment?.target;
     if (environment) bytes += environment.width * environment.height * 8;
-    const gl = this.#renderer.getContext();
-    const samples = this.#antialias ? Number(gl.getParameter(gl.SAMPLES)) || 4 : 0;
-    bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, samples);
+    bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, this.#samples);
     return bytes;
   }
 }

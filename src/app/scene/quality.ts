@@ -1,7 +1,7 @@
 /**
  * Niveles de calidad del 3D (PLAN §4.6 y §5): lo que se pinta por píxel CSS, los segmentos de las
- * piezas torneadas, el tamaño del entorno y de las texturas, y el antialiasing. Lógica pura, sin
- * `three`: se prueba en Node.
+ * piezas torneadas y el tamaño del entorno y de las texturas. Lógica pura, sin `three`: se prueba en
+ * Node. Los cantos se suavizan siempre (MSAA), en todos los niveles.
  *
  * El nivel inicial sale del dispositivo (el escritorio empieza en alto y el móvil en bajo, como
  * mide §5) y **solo baja**, nunca sube solo: si los FPS no llegan mientras algo se mueve, pasa al
@@ -15,6 +15,11 @@ export const QUALITY_LEVELS: readonly QualityLevel[] = ['low', 'medium', 'high']
 export interface QualitySettings {
   /** Lo más que se pinta por píxel CSS. */
   readonly maxPixelRatio: number;
+  /**
+   * Lo que puede ocupar el lienzo, en MB: lo que dejan las texturas, la geometría y el entorno del
+   * nivel (32, 14 y 11 MB, medidos) hasta su presupuesto (PLAN §5: 96 MB en alto y 48 en bajo).
+   */
+  readonly maxCanvasMb: number;
   /** Segmentos alrededor de las piezas torneadas grandes (cuerpo, disco) y de las pequeñas. */
   readonly roundSegments: number;
   readonly smallSegments: number;
@@ -31,6 +36,7 @@ export interface QualitySettings {
 export const QUALITY: Readonly<Record<QualityLevel, QualitySettings>> = {
   low: {
     maxPixelRatio: 1.25,
+    maxCanvasMb: 36,
     roundSegments: 72,
     smallSegments: 24,
     environmentSize: 64,
@@ -40,6 +46,7 @@ export const QUALITY: Readonly<Record<QualityLevel, QualitySettings>> = {
   },
   medium: {
     maxPixelRatio: 1.5,
+    maxCanvasMb: 48,
     roundSegments: 112,
     smallSegments: 36,
     environmentSize: 128,
@@ -49,6 +56,7 @@ export const QUALITY: Readonly<Record<QualityLevel, QualitySettings>> = {
   },
   high: {
     maxPixelRatio: 2,
+    maxCanvasMb: 62,
     roundSegments: 160,
     smallSegments: 48,
     environmentSize: 256,
@@ -60,7 +68,6 @@ export const QUALITY: Readonly<Record<QualityLevel, QualitySettings>> = {
 
 /** Lo que se sabe del dispositivo antes de crear el contexto. */
 export interface DeviceHints {
-  readonly pixelRatio: number;
   /** Puntero grueso (táctil) como principal: un móvil o una tableta. */
   readonly coarsePointer: boolean;
   /** `navigator.hardwareConcurrency` (0 si no se sabe). */
@@ -79,17 +86,29 @@ export function initialQuality(device: DeviceHints): QualityLevel {
   return weak ? 'medium' : 'high';
 }
 
-/**
- * Píxeles por píxel CSS para un nivel. Con más de 1,5 ya no hace falta el antialiasing (MSAA): los
- * bordes se suavizan solos, y el MSAA multiplicaría la memoria del lienzo.
- */
-export function pixelRatioFor(level: QualityLevel, devicePixelRatio: number): number {
-  return Math.max(1, Math.min(devicePixelRatio || 1, QUALITY[level].maxPixelRatio));
+/** El lienzo en la página: su tamaño en píxeles CSS y las muestras de su MSAA (`1` o menos: sin él). */
+export interface CanvasSize {
+  readonly width: number;
+  readonly height: number;
+  readonly samples: number;
 }
 
-/** MSAA al crear el contexto (no se puede cambiar después): solo si se pinta a menos de 1,5. */
-export function antialiasFor(level: QualityLevel, devicePixelRatio: number): boolean {
-  return pixelRatioFor(level, devicePixelRatio) < 1.5;
+/**
+ * Píxeles por píxel CSS para un nivel: los de la pantalla, hasta el tope del nivel y sin que el
+ * lienzo pase de su memoria. En la página caben siempre; el límite solo baja a pantalla completa en
+ * pantallas grandes y densas. Ahí se prefiere pintar algo menos y con los cantos suaves: hasta la
+ * fase 13, desde 1,5 se pintaba sin MSAA y los cantos se veían dentados. Nunca menos de 1.
+ */
+export function pixelRatioFor(
+  level: QualityLevel,
+  devicePixelRatio: number,
+  { width, height, samples }: CanvasSize,
+): number {
+  const { maxPixelRatio, maxCanvasMb } = QUALITY[level];
+  // La memoria crece con el cuadrado de lo que se pinta por píxel CSS.
+  const atOne = drawingBufferBytes(width, height, samples);
+  const fits = atOne > 0 ? Math.sqrt((maxCanvasMb * 2 ** 20) / atOne) : Infinity;
+  return Math.max(1, Math.min(devicePixelRatio || 1, maxPixelRatio, fits));
 }
 
 /** El nivel de debajo, o `null` si ya es el más bajo. */

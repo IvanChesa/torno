@@ -41,6 +41,33 @@ async function openStage(page: Page, url = '/'): Promise<void> {
   await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
 }
 
+// Fase 13: con suavizado (MSAA) también en las pantallas densas. Antes se quitaba a partir de 1,5×
+// para ahorrar memoria, y los cantos del aparato se veían dentados.
+for (const density of [1.5, 2]) {
+  test.describe(`en una pantalla a ${density}×`, () => {
+    test.use({ deviceScaleFactor: density, viewport: { width: 1440, height: 900 } });
+
+    test('el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo', async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+      test.setTimeout(90_000);
+      await page.goto('/?captura=1');
+      await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+      const stats = JSON.parse((await stage(page).getAttribute('data-estadisticas'))!) as {
+        quality: string;
+        pixelRatio: number;
+        samples: number;
+        vramMb: number;
+      };
+      expect(stats.quality).toBe('high');
+      expect(stats.pixelRatio).toBe(density);
+      expect(stats.samples).toBeGreaterThanOrEqual(4);
+      expect(stats.vramMb).toBeLessThanOrEqual(96);
+    });
+  });
+}
+
 test.describe('escenario 3D', () => {
   test('llega con su póster, se funde al primer fotograma, pasa axe y no da errores', async ({
     page,
