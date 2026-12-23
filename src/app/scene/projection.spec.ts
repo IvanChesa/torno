@@ -8,6 +8,7 @@ import {
   CONTROLS,
   controlCenter,
   DECK_HEIGHT,
+  ENGRAVING,
   isKey,
   KEY,
   KEYS,
@@ -223,6 +224,12 @@ describe('los controles en la pantalla', () => {
           .project(camera);
         return [(at.x * width) / 2, (at.y * height) / 2] as const;
       };
+      // «TORNO», fuera del todo: que no asome por la izquierda un trozo de la última letra.
+      const { x: from, z, size, tracking } = ENGRAVING;
+      for (const dz of [-size / 2, size / 2]) {
+        const end = new Vector3(from + size * (0.6 * 5 + tracking * 4), DECK_HEIGHT, z + dz);
+        expect(end.multiplyScalar(MM).project(camera).x).toBeLessThan(-1);
+      }
       const span = (a: readonly [number, number], b: readonly [number, number]) =>
         Math.hypot(a[0] - b[0], a[1] - b[1]);
       const tall = span(point(0, -0.5), point(0, 0.5));

@@ -41,9 +41,10 @@ export const SQUARE_ASPECT = 1.1;
 /**
  * El margen alrededor de lo encuadrado (fracción de media pantalla). En el completo del móvil, el
  * aparato y la sombra de delante llegan casi al borde: con el margen de siempre, en 360 px las zonas
- * de 44 px de la capa 1 y del volumen se pisaban.
+ * de 44 px de la capa 1 y del volumen se pisaban. En «Controles», algo menos que en los demás: con
+ * el de siempre asomaba por la izquierda un trozo de la última letra de «TORNO».
  */
-export const SHOT_MARGIN = { wide: 0.08, square: 0.02 } as const;
+export const SHOT_MARGIN = { wide: 0.08, controls: 0.06, square: 0.02 } as const;
 
 export function shotAngles(shot: Shot, aspect: number): ViewAngles {
   const angles = SHOT_ANGLES[shot];
@@ -157,11 +158,12 @@ export function shotPlacement(
   points: ShotPoints,
 ): CameraPlacement {
   const square = camera.aspect < SQUARE_ASPECT;
+  const wideMargin = shot === 'controles' ? SHOT_MARGIN.controls : SHOT_MARGIN.wide;
   return fit(
     camera,
     shotAngles(shot, camera.aspect),
     points[square ? SQUARE_POINTS[shot] : shot],
-    square ? SHOT_MARGIN.square : SHOT_MARGIN.wide,
+    square ? SHOT_MARGIN.square : wideMargin,
   );
 }
 
