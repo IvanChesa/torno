@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFile } from 'node:child_process';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { promisify } from 'node:util';
 import { instrumentAudio } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
@@ -96,6 +98,50 @@ test.describe('cabeceras del servidor', () => {
     expect(lines.filter((line) => line.startsWith('✖'))).toEqual([]);
     const total = /^(\d+) de \1 bien$/.exec(lines.find((line) => / bien$/.test(line)) ?? '');
     expect(Number(total?.[1])).toBeGreaterThan(30);
+  });
+
+  test('con el despliegue a medio llegar, la comprobación se repite en vez de dar la alarma', async ({
+    baseURL,
+  }) => {
+    // Más que el plazo de la orden: si algo siguiera fallando, que le dé tiempo a decir qué.
+    test.setTimeout(90_000);
+    // Como en Cloudflare recién publicado: la portada ya es la nueva y la 404, todavía la de antes
+    // (staging, con la 1.2.0). Un intermediario la da así la primera vez que se pide.
+    let stale = true;
+    const proxy = createServer((request, response) => {
+      const url = request.url ?? '/';
+      void fetch(new URL(url, baseURL), { method: request.method, redirect: 'manual' })
+        .then(async (upstream) => {
+          let body = Buffer.from(await upstream.arrayBuffer());
+          if (url === '/404' && stale) {
+            stale = false;
+            body = Buffer.from('<h1>Página no encontrada</h1>, la de antes');
+          }
+          const headers = Object.fromEntries(upstream.headers);
+          // El cuerpo ya viene descomprimido.
+          delete headers['content-encoding'];
+          delete headers['content-length'];
+          response.writeHead(upstream.status, headers).end(body);
+        })
+        // Si el servidor corta, aquí también: la comprobación lo reintenta.
+        .catch(() => response.destroy());
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = proxy.address() as AddressInfo;
+      const { stdout } = await promisify(execFile)(process.execPath, [
+        'scripts/verify-pages.mjs',
+        `http://127.0.0.1:${port}`,
+        '--build',
+        'dist/torno/browser',
+        '--esperar',
+        '20',
+      ]).catch((error: { stdout?: string }) => ({ stdout: error.stdout ?? String(error) }));
+      expect(stdout.split('\n').filter((line) => line.startsWith('✖'))).toEqual([]);
+      expect(stdout).toMatch(/^(\d+) de \1 bien, a la \d+\.ª vuelta$/m);
+    } finally {
+      proxy.close();
+    }
   });
 
   test('el worklet se sirve con su tipo y caché inmutable', async ({ page, request }) => {
