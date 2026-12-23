@@ -232,7 +232,8 @@ El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. La memoria cu
 - **Los FPS, en este equipo** (RTX 3060, 144 Hz). No hay un Mac ni un iPad para medirlo: en sus tarjetas, cada franja es una pasada más. Si no llegara a 50 fps, el motor baja solo al nivel medio, que en un iMac son 4 franjas en vez de 19 y poco más de la mitad de los píxeles.
 - **Bajar de nivel alivia,** y donde no, no se baja (tercera revisión, #11). En un 4K al 100 %, con la CPU seis veces más lenta y el equipo ocupado por otras sesiones: antes acababa en el nivel bajo, con 32 franjas y de 4 a 9 fps; ahora se queda en el medio, con 7 y de 11 a 20. Lo que tarda un fotograma sin tarjeta gráfica, en alto, medio y bajo:
   - 4K al 100 %: 1,48 · 1,22 · 1,28 s. Se queda en medio;
-  - 4K al 150 %: 1,54 · 1,24 · 0,75 s. Baja hasta el bajo.
+  - 4K al 150 %: 1,54 · 1,24 · 0,75 s. Baja hasta el bajo;
+  - 1080p: 0,51 · 0,42 · 0,39 s, y 1440p: 0,67 · 0,59 · 0,54 s. Se quedan en medio: el bajo ahorraría un 7 u 8 % y se vería peor.
 - Los recortes, en `cantos-completa.png` (§7).
 
 **El vinilo**, luminancia mediana del disco en la captura (0 es negro y 255, blanco):
