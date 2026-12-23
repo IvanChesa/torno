@@ -121,6 +121,6 @@ Lo hizo Claude Code entre el 17-12 y el 22-12, por encargo de la sesión de estr
 
 ## Fase 12: canciones (rama `fase-12-canciones`, sin fusionar)
 La entrega 12.a la hizo Claude Code el 23-12, por encargo de la sesión de estrategia (bloque H). Detalle y cifras en `docs/informes/fase-12.md`. **La fase está parada aquí hasta que contestes:**
-- [ ] TODO(ivan): **escuchar las seis canciones** (`C:\Users\ivan\Ivan Chesa AI\torno-canciones\`, con un `LEEME.md` que dice cuál es cuál) y decir **cuáles se quedan** y qué cambiarías. Vale con el nombre y el minuto: «RONDA, 1:10, la ocarina sobra».
+- [ ] TODO(ivan): **escuchar las seis canciones** (`C:\Users\ivan\Ivan Chesa AI\torno-canciones\`, con un `LEEME.md` que dice cuál es cuál) y decir **cuáles se quedan** y qué cambiarías. Vale con el nombre y el minuto: «RONDA, 0:50, la ocarina sobra».
 - [ ] TODO(ivan): **el Preludio de Bach**, ¿entero (2:12) o recortado para que baje de dos minutos? Está entero, sin cambiar una nota; para bajar habría que quitar cuatro compases.
 - [ ] Para la sesión de estrategia, antes de la 12.b: **en un móvil, una canción tardaría demasiado en estar lista** (entre 16 y 49 s con la CPU frenada ×4). La propuesta es que empiece a sonar en cuanto estén los primeros segundos (informe, §10, 2).

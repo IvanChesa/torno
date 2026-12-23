@@ -19,15 +19,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Lo que Iván lee de cada canción; lo demás (duración, partes y tono) sale de la partitura. */
 const NOTES = {
   candil:
-    'Original. Jazz tranquilo de madrugada: piano eléctrico, vibráfono, contrabajo y escobillas, con una ocarina en la parte central.',
+    'Original. Jazz tranquilo de madrugada: piano eléctrico, vibráfono, contrabajo y escobillas, con una ocarina que primero contesta y al final canta el tema.',
   ronda:
-    'Original. Electrónica de noche, la más movida: un arpegio que se abre, un gancho que se repite y una calma a mitad de camino.',
+    'Original. Electrónica de noche, la más movida: un arpegio que se abre, un gancho que se repite, una calma a mitad de camino y un estribillo final con todo.',
   ribera:
     'Original. Canción de camino junto a un río: guitarra, ocarina y percusión de cántaro, con una danza de marimba y kalimba en medio.',
   prelude:
     'Clásico. Empieza el piano solo y la orquesta va llegando por debajo. Está entero, sin quitar una nota, y por eso pasa de los dos minutos: si lo quieres más corto, dilo.',
   elise:
-    'Clásico. De una caja de música a un piano con cuerda, contrabajo y escobillas, y de vuelta a la caja de música.',
+    'Clásico. De una caja de música a un piano con cuerda, contrabajo y escobillas, y de vuelta a la caja de música, que acaba sola.',
   gymnopedie: 'Clásico. Como un trío de madrugada: piano, ocarina, contrabajo y escobillas.',
 };
 
@@ -150,9 +150,15 @@ function readme(songs, rate) {
 
 Se abren con cualquier reproductor. Mejor con auriculares o con altavoces que con los del portátil, que se comen los graves.
 
-Lo que hace falta es saber **cuáles se quedan**. Si algo no te convence, vale con el nombre y el minuto: «RONDA, 1:10, la ocarina sobra».
+Lo que hace falta es saber **cuáles se quedan**. Si algo no te convence, vale con el nombre y el minuto: «RONDA, 0:50, la ocarina sobra».
 
 ${blocks.join('\n\n')}
+
+## Con los bucles encima
+
+Todavía no se puede probar, pero cuenta para elegir. CANDIL, RONDA y RIBERA están pensadas para eso y admiten cualquier bucle, salvo donde cambian de acordes (la parte central de CANDIL, la calma de RONDA y el estribillo de RIBERA). Los clásicos, menos: tienen sus propios acordes, y «Para Elisa» y la Gymnopédie van a tres tiempos, no a cuatro como los bucles. Encima les van bien las texturas y, en el Preludio, también la batería.
+
+Los tres clásicos van muy a tempo, sin las libertades que se tomaría un pianista. Es a propósito, para que los bucles puedan cuadrar.
 
 ---
 
