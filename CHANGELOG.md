@@ -2,6 +2,28 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
+## [Sin publicar]
+
+Canciones: se pone un disco, suena entero y se tocan los bucles encima.
+
+### Añadido
+- «Poner una canción», junto a la barra de vistas y como primera entrada del menú (CANCIÓN). Seis incluidas, sintetizadas en el navegador: Candil, Ronda y Ribera, de Torno; el Preludio en do mayor de Bach, «Para Elisa» de Beethoven y la «Gymnopédie n.º 1» de Satie, con arreglo propio. Empiezan a sonar sin esperar a que estén enteras.
+- Un archivo tuyo: MP3, WAV, M4A u OGG, de hasta 6 minutos. Se lee en el navegador y no sale del equipo.
+- Con una canción puesta, el disco la congela y la arrastra y el brazo la filtra. Las teclas 1 a 4 y los diales vuelven a cada capa, y la tecla 0, a la canción.
+- La canción sigue al dial del tempo. Las incluidas traen el suyo; a un archivo se le marca con pulsaciones, y «Marcar el 1» lo cuadra con el compás. Los bucles y la canción no se separan.
+- El menú CANCIÓN: volumen, repetir, marcar el tempo, marcar el 1 y quitarla. La pantalla enseña el título y el tiempo, y la etiqueta del disco cambia de color.
+- El `.torno` guarda la canción puesta. Si es un archivo tuyo, no va dentro: al abrir la sesión, se vuelve a elegir. El autoguardado sí conserva una copia en este navegador, si cabe.
+- Exportar la mezcla con la canción entera (CANCIÓN: ENTERA).
+- Aviso de usar auriculares al grabar con una canción puesta: si no, el micrófono la recoge.
+- En la portada, una entrada más en la guía y una pregunta nueva, «¿Puedo poner mi música?». En «Sobre el proyecto», el crédito de las canciones.
+
+### Cambiado
+- La barra de vistas va en dos filas en el escritorio: arriba, la canción, la pantalla completa y los atajos; debajo, las vistas.
+- El motor y los *workers* que pesan más por las canciones siguen fuera de la carga inicial, y las canciones van aparte: solo se descargan al poner una.
+
+### Arreglado
+- La pantalla decía «GUARDADO» aunque el archivo no se hubiera podido guardar.
+
 ## [1.2.1] - 2026-12-23
 
 Dos arreglos de «Grabar», sin cambios en cómo se toca.
