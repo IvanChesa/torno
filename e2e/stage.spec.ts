@@ -308,6 +308,9 @@ test.describe('escenario 3D', () => {
     await page.getByRole('button', { name: 'Atajos' }).click();
     await expect(page.getByRole('heading', { name: 'Atajos de teclado' })).toBeVisible();
     await check('chuleta');
+    await page.keyboard.press('Escape');
+    await new InstrumentDriver(page).openSongs();
+    await check('canciones');
   });
 
   // Revisión de la fase 8, #6: sin WebGL, si el primer toque es «Tocar», su petición espera al
@@ -692,6 +695,33 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await zone(page, 'play').click();
     await expect(standby).toHaveAttribute('aria-pressed', 'false');
     await expect(zone(page, 'play')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // PLAN fase 12: lo que en el plato HTML prueba songs.spec.ts, con el 3D.
+  test('una canción con dos toques; el disco es suyo, y cada dial vuelve a su capa', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await openLight(page);
+    const driver = new InstrumentDriver(page);
+    await driver.putSong('Candil');
+    await expect(driver.screen).toContainText('/ 1:53', { timeout: 30_000 });
+    await driver.expectScreen('CANCIÓN · CANDIL');
+    await expect(driver.songButton).toBeFocused();
+    // El disco, con el ratón: mantenerlo la congela; soltarlo, la suelta.
+    const disc = zone(page, 'disc');
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:53');
+    const at = await freePoint(page, 'disc', 0.7);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await expect(disc).toHaveAttribute('aria-valuetext', /^Congelada en \d:\d\d de 1:53$/);
+    await page.mouse.up();
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:53');
+    // Pulsar el dial de la capa 2 vuelve a ella; la tecla 0, a la canción.
+    await zone(page, 'layer-1').click();
+    await driver.expectScreen('CAPA 2');
+    await zone(page, 'layer-1').press('0');
+    await driver.expectScreen('CANCIÓN · CANDIL');
   });
 
   test('con el teclado: el orden de siempre, las teclas de cada control y lo de §0.1', async ({
@@ -1088,6 +1118,15 @@ test.describe('el instrumento 3D en el móvil', () => {
       for (const zone of await zoneBoxes(page)) {
         expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
         expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
+      }
+      // Y la lista de canciones: abajo, a lo ancho, y sin nada que la tape.
+      const driver = new InstrumentDriver(page);
+      await driver.openSongs();
+      const list = (await driver.songList.boundingBox())!;
+      expect([list.x, list.width, list.y + list.height]).toEqual([0, width, height]);
+      expect(list.y).toBeGreaterThanOrEqual(0);
+      for (const row of await driver.songList.getByRole('button').all()) {
+        await row.click({ trial: true });
       }
       await page.evaluate(() => document.exitFullscreen());
     });

@@ -1,0 +1,368 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  id3,
+  join,
+  mp3Frame,
+  MP3_SECONDS,
+  repeat,
+  wavChunk,
+  wavFile,
+  wavFormat,
+  zeros,
+} from '../src/app/audio/files/media/test-files';
+import { encodeWav } from '../src/app/audio/files/wav';
+import {
+  audioCalls,
+  instrumentAudio,
+  outputPeak,
+  streamCount,
+  workletCommands,
+} from './support/audio';
+import { InstrumentDriver, MENU } from './support/instrument';
+
+// Las canciones (PLAN fase 12): con dos toques suena una; el disco, el brazo y el menú la mueven; un
+// archivo propio entra sin una sola petición de red, y si no se puede, se dice por qué.
+
+/** El tiempo de la canción en la pantalla, en segundos. */
+async function songTime(driver: InstrumentDriver): Promise<number> {
+  const text = (await driver.screen.textContent()) ?? '';
+  const [, minutes, seconds] = /(\d+):(\d\d)(?: \/|\D*$)/.exec(text) ?? [];
+  return Number(minutes) * 60 + Number(seconds);
+}
+
+async function open(page: Page): Promise<InstrumentDriver> {
+  await instrumentAudio(page);
+  const driver = new InstrumentDriver(page);
+  await driver.open();
+  return driver;
+}
+
+/** Un tono de `seconds` segundos, en estéreo, como el WAV de una grabadora. */
+function toneWav(seconds: number, rate = 44_100): Uint8Array {
+  const tone = (frequency: number) =>
+    Float32Array.from(
+      { length: seconds * rate },
+      (_, i) => 0.4 * Math.sin((2 * Math.PI * frequency * i) / rate),
+    );
+  return encodeWav([tone(220), tone(330)], rate);
+}
+
+test.describe('las canciones incluidas', () => {
+  test('con dos toques desde la portada suena una canción, y antes no ha sonado nada', async ({
+    page,
+  }) => {
+    const driver = await open(page);
+    expect(await audioCalls(page)).toEqual([]);
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(request.url()));
+    // El primero: abrir la lista. Activa el audio, pero no suena nada ni se pide el micrófono.
+    await driver.songButton.click();
+    await expect(driver.songList).toBeVisible();
+    expect(await outputPeak(page, 400)).toBe(0);
+    // El segundo: la canción.
+    await driver.songList.getByRole('button', { name: 'Candil' }).click();
+    await expect.poll(() => outputPeak(page, 200), { timeout: 20_000 }).toBeGreaterThan(0.02);
+    await driver.expectScreen('CANCIÓN · CANDIL');
+    await driver.expectScreen('EN MARCHA');
+    await driver.expectScreen('/ 1:53');
+    // La lista se ha cerrado y el foco sigue en su botón.
+    await expect(driver.songList).toBeHidden();
+    await expect(driver.songButton).toBeFocused();
+    // Todo se hace aquí: ni un archivo de audio, ni otro dominio, ni el micrófono.
+    const origin = new URL(page.url()).origin;
+    expect(asked.filter((url) => !url.startsWith(origin) && !url.startsWith('blob:'))).toEqual([]);
+    expect(asked.filter((url) => /\.(mp3|wav|m4a|ogg|opus|flac)\b/.test(url))).toEqual([]);
+    expect(await streamCount(page)).toBe(0);
+  });
+
+  test('con el teclado: abrir, elegir, cerrar con Esc y quitar', async ({ page }) => {
+    const driver = await open(page);
+    const { keyboard } = page;
+    await driver.songButton.focus();
+    await keyboard.press('Enter');
+    await expect(driver.songList).toBeVisible();
+    // El tabulador entra en la lista, que en el HTML va detrás de su botón.
+    await keyboard.press('Tab');
+    await expect(driver.songList.getByRole('button', { name: 'Candil' })).toBeFocused();
+    await keyboard.press('Escape');
+    await expect(driver.songList).toBeHidden();
+    await expect(driver.songButton).toBeFocused();
+    expect(await workletCommands(page)).not.toContain('set-song');
+
+    await keyboard.press('Enter');
+    for (let i = 0; i < 6; i++) await keyboard.press('Tab');
+    await keyboard.press('Enter');
+    await expect(driver.songButton).toBeFocused();
+    await expect(driver.screen).toContainText('/ 1:39', { timeout: 20_000 });
+    await driver.expectScreen('CANCIÓN · GYMNOPÉDIE');
+
+    // Puesta, se marca en la lista y se puede quitar.
+    await keyboard.press('Enter');
+    await expect(driver.songList.locator('[aria-current="true"]')).toHaveAccessibleName(
+      /^Gymnopédie/,
+    );
+    await driver.songList.getByRole('button', { name: 'Quitar la canción' }).press('Enter');
+    await expect(driver.songButton).toBeFocused();
+    await driver.expectScreen('CAPA 1');
+    await driver.songButton.press('Enter');
+    await expect(driver.songList.locator('[aria-current]')).toHaveCount(0);
+  });
+
+  test('el disco y el brazo mueven la canción; las teclas 1 a 4 y el 0 cambian de una a otra', async ({
+    page,
+  }) => {
+    const driver = await open(page);
+    await driver.putSong('Ronda');
+    await expect(driver.screen).toContainText('/ 1:40', { timeout: 20_000 });
+    const disc = driver.control('disc');
+    const arm = driver.control('arm');
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:40');
+    await arm.focus();
+    await arm.press('PageUp');
+    await expect(arm).toHaveAttribute('aria-valuetext', 'Filtro al 10 %');
+    // La capa 1 tiene su filtro, sin tocar; y con el 0, otra vez el de la canción.
+    await arm.press('1');
+    await driver.expectScreen('CAPA 1');
+    await expect(arm).toHaveAttribute('aria-valuetext', 'Sin filtro');
+    await arm.press('0');
+    await driver.expectScreen('CANCIÓN · RONDA');
+    await expect(arm).toHaveAttribute('aria-valuetext', 'Filtro al 10 %');
+    // Con el disco agarrado, la canción se para; y las flechas la llevan adelante.
+    await disc.focus();
+    await page.keyboard.down(' ');
+    await expect(disc).toHaveAttribute('aria-valuetext', /^Congelada en/);
+    const held = await disc.getAttribute('aria-valuetext');
+    await page.waitForTimeout(1200);
+    expect(await disc.getAttribute('aria-valuetext')).toBe(held);
+    await page.keyboard.up(' ');
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:40');
+    const before = await songTime(driver);
+    await expect.poll(() => songTime(driver)).toBeGreaterThan(before + 1);
+  });
+
+  test('desde el menú del aparato: poner, volumen, repetir y quitar', async ({ page }) => {
+    const driver = await open(page);
+    await driver.menu(MENU.song);
+    await driver.expectScreen('CANDIL');
+    await driver.closeMenu();
+    await driver.menu(MENU.song, MENU.songs.elise);
+    await driver.closeMenu();
+    await expect(driver.screen).toContainText('CANCIÓN · PARA ELISA', { timeout: 20_000 });
+    await expect(driver.screen).toContainText('/ 1:44', { timeout: 20_000 });
+    await driver.adjust([MENU.song, MENU.songItems.volume], -4);
+    await driver.adjust([MENU.song, MENU.songItems.repeat], 1);
+    await driver.menu(MENU.song);
+    await expect(driver.screen).toContainText('PARA ELISA');
+    await driver.closeMenu();
+    const sent = await workletCommands(page);
+    expect(sent).toContain('set-song-repeat');
+    expect(sent.filter((type) => type === 'set-level').length).toBeGreaterThan(0);
+    await driver.menu(MENU.song, MENU.songItems.remove);
+    await driver.closeMenu();
+    await driver.expectScreen('CAPA 1');
+  });
+
+  test('con las capas sonando, la canción entra encima y no las toca', async ({ page }) => {
+    const driver = await open(page);
+    await driver.control('play').click();
+    await driver.expectScreen('EN MARCHA');
+    await expect.poll(() => outputPeak(page, 200), { timeout: 10_000 }).toBeGreaterThan(0.02);
+    await driver.putSong('Candil');
+    await expect(driver.screen).toContainText('/ 1:53', { timeout: 20_000 });
+    await driver.key('main', '1');
+    await driver.expectScreen('CAPA 1 · BATERÍA · ALFAR');
+    await driver.expectScreen('EN MARCHA');
+  });
+
+  test('durante una toma no se cambia, y se avisa de los auriculares', async ({ page }) => {
+    const driver = await open(page);
+    await driver.adjust([MENU.loop, MENU.loopItems.countIn], -1);
+    await driver.putSong('Ribera');
+    await expect(driver.screen).toContainText('/ 1:52', { timeout: 20_000 });
+    const advice = page.getByRole('status');
+    await expect(advice).toBeEmpty();
+    await driver.control('record').click();
+    await driver.expectScreen('GRABANDO');
+    await driver.expectScreen('CAPA 1');
+    await expect(advice).toContainText('Usa auriculares');
+    await driver.putSong('Ronda');
+    await driver.expectScreen('BLOQUEADO EN LA TOMA');
+    await page.waitForTimeout(800);
+    await driver.control('record').click();
+    await driver.expectScreen('CAPA 1 · GRABACIÓN');
+    await expect(advice).toBeEmpty();
+    // La canción sigue siendo la de antes.
+    await driver.key('main', '0');
+    await driver.expectScreen('CANCIÓN · RIBERA');
+  });
+});
+
+test.describe('un archivo propio', () => {
+  test('suena sin una sola petición de red', async ({ page }) => {
+    const driver = await open(page);
+    // Con el audio ya en marcha, no queda nada por cargar.
+    await driver.control('play').click();
+    await expect.poll(() => outputPeak(page, 200), { timeout: 10_000 }).toBeGreaterThan(0.02);
+    await driver.control('play').click();
+    await driver.expectScreen('PAUSA');
+    await driver.key('layer-0', 'End');
+    await page.waitForLoadState('networkidle');
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
+
+    await driver.putFile('Mi maqueta.wav', toneWav(20));
+    await expect(driver.screen).toContainText('/ 0:20', { timeout: 20_000 });
+    await driver.expectScreen('CANCIÓN · MI MAQUETA');
+    await expect.poll(() => outputPeak(page, 200), { timeout: 10_000 }).toBeGreaterThan(0.1);
+    // Un MP3, con su decodificador: algo más de 30 s en silencio.
+    const frames = Math.ceil(30 / MP3_SECONDS) + 4;
+    await driver.putFile('silencio.mp3', repeat(mp3Frame(), frames));
+    await expect(driver.screen).toContainText('/ 0:30', { timeout: 20_000 });
+    await driver.expectScreen('CANCIÓN · SILENCIO');
+    await page.waitForTimeout(500);
+    expect(asked).toEqual([]);
+
+    // En la lista, su fila lleva el nombre.
+    await driver.songButton.click();
+    await expect(driver.songList.locator('[aria-current="true"]')).toHaveText(
+      /Tu archivo silencio/,
+    );
+  });
+
+  test('lo que no se puede abrir se explica, y sigue sonando lo de antes', async ({ page }) => {
+    const driver = await open(page);
+    await driver.putSong('Candil');
+    await expect(driver.screen).toContainText('/ 1:53', { timeout: 20_000 });
+    const alert = page.getByRole('alert');
+    const seconds = 391;
+    const cases: readonly (readonly [name: string, bytes: Uint8Array, text: string])[] = [
+      // Un texto con otro nombre.
+      ['carta.mp3', new TextEncoder().encode('Hola: '.repeat(500)), 'no sabe leer ese archivo'],
+      // Un WAV sin su música.
+      ['cortado.wav', wavFile(wavChunk('fmt ', wavFormat(1))), 'está dañado o incompleto'],
+      // Un MP3 que se quedó en su carátula: la descarga se cortó antes de la música.
+      ['roto.mp3', join(id3(60_000), zeros(5000)), 'está dañado o incompleto'],
+      // Seis minutos y medio, a 8 kHz y 8 bits: 3 MB.
+      [
+        'sinfonia.wav',
+        wavFile(
+          wavChunk('fmt ', wavFormat(1, { channels: 1, rate: 8000, align: 1 })),
+          wavChunk('data', zeros(seconds * 8000)),
+        ),
+        'pasa de 6 minutos',
+      ],
+    ];
+    for (const [name, bytes, text] of cases) {
+      await driver.putFile(name, bytes);
+      await expect(alert, name).toContainText(text);
+      await driver.expectScreen('CANCIÓN · CANDIL');
+      // Hasta que el aviso se va, para no confundirlo con el siguiente.
+      await expect(alert).toBeEmpty({ timeout: 10_000 });
+    }
+    await driver.expectScreen('EN MARCHA');
+    expect(await outputPeak(page, 400)).toBeGreaterThan(0.01);
+  });
+
+  test('su tempo se marca con pulsaciones, y su compás, con «Marcar el 1»', async ({ page }) => {
+    const driver = await open(page);
+    await driver.putFile('maqueta.wav', toneWav(30));
+    await expect(driver.screen).toContainText('/ 0:30', { timeout: 20_000 });
+    const main = driver.control('main');
+    // La lista se abre por «TU ARCHIVO», que es lo que está puesto.
+    await driver.menu(MENU.song);
+    for (let i = MENU.songItems.ownFile; i < MENU.songItems.tapTempo; i++) {
+      await main.press('ArrowDown');
+    }
+    // Cuatro pulsaciones cada 500 ms: 120 BPM, con lo que tarde cada una en llegar.
+    for (let i = 0; i < 5; i++) {
+      await main.press('Enter');
+      await page.waitForTimeout(500);
+    }
+    await driver.closeMenu();
+    await expect.poll(() => workletCommands(page)).toContain('set-song-tempo');
+    await driver.menu(MENU.song, MENU.songItems.markBar);
+    await driver.expectScreen('1 MARCADO');
+    expect(await workletCommands(page)).toContain('mark-bar');
+  });
+});
+
+test.describe('la lista de canciones, accesible', () => {
+  const axe = async (page: Page) => {
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+      .analyze();
+    return results.violations.map(
+      (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+    );
+  };
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [412, 839],
+    [320, 640],
+    [844, 390],
+  ] as const) {
+    test(`a ${width} × ${height}, abierta y con una canción: cabe, se toca y pasa axe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const driver = await open(page);
+      await driver.putSong('Para Elisa');
+      await expect(driver.screen).toContainText('/ 1:44', { timeout: 20_000 });
+      await driver.openSongs();
+      expect(await axe(page)).toEqual([]);
+      const box = (await driver.songList.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+      if (height >= 700) {
+        // Con sitio, pegada a su botón, encima o debajo; en un móvil, abajo del todo y a lo ancho.
+        const button = (await driver.songButton.boundingBox())!;
+        const gap = Math.max(button.y - box.y - box.height, box.y - button.y - button.height);
+        if (width >= 768) expect(Math.abs(gap - 8)).toBeLessThan(1);
+        else expect([box.x, box.width, box.y + box.height]).toEqual([0, width, height]);
+      }
+      const buttons = await driver.songList.getByRole('button').all();
+      expect(buttons).toHaveLength(8);
+      for (const button of buttons) {
+        const { height: tall } = (await button.boundingBox())!;
+        expect(tall, (await button.textContent()) ?? '').toBeGreaterThanOrEqual(44);
+        // Se puede tocar: nada la tapa, tampoco la cabecera, que es fija.
+        await button.click({ trial: true });
+      }
+      // La página no se ensancha, y tocar fuera la cierra.
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBe(0);
+      await page.mouse.click(4, 4);
+      await expect(driver.songList).toBeHidden();
+    });
+  }
+
+  test('sin `popover` en el navegador, la lista se abre y se cierra igual', async ({ page }) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, 'popover');
+    });
+    const driver = await open(page);
+    // Lo que haría un navegador que no lo conoce: ni esconde la lista ni la une al botón.
+    await page.evaluate(() => {
+      for (const name of ['popover', 'popovertarget']) {
+        for (const element of document.querySelectorAll(`[${name}]`)) element.removeAttribute(name);
+      }
+    });
+    await expect(driver.songList).toBeHidden();
+    await driver.putSong('Candil');
+    await expect(driver.songList).toBeHidden();
+    await expect(driver.songButton).toBeFocused();
+    await expect(driver.screen).toContainText('/ 1:53', { timeout: 20_000 });
+    await driver.songButton.click();
+    await expect(driver.songList).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(driver.songList).toBeHidden();
+  });
+});
