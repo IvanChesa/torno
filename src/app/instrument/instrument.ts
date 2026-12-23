@@ -67,9 +67,10 @@ export interface InstrumentSettings {
   /** 0–2. */
   readonly inputGain: number;
   readonly latency: { readonly mode: LatencyMode; readonly ms: number };
-  /** Exportar la mezcla: vueltas (1–8) y fundido final. */
+  /** Exportar la mezcla: vueltas (1–8), fundido final y si va la canción. */
   readonly repeats: number;
   readonly fadeOut: boolean;
+  readonly exportSong: boolean;
 }
 
 /** Lo que pide confirmación (con «Cancelar» seleccionado primero). */
@@ -142,6 +143,7 @@ export const DEFAULT_SETTINGS: InstrumentSettings = {
   latency: { mode: 'auto', ms: 0 },
   repeats: 4,
   fadeOut: true,
+  exportSong: false,
 };
 
 export function initialState(): InstrumentState {
@@ -218,6 +220,11 @@ export function songOn(
   return status.songLoading ?? status.song;
 }
 
+/** ¿Va la canción en la mezcla que se exporta? Si no hay ninguna puesta, no. */
+export function exportsSong({ settings }: InstrumentState, status: InstrumentStatus): boolean {
+  return settings.exportSong && songOn(status) !== null;
+}
+
 /** Lo que mueven el disco y el brazo: la canción (`SONG_TARGET`) o la capa elegida. */
 export function discTarget(state: InstrumentState, status: InstrumentStatus): number {
   return state.onSong && songOn(status) ? SONG_TARGET : state.selected;
@@ -290,7 +297,13 @@ export type InstrumentIntent =
   | { readonly type: 'calibrate' }
   | { readonly type: 'save' }
   | { readonly type: 'open' }
-  | { readonly type: 'export-mix'; readonly repeats: number; readonly fadeOut: boolean }
+  | {
+      readonly type: 'export-mix';
+      readonly repeats: number;
+      readonly fadeOut: boolean;
+      /** La canción entera, con los bucles encima, y no unas vueltas de los bucles. */
+      readonly withSong: boolean;
+    }
   | { readonly type: 'export-stems' }
   | { readonly type: 'clear-layer'; readonly layer: number }
   | { readonly type: 'reset' }
@@ -732,6 +745,8 @@ export function settingValue(state: InstrumentState, setting: SettingId): number
       return Number(settings.fitTempo);
     case 'fadeOut':
       return Number(settings.fadeOut);
+    case 'exportSong':
+      return Number(settings.exportSong);
     case 'reverse':
       return Number(controls.layers[selected]!.reversed);
     case 'pan':
@@ -765,6 +780,8 @@ function applySetting(state: InstrumentState, setting: SettingId, value: number)
       return done(withSettings({ fitTempo: value === 1 }));
     case 'fadeOut':
       return done(withSettings({ fadeOut: value === 1 }));
+    case 'exportSong':
+      return done(withSettings({ exportSong: value === 1 }));
     case 'repeats':
       return done(withSettings({ repeats: value }));
     case 'metronome':
@@ -857,6 +874,7 @@ function menuAction(
             type: 'export-mix',
             repeats: state.settings.repeats,
             fadeOut: state.settings.fadeOut,
+            withSong: exportsSong(state, status),
           });
     case 'exportStems':
       return taking ? done(state, { type: 'locked' }) : done(state, { type: 'export-stems' });

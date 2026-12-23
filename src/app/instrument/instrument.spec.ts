@@ -275,10 +275,10 @@ describe('menú', () => {
         press('main'),
         turn('main', -2),
         press('main'),
-        turn('main', 2),
+        turn('main', 3),
         press('main'),
       ]).intents,
-    ).toEqual([{ type: 'export-mix', repeats: 2, fadeOut: true }]);
+    ).toEqual([{ type: 'export-mix', repeats: 2, fadeOut: true, withSong: false }]);
     const clear = [...session, turn('main', 4), press('main')];
     expect(play(clear).intents).toEqual([]);
     expect(play([...clear, turn('main', 1), press('main')]).intents).toEqual([

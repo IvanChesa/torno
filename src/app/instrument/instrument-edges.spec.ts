@@ -134,7 +134,7 @@ describe('bloqueos durante una toma (también en la cuenta previa)', () => {
     ['calibrar', [INPUT, 1, 1]],
     ['guardar', [SESSION, 0]],
     ['cargar', [SESSION, 1]],
-    ['exportar la mezcla', [SESSION, 2, 2]],
+    ['exportar la mezcla', [SESSION, 2, 3]],
     ['exportar las pistas', [SESSION, 3]],
     ['borrar la capa', [SESSION, 4]],
     ['sesión nueva', [SESSION, 5]],

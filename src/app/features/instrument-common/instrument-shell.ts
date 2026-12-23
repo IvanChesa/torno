@@ -7,7 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { CONTROLS, control, shortcutFor, type ControlId, type ControlSpec } from '../../instrument';
-import { SessionStore, type PickedFile } from '../../state';
+import { SessionStore } from '../../state';
 import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 import { InstrumentNotices } from './instrument-notices';
 
@@ -53,7 +53,7 @@ export function controlHintId(id: ControlId): string {
       }
     </div>
 
-    <trn-instrument-notices />
+    <trn-instrument-notices (songSkipped)="focusPlay()" />
 
     <p class="visually-hidden" aria-live="polite">{{ store.announcement() }}</p>
     <input
@@ -114,6 +114,8 @@ export class InstrumentShell {
   protected readonly hintId = controlHintId;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Lo que se está eligiendo es el archivo de la canción que le falta a la sesión. */
+  private missingSong = false;
   private readonly sessionInput = viewChild.required<ElementRef<HTMLInputElement>>('session');
   private readonly songInput = viewChild.required<ElementRef<HTMLInputElement>>('song');
 
@@ -121,7 +123,8 @@ export class InstrumentShell {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.store.setFilePicker((kind) => {
-        const input = kind === 'song' ? this.songInput() : this.sessionInput();
+        this.missingSong = kind === 'missing-song';
+        const input = kind === 'session' ? this.sessionInput() : this.songInput();
         input.nativeElement.click();
       });
       void this.store.checkAutosave();
@@ -153,13 +156,24 @@ export class InstrumentShell {
     destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  protected onFile(kind: PickedFile, event: Event): void {
+  protected onFile(kind: 'session' | 'song', event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    if (kind === 'song') this.store.openSong(file);
-    else void this.store.openFile(file);
+    if (kind === 'session') {
+      void this.store.openFile(file);
+    } else if (this.missingSong) {
+      this.store.findMissingSong(file);
+      this.focusPlay();
+    } else {
+      this.store.openSong(file);
+    }
+  }
+
+  /** Al irse un aviso con el botón que tenía el foco, este pasa a «Reproducir»: lo que toca ahora. */
+  protected focusPlay(): void {
+    this.host.nativeElement.querySelector<HTMLElement>('[data-control="play"]')?.focus();
   }
 
   /**

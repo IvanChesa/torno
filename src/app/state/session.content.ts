@@ -1,8 +1,9 @@
 /**
  * Textos de los avisos del instrumento: el corto (pantalla, en mayúsculas) y la frase para leer.
  * El motor y el núcleo devuelven códigos; aquí se convierten en texto. Revisados por Iván (05-11),
- * menos el aviso del reposo, que cambia en la fase 11, y los de la canción (`noSong`, `bar…`,
- * `headphones` y los problemas `song-…`), que son de la 12.
+ * menos el aviso del reposo, que cambia en la fase 11, y los de la canción (`noSong`, `songMissing`,
+ * `bar…`, `headphones`, `missingSong`, `autosaveSong` y los problemas `song-…`, `autosave-song` y
+ * `export-too-long`), que son de la 12.
  */
 export interface MessageText {
   /** Para la pantalla del aparato. */
@@ -30,6 +31,10 @@ export const SESSION_CONTENT = {
     saved: message('GUARDADO', 'Sesión guardada en un archivo .torno.'),
     loaded: message('SESIÓN CARGADA', 'Sesión cargada.'),
     recovered: message('SESIÓN RECUPERADA', 'Se ha recuperado la sesión anterior.'),
+    songMissing: message(
+      'FALTA LA CANCIÓN',
+      'La sesión está lista, pero falta el archivo de su canción.',
+    ),
     recoverLater: message(
       'AÚN NO SE PUEDE RECUPERAR',
       'El audio aún no está listo: la sesión anterior sigue guardada. Prueba otra vez en un momento.',
@@ -86,9 +91,17 @@ export const SESSION_CONTENT = {
     'save-failed': message('NO SE HA PODIDO GUARDAR', 'No se ha podido guardar la sesión.'),
     'export-failed': message('NO SE HA PODIDO EXPORTAR', 'No se ha podido exportar.'),
     'export-empty': message('NADA QUE EXPORTAR', 'No hay ninguna capa con sonido.'),
+    'export-too-long': message(
+      'MEZCLA DEMASIADO LARGA',
+      'A este tempo, la canción entera pasa de 8 minutos. Sube el tempo o exporta solo los bucles.',
+    ),
     'autosave-quota': message(
       'AUTOGUARDADO LLENO',
       'El navegador no deja más espacio para el autoguardado. Guarda la sesión en un archivo.',
+    ),
+    'autosave-song': message(
+      'CANCIÓN SIN AUTOGUARDAR',
+      'El archivo de tu canción no cabe en el autoguardado. Lo demás sí se guarda: al volver, tendrás que elegirlo otra vez.',
     ),
     'song-failed': message(
       'CANCIÓN NO DISPONIBLE',
@@ -110,6 +123,10 @@ export const SESSION_CONTENT = {
       'LA CANCIÓN NO CABE',
       'No queda memoria para esa canción. Borra alguna capa o prueba con otra más corta.',
     ),
+    'song-other': message(
+      'ES OTRA CANCIÓN',
+      'Ese archivo no dura lo mismo que la canción de la sesión: entra como una canción nueva.',
+    ),
     'no-web-audio': message(
       'SIN AUDIO',
       'Este navegador no tiene Web Audio: el instrumento no puede sonar.',
@@ -129,6 +146,16 @@ export const SESSION_CONTENT = {
 
   /** Con una canción puesta y el micrófono abierto, durante toda la toma. */
   headphones: 'Usa auriculares: sin ellos, la toma graba también la canción.',
+
+  /** Una sesión con un archivo propio, que no va dentro del `.torno`. */
+  missingSong: {
+    text: (title: string, duration: string) =>
+      `A esta sesión le falta su canción, «${title}» (${duration}): el archivo no va dentro. Elígelo y volverá a su sitio.`,
+    choose: 'Elegir el archivo',
+    skip: 'Seguir sin ella',
+  },
+  /** Con un archivo propio puesto, junto a la nota del autoguardado. */
+  autosaveSong: 'Con ella va una copia de tu canción, si cabe.',
 
   recovery: {
     question: (date: string) => `Hay una sesión autoguardada en este navegador (${date}).`,

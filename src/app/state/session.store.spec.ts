@@ -6,12 +6,15 @@ import type {
   CoreStatus,
   EngineEvent,
   EngineState,
+  ExportMixOptions,
   LayerStatus,
+  LoadedSession,
   Notice,
+  SavedSong,
   SongLoading,
   SongStatus,
-  TornoSettings,
 } from '../audio/engine';
+import { MENU } from '../instrument';
 import {
   AUDIO_ENGINE_API,
   SessionStore,
@@ -84,6 +87,14 @@ class FakeEngine {
     this.#log('playSongFile', file.name, options);
     this.loadingSong({ source: 'file', id: file.name, progress: null });
   }
+  findSong(file: File): void {
+    this.#log('findSong', file.name);
+    this.loadingSong({ source: 'file', id: file.name, progress: null });
+  }
+  forgetSong(): void {
+    this.#log('forgetSong');
+    this.emit({ type: 'missing-song', song: null });
+  }
   loadingSong(loading: SongLoading | null): void {
     this.songLoading = loading;
     this.emit({ type: 'song', loading });
@@ -103,11 +114,15 @@ class FakeEngine {
   wake(): void {
     this.#log('wake');
   }
-  async saveFile(settings: unknown): Promise<void> {
+  /** Si `saveFile` puede: si no, el motor avisa él y lo dice. */
+  saves = true;
+  async saveFile(settings: unknown): Promise<boolean> {
     this.#log('saveFile', settings);
+    if (!this.saves) this.emit({ type: 'problem', code: 'save-failed' });
+    return this.saves;
   }
-  async exportMix(repeats: number, fadeOut: boolean): Promise<void> {
-    this.#log('exportMix', repeats, fadeOut);
+  async exportMix({ repeats, fadeOut, withSong }: ExportMixOptions): Promise<void> {
+    this.#log('exportMix', { repeats, fadeOut, withSong });
   }
   async exportStems(): Promise<void> {
     this.#log('exportStems');
@@ -121,16 +136,16 @@ class FakeEngine {
   async autosaveNow(settings: unknown, slot: unknown): Promise<void> {
     this.#log('autosaveNow', settings, slot);
   }
-  /** Lo que devuelve `openFile`: los ajustes, `null` (el motor ya ha avisado) o un fallo. */
-  opened: TornoSettings | null | 'throw' = null;
-  async openFile(file: Blob): Promise<TornoSettings | null> {
+  /** Lo que devuelve `openFile`: la sesión, `null` (el motor ya ha avisado) o un fallo. */
+  opened: LoadedSession | null | 'throw' = null;
+  async openFile(file: Blob): Promise<LoadedSession | null> {
     this.#log('openFile', file.size);
     if (this.opened === 'throw') throw new Error('inesperado');
     return this.opened;
   }
-  /** Lo que devuelve `recoverAutosave`: los ajustes de la sesión autoguardada. */
-  recovered: TornoSettings | null = null;
-  async recoverAutosave(slot: unknown): Promise<TornoSettings | null> {
+  /** Lo que devuelve `recoverAutosave`: la sesión autoguardada. */
+  recovered: LoadedSession | null = null;
+  async recoverAutosave(slot: unknown): Promise<LoadedSession | null> {
     this.#log('recoverAutosave', slot);
     return this.recovered;
   }
@@ -146,6 +161,24 @@ class FakeEngine {
   diagnostics(): unknown {
     return { contextState: 'running' };
   }
+}
+
+/** Una sesión cargada, sin canción si no se dice. */
+function loaded(
+  settings: Partial<LoadedSession['settings']> = {},
+  song: LoadedSession['song'] = 'none',
+): LoadedSession {
+  return {
+    settings: {
+      takeBars: 1,
+      countIn: true,
+      metronome: false,
+      fitTempo: true,
+      inputGain: 1,
+      ...settings,
+    },
+    song,
+  };
 }
 
 function layer(change: Partial<LayerStatus> = {}): LayerStatus {
@@ -227,6 +260,9 @@ const notice = (change: Partial<Notice>): Notice => ({
   reason: 'none',
   ...change,
 });
+
+/** Dónde está SESIÓN en el menú. */
+const SESSION = MENU.items.findIndex((item) => item.label === 'SESIÓN');
 
 /** Los dos huecos del autoguardado, de mentira: fechas y lo que se ha pedido borrar o pasar. */
 class FakeAutosave {
@@ -536,7 +572,7 @@ describe('SessionStore', () => {
     expect(store.message()).toMatchObject({ screen: 'NO SE HA PODIDO CARGAR', tone: 'error' });
     expect(store.busy()).toBe('idle');
     expect(engine.calls.some((call) => call[0] === 'scheduleAutosave')).toBe(false);
-    engine.opened = { takeBars: 4, countIn: true, metronome: false, fitTempo: true, inputGain: 1 };
+    engine.opened = loaded({ takeBars: 4 });
     await store.openFile(file);
     expect(store.message()?.screen).toBe('SESIÓN CARGADA');
     expect(store.state().settings.takeBars).toBe(4);
@@ -544,6 +580,29 @@ describe('SessionStore', () => {
     expect(engine.calls.filter((call) => call[0] === 'scheduleAutosave').at(-1)?.[1]).toMatchObject(
       { takeBars: 4 },
     );
+  });
+
+  it('guardar dice «guardado» solo si se ha guardado', async () => {
+    const { store, engine } = await setup();
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    const save = async () => {
+      // Menú → SESIÓN → GUARDAR.
+      store.input({ type: 'press', control: 'main' });
+      store.input({ type: 'turn', control: 'main', steps: SESSION });
+      store.input({ type: 'press', control: 'main' });
+      store.input({ type: 'press', control: 'main' });
+      await settle();
+      store.input({ type: 'escape' });
+      store.input({ type: 'escape' });
+    };
+    engine.saves = false;
+    await save();
+    expect(store.message()).toMatchObject({ screen: 'NO SE HA PODIDO GUARDAR', tone: 'error' });
+    expect(store.busy()).toBe('idle');
+    engine.saves = true;
+    await save();
+    expect(store.message()?.screen).toBe('GUARDADO');
+    expect(engine.calls.filter((call) => call[0] === 'saveFile')).toHaveLength(2);
   });
 
   it('autoguardado: ofrece recuperar y, al empezar de cero, lo borra', async () => {
@@ -569,13 +628,7 @@ describe('SessionStore', () => {
   it('si hay sonido en la sesión actual, «Recuperar» pide confirmación y queda un solo hueco', async () => {
     const { store, engine, autosave } = await setup();
     await store.checkAutosave();
-    engine.recovered = {
-      takeBars: 1,
-      countIn: true,
-      metronome: false,
-      fitTempo: true,
-      inputGain: 1,
-    };
+    engine.recovered = loaded();
     engine.emit(withContent());
     await store.recover();
     expect(store.confirmRecover()).toBe('main');
@@ -599,13 +652,7 @@ describe('SessionStore', () => {
     autosave.dates = { main: 1_700_000_000_000, pending: 1_700_000_600_000 };
     await store.checkAutosave();
     expect(store.recovery()).toEqual({ main: 1_700_000_000_000, pending: 1_700_000_600_000 });
-    engine.recovered = {
-      takeBars: 2,
-      countIn: true,
-      metronome: false,
-      fitTempo: true,
-      inputGain: 1,
-    };
+    engine.recovered = loaded({ takeBars: 2 });
     // Sin sonido en la sesión actual: no hace falta confirmar.
     await store.recover('pending');
     expect(engine.calls).toContainEqual(['recoverAutosave', 'pending']);
@@ -673,13 +720,7 @@ describe('SessionStore', () => {
     const { store, engine } = await setup();
     await store.checkAutosave();
     engine.state = 'error';
-    engine.recovered = {
-      takeBars: 2,
-      countIn: false,
-      metronome: true,
-      fitTempo: false,
-      inputGain: 1,
-    };
+    engine.recovered = loaded({ takeBars: 2, countIn: false, metronome: true, fitTempo: false });
     await store.recover();
     expect(engine.calls.map((call) => call[0])).toEqual(
       expect.arrayContaining(['retry', 'recoverAutosave']),
@@ -892,6 +933,97 @@ describe('SessionStore: la canción', () => {
     store.openSong(new File(['x'], 'Otra.mp3'));
     expect(engine.calls.slice(calls)).toEqual([]);
     expect(store.message()?.screen).toBe('BLOQUEADO EN LA TOMA');
+  });
+
+  /** La canción de una sesión guardada con un archivo del equipo. */
+  const SAVED: SavedSong = {
+    source: 'file',
+    id: 'Mi tema.mp3',
+    seconds: 221,
+    level: 0.5,
+    filter: 0.2,
+    repeat: false,
+    startBeat: 0,
+    bpm: 120,
+    barSeconds: 0.5,
+  };
+
+  it('una sesión con una incluida: el disco y el brazo van con ella', async () => {
+    const { store, engine } = await setup();
+    engine.opened = loaded({}, 'coming');
+    engine.loadingSong({ source: 'library', id: 'candil', progress: 0 });
+    await store.openFile(new File([], 'sesion.torno'));
+    expect(store.message()?.screen).toBe('SESIÓN CARGADA');
+    expect(store.state().onSong).toBe(true);
+    expect(store.missingSong()).toBeNull();
+  });
+
+  it('una sesión con un archivo propio: dice que falta, lo pide y, al elegirlo, vuelve a ella', async () => {
+    const { store, engine } = await setup();
+    const picked: string[] = [];
+    store.setFilePicker((kind) => picked.push(kind));
+    engine.opened = loaded({}, 'missing');
+    engine.emit({ type: 'missing-song', song: SAVED });
+    await store.openFile(new File([], 'sesion.torno'));
+    expect(store.message()).toMatchObject({ screen: 'FALTA LA CANCIÓN', tone: 'info' });
+    expect(store.state().onSong).toBe(false);
+    expect(store.missingSong()).toEqual(SAVED);
+    store.askForMissingSong();
+    expect(picked).toEqual(['missing-song']);
+    // Se llame como se llame, es el que faltaba: lo coloca el motor. Mientras se abre, no se pide.
+    store.findMissingSong(new File(['x'], 'copia de mi tema.mp3'));
+    expect(engine.calls.at(-1)).toEqual(['findSong', 'copia de mi tema.mp3']);
+    expect(store.state().onSong).toBe(true);
+    expect(store.missingSong()).toBeNull();
+    // Si no se puede leer, sigue faltando.
+    engine.emit({ type: 'problem', code: 'song-damaged' });
+    engine.loadingSong(null);
+    expect(store.missingSong()).toEqual(SAVED);
+    // Y si entra, ya no.
+    engine.emit({ type: 'missing-song', song: null });
+    expect(store.missingSong()).toBeNull();
+  });
+
+  it('seguir sin la canción que falta: deja de pedirse y así se autoguarda', async () => {
+    const { store, engine } = await setup();
+    engine.emit({ type: 'missing-song', song: SAVED });
+    store.forgetMissingSong();
+    expect(store.missingSong()).toBeNull();
+    expect(engine.calls.map((call) => call[0]).slice(-2)).toEqual([
+      'forgetSong',
+      'scheduleAutosave',
+    ]);
+  });
+
+  it('exportar la mezcla con la canción, solo si se pide y hay una puesta', async () => {
+    const { store, engine } = await setup();
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    const main = (...steps: (number | 'press')[]) => {
+      for (const step of steps) {
+        store.input(
+          step === 'press'
+            ? { type: 'press', control: 'main' }
+            : { type: 'turn', control: 'main', steps: step },
+        );
+      }
+    };
+    // SESIÓN → EXPORTAR MEZCLA → CANCIÓN: ENTERA → EXPORTAR.
+    main('press', SESSION, 'press', 2, 'press', 2, 'press', 1, 'press', 1, 'press');
+    await settle();
+    const exported = () => engine.calls.filter((call) => call[0] === 'exportMix').map((c) => c[1]);
+    expect(exported()).toEqual([{ repeats: 4, fadeOut: true, withSong: false }]);
+    arrive(engine);
+    main('press');
+    await settle();
+    expect(exported()[1]).toEqual({ repeats: 4, fadeOut: true, withSong: true });
+  });
+
+  it('con solo una canción puesta, «Recuperar» también pide confirmación', async () => {
+    const { store, engine } = await setup();
+    await store.checkAutosave();
+    arrive(engine);
+    await store.recover();
+    expect(store.confirmRecover()).toBe('main');
   });
 
   it('en reposo, ponerla despierta el audio dentro del gesto', async () => {

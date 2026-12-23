@@ -22,7 +22,8 @@ export type SettingId =
   | 'repeats'
   | 'fadeOut'
   | 'songLevel'
-  | 'songRepeat';
+  | 'songRepeat'
+  | 'exportSong';
 
 /** Acciones del menú. */
 export type ActionId =
@@ -176,6 +177,7 @@ export const MENU: MenuList = {
               step: 1,
             },
             { kind: 'choice', label: m.fadeOut, setting: 'fadeOut', options: yesNo },
+            { kind: 'choice', label: s.song, setting: 'exportSong', options: [m.no, s.whole] },
             { kind: 'action', label: m.exportNow, action: 'exportMix' },
           ],
         },

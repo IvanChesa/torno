@@ -29,6 +29,10 @@ export const SONG_CONTENT = {
     repeat: 'REPETIR',
     markBar: 'MARCAR EL 1',
     remove: 'QUITAR',
+    /** Al exportar la mezcla: la canción entera, con los bucles encima. */
+    whole: 'ENTERA',
+    /** Y entonces, las vueltas. */
+    asLong: 'LAS QUE DURE',
   },
 
   display: {

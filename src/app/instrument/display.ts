@@ -8,6 +8,7 @@ import { SONG_TARGET, TAKE_BARS } from './constants';
 import { INSTRUMENT_CONTENT } from './instrument.content';
 import {
   discTarget,
+  exportsSong,
   initialState,
   menuItem,
   settingValue,
@@ -217,6 +218,8 @@ function itemValue(
       return '›';
     case 'choice':
     case 'number':
+      // Con la canción, la mezcla dura lo que ella.
+      if (item.setting === 'repeats' && exportsSong(state, status)) return SONG_CONTENT.menu.asLong;
       return formatSetting(item, settingValue(state, item.setting));
     case 'sound': {
       const layer = status.layers[state.selected];

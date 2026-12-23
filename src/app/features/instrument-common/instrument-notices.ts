@@ -1,12 +1,14 @@
-import { Component, computed, effect, ElementRef, inject, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, output, viewChild } from '@angular/core';
+import { clock, songTitle } from '../../instrument';
 import { SESSION_CONTENT, SessionStore } from '../../state';
 import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 
 /**
  * Avisos alrededor del instrumento: el estado del audio («Toca para activar el sonido», reposo…),
  * los auriculares mientras se graba con una canción puesta, los errores (en una región
- * `role="alert"` que siempre está), recuperar el autoguardado, la chuleta de atajos y el aviso de
- * que la sesión se autoguarda en este navegador.
+ * `role="alert"` que siempre está), recuperar el autoguardado, elegir el archivo de la canción que
+ * le falta a la sesión, la chuleta de atajos y el aviso de que la sesión se autoguarda en este
+ * navegador.
  */
 @Component({
   selector: 'trn-instrument-notices',
@@ -86,6 +88,24 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
         }
       </div>
     }
+    @if (missingSong(); as missing) {
+      <div class="panel">
+        <p>{{ missing }}</p>
+        <div class="actions">
+          <button
+            type="button"
+            class="button"
+            data-audio-unlock
+            (click)="store.askForMissingSong()"
+          >
+            {{ missingText.choose }}
+          </button>
+          <button type="button" class="button button--secondary" (click)="skipSong()">
+            {{ missingText.skip }}
+          </button>
+        </div>
+      </div>
+    }
     @if (store.state().help) {
       <section class="panel" aria-labelledby="trn-atajos">
         <h2 id="trn-atajos">{{ text.help.title }}</h2>
@@ -107,6 +127,9 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
     }
     <p class="autosave">
       {{ text.autosave.note }}
+      @if (ownSong()) {
+        {{ autosaveSong }}
+      }
       <button type="button" class="link-button" (click)="store.clearAutosave()">
         {{ text.autosave.clear }}
       </button>
@@ -216,10 +239,15 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
   `,
 })
 export class InstrumentNotices {
+  /** Se ha ido el panel de la canción que falta, y con él, el botón que tenía el foco. */
+  readonly songSkipped = output<void>();
+
   protected readonly store = inject(SessionStore);
   protected readonly text = INSTRUMENT_COMMON_CONTENT;
   protected readonly engineText = SESSION_CONTENT.engine;
   protected readonly recoveryText = SESSION_CONTENT.recovery;
+  protected readonly missingText = SESSION_CONTENT.missingSong;
+  protected readonly autosaveSong = SESSION_CONTENT.autosaveSong;
   protected readonly shortcuts = [...this.text.help.shortcuts, ...this.text.help.controls];
 
   /**
@@ -250,11 +278,23 @@ export class InstrumentNotices {
     };
   });
 
+  /** La canción que le falta a la sesión, dicha con su nombre y lo que dura. */
+  protected readonly missingSong = computed(() => {
+    const song = this.store.missingSong();
+    return song && this.missingText.text(songTitle(song.source, song.id), clock(song.seconds));
+  });
+  protected readonly ownSong = computed(() => this.store.audio().song?.source === 'file');
+
   /** «Cancelar», el primero al pedir confirmación: el foco pasa a él (el botón pulsado se ha ido). */
   private readonly cancelRecoverButton = viewChild<ElementRef<HTMLButtonElement>>('cancelRecover');
 
   constructor() {
     effect(() => this.cancelRecoverButton()?.nativeElement.focus());
+  }
+
+  protected skipSong(): void {
+    this.store.forgetMissingSong();
+    this.songSkipped.emit();
   }
 
   protected closeHelp(): void {

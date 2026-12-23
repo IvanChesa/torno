@@ -26,8 +26,10 @@ import {
   type EngineErrorCode,
   type EngineEvent,
   type EngineState,
+  type LoadedSession,
   type MicState,
   type Notice,
+  type SavedSong,
   type SongLoading,
   type SongOptions,
   type TornoSettings,
@@ -130,8 +132,18 @@ const FIRST_SOUNDS_KEPT = 8;
  */
 const EVENT_CLOCK_SLACK_MS = 60_000;
 
-/** Lo que se abre con el selector de archivos: una sesión o un archivo de audio propio. */
-export type PickedFile = 'session' | 'song';
+/**
+ * Lo que se abre con el selector de archivos: una sesión, un archivo de audio para ponerlo como
+ * canción o el de la canción que le falta a la sesión.
+ */
+export type PickedFile = 'session' | 'song' | 'missing-song';
+
+/** Un archivo de audio recién elegido. */
+interface PickedSong {
+  readonly file: File;
+  /** Es el que le faltaba a la sesión, se llame como se llame. */
+  readonly missing: boolean;
+}
 
 export interface StoreMessage extends MessageText {
   readonly id: number;
@@ -171,6 +183,7 @@ export class SessionStore {
   readonly #mic = signal<MicState>('off');
   readonly #message = signal<StoreMessage | null>(null);
   readonly #busy = signal<Busy>('idle');
+  readonly #missingSong = signal<SavedSong | null>(null);
   readonly #recovery = signal<Recovery | null>(null);
   readonly #confirmRecover = signal<AutosaveSlot | null>(null);
   /** Un toque llegó antes de que el JS pudiera activar el sonido (se lee al crear el store). */
@@ -189,6 +202,11 @@ export class SessionStore {
   readonly mic = this.#mic.asReadonly();
   readonly message = this.#message.asReadonly();
   readonly busy = this.#busy.asReadonly();
+  /**
+   * La canción de la sesión cuyo archivo hay que elegir (`null`: ninguna). Mientras se abre uno,
+   * tampoco: puede que ya no falte.
+   */
+  readonly missingSong = computed(() => (this.#audio().songLoading ? null : this.#missingSong()));
   /** Las sesiones autoguardadas que se pueden recuperar (o `null`). */
   readonly recovery = this.#recovery.asReadonly();
   /** «Recuperar» espera confirmación (hay sonido en la sesión actual que se perdería). */
@@ -247,7 +265,7 @@ export class SessionStore {
   #nextMessageId = 1;
   #filePicker: ((kind: PickedFile) => void) | null = null;
   /** El archivo que se acaba de elegir para ponerlo como canción. */
-  #songFile: File | null = null;
+  #pickedSong: PickedSong | null = null;
   /** La canción que se prepara, y cuándo pasó por última vez a los signals. */
   #songLoading: SongLoading | null = null;
   #songLoadingAt = -Infinity;
@@ -330,9 +348,29 @@ export class SessionStore {
 
   /** Pone como canción un archivo de audio elegido en el selector. No sale del dispositivo. */
   openSong(file: File): void {
-    this.#songFile = file;
+    this.#pickSong({ file, missing: false });
+  }
+
+  /** Pide el archivo de la canción que le falta a la sesión. Se llama dentro del gesto. */
+  askForMissingSong(): void {
+    this.#filePicker?.('missing-song');
+  }
+
+  /** … y ya se ha elegido: entra con su mezcla y en su sitio. */
+  findMissingSong(file: File): void {
+    this.#pickSong({ file, missing: true });
+  }
+
+  /** La sesión sigue sin la canción que le falta. */
+  forgetMissingSong(): void {
+    this.#engine?.forgetSong();
+    this.#autosave();
+  }
+
+  #pickSong(song: PickedSong): void {
+    this.#pickedSong = song;
     this.input({ type: 'choose-song-file' });
-    this.#songFile = null;
+    this.#pickedSong = null;
   }
 
   // --- Diagnóstico (`?diagnostico=1`) -----------------------------------------------------------
@@ -421,9 +459,9 @@ export class SessionStore {
     this.#busy.set('opening');
     try {
       // «Cargada» solo si el motor la ha cargado; si no, ya ha avisado él.
-      const settings = await engine.openFile(file);
-      if (settings) {
-        this.#loaded(settings, text.messages.loaded);
+      const loaded = await engine.openFile(file);
+      if (loaded) {
+        this.#loaded(loaded, text.messages.loaded);
         // Si se recarga justo después, se ofrece recuperar la sesión cargada, no la de antes.
         this.#autosave();
       }
@@ -478,14 +516,14 @@ export class SessionStore {
         return;
       }
       engine.cancelAutosave();
-      const settings = await engine.recoverAutosave(slot);
-      if (settings) {
+      const loaded = await engine.recoverAutosave(slot);
+      if (loaded) {
         if (slot === 'pending') await this.#api.promoteAutosave();
         else await this.#api.deleteAutosave('pending');
       }
       this.#recovery.set(null);
-      if (settings) {
-        this.#loaded(settings, text.messages.recovered);
+      if (loaded) {
+        this.#loaded(loaded, text.messages.recovered);
         this.#autosave();
       }
     } finally {
@@ -524,9 +562,10 @@ export class SessionStore {
     if (await this.#api.deleteAutosave()) this.#show(text.messages.autosaveCleared);
   }
 
-  /** Si alguna capa de la sesión actual tiene sonido (lo que se perdería al recuperar otra). */
+  /** Si la sesión actual tiene una canción o alguna capa con sonido: se perdería al recuperar otra. */
   #hasContent(): boolean {
-    return (this.#latest?.layers ?? []).some((layer) => layer.hasContent);
+    const status = this.#latest;
+    return !!status && (status.song.present || status.layers.some((layer) => layer.hasContent));
   }
 
   // --- Intenciones ------------------------------------------------------------------------------
@@ -571,25 +610,25 @@ export class SessionStore {
         this.#lastLocalChange = performance.now();
         break;
     }
+    const picked = this.#pickedSong;
     if (this.#engine) {
-      this.#run(this.#engine, intent, this.#songFile);
+      this.#run(this.#engine, intent, picked);
       return;
     }
-    const file = this.#songFile;
     // Mientras llega el motor (la primera vez), la pantalla ya dice qué canción se prepara.
     if (intent.type === 'set-song') {
       this.#showSongLoading({ source: 'library', id: intent.song, progress: 0 });
-    } else if (file) {
-      this.#showSongLoading({ source: 'file', id: file.name, progress: null });
+    } else if (picked) {
+      this.#showSongLoading({ source: 'file', id: picked.file.name, progress: null });
     }
     void this.start().then((engine) => {
-      if (engine) this.#run(engine, intent, file);
+      if (engine) this.#run(engine, intent, picked);
       else this.#showSongLoading(null);
     });
   }
 
-  /** `file`: el archivo elegido, si la intención es ponerlo como canción. */
-  #run(engine: AudioEngine, intent: InstrumentIntent, file: File | null): void {
+  /** `picked`: el archivo elegido, si la intención es ponerlo como canción. */
+  #run(engine: AudioEngine, intent: InstrumentIntent, picked: PickedSong | null): void {
     switch (intent.type) {
       case 'play':
         if (this.#startingWithSound) return;
@@ -649,7 +688,8 @@ export class SessionStore {
         this.#showSongLoading(engine.songLoading);
         return;
       case 'set-song-file':
-        if (file) engine.playSongFile(file, this.#songOptions());
+        if (picked?.missing) engine.findSong(picked.file);
+        else if (picked) engine.playSongFile(picked.file, this.#songOptions());
         this.#showSongLoading(engine.songLoading);
         return;
       case 'remove-song':
@@ -697,12 +737,11 @@ export class SessionStore {
         return;
       case 'save':
         void this.#task('saving', async () => {
-          await engine.saveFile(this.#tornoSettings());
-          this.#show(text.messages.saved);
+          if (await engine.saveFile(this.#tornoSettings())) this.#show(text.messages.saved);
         });
         return;
       case 'export-mix':
-        void this.#task('exporting', () => engine.exportMix(intent.repeats, intent.fadeOut));
+        void this.#task('exporting', () => engine.exportMix(intent));
         return;
       case 'export-stems':
         void this.#task('exporting', () => engine.exportStems());
@@ -763,7 +802,7 @@ export class SessionStore {
   }
 
   /** Tras cargar un archivo o el autoguardado: sus ajustes, y los controles vuelven a escuchar. */
-  #loaded(settings: TornoSettings, message: MessageText): void {
+  #loaded({ settings, song }: LoadedSession, message: MessageText): void {
     this.#lastLocalChange = -Infinity;
     // Solo las cinco claves de un `.torno`, una a una (nada más del archivo entra en el modelo).
     const { takeBars, countIn, metronome, fitTempo, inputGain } = settings;
@@ -771,11 +810,13 @@ export class SessionStore {
       ...state,
       // Con una sesión cargada, reproducir ya no pone la batería de la primera vez.
       firstPlay: false,
+      // Si trae una canción, el disco y el brazo van con ella, como al ponerla.
+      onSong: song === 'coming',
       settings: { ...state.settings, takeBars, countIn, metronome, fitTempo, inputGain },
     }));
     this.#engine?.send({ type: 'set-metronome', enabled: settings.metronome });
     this.#engine?.send({ type: 'set-input-gain', gain: settings.inputGain });
-    this.#show(message);
+    this.#show(song === 'missing' ? text.messages.songMissing : message);
   }
 
   #tornoSettings(): TornoSettings {
@@ -818,6 +859,9 @@ export class SessionStore {
         return;
       case 'song':
         this.#showSongLoading(event.loading);
+        return;
+      case 'missing-song':
+        this.#missingSong.set(event.song);
         return;
       case 'mic':
         this.#mic.set(event.mic);

@@ -315,6 +315,54 @@ describe('a quién mueven el disco y el brazo', () => {
   });
 });
 
+describe('exportar la mezcla', () => {
+  const session = MENU.items.findIndex((item) => item.label === 'SESIÓN');
+  /** SESIÓN → EXPORTAR MEZCLA, con «CANCIÓN: ENTERA» si `whole`; el cursor se queda en EXPORTAR. */
+  const exporting = (whole: boolean): InstrumentInput[] => [
+    press('main'),
+    turn('main', session),
+    press('main'),
+    turn('main', 2),
+    press('main'),
+    turn('main', 2),
+    ...(whole ? [press('main'), turn('main', 1), press('main')] : []),
+    turn('main', 1),
+  ];
+  const exported = (inputs: InstrumentInput[], audio: InstrumentStatus) =>
+    play([...inputs, press('main')], audio).intents.at(-1);
+  const rows = (inputs: InstrumentInput[], audio: InstrumentStatus) =>
+    displayModel(play(inputs, audio).state, audio, CONTEXT).rows.map(({ label, value }) => [
+      label,
+      value,
+    ]);
+
+  it('de fábrica, solo los bucles, aunque haya una canción puesta', () => {
+    expect(exported(exporting(false), WITH_SONG)).toEqual({
+      type: 'export-mix',
+      repeats: 4,
+      fadeOut: true,
+      withSong: false,
+    });
+    expect(rows(exporting(false), WITH_SONG)).toEqual([
+      ['VUELTAS', '4'],
+      ['FUNDIDO', 'SÍ'],
+      ['CANCIÓN', 'NO'],
+      ['EXPORTAR', ''],
+    ]);
+  });
+
+  it('con la canción entera, la mezcla dura lo que ella y las vueltas no cuentan', () => {
+    for (const audio of [WITH_SONG, WITH_FILE, PREPARING]) {
+      expect(exported(exporting(true), audio)).toMatchObject({ withSong: true });
+      expect(rows(exporting(true), audio)).toContainEqual(['VUELTAS', 'LAS QUE DURE']);
+    }
+    // Sin ninguna puesta, las vueltas de siempre: la opción se queda elegida para cuando la haya.
+    expect(exported(exporting(true), status())).toMatchObject({ repeats: 4, withSong: false });
+    expect(rows(exporting(true), status())).toContainEqual(['VUELTAS', '4']);
+    expect(rows(exporting(true), status())).toContainEqual(['CANCIÓN', 'ENTERA']);
+  });
+});
+
 describe('reproducir', () => {
   it('con una canción puesta o preparándose, no pone la batería de la primera vez', () => {
     expect(play([press('play')], status({ song: CANDIL })).intents).toEqual([{ type: 'play' }]);
