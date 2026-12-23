@@ -31,10 +31,11 @@ async function run(options: Options) {
     unit,
     skip,
     frames,
+    exact: true,
     read: (from, to) => {
       const count = Math.max(0, Math.min(to, units) - from);
       const bytes = new Uint8Array(Float64Array.of(from, count).buffer);
-      return Promise.resolve({ bytes, units: count });
+      return Promise.resolve({ bytes, units: count, early: 0 });
     },
   };
   const reads: [number, number][] = [];
@@ -157,6 +158,61 @@ describe('decodeInParts', () => {
     expect(done).toBe(true);
     expect(worstError(song, 48_000)).toBeLessThan(1.5 / 32_767);
   });
+
+  it.each([
+    ['de 44,1 kHz en un equipo a 48', 44_100, 48_000],
+    ['a la misma frecuencia', 48_000, 48_000],
+  ])(
+    'las partes que empiezan antes de lo pedido se recortan: %s',
+    async (_, fileRate, sampleRate) => {
+      const units = 50 * fileRate;
+      const step = fileRate / sampleRate;
+      const asked: number[] = [];
+      // Cada muestra lleva su número en el archivo.
+      const song: number[] = [];
+      const done = await decodeInParts({
+        parts: {
+          unit: 1,
+          skip: 0,
+          frames: units,
+          exact: false,
+          read: (from, to) => {
+            const early = Math.min(from, 1234);
+            const bytes = new Uint8Array(Float64Array.of(from - early).buffer);
+            return Promise.resolve({
+              bytes,
+              units: Math.max(0, Math.min(to, units) - from),
+              early,
+            });
+          },
+        },
+        fileRate,
+        sampleRate,
+        decode: (bytes, rate) => {
+          asked.push(rate);
+          const view = new DataView(bytes.buffer);
+          const isWav = view.getUint32(0) === 0x5249_4646;
+          // Del OGG salen unos segundos de más; del WAV, lo que lleva dentro.
+          const start = isWav ? view.getFloat32(58, true) : new Float64Array(bytes.buffer)[0]!;
+          const seconds = isWav ? (bytes.length - 58) / 4 / fileRate : 20;
+          const length = Math.floor(seconds * rate);
+          const data = Float32Array.from({ length }, (_, i) => start + (i * fileRate) / rate);
+          return Promise.resolve([data]);
+        },
+        push: (channels, from, to) => {
+          for (let i = from; i < to; i++) song.push(channels[0]![i]!);
+          return Promise.resolve();
+        },
+      });
+      expect(done).toBe(true);
+      // Primero, a la frecuencia del archivo; si el equipo va a otra, lo recortado se remuestrea.
+      expect(asked.slice(0, 2)).toEqual([fileRate, sampleRate]);
+      expect(asked).toHaveLength(fileRate === sampleRate ? 4 : 8);
+      expect(song).toHaveLength(50 * sampleRate);
+      // Con números de siete cifras, la coma flotante redondea a un cuarto.
+      expect(song.findIndex((x, i) => Math.abs(x - i * step) > 0.2)).toBe(-1);
+    },
+  );
 
   it('en silencio, todo casa', async () => {
     const { done, song } = await run({ ...MP3, units: 3000, at: () => 0 });

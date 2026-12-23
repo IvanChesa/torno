@@ -113,7 +113,7 @@ describe('lector de WAV', () => {
 describe('WAV en coma flotante (para remuestrear)', () => {
   it('lleva la cabecera de IEEE float de 32 bits y las muestras repetidas, tal cual', () => {
     const pcm = Float32Array.from([0.5, -1, 2.5, 1e-7]);
-    const buffer = encodeFloatWav(pcm, 44_100, 3);
+    const { buffer } = encodeFloatWav([pcm], 44_100, 3);
     const view = new DataView(buffer);
     const text = (at: number) => String.fromCharCode(...new Uint8Array(buffer, at, 4));
     expect([text(0), text(8), text(12), text(38), text(50)]).toEqual([

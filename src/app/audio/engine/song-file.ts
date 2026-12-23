@@ -44,17 +44,19 @@ export async function readSongFile(
   if (info.seconds > longest) throw new SongError('song-too-long');
 
   const frames = Math.ceil(info.seconds * sampleRate);
-  /** Un segundo decodificado, con las copias del navegador. */
-  const secondBytes = DECODER_COPIES * Float32Array.BYTES_PER_ELEMENT * info.channels * sampleRate;
-  const decode = (bytes: ArrayBuffer) => decodeAudio(bytes, info.mime, sampleRate);
+  /** Un segundo decodificado, con las copias del navegador: unas a la frecuencia del archivo. */
+  const secondFrames = info.channels * Math.max(info.sampleRate, sampleRate);
+  const secondBytes = DECODER_COPIES * Float32Array.BYTES_PER_ELEMENT * secondFrames;
   if (info.parts) {
-    host.reserve(songBytes(frames) + (PART_SECONDS + LEAD_SECONDS) * secondBytes);
+    // Una parte que hay que recortar puede llevar otro tanto de más, y se decodifica dos veces.
+    const partSeconds = (PART_SECONDS + LEAD_SECONDS) * (info.parts.exact ? 1 : 2);
+    host.reserve(songBytes(frames) + partSeconds * secondBytes);
     const song = new SongImporter(sampleRate, MAX_SONG_SECONDS * sampleRate);
     const done = await decodeInParts({
       parts: info.parts,
       fileRate: info.sampleRate,
       sampleRate,
-      decode: ({ buffer }) => decode(buffer),
+      decode: ({ buffer }, rate) => decodeAudio(buffer, info.mime, rate),
       push: (channels, from, to) => convert(song, channels, from, to, host),
     }).catch((error: unknown) => {
       // Una parte que no se entiende sola aún puede entenderse con el archivo entero.
@@ -64,7 +66,7 @@ export async function readSongFile(
     if (done) return finish(song);
   }
   host.reserve(file.size + info.seconds * secondBytes);
-  const channels = await decode(await file.arrayBuffer());
+  const channels = await decodeAudio(await file.arrayBuffer(), info.mime, sampleRate);
   if (channels[0]!.length > longest * sampleRate) throw new SongError('song-too-long');
   const song = new SongImporter(sampleRate, MAX_SONG_SECONDS * sampleRate);
   await convert(song, channels, 0, channels[0]!.length, host);

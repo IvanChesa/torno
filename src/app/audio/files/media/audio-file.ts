@@ -28,21 +28,28 @@ export type AudioFileError =
  * tener toda la música en coma flotante a la vez.
  */
 export interface AudioParts {
-  /** Muestras de cada unidad: un cuadro en los comprimidos, una muestra en los WAV. */
+  /** Muestras de cada unidad: un cuadro en los MP3 y los M4A, una muestra en los WAV y los OGG. */
   readonly unit: number;
   /** Muestras del principio que no son música: las mete el codificador. */
   readonly skip: number;
   /** Las que sí lo son (`Infinity`: hasta el final). */
   readonly frames: number;
+  /** ¿Empieza y acaba cada parte justo donde se pide? Si no, hay que recortarla. */
+  readonly exact: boolean;
   /** Un archivo con las unidades de `from` a `to`; menos, si se acaban antes. */
   read(from: number, to: number): Promise<AudioPart>;
 }
 
 export interface AudioPart {
   readonly bytes: Uint8Array<ArrayBuffer>;
-  /** Unidades que lleva. */
+  /** Unidades que lleva de las que se han pedido. */
   readonly units: number;
+  /** Muestras que le sobran por delante. Por detrás también puede llevar de más. */
+  readonly early: number;
 }
+
+/** Lo que se devuelve cuando no hay nada, o no se entiende. */
+export const NO_PART: AudioPart = { bytes: new Uint8Array(0), units: 0, early: 0 };
 
 /** De dónde salen los bytes (en el navegador, de un `Blob`). */
 export interface ByteSource {

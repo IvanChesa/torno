@@ -7,7 +7,8 @@
  * acaba un poco después: en la junta, las dos dicen lo mismo. Se comprueba siempre. Si en algún
  * navegador no casan, se renuncia y el archivo se decodifica entero.
  */
-import type { AudioParts } from './media';
+import type { AudioPart, AudioParts } from './media';
+import { encodeFloatWav } from './wav';
 
 /** Los canales de una parte, ya a la frecuencia del contexto. */
 export type Channels = readonly Float32Array[];
@@ -17,7 +18,8 @@ export interface PartsJob {
   /** Frecuencia del archivo y la del contexto, a la que decodifica el navegador. */
   readonly fileRate: number;
   readonly sampleRate: number;
-  readonly decode: (bytes: Uint8Array<ArrayBuffer>) => Promise<Channels>;
+  /** Decodifica un archivo a una de las dos. */
+  readonly decode: (bytes: Uint8Array<ArrayBuffer>, sampleRate: number) => Promise<Channels>;
   /** Recibe la música por orden, sin huecos: las muestras de `from` a `to`. */
   readonly push: (channels: Channels, from: number, to: number) => Promise<void>;
 }
@@ -35,7 +37,7 @@ const SILENCE_ENERGY = 1e-9;
 
 /** `false` si las partes no casan: lo que haya recibido `push` no vale. */
 export async function decodeInParts(job: PartsJob): Promise<boolean> {
-  const { parts, fileRate, sampleRate, decode, push } = job;
+  const { parts, fileRate, sampleRate, push } = job;
   const { unit } = parts;
   // Cada parte se remuestrea por su cuenta: para que las muestras de todas caigan en los mismos
   // instantes, empiezan cada tantas unidades, las que duran un número entero de muestras de salida.
@@ -56,7 +58,7 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
     const to = from + body + tail;
     const part = await parts.read(start, to);
     if (part.units === 0) return false;
-    const channels = await decode(part.bytes);
+    const channels = await decodePart(job, part);
     const length = channels[0]!.length;
     /** Lo que se usa de esta parte: desde la junta con la anterior hasta la siguiente. */
     const begin = framesOf(from - start);
@@ -70,6 +72,20 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
     if (ended || offset + end >= last - first) return true;
     before = channels.map((data) => data.slice(end, end + JOIN_FRAMES));
   }
+}
+
+/**
+ * Las partes de un OGG empiezan y acaban donde sus páginas: se decodifican a la frecuencia del
+ * archivo, se recortan, y lo que se remuestrea es un WAV con las muestras justas.
+ */
+async function decodePart(
+  { parts, fileRate, sampleRate, decode }: PartsJob,
+  { bytes, units, early }: AudioPart,
+): Promise<Channels> {
+  if (parts.exact) return decode(bytes, sampleRate);
+  const whole = await decode(bytes, fileRate);
+  const cut = whole.map((data) => data.subarray(early, early + units * parts.unit));
+  return fileRate === sampleRate ? cut : decode(encodeFloatWav(cut, fileRate), sampleRate);
 }
 
 /** Funde el final de una parte con el sitio de la siguiente en el que cae, si dicen lo mismo. */

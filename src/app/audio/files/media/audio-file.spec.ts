@@ -49,7 +49,7 @@ describe('openAudioFile: WAV', () => {
       sampleRate: 48_000,
       channels: 2,
     });
-    const float = await known(new Uint8Array(encodeFloatWav(tone, 24_000, 1)));
+    const float = await known(encodeFloatWav([tone], 24_000));
     expect(float.seconds).toBe(2);
     expect(float.mime).toBe('audio/wav; codecs="3"');
   });

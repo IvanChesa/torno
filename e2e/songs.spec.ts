@@ -21,6 +21,7 @@ import {
   workletCommands,
 } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
+import { opusFile } from './support/opus';
 import { autosavedAt, autosavedSong, openFile, saveSession } from './support/torno';
 
 // Las canciones (PLAN fase 12): con dos toques suena una; el disco, el brazo y el menú la mueven; un
@@ -231,6 +232,20 @@ test.describe('un archivo propio', () => {
     await expect(driver.songList.locator('[aria-current="true"]')).toHaveText(
       /Tu archivo silencio/,
     );
+  });
+
+  test('un OGG de cuatro minutos entra, y solo se decodifican unos segundos a la vez', async ({
+    page,
+  }) => {
+    const driver = await open(page);
+    await driver.putFile('jota.ogg', await opusFile(page, 240));
+    await expect(driver.screen).toContainText('/ 4:00', { timeout: 30_000 });
+    await driver.expectScreen('CANCIÓN · JOTA');
+    await expect.poll(() => outputPeak(page, 200), { timeout: 10_000 }).toBeGreaterThan(0.1);
+    // Entero no cabría en la memoria que se deja (docs/AUDIO.md §9.6).
+    const decoded = await page.evaluate(() => window.__torno!.decoded);
+    expect(decoded.length).toBeGreaterThan(10);
+    expect(Math.max(...decoded)).toBeLessThan(33);
   });
 
   test('lo que no se puede abrir se explica, y sigue sonando lo de antes', async ({ page }) => {

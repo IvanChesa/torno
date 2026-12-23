@@ -1,7 +1,9 @@
-// Del archivo a la canción, con un navegador de mentira que solo entiende WAV: por partes, entero
-// cuando no se puede, y qué dice cuando no vale. Con los decodificadores de verdad se prueba en el e2e.
+// Del archivo a la canción, con un navegador de mentira que solo entiende WAV y los OGG de los tests:
+// por partes, entero cuando no se puede, y qué dice cuando no vale. Con los decodificadores de verdad
+// se prueba en el e2e.
 import { encodeWav } from '../files/wav';
-import { oggPage, join, le16, le32, zeros } from '../files/media/test-files';
+import { join, le16, le32, zeros } from '../files/media/test-files';
+import { decodeOgg, oggFile } from '../files/media/test-ogg';
 import { SongError } from './song-deck';
 import { readSongFile, type SongFileHost } from './song-file';
 
@@ -19,14 +21,17 @@ class FakeOfflineAudioContext {
     this.sampleRate = sampleRate;
   }
 
-  /** WAV de 24 bits y dos canales, a la frecuencia del contexto. */
+  /** Un OGG de los tests, o un WAV de 24 bits y dos canales, a la frecuencia del contexto. */
   decodeAudioData(bytes: ArrayBuffer): Promise<AudioBuffer> {
     const view = new DataView(bytes);
-    const isWav = view.getUint32(0) === 0x5249_4646;
-    const length = isWav ? (bytes.byteLength - 44) / 6 : 0;
+    const mark = view.getUint32(0);
+    const heard = mark === 0x4f67_6753 ? decodeOgg(new Uint8Array(bytes)).map(toneAt) : null;
+    const length = heard?.length ?? (mark === 0x5249_4646 ? (bytes.byteLength - 44) / 6 : 0);
     const read = (i: number, channel: number) =>
       (view.getInt16(44 + 6 * i + 3 * channel + 1, true) * 256) / 8_388_608;
-    const channels = [0, 1].map((c) => Float32Array.from({ length }, (_, i) => read(i, c)));
+    const channels = [0, 1].map(
+      (c) => heard ?? Float32Array.from({ length }, (_, i) => read(i, c)),
+    );
     decoded.push(length / this.sampleRate);
     const out = answer(channels);
     if (!out) return Promise.reject(new DOMException('no', 'EncodingError'));
@@ -37,18 +42,19 @@ class FakeOfflineAudioContext {
   }
 }
 
+const toneAt = (frame: number) => 0.5 * Math.sin(frame / 30);
 const tone = (seconds: number) =>
-  Float32Array.from({ length: seconds * RATE }, (_, i) => 0.5 * Math.sin(i / 30));
+  Float32Array.from({ length: seconds * RATE }, (_, i) => toneAt(i));
 const wav = (seconds: number) => {
   const data = tone(seconds);
   return new Blob([encodeWav([data, data], RATE)]);
 };
 
-/** Un OGG que dice durar esos segundos: solo se puede decodificar entero. */
+/** Un OGG con algo de más en la página de las cabeceras: solo se puede entero. */
 function ogg(seconds: number): Blob {
-  const head = join('\u0001vorbis', le32(0), Uint8Array.of(2), le32(RATE), zeros(14));
-  const pages = [oggPage(7, 0, head, 2), oggPage(7, seconds * RATE, zeros(4000))];
-  return new Blob([Uint8Array.from(join(...pages))]);
+  const headers = [zeros(20), zeros(20), zeros(20)];
+  const { bytes } = oggFile({ codec: 'vorbis', packets: [0, seconds * RATE], headers });
+  return new Blob([Uint8Array.from(bytes)]);
 }
 
 /** Lee un archivo y devuelve la canción o el código del error. */
@@ -91,6 +97,23 @@ describe('un archivo del equipo', () => {
     expect(Math.max(...decoded)).toBeLessThan(17);
     // La canción en 16 bits y tres copias de una parte: 8 MB y 18 MB.
     expect(reserved).toEqual([40 * RATE * 4 + 3 * 16 * RATE * 8]);
+  });
+
+  it('un OGG también, aunque haya que recortar cada parte', async () => {
+    // Paquetes de 20 ms: 40 s justos, con el relleno que quita el decodificador a cada lado.
+    const packets = Array.from({ length: 2001 }, () => 960);
+    const { bytes, frames } = oggFile({ codec: 'opus', packets, extra: 648 });
+    expect(frames).toBe(40 * RATE);
+    const { song, reserved } = await read(new Blob([Uint8Array.from(bytes)]));
+    expect(song?.frames).toBe(frames);
+    const page = song!.pages[1]!;
+    const first = song!.pages[0]!.length / 2;
+    const loud = page[0]! / toneAt(first);
+    expect(page.findIndex((x, i) => Math.abs(x - loud * toneAt(first + (i >> 1))) > 40)).toBe(-1);
+    expect(decoded).toHaveLength(3);
+    expect(Math.max(...decoded)).toBeLessThan(20);
+    // Puede llevar otro tanto de más y se decodifica dos veces: se cuenta el doble.
+    expect(reserved).toEqual([40 * RATE * 4 + 2 * 3 * 16 * RATE * 8]);
   });
 
   it('si las partes no casan, o una no se entiende sola, se decodifica entero', async () => {

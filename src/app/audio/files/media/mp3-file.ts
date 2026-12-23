@@ -166,6 +166,7 @@ class Mp3Parts implements AudioParts {
   readonly unit: number;
   readonly skip: number;
   readonly frames: number;
+  readonly exact = true;
   readonly #reader: Reader;
   readonly #stream: number;
   /** Dónde empieza cada cuadro encontrado, y lo que mide. */
@@ -221,6 +222,6 @@ class Mp3Parts implements AudioParts {
       await this.#reader.copy(this.#offsets[i]!, this.#sizes[i]!, bytes, at);
       at += this.#sizes[i]!;
     }
-    return { bytes, units: Math.max(0, end - from) };
+    return { bytes, units: Math.max(0, end - from), early: 0 };
   }
 }

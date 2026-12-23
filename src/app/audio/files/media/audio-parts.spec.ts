@@ -20,8 +20,10 @@ import {
   wavChunk,
   wavFile,
   wavFormat,
+  oggPage,
   zeros,
 } from './test-files';
+import { decodeOgg, oggFile, type OggMusic } from './test-ogg';
 
 async function open(bytes: Uint8Array, enoughSeconds = 360) {
   const file = await openAudioFile(new MemoryFile(bytes), enoughSeconds);
@@ -299,3 +301,80 @@ describe('un M4A por partes', () => {
     expect((await open(join(FTYP, box('moov', alac)))).parts).toBeNull();
   });
 });
+
+describe('un OGG por partes', () => {
+  /** Vorbis mezcla paquetes largos con otros cortos; los de Opus son todos iguales. */
+  const vorbis = Array.from({ length: 900 }, (_, i) =>
+    i === 0 ? 0 : [1024, 576, 128, 576][i % 4]!,
+  );
+  const opus = Array.from({ length: 600 }, () => 960);
+
+  it.each<[string, OggMusic]>([
+    ['Vorbis', { codec: 'vorbis', packets: vorbis, extra: 77 }],
+    ['Vorbis, con una página por paquete', { codec: 'vorbis', packets: vorbis, pageBytes: 1 }],
+    [
+      'Vorbis, con páginas que parten paquetes',
+      { codec: 'vorbis', packets: vorbis, packetBytes: 700, pageBytes: 4000 },
+    ],
+    [
+      'Vorbis, con las páginas llenas',
+      { codec: 'vorbis', packets: vorbis, packetBytes: 700, pageBytes: Infinity },
+    ],
+    ['Opus', { codec: 'opus', packets: opus, extra: 500 }],
+    ['Opus, con páginas que parten paquetes', { codec: 'opus', packets: opus, packetBytes: 300 }],
+  ])('cada parte suena donde toca: %s', async (_, music) => {
+    const { bytes: file, frames } = oggFile(music);
+    const parts = await partsOf(file);
+    expect(parts).toMatchObject({ unit: 1, skip: 0, frames, exact: false });
+    const ranges = [0, 0.13, 0.41, 0.8].map((start) => Math.floor(start * frames));
+    for (const from of ranges) {
+      const to = from + Math.floor(0.3 * frames);
+      const { bytes, units, early } = await parts.read(from, to);
+      expect(units).toBe(Math.min(to, frames) - from);
+      const heard = decodeOgg(bytes).subarray(early, early + units);
+      expect(heard).toHaveLength(units);
+      expect(heard.findIndex((frame, i) => frame !== from + i)).toBe(-1);
+    }
+    expect((await parts.read(frames, 2 * frames)).units).toBe(0);
+  });
+
+  it('si para empezar hay que irse demasiado atrás, renuncia', async () => {
+    // Ningún paquete cabe entero en una página.
+    const file = oggFile({ codec: 'vorbis', packets: vorbis, packetBytes: 700, pageBytes: 510 });
+    const parts = await partsOf(file.bytes);
+    expect((await parts.read(0, 50_000)).units).toBe(50_000);
+    expect((await parts.read(200_000, 250_000)).units).toBe(0);
+  });
+
+  it('se para donde se rompe, o donde se mete otra pista', async () => {
+    const { bytes } = oggFile({ codec: 'opus', packets: opus });
+    const broken = bytes.slice();
+    const middle = broken.findIndex((_, i) => i > 20_000 && isMark(broken, i));
+    broken[middle] = 0;
+    const other = join(bytes.slice(0, middle), oggPage(5, 100, zeros(10)), bytes.slice(middle));
+    for (const file of [broken, other]) {
+      const parts = await partsOf(file);
+      expect((await parts.read(0, 90_000)).units).toBe(90_000);
+      expect((await parts.read(150_000, 400_000)).units).toBe(0);
+    }
+  });
+
+  it.each<[string, readonly Uint8Array[]]>([
+    ['la música empieza en la página de las cabeceras', [zeros(20), zeros(30), zeros(40)]],
+    ['faltan cabeceras', []],
+  ])('solo se puede entero si %s', async (_, headers) => {
+    const file = oggFile({ codec: 'vorbis', packets: [1024], headers });
+    expect((await open(file.bytes)).parts).toBeNull();
+  });
+
+  it('en un vídeo, donde van dos pistas mezcladas, también', async () => {
+    const { bytes } = oggFile({ codec: 'opus', packets: opus });
+    const first = bytes.findIndex((_, i) => i > 0 && isMark(bytes, i));
+    const video = oggPage(1, 0, join('\u0080theora', zeros(35)), 2);
+    expect((await open(join(video, bytes))).parts).toBeNull();
+    expect((await open(join(bytes.slice(0, first), video, bytes.slice(first)))).parts).toBeNull();
+  });
+});
+
+const isMark = (bytes: Uint8Array, at: number) =>
+  String.fromCharCode(...bytes.subarray(at, at + 4)) === 'OggS';

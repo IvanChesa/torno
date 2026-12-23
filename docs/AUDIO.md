@@ -236,13 +236,14 @@ Prepara una canción a la vez. Las incluidas salen de una copia del worker de s�
 Todo pasa en la página, con lo que ya está cargado: ni una petición de red (e2e).
 
 1. **Cuánto dura, antes de decodificar.** Se leen solo las cabeceras (MP3, WAV, M4A y OGG), por ventanas de 64 KiB. Si pasa de 6 minutos o no es de un formato conocido, se dice sin haber gastado memoria.
-2. **Por partes de 15 s.** De una vez, seis minutos ocupan medio giga un momento en Chromium, que hace varias copias en coma flotante. Un MP3, un AAC o un WAV se parten en trozos que son, cada uno, un archivo que se decodifica solo. Cada parte empieza un segundo antes de donde toca, para que el decodificador llegue ya lanzado, y acaba 60 ms después. Se descuenta el relleno del codificador (`LAME` en MP3; `elst` o `iTunSMPB` en M4A).
+2. **Por partes de 15 s.** De una vez, seis minutos ocupan medio giga un momento en Chromium, que hace varias copias en coma flotante. Los cuatro formatos se parten en trozos que son, cada uno, un archivo que se decodifica solo. Cada parte empieza un segundo antes de donde toca, para que el decodificador llegue ya lanzado, y acaba 60 ms después. Se descuenta el relleno del codificador (`LAME` en MP3; `elst` o `iTunSMPB` en M4A).
+   - **Un OGG solo se puede cortar entre dos páginas,** que no caen donde se pide. Una parte son sus cabeceras y unas páginas seguidas, con el número, la cuenta de muestras y la suma de control puestos de nuevo. En Vorbis va delante el último paquete de la página anterior, porque uno solo no suena. Esa parte se decodifica a la frecuencia del archivo, se recorta en las muestras justas (la cuenta de cada página dice cuáles son) y, si el contexto va a otra, lo recortado se remuestrea como un WAV.
 3. **La junta se comprueba siempre.** En 1024 muestras, las dos partes tienen que decir lo mismo (diferencia de energía ≤ 10⁻⁴: una muestra de desfase ya da más). Si casan, se funden. Si no, se descarta lo hecho y se decodifica el archivo entero.
-4. **Entero, solo si cabe:** los OGG y los que no se pueden partir (ALAC, HE-AAC, WAV comprimidos), contando tres copias en coma flotante dentro de los 250 MB de pico de §5. Si no cabe, se dice.
+4. **Entero, solo si cabe:** los que no se pueden partir (ALAC, HE-AAC, WAV comprimidos, el sonido de un vídeo en OGG), contando tres copias en coma flotante dentro de los 250 MB de pico de §5. En estéreo a 48 kHz son unos tres minutos y medio. Si no cabe, se dice.
 5. **Al volumen de las incluidas:** se mide su sonoridad y se lleva a −16 LUFS con una ganancia fija, sin subir más de 6 dB ni pasar de fondo de escala. Los picos que un MP3 saca por encima no se recortan: se guarda la canción entera algo más baja. Con 2 ms de fundido en los extremos.
 6. **A ratos de 8 ms:** la página sigue atendiendo a los gestos.
 
-Cada parte se remuestrea por su cuenta, así que empiezan en puntos en los que las muestras de todas caen en los mismos instantes. A la frecuencia del contexto, el resultado es el mismo que con el archivo entero (≤ 1,2 × 10⁻⁷ en MP3 y AAC, en Chrome y en Edge 159). En los M4A de iTunes a otra frecuencia cambia solo la fase del remuestreo (de 2 × 10⁻³ a 1,4 × 10⁻²).
+Cada parte se remuestrea por su cuenta, así que empiezan en puntos en los que las muestras de todas caen en los mismos instantes. A la frecuencia del contexto, el resultado es el mismo que con el archivo entero (≤ 1,2 × 10⁻⁷ en MP3 y AAC, en Chrome y en Edge 159; muestra a muestra en OGG, con dos Vorbis de verdad, tres Opus codificados por Chromium 156 y otros siete con esos paquetes repartidos de otra forma en las páginas). A otra frecuencia, el OGG se queda a −144 dB. En los M4A de iTunes a otra frecuencia cambia solo la fase del remuestreo (de 2 × 10⁻³ a 1,4 × 10⁻²).
 
 **Memoria de la página al abrir un archivo de 6 minutos** (Chromium sin ventana, build de producción, a 48 kHz; lo que sube sobre unos 70 MB):
 
@@ -252,8 +253,9 @@ Cada parte se remuestrea por su cuenta, así que empiezan en puntos en los que l
 | WAV, 44,1 kHz | — | +155 MB |
 | MP3, 44,1 kHz | +452 MB | +126 MB |
 | MP3, 48 kHz | +479 MB | +132 MB |
+| OGG (Opus), 48 kHz | no cabe: se dice | +143 a +146 MB |
 
-Se abre en 1,0–1,5 s. Después, la página se queda en unos 86 MB más, de los que 69 son la canción en el núcleo. Si se pone otro archivo justo después, el peor momento es de unos 213 MB más que con la página vacía. Con la pantalla de un móvil emulado, lo mismo (+126 MB). Abrir el archivo no para la página más de 19 ms seguidos.
+Se abre en 1,0–1,5 s, y el OGG, en 2,0–2,4 s. Después, la página se queda en unos 86 MB más, de los que 69 son la canción en el núcleo. Si se pone otro archivo justo después, el peor momento es de unos 213 MB más que con la página vacía. Con la pantalla de un móvil emulado, lo mismo (+126 MB). Abrir el archivo no para la página más de 19 ms seguidos.
 
 **Sin comprobar en este equipo:** Safari y Firefox. El WebKit de Playwright no tiene Web Audio en Windows. Ahí mandan la comprobación de las juntas y el plan B del archivo entero.
 

@@ -1,6 +1,7 @@
 /** Los M4A: la música va en paquetes, y un índice dice dónde está cada uno. */
 import {
   MAX_PARTS,
+  NO_PART,
   text,
   TWO_32,
   uint64,
@@ -180,6 +181,7 @@ async function openAac(
     unit: AAC_FRAME,
     skip: music?.skip ?? 0,
     frames: music?.frames ?? Infinity,
+    exact: true,
     read: (from, to) => readAdts(reader, config, packets, from, to),
   };
 }
@@ -317,7 +319,7 @@ async function readAdts(
   let at = 0;
   for (let i = from; i < end; i++) {
     const size = ADTS_BYTES + sizes[i]!;
-    if (size > MAX_ADTS_BYTES) return { bytes: new Uint8Array(0), units: 0 };
+    if (size > MAX_ADTS_BYTES) return NO_PART;
     bytes[at] = 0xff;
     bytes[at + 1] = 0xf1; // MPEG-4, sin suma de control
     bytes[at + 2] = (1 << 6) | (rateIndex << 2) | (channels >> 2); // perfil LC
@@ -328,5 +330,5 @@ async function readAdts(
     if (!(await reader.copy(offsets[i]!, sizes[i]!, bytes, at + ADTS_BYTES))) break;
     at += size;
   }
-  return { bytes, units: Math.max(0, end - from) };
+  return { bytes, units: Math.max(0, end - from), early: 0 };
 }

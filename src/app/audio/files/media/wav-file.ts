@@ -86,6 +86,7 @@ async function readFormat(reader: Reader, at: number, size: number): Promise<Wav
 class WavParts implements AudioParts {
   readonly unit = 1;
   readonly skip = 0;
+  readonly exact = true;
   readonly frames: number;
   readonly #reader: Reader;
   readonly #format: WavFormat;
@@ -113,7 +114,7 @@ class WavParts implements AudioParts {
     mark(bytes, head - 8, 'data');
     view.setUint32(head - 4, dataBytes, true);
     await this.#reader.copy(this.#start + from * frameBytes, dataBytes, bytes, head);
-    return { bytes, units };
+    return { bytes, units, early: 0 };
   }
 }
 

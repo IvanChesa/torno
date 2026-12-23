@@ -36,6 +36,8 @@ export interface AudioLog {
   frame: number;
   /** Esa muestra cuando se envió cada `set-sound` (el último estado llega con ≤ 33 ms de retraso). */
   setSoundFrames: number[];
+  /** Segundos de cada audio que ha decodificado la página. */
+  decoded: number[];
 }
 
 declare global {
@@ -80,6 +82,7 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
         notices: [],
         frame: 0,
         setSoundFrames: [],
+        decoded: [],
       };
       window.__torno = log;
       const currentEvent = () => window.event?.type ?? 'ninguno';
@@ -95,6 +98,13 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
         if (type === 'pointerup' && capture) log.unlockReady = true;
         return addListener.call(this, type, listener, options);
       } as typeof Document.prototype.addEventListener;
+
+      const decode = BaseAudioContext.prototype.decodeAudioData;
+      BaseAudioContext.prototype.decodeAudioData = async function (this: BaseAudioContext, bytes) {
+        const buffer = await decode.call(this, bytes);
+        log.decoded.push(buffer.duration);
+        return buffer;
+      };
 
       const taps = new WeakMap<BaseAudioContext, { analyser: AnalyserNode; back: GainNode }>();
       const Native = window.AudioContext;
