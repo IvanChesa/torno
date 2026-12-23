@@ -242,14 +242,15 @@ test.describe('accesibilidad (fase 8)', () => {
 
   // Segunda revisión de la fase 11, #12: hasta 61,24 rem la navegación baja a su propia fila y el
   // tabulador iba y venía entre las dos. Sigue las filas que se ven (`reading-flow`); donde no se
-  // admite, el orden del HTML, que sube una sola vez.
+  // admite, el orden del HTML, que sube una sola vez. Se carga a cada ancho, como quien entra: si la
+  // ventana cambia con la página abierta, Chrome 156 a veces deja de seguirlo y va por el HTML.
   test('en la cabecera, el tabulador sigue las filas que se ven', async ({ page }) => {
-    await page.goto('/sobre-el-proyecto');
     /** Cuántas veces se sube de fila, con la mitad del alto de cada control. */
     const climbs = (middles: number[]) =>
       middles.filter((middle, i) => i > 0 && middle < middles[i - 1]! - 12).length;
     for (const width of [320, 375, 560, 800, 980, 1440]) {
       await page.setViewportSize({ width, height: 800 });
+      await page.goto('/sobre-el-proyecto');
       const where = `a ${width} px`;
       const inHtml = await page.evaluate(() =>
         [...document.querySelectorAll('.site-header a, .site-header button')]
