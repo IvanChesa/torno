@@ -370,7 +370,7 @@ Un rediseño entero, «Marfil»: la web y el aparato, con los mismos controles y
 - **El vinilo, más gris en el encuadre del móvil** que en el del escritorio, y el reflejo blanquecino del cristal sobre el principio de «torno» en «Controles», también en el móvil. Parece la luz del estudio desde ese ángulo: habría que probar a mover el foco o a bajar el barniz, y comparar otra vez con la maqueta.
 - **Los bordes del 3D en pantallas a 1,5× o más** (Windows al 150 %, por ejemplo): desde la fase 5, el suavizado se apaga a partir de esa densidad (`antialiasFor`, en `scene/quality.ts`), y los cantos del aparato se ven algo dentados. En la v1.1 pasa igual. Encenderlo hasta 2× cuesta memoria de vídeo: hay que medirlo antes.
 - **Las etiquetas de los botones de icono** (la barra del 3D, desde la fase 8, y ahora la cabecera): salen con el puntero o con el foco, pero no se cierran con Escape ni se puede pasar el puntero por encima. WCAG 1.4.13 pide las dos cosas cuando tapan algo. Dejar que el puntero pase por encima choca con los botones de al lado (la etiqueta se quedaría delante de «Despiezar» en el móvil), así que es un cambio de diseño: por ejemplo, `popover="hint"` cuando lo admitan todos los navegadores. Y a menos de 360 px, con el movimiento reducido por el sistema, la etiqueta larga de «Pausar movimiento» tapa media llamada mientras el botón tiene el foco.
-- **«Grabar» nada más salir del reposo se pierde** (también en la 1.1.1; medido en «Publicación»): `record()` solo espera al primer arranque del motor, y si el audio se está reanudando descarta la pulsación. Lo suyo es que espere también a ese `resume()`, con un e2e que pulse en el mismo instante.
+- ~~«Grabar» nada más salir del reposo se pierde~~: arreglado el 22-12 («Arreglos tras publicar», más abajo).
 - **Los nombres de `/img/*`, con hash** (o que se revaliden siempre): ahora, al volver a renderizar los pósteres o la imagen para compartir, hay que acordarse de subir su `?v=` (D-11.29). Y que `verify-pages.mjs` compare también esas imágenes con las del build.
 
 **Hechas en esta fase, para tacharlas de §9:** la 9 (el espejo de la pantalla, lo más oscuro del móvil: ahora es una franja clara, D-11.23), la 10 (en el plato HTML, un foco distinto del anillo de la capa elegida, D-11.5) y la 12 (las capturas, en JPEG). No se ha tocado `docs/PLAN.md` por ellas: la rama `plan-fase-12` también lo edita.
@@ -484,11 +484,53 @@ Iván dio el OK el 22-12 («Publícalo»). Como en la fase 10, la rama pasó ant
 4. **Otra vez todo, con los retoques:** `npm run check`, en verde y con las mismas cifras de §6; el e2e entero en este PC (pasan las 221: 218 a la primera, y tres que miden tiempos, al repetirlas solas, porque otra sesión cargaba el PC) y en el CI de la rama (run 51155400582: 221 pasan, 10 se saltan a propósito y ninguno falla). Lighthouse en ese CI: `/`, 98 · 100 · 100, con LCP de 2,03 s (2,32 en la primera vuelta); `/sobre-el-proyecto`, 99 · 100 · 100, con 1,68 s. Las 14 referencias, en `a7a6c5d`.
 5. **La fusión** en `main` con `--no-ff` (`44081ae`).
 6. **Antes de etiquetar, las cachés:** al mirar las cabeceras de producción se vio que el póster, la imagen para compartir y el favicon podían salir un día más con el dibujo anterior. Llevan ahora la versión en la dirección (`55e8b76`, D-11.29). `npm run check`, otra vez en verde, con 660 tests en Node (uno nuevo) y los mismos pesos.
-7. **El CI de `main`,** staging y la etiqueta `v1.2.0`.
+7. **El CI de `main`** (run 51160743135), en verde. **Staging,** en rojo a la primera: 64 de 67, 11 s después de desplegar, porque la 404 todavía era la de antes; al repetirlo, 67 de 67. **La etiqueta `v1.2.0`** (run 51164173795): 66 de 66 a la primera. En torno.pages.dev y en torno.ivanchesa.com, los 47 archivos son idénticos a los del build que probó el CI.
 
-**Una de esas tres destapó un fallo pequeño del motor de audio, que ya está en la 1.1.1.** `microphone.spec.ts:123` falló dos veces y luego pasó cinco seguidas. Al salir del reposo, el motor queda en «cargando» hasta que el navegador reanuda el audio (de 14 a 108 ms en este PC), y si se pulsa «Grabar» en ese hueco, no graba ni avisa. Medido igual en la 1.2.0 y en la 1.1.1 de producción, cinco veces por retardo: a los 0 y a los 20 ms se pierde siempre; a los 50, una de cinco; desde los 100, ninguna. En un PC nadie pulsa tan rápido; en un móvil lento, el hueco puede ser mayor. No se ha tocado al publicar: va al backlog (§10).
+**Una de esas tres destapó un fallo pequeño del motor de audio, que ya está en la 1.1.1.** `microphone.spec.ts:123` falló dos veces y luego pasó cinco seguidas. Al salir del reposo, el motor queda en «cargando» hasta que el navegador reanuda el audio (de 14 a 108 ms en este PC), y si se pulsa «Grabar» en ese hueco, no graba ni avisa. Medido igual en la 1.2.0 y en la 1.1.1 de producción, cinco veces por retardo: a los 0 y a los 20 ms se pierde siempre; a los 50, una de cinco; desde los 100, ninguna. En un PC nadie pulsa tan rápido; en un móvil lento, el hueco puede ser mayor. No se tocó al publicar; se arregló después (abajo).
 
 Las capturas del informe no se han repetido: con los retoques, en este PC la línea del autoguardado se mueve 2 px, y la cabecera solo cambia entre 560 y 600 px de ancho.
+
+## Arreglos tras publicar: la 1.2.1 (22 y 23-12)
+
+Iván pidió arreglar los dos fallos pequeños que habían salido al publicar («Arréglalos»). Al revisarlos salió un tercero, también de «Grabar». Con su OK («Publícala», 22-12), están en la **1.2.1**, publicada el 23-12:
+
+- **`main`:** la versión y el CHANGELOG, en `ba553cd`; la fusión de `fix/grabar-tras-reposo`, con `--no-ff`, en `319a2ca`, que lleva la etiqueta `v1.2.1`.
+- **En verde:** el CI de la rama (run 51177973849) y el de `main` (run 51180754427), con 230 e2e y 10 comparaciones visuales cada uno, staging (run 51182529687) y producción (run 51285557354).
+- **La comprobación nueva del despliegue ya ha hecho falta.** En la primera vuelta faltaban por llegar la 404 o algún chunk en los tres sitios (3 comprobaciones de 67 en staging, 5 de 67 en `torno.pages.dev` y 2 de 66 en el dominio), y la segunda salió entera. Con el guion anterior, los dos despliegues habrían acabado en rojo.
+- **«Grabar», en la web de verdad,** con 30 intentos cada vez, de 0 a 400 ms después de salir del reposo. En producción, con la 1.2.0, justo antes de publicar: se perdían 5 de 5 al instante y 1 de 5 a los 20 ms. Con la 1.2.1, en staging y en producción: ninguno. Una toma entera, pulsada en el mismo instante de salir del reposo, queda grabada en su capa.
+- **Los 47 archivos** que sirve torno.ivanchesa.com son, byte a byte, los del build. La portada con el 3D y «Sobre el proyecto», sin errores en la consola, sin peticiones a terceros y sin cookies.
+
+| Fallo | Desde | Arreglo |
+|---|---|---|
+| Si se pulsaba «Grabar» nada más salir del reposo, no grababa ni avisaba | 1.0.0 | `bff5511`. La toma espera a que vuelva el audio, 10 s como mucho, igual que ya esperaba a la primera carga. Si se cancela mientras espera, no empieza después |
+| Si se pulsaba «Grabar» con el audio aún cargando y se ocultaba la pestaña, el micrófono se abría igual | 1.0.0 | `5ba1e67`. Si la carga acaba con la pestaña oculta, no se abre, y al volver hay que pulsar otra vez. Si se vuelve antes, la toma empieza como siempre |
+| La comprobación del despliegue daba la alarma sin motivo: 62 de 63 en la 1.1.1; 64 de 67 en staging con la 1.2.0 | Fase 4 | `c1ec356`. Solo esperaba a la portada, y un despliegue no llega a la vez a todos los servidores. Ahora, si algo falla, se repite entera hasta que va bien o se acaba el plazo, y dice a la de cuántas |
+
+**«Grabar», medido** en este PC con el build de la 1.2.0 y con el de la rama, cinco veces por retardo. Es otra tanda que la de «Publicación», con el PC menos cargado (el audio tardaba de 14 a 25 ms en volver), y por eso las cifras de la 1.2.0 no coinciden. Con la rama no se pierde ninguna:
+
+| Tomas perdidas, según cuándo se pulsa tras salir del reposo | 0 ms | 20 ms | 50 ms | 100 ms | 200 ms | 400 ms |
+|---|---|---|---|---|---|---|
+| 1.2.0 | 5 de 5 | 1 de 5 | 0 | 0 | 0 | 0 |
+| 1.2.0, con el audio 300 ms más lento en volver (simulado, por un móvil lento) | 5 de 5 | — | — | 5 de 5 | 5 de 5 | 0 |
+
+**El despliegue, medido** en local con un intermediario que da la portada nueva a los 5 s y la 404 a los 14, con `--esperar 6`: con el guion de la 1.2.0, en rojo (62 de 65); ahora, en verde a la tercera vuelta. Contra los despliegues de verdad, producción (66 de 66) y staging (67 de 67) pasan a la primera, y con un build que no es el publicado sigue saliendo en rojo.
+
+**Pruebas:** cinco e2e nuevos, que fallan con el código de la 1.2.0, y cinco tests del guion. `npm run check`, en verde: 665 tests en Node, 98 en Angular y los mismos pesos. Los e2e de audio, archivos, instrumento y cabeceras, en desarrollo y en el build, en verde: 83 de 83.
+
+**La revisión independiente** (un subagente, sin mis conclusiones), en dos vueltas y sin ningún Bloqueante. En la primera, un Importante y seis Menores:
+- El Importante: la primera versión esperaba a la promesa de `resume()`, y si el navegador la dejaba pendiente y el audio volvía con otro gesto, «Grabar» se quedaba esperando para siempre. Ahora espera al estado del motor. Reproducido en Chromium antes de cambiarlo.
+- De «Grabar»: una toma cancelada revivía si se volvía a pulsar durante la espera (se pedía el micrófono dos veces), y la espera no tenía límite.
+- Del despliegue: si la portada apuraba el plazo, lo demás se quedaba sin margen (ahora, 30 s al menos); un `--esperar` que no fuera un número repetía sin fin; un corte de red terminaba sin otra vuelta, y el e2e podía morir por tiempo antes de decir qué fallaba.
+- El fallo de la pestaña oculta también lo encontró ella.
+
+La segunda, sobre la versión final, solo cuatro Menores, casi todos de precisión en este texto.
+
+**Queda así:**
+- Lo que falla en una vuelta anterior del despliegue sale en el registro, no en el resumen del job.
+- Si el audio no vuelve en 10 s, la toma se descarta sin más aviso; en la pantalla sigue «Preparando el audio…».
+- Dos casos vistos solo en una simulación, que dependen del navegador y de pulsar en un momento muy justo. Al salir del reposo, el motor puede pasar un instante por «Toca el instrumento para activar el sonido», y esa toma se pierde, como antes. Y si `resume()` se resuelve con la suspensión aún en marcha, el micrófono queda abierto, con el aviso de que el audio está en pausa, hasta otro toque o hasta cancelar.
+
+**Sin probar:** Safari y un iPhone de verdad (el WebKit de Playwright para Windows no trae Web Audio), y un móvil lento de verdad.
 
 ## Skills usadas
 

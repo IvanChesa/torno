@@ -199,7 +199,8 @@ jobs:
             echo "#### Comprobaciones (scripts/verify-pages.mjs)"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          # El alias puede tardar unos segundos en apuntar al despliegue nuevo: hasta 2 min.
+          # El despliegue nuevo no llega a la vez a todos los servidores: la comprobación espera a
+          # la portada y, si algo falla, se repite entera, hasta 2 min.
           # pipefail: si falla la comprobación, falla el paso (sin él, mandaría el código de tee).
           set -o pipefail
           status=0
