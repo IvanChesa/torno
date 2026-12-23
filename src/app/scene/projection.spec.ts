@@ -11,18 +11,22 @@ import {
   isKey,
   KEY,
   KEYS,
+  SCREEN,
   type ControlId,
 } from '../instrument';
 import { shadowRing, shotPoints, silhouette } from './camera/shots';
 import {
+  fit,
   FOV,
   orbitPlacement,
   orbitSphere,
   place,
   SHOT_MARGIN,
   shotPlacement,
+  VIEW_ANGLES,
 } from './camera/views';
 import { createMaterials } from './materials/materials';
+import { firstRowFont, SCREEN_LAYOUT, screenText } from './materials/screen';
 import { MM } from './model/geometry';
 import { buildInstrument } from './model/instrument';
 import type { ControlBox, Shot } from './options';
@@ -175,7 +179,7 @@ describe('los controles en la pantalla', () => {
       const framed: Record<Shot, readonly ControlId[]> = {
         completo: CONTROLS.map((spec) => spec.id),
         capas: ['layer-0', 'layer-1', 'layer-2', 'layer-3'],
-        controles: ['play', 'record', 'undo', 'disc', 'arm'],
+        controles: ['main', 'play', 'record', 'undo', 'disc', 'arm'],
       };
       for (const id of framed[shot]) {
         const box = list.find((item) => item.id === id)!;
@@ -187,6 +191,87 @@ describe('los controles en la pantalla', () => {
       }
     });
   }
+
+  // La letra de la pantalla, con lo que se oye a la primera. Antes, en este encuadre, el estado
+  // medía 4,5 px en los dos.
+  for (const [width, height, letter] of [
+    [637, 509, 11.5],
+    [375, 375, 8],
+  ] as const) {
+    it(`«Controles» a ${width}×${height}: se acerca, el estado se lee y el disco se agarra`, () => {
+      const wide = boxes('completo', width, height);
+      const near = boxes('controles', width, height);
+      const box = (list: ControlBox[], id: ControlId) => list.find((item) => item.id === id)!;
+      for (const id of ['main', 'play'] as const) {
+        expect(box(near, id).width, id).toBeGreaterThan(1.15 * box(wide, id).width);
+      }
+      // En el escritorio cabe todo. En el móvil, el disco se agarra por la mitad que se ve, y las
+      // primeras capas y el reposo se quedan para los otros encuadres.
+      const hidden = near.filter((item) => !item.visible).map((item) => item.id);
+      expect(hidden).toEqual(width > height ? [] : ['layer-0', 'layer-1', 'standby']);
+      // Lo que miden la pantalla, en píxeles CSS, y la letra de las dos filas de su texto de
+      // cerca (de paso fijo, 0,6 em): la que da el alto o, si no cabe a lo ancho, la que cabe.
+      const camera = new PerspectiveCamera(FOV, width / height, 0.01, 10);
+      shotPlacement(camera, 'controles', shots);
+      const point = (x: number, z: number) => {
+        const at = new Vector3(
+          SCREEN.x + x * SCREEN.width,
+          DECK_HEIGHT,
+          SCREEN.z + z * SCREEN.depth,
+        )
+          .multiplyScalar(MM)
+          .project(camera);
+        return [(at.x * width) / 2, (at.y * height) / 2] as const;
+      };
+      const span = (a: readonly [number, number], b: readonly [number, number]) =>
+        Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const tall = span(point(0, -0.5), point(0, 0.5));
+      const across = span(point(-0.5, 0), point(0.5, 0)) * (1 - 2 * SCREEN_LAYOUT.padX);
+      const status = {
+        mode: 'main',
+        title: '',
+        lines: ['90 BPM · EN MARCHA', 'CAPA 1 · BATERÍA · ALFAR'],
+        rows: [],
+        status: 'TOMA LIBRE',
+        pilots: [],
+        summary: '',
+      } as const;
+      const text = screenText(status, true);
+      for (const { left, right } of text.rows) {
+        const fits = across / (0.6 * (left.length + right.length) + 1);
+        expect(Math.min(tall * firstRowFont(text), fits), left).toBeGreaterThanOrEqual(letter);
+      }
+    });
+  }
+
+  it('la vista de detalle (la imagen de la guía): el dial, la pantalla y las teclas, sin cortar', () => {
+    const [width, height] = [1152, 864];
+    const camera = new PerspectiveCamera(FOV, width / height, 0.01, 10);
+    fit(camera, VIEW_ANGLES.detalle, shots.detalle);
+    const list = projectControls(shapes, camera, width, height);
+    const framed = (['main', ...KEYS] as const).map((id) => list.find((box) => box.id === id)!);
+    const left = Math.min(...framed.map((box) => box.x - box.width / 2));
+    const right = Math.max(...framed.map((box) => box.x + box.width / 2));
+    expect(left).toBeGreaterThan(0.05 * width);
+    expect(right).toBeLessThan(0.95 * width);
+    expect(right - left).toBeGreaterThan(0.5 * width);
+    for (const { id, y, height: tall } of framed) {
+      expect(y - tall / 2, id).toBeGreaterThan(0);
+      expect(y + tall / 2, id).toBeLessThan(height);
+    }
+    for (const x of [-0.5, 0.5]) {
+      for (const z of [-0.5, 0.5]) {
+        const corner = new Vector3(
+          SCREEN.x + x * SCREEN.width,
+          DECK_HEIGHT,
+          SCREEN.z + z * SCREEN.depth,
+        )
+          .multiplyScalar(MM)
+          .project(camera);
+        expect(Math.max(Math.abs(corner.x), Math.abs(corner.y))).toBeLessThan(0.95);
+      }
+    }
+  });
 
   // De pie (el lienzo es cuadrado), de los 320 px de WCAG 1.4.10 a un móvil grande y una tableta;
   // tumbado (5:4), del más pequeño (`--stage-min-width`) a uno grande; y en el escritorio, también

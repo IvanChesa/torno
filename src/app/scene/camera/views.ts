@@ -7,6 +7,7 @@ import { PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { rad } from '../model/geometry';
 import { ARM, DECK, DISC, PLACEMENTS, type ControlId } from '../../instrument';
 import type { Orbit, Shot, View } from '../options';
+import type { ShotPoints } from './shots';
 
 /** Desde dónde mira la cámara: acimut (0° delante, positivo a la derecha) y elevación, en grados. */
 export interface ViewAngles {
@@ -20,6 +21,7 @@ export const VIEW_ANGLES: Readonly<Record<View, ViewAngles>> = {
   // Casi 90°: a 90° justos, la cámara no sabría hacia dónde es «arriba».
   cenital: { azimuth: 0, elevation: 89 },
   perfil: { azimuth: 90, elevation: 10 },
+  detalle: { azimuth: 26, elevation: 38 },
 };
 
 /**
@@ -30,7 +32,7 @@ export const VIEW_ANGLES: Readonly<Record<View, ViewAngles>> = {
 export const SHOT_ANGLES: Readonly<Record<Shot, { wide: ViewAngles; square: ViewAngles }>> = {
   completo: { wide: VIEW_ANGLES.frente, square: { azimuth: 0, elevation: 64 } },
   capas: { wide: { azimuth: -28, elevation: 52 }, square: { azimuth: -20, elevation: 64 } },
-  controles: { wide: { azimuth: 14, elevation: 46 }, square: { azimuth: 10, elevation: 62 } },
+  controles: { wide: { azimuth: 12, elevation: 50 }, square: { azimuth: 10, elevation: 62 } },
 };
 
 /** Un lienzo más estrecho que esto (alto contra ancho) es el del móvil: 1:1. */
@@ -141,21 +143,24 @@ export function fit(
   return placement;
 }
 
+/** Los puntos de cada encuadre en el lienzo cuadrado (`shotPoints`). */
+const SQUARE_POINTS = { completo: 'aparato', capas: 'capas', controles: 'panel' } as const;
+
 /**
  * Un encuadre de «Tocar» con la proporción de `camera`: en el lienzo cuadrado del móvil, desde más
- * arriba y, el completo, apurando el aparato y la sombra de delante (la de detrás la tapa él).
+ * arriba; el completo, apurando el aparato y la sombra de delante (la de detrás la tapa él), y los
+ * controles, con medio disco.
  */
 export function shotPlacement(
   camera: PerspectiveCamera,
   shot: Shot,
-  points: Readonly<Record<Shot | 'aparato', readonly Vector3[]>>,
+  points: ShotPoints,
 ): CameraPlacement {
   const square = camera.aspect < SQUARE_ASPECT;
-  const framed = square && shot === 'completo' ? points.aparato : points[shot];
   return fit(
     camera,
     shotAngles(shot, camera.aspect),
-    framed,
+    points[square ? SQUARE_POINTS[shot] : shot],
     square ? SHOT_MARGIN.square : SHOT_MARGIN.wide,
   );
 }

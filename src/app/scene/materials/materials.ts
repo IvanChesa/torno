@@ -19,7 +19,7 @@ import { ceramicTextures, grooveTextures, knurlTexture } from './textures';
 export interface InstrumentMaterials {
   /** Aluminio lacado en marfil: el cuerpo y la cubierta. */
   readonly body: MeshPhysicalMaterial;
-  /** El vinilo: negro, con surcos (color y rugosidad a lo largo del radio) y el brillo en círculo. */
+  /** El vinilo: negro y casi mate, con surcos (color y rugosidad a lo largo del radio). */
   readonly vinyl: MeshPhysicalMaterial;
   /** Grafito: el plato del disco, el zócalo y las patas. */
   readonly graphite: MeshStandardMaterial;
@@ -92,15 +92,18 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
     }),
     vinyl: new MeshPhysicalMaterial({
       name: 'vinilo',
-      color: PALETTE.vinyl,
+      // Refleja poco: visto desde arriba (el móvil), la luz del techo del estudio lo dejaba gris; en
+      // el escritorio, negro (fase 13). La poca luz que daba ese reflejo la pone el color, sin tono.
+      color: new Color(PALETTE.vinyl).offsetHSL(0, -1, 0).multiplyScalar(6.5),
       map: grooves.color,
       metalness: 0,
       roughness: 0.32,
       roughnessMap: grooves.roughness,
+      specularIntensity: 0.15,
       // Sin brillo anisótropo: el reflejo del estudio se partía en radios, uno por cada segmento del
       // torneado. Los surcos finos los dibuja la textura, y el reflejo se parte en anillos suaves:
       // también el del barniz, que lleva la misma rugosidad de los surcos.
-      clearcoat: 0.6,
+      clearcoat: 0.1,
       clearcoatRoughness: 0.42,
       clearcoatRoughnessMap: grooves.roughness,
     }),
@@ -150,8 +153,11 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       name: 'pantalla',
       color: PALETTE.screen,
       metalness: 0,
-      roughness: 0.05,
-      clearcoat: 1,
+      // Un cristal sin apenas reflejos: con el de antes, en «Controles» la luz del techo tapaba el
+      // texto (fase 13).
+      roughness: 0.2,
+      specularIntensity: 0.2,
+      clearcoat: 0.06,
       emissive: new Color(1, 1, 1),
       emissiveIntensity: 1,
     }),

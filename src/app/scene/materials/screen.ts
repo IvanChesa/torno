@@ -9,6 +9,9 @@
  * cabezal de cada carril y los medidores) lo pinta el *shader* de la pantalla con unos *uniforms*,
  * sin volver a subir la textura a cada fotograma.
  *
+ * De cerca (el encuadre «Controles»), la principal deja los carriles y da a dos filas cortas todo
+ * el alto: el estado se lee en el propio aparato (fase 13).
+ *
  * En reposo (`restingDisplay`: recién abierto, sin nada grabado), un rótulo: «torno» en grande, en
  * una matriz de puntos gruesa de 9 filas, que se lee desde la portada (revisión de estrategia,
  * punto 2). Al primer cambio, la lectura entera.
@@ -20,6 +23,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import {
+  INSTRUMENT_CONTENT,
   LAYER_COUNT,
   menuWindow,
   restingDisplay,
@@ -45,6 +49,8 @@ export interface ScreenRow {
 export interface ScreenText {
   readonly rows: readonly ScreenRow[];
   readonly lanes: boolean;
+  /** La letra, en fracción del alto de su fila. */
+  readonly font: number;
 }
 
 /** Lo que enseña el carril de una capa. */
@@ -74,8 +80,12 @@ export const SCREEN_LAYOUT = {
   meterStart: 0.9,
 } as const;
 
-/** La letra, en fracción del alto de su fila. */
+/** La letra, en fracción del alto de su fila; de cerca, apurada (son mayúsculas: queda aire). */
 const FONT_FRACTION = 0.74;
+const CLOSE_FONT_FRACTION = 0.95;
+/** Lo que separa los datos de una línea de la pantalla («CAPA 1 · BATERÍA · ALFAR»). */
+const SEPARATOR = ' · ';
+const CATEGORIES: readonly string[] = Object.values(INSTRUMENT_CONTENT.menu.categories);
 /** Filas del menú que caben a la vez: la elegida y la siguiente (o la anterior, al final). */
 export const VISIBLE_MENU_ROWS = 2;
 
@@ -90,26 +100,34 @@ export function laneGeometry(): {
   return { x0: padX, width, step: width + laneGap };
 }
 
+function row(left: string, right = '', size = 1, inverted = false, dim = false): ScreenRow {
+  return { left, right, size, inverted, dim };
+}
+
+/**
+ * La principal, de cerca: la capa con su sonido y el tempo; debajo, el estado y la toma. Lo mismo
+ * que de lejos menos la categoría del sonido (la lectura de debajo del aparato la dice), repartido
+ * en dos filas de un largo parecido: en una de 30 letras, el estado no pasaba de 9 px.
+ */
+function closeRows({ lines: [transport = '', layer = ''], status }: DisplayModel): ScreenRow[] {
+  const [tempo = '', ...state] = transport.split(SEPARATOR);
+  const sound = layer.split(SEPARATOR).filter((part) => !CATEGORIES.includes(part));
+  return [row(sound.join(SEPARATOR), tempo), row(state.join(SEPARATOR), status)];
+}
+
 /**
  * Lo que dice la pantalla, en filas: en la principal, la capa elegida en grande y, debajo, el
- * tempo con el estado; en el menú, el título y una ventana de dos filas alrededor de la elegida.
+ * tempo con el estado (con `close`, las de `closeRows`, sin los carriles); en el menú, el título y
+ * una ventana de dos filas alrededor de la elegida.
  */
-export function screenText(display: DisplayModel): ScreenText {
-  const row = (left: string, right = '', size = 1, inverted = false, dim = false): ScreenRow => ({
-    left,
-    right,
-    size,
-    inverted,
-    dim,
-  });
+export function screenText(display: DisplayModel, close = false): ScreenText {
   switch (display.mode) {
     case 'main':
+      if (close) return { rows: closeRows(display), lanes: false, font: CLOSE_FONT_FRACTION };
       return {
-        rows: [
-          row(display.lines[1] ?? '', '', 1),
-          row(display.lines[0] ?? '', display.status, 0.72),
-        ],
+        rows: [row(display.lines[1] ?? ''), row(display.lines[0] ?? '', display.status, 0.72)],
         lanes: true,
+        font: FONT_FRACTION,
       };
     case 'menu':
       return {
@@ -120,6 +138,7 @@ export function screenText(display: DisplayModel): ScreenText {
           ),
         ],
         lanes: false,
+        font: FONT_FRACTION,
       };
     case 'confirm':
       return {
@@ -128,6 +147,7 @@ export function screenText(display: DisplayModel): ScreenText {
           ...display.rows.map((item) => row(item.label, '', 0.85, item.selected)),
         ],
         lanes: false,
+        font: FONT_FRACTION,
       };
     case 'text':
       return {
@@ -136,6 +156,7 @@ export function screenText(display: DisplayModel): ScreenText {
           ...display.lines.map((line) => row(line, '', 0.85)),
         ],
         lanes: false,
+        font: FONT_FRACTION,
       };
   }
 }
@@ -200,7 +221,7 @@ export function firstRowFont(text: ScreenText): number {
   const area = (text.lanes ? textBottom : 1 - padY) - padY;
   const total = text.rows.reduce((sum, row) => sum + row.size, 0);
   const first = text.rows[0];
-  return first && total > 0 ? (FONT_FRACTION * area * first.size) / total : 0;
+  return first && total > 0 ? (text.font * area * first.size) / total : 0;
 }
 
 /** Lo que identifica lo que se pinta: si no cambia, no se repinta. */
@@ -217,7 +238,7 @@ export class ScreenPainter {
   readonly #context: CanvasRenderingContext2D;
   #signature = '';
   #waveforms: readonly Waveform[] = [];
-  /** El cuerpo de la primera fila de lo último pintado (fracción del alto). */
+  /** El cuerpo de la primera fila de lo último pintado, ya encogida si no cabía (fracción del alto). */
   #firstFont = 0;
   /** Lo último pintado lleva carriles. */
   #lanes = false;
@@ -247,10 +268,13 @@ export class ScreenPainter {
     return this.#banner;
   }
 
-  /** Pinta la pantalla si ha cambiado lo que dice o sus carriles; dice si lo ha hecho. */
-  paint(display: DisplayModel, lanes: readonly ScreenLane[]): boolean {
+  /**
+   * Pinta la pantalla si ha cambiado lo que dice o sus carriles; dice si lo ha hecho. Con `close`,
+   * como se ve de cerca (`screenText`).
+   */
+  paint(display: DisplayModel, lanes: readonly ScreenLane[], close = false): boolean {
     const banner = restingDisplay(display);
-    const text = screenText(display);
+    const text = screenText(display, close);
     const waveforms = lanes.map((lane) => lane.waveform);
     const sameWaves =
       waveforms.length === this.#waveforms.length &&
@@ -276,12 +300,13 @@ export class ScreenPainter {
     const bottom = (text.lanes ? textBottom : 1 - padY) * height;
     const total = text.rows.reduce((sum, row) => sum + row.size, 0);
     let y = top;
-    for (const row of text.rows) {
+    const sizes = text.rows.map((row) => {
       const rowHeight = ((bottom - top) * row.size) / total;
-      this.#row(row, padX * width, y, width * (1 - 2 * padX), rowHeight);
+      const size = this.#row(row, text.font, padX * width, y, width * (1 - 2 * padX), rowHeight);
       y += rowHeight;
-    }
-    this.#firstFont = firstRowFont(text);
+      return size;
+    });
+    this.#firstFont = (sizes[0] ?? 0) / height;
     if (text.lanes) lanes.forEach((lane, i) => this.#lane(lane, i));
     this.texture.needsUpdate = true;
     return true;
@@ -309,9 +334,10 @@ export class ScreenPainter {
     }
   }
 
-  #row(row: ScreenRow, x: number, y: number, width: number, height: number): void {
+  /** Pinta una fila y devuelve el cuerpo de su letra, en texels. */
+  #row(row: ScreenRow, font: number, x: number, y: number, width: number, height: number): number {
     const context = this.#context;
-    let size = Math.round(height * FONT_FRACTION);
+    let size = Math.round(height * font);
     context.font = `500 ${size}px ${MONO}`;
     const gap = size;
     const needed =
@@ -336,6 +362,7 @@ export class ScreenPainter {
       context.fillText(row.right, x + width, y + height / 2);
     }
     context.globalAlpha = 1;
+    return size;
   }
 
   /** El carril de una capa: su forma de onda (a media luz; el *shader* aviva lo ya sonado). */

@@ -48,6 +48,7 @@ import {
   shadowRing,
   shotPoints,
   silhouette,
+  type ShotPoints,
 } from './camera/shots';
 import {
   blend,
@@ -90,7 +91,6 @@ import {
   type ControlBox,
   type Orbit,
   type SceneMotion,
-  type Shot,
   type Waveform,
 } from './options';
 import { controlShapes, projectControls, type ControlShape } from './projection';
@@ -197,8 +197,8 @@ interface Build {
   readonly shadow: Mesh;
   /** Las piezas de los controles, para proyectarlas. */
   readonly shapes: readonly ControlShape[];
-  /** Los puntos que encuadra cada encuadre de «Tocar» (y el aparato sin sombra, para el móvil). */
-  readonly shots: Readonly<Record<Shot | 'aparato', readonly Vector3[]>>;
+  /** Los puntos que encuadra cada encuadre de «Tocar» (y los que cambian en el móvil). */
+  readonly shots: ShotPoints;
   /** La esfera que envuelve el aparato con su sombra (la órbita de «Inspeccionar»). */
   readonly sphere: Sphere;
   /** La silueta del aparato despiezado del todo (lo que encuadra su cámara). */
@@ -359,8 +359,10 @@ export class SceneEngine {
    * `travel`, la cámara viaja hasta él (quien llama lo pide solo sin la pausa de movimiento).
    */
   setCamera(goal: CameraGoal, travel = false): void {
+    const close = this.#close;
     this.#goal = goal;
     const build = this.#build;
+    if (build && close !== this.#close) this.#paintScreen(build);
     if (!build || this.#width <= 0) return;
     const to = this.#goalPlacement(build);
     const from = this.#placement;
@@ -376,6 +378,11 @@ export class SceneEngine {
 
   get camera(): CameraGoal {
     return this.#goal;
+  }
+
+  /** La pantalla se ve de cerca: el estado, en grande (`screenText`). */
+  get #close(): boolean {
+    return this.#goal.kind === 'shot' && this.#goal.shot === 'controles';
   }
 
   /** Desde dónde mira la cámara ahora (para empezar la órbita donde está). */
@@ -738,7 +745,7 @@ export class SceneEngine {
       muted: layer.muted,
       selected: i === pose.selected,
     }));
-    const painted = build.screen.paint(pose.display, lanes);
+    const painted = build.screen.paint(pose.display, lanes, this.#close);
     build.overlay.setLanes(build.screen.lanes);
     build.overlay.setBanner(build.screen.banner);
     return painted;
@@ -924,7 +931,11 @@ export class SceneEngine {
     const goal = this.#goal;
     switch (goal.kind) {
       case 'view':
-        return fit(scratch, VIEW_ANGLES[goal.view], build.shots.completo);
+        return fit(
+          scratch,
+          VIEW_ANGLES[goal.view],
+          build.shots[goal.view === 'detalle' ? 'detalle' : 'completo'],
+        );
       case 'shot':
         return shotPlacement(scratch, goal.shot, build.shots);
       case 'exploded':

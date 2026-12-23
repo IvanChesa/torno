@@ -241,6 +241,29 @@ describe('la pantalla', () => {
     expect(text.rows[0]!.size).toBeGreaterThan(text.rows[1]!.size);
   });
 
+  it('de cerca («Controles»), lo mismo en dos filas iguales de grandes, sin carriles ni categoría', () => {
+    const rows = (part: Partial<DisplayModel>) =>
+      screenText(display(part), true).rows.map((item) => [item.left, item.right]);
+    const near = screenText(display({}), true);
+    const far = screenText(display({}));
+    expect(near.lanes).toBe(false);
+    expect(near.rows.map((item) => item.size)).toEqual([1, 1]);
+    // El estado, la fila de abajo, mide el doble que de lejos.
+    expect(firstRowFont(near)).toBeGreaterThan(2 * 0.72 * firstRowFont(far));
+    const lines = (transport: string, layer: string) => ({ lines: [transport, layer] });
+    expect(rows(lines('90 BPM · EN MARCHA', 'CAPA 1 · BATERÍA · ALFAR'))).toEqual([
+      ['CAPA 1 · ALFAR', '90 BPM'],
+      ['EN MARCHA', display({}).status],
+    ]);
+    expect(rows(lines('120 BPM · PAUSA', 'CAPA 2 · VACÍA · SILENCIO'))[0]).toEqual([
+      'CAPA 2 · VACÍA · SILENCIO',
+      '120 BPM',
+    ]);
+    // El menú ya usaba toda la pantalla: es el mismo.
+    const menu = display({ mode: 'menu', title: 'BUCLE', lines: [] });
+    expect(screenText(menu, true)).toEqual(screenText(menu));
+  });
+
   it('en reposo, «torno» en grande en una matriz gruesa: 5 letras de 7 puntos, centradas', () => {
     const { columns, rows, lit } = bannerDots();
     expect(rows).toBe(BANNER.rows);

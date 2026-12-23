@@ -221,7 +221,9 @@ export function grooveMaps(size = 2048, seed = 3): GrooveMaps {
     const v = (i + 0.5) / size;
     const rings = grooveRings(v, seed);
     const smooth = grooveSmooth(v);
-    const c = smooth ? 0.9 : 0.92 + 0.08 * rings;
+    // El relieve de los surcos va en el color, y no en el reflejo: así el vinilo se ve igual de
+    // negro desde cualquier encuadre (fase 13).
+    const c = smooth ? 0.74 : 0.6 + 0.4 * rings;
     const r = smooth ? 0.5 : 0.6 + 0.4 * rings;
     color.set([byte(c), byte(c), byte(c), 255], 4 * i);
     roughness.set([255, byte(r), 255, 255], 4 * i);

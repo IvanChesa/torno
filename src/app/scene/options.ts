@@ -4,13 +4,16 @@
  */
 import type { ControlId } from '../instrument';
 
-/** `frente` es la del escenario; las otras tres, para inspeccionarlo en las capturas. */
-export type View = 'frente' | 'tres-cuartos' | 'cenital' | 'perfil';
-export const VIEWS: readonly View[] = ['frente', 'tres-cuartos', 'cenital', 'perfil'];
+/**
+ * `frente` es la del escenario; las otras, para las capturas y las imágenes de la web: el aparato
+ * entero desde tres sitios y, en `detalle`, el panel de la derecha de cerca (la guía).
+ */
+export type View = 'frente' | 'tres-cuartos' | 'cenital' | 'perfil' | 'detalle';
+export const VIEWS: readonly View[] = ['frente', 'tres-cuartos', 'cenital', 'perfil', 'detalle'];
 
 /**
- * Los encuadres de «Tocar» (PLAN fase 6): el aparato entero, el arco de las capas o los controles
- * de delante (las teclas, el disco y el brazo).
+ * Los encuadres de «Tocar» (PLAN fase 6): el aparato entero, los diales de las capas o el panel de
+ * los controles (el dial del tempo, la pantalla y las teclas), con el brazo y el disco.
  */
 export type Shot = 'completo' | 'capas' | 'controles';
 export const SHOTS: readonly Shot[] = ['completo', 'capas', 'controles'];
