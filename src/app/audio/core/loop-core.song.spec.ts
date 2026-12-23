@@ -620,6 +620,24 @@ describe('volumen y filtro', () => {
     expect(h.status().song.filter).toBe(0);
   });
 
+  it('lo que se cambia mientras espera su compás es también para ella', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0) }).send({ type: 'play' });
+    h.render(RATE);
+    h.send({ type: 'set-song', song: songData(9 * RATE, tone(200, 0.3), { bpm: 90 }) });
+    h.send({ type: 'set-level', layer: SONG_TRACK, level: 0.25 });
+    h.send({ type: 'set-filter', layer: SONG_TRACK, amount: 0.4 });
+    h.send({ type: 'set-song-repeat', repeat: true });
+    expect(h.status().song.pending).toBe(true);
+    h.render(6 * RATE);
+    expect(h.status().song).toMatchObject({
+      pending: false,
+      level: 0.25,
+      filter: 0.4,
+      repeat: true,
+    });
+  });
+
   it('valores fuera de rango se rechazan', () => {
     const h = new Harness({ sampleRate: RATE });
     h.send({ type: 'set-level', layer: SONG_TRACK, level: 1.5 });

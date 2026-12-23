@@ -35,12 +35,12 @@ const UNIT_SPEED = 1e-9;
  */
 const ALIGN_STEP = 1 / 256;
 
-/** Una canción que se pone, con los ajustes que trae. */
+/** Una canción que se pone, con sus ajustes: los que cambien mientras espera también son para ella. */
 export interface SongEntry {
   readonly content: SongContent;
-  readonly level: number;
-  readonly filter: number;
-  readonly repeat: boolean;
+  level: number;
+  filter: number;
+  repeat: boolean;
   /** Pulso en el que empieza, si viene de una sesión guardada. */
   readonly startBeat: number | null;
 }
@@ -266,6 +266,17 @@ export class SongTrack {
   setFilter(amount: number): void {
     this.#filterL.set(amount);
     this.#filterR.set(amount);
+    if (this.pending) this.pending.filter = amount;
+  }
+
+  setLevel(level: number): void {
+    this.level = level;
+    if (this.pending) this.pending.level = level;
+  }
+
+  setRepeat(repeat: boolean): void {
+    this.repeat = repeat;
+    if (this.pending) this.pending.repeat = repeat;
   }
 
   /** Salta al volumen y al filtro que hay puestos, sin suavizar (con la salida parada). */

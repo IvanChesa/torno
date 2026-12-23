@@ -374,7 +374,7 @@ export class LoopCore {
         return;
       case 'set-level': {
         if (command.layer === SONG_TRACK && isNumberIn(command.level, 0, 1)) {
-          this.#song.level = command.level;
+          this.#song.setLevel(command.level);
           return;
         }
         const channel = this.#channelAt(command.layer);
@@ -706,7 +706,7 @@ export class LoopCore {
 
   #setSongRepeat(repeat: boolean): void {
     const track = this.#song;
-    track.repeat = repeat;
+    track.setRepeat(repeat);
     this.#scheduleDirty = true;
     // Había acabado y los bucles siguen: vuelve a entrar en su compás.
     if (repeat && track.ended) this.#restartSong();
