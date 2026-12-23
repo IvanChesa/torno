@@ -14,6 +14,13 @@
 // - Para retirarlo basta con publicar sin `ngsw.json`: con un 404, el service worker borra lo que
 //   guardaba y se da de baja solo. Lo mismo si se vuelve a una versión anterior a la 1.3.
 //
+// Con red, siempre la publicada. Sin ella, dos casos raros (revisión de la fase 13, #5):
+// - Si la descarga de una versión nueva se corta porque se va la red, la web no abre (504) hasta que
+//   el navegador para el service worker (Chrome, a los 30 s sin usarlo). Después, la anterior, entera.
+// - Si se vuelve a una versión que el navegador aún guarda, sin red se abre la retirada durante un par
+//   de visitas más. En una, el service worker borra lo que ya no usa: solo lo hace al arrancar, con 5 s
+//   sin peticiones. En la siguiente, la publicada es nueva para él y se la baja.
+//
 // La lista lleva las URLs como las sirve Pages (`/sin-conexion`: `/sin-conexion.html` redirige) y el
 // SHA-1 de cada archivo, con el que el service worker comprueba lo que descarga. En `appData.files`
 // van los archivos principales de la portada: la página los compara con los suyos y así sabe si lo

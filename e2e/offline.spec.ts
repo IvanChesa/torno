@@ -6,9 +6,10 @@ import { BUILD, buildWithoutServiceWorker, NEXT_LEAD, nextBuild, Site } from './
 import { autosavedAt } from './support/torno';
 
 // Torno instalable y sin conexión (PLAN fase 13.c): el service worker de verdad, sobre el build, en un
-// sitio propio que se puede publicar otra vez y desconectar (support/site.ts). En los demás e2e va
-// apagado (playwright.config.ts): aquí se prueba que sin red se toca y, sobre todo, que quien ya lo
-// tenía instalado recibe cada versión nueva.
+// sitio propio que se puede publicar otra vez y desconectar (support/site.ts), y que va como en
+// producción: la web se guarda unos segundos después de tocar. En los demás e2e va apagado
+// (playwright.config.ts): aquí se prueba que sin red se toca y, sobre todo, que quien ya lo tenía
+// instalado recibe cada versión nueva.
 test.use({ serviceWorkers: 'allow', viewport: { width: 1280, height: 800 } });
 
 const READY_MS = 60_000;
@@ -18,7 +19,8 @@ const updateNotice = (page: Page) => page.getByText('Hay una versión nueva de T
 /** Los archivos de la última versión que ha guardado el service worker, y cuántos tiene que guardar. */
 function saved(page: Page): Promise<{ files: string[]; missing: string[] }> {
   return page.evaluate(async () => {
-    const list = (await (await fetch('/ngsw.json')).json()) as {
+    // Sin pasar por él (`ngsw-bypass`): cada petición que atiende alarga la espera de 5 s.
+    const list = (await (await fetch('/ngsw.json?ngsw-bypass')).json()) as {
       hashTable: Record<string, string>;
     };
     const files: string[] = [];
@@ -34,7 +36,21 @@ function saved(page: Page): Promise<{ files: string[]; missing: string[] }> {
 
 /** Espera a que la versión publicada esté entera en el navegador. */
 async function expectSaved(page: Page): Promise<void> {
-  await expect.poll(async () => (await saved(page)).missing, { timeout: 30_000 }).toEqual([]);
+  await expect.poll(async () => (await saved(page)).missing, { timeout: 60_000 }).toEqual([]);
+}
+
+/** La versión que se abre sin red, según el propio service worker. */
+async function latest(page: Page): Promise<string> {
+  const state = await page.evaluate(async () => (await fetch('/ngsw/state')).text());
+  return /Latest manifest hash: (\w+)/.exec(state)?.[1] ?? '';
+}
+
+/** El navegador para el service worker cuando lleva un rato sin usarse; con lo siguiente, arranca. */
+async function stopServiceWorker(page: Page): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  await session.send('ServiceWorker.enable');
+  await session.send('ServiceWorker.stopAllWorkers');
+  await session.detach();
 }
 
 /** Abre la portada con el plato y toca: al ponerse en marcha el audio, la web se guarda. */
@@ -72,7 +88,7 @@ test.describe('instalable y sin conexión', () => {
   const builds: string[] = [];
 
   test.beforeEach(async () => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     site = new Site();
     await site.publish(BUILD);
     await site.connect();
@@ -180,7 +196,7 @@ test.describe('instalable y sin conexión', () => {
     const driver = await playPlate(page, site);
     await publish(nextBuild());
     await returnToTab(page);
-    await expect(updateNotice(page)).toBeVisible({ timeout: 30_000 });
+    await expect(updateNotice(page)).toBeVisible({ timeout: 60_000 });
     // Lo que aún no había usado (el worker de exportar) ya no está publicado, pero lo tiene guardado.
     const download = page.waitForEvent('download');
     await driver.menu(MENU.session, MENU.sessionItems.exportMix, 2);
@@ -220,7 +236,7 @@ test.describe('instalable y sin conexión', () => {
     const driver = await playPlate(page, site);
     await publish(nextBuild());
     await returnToTab(page);
-    await expect(updateNotice(page)).toBeVisible({ timeout: 30_000 });
+    await expect(updateNotice(page)).toBeVisible({ timeout: 60_000 });
     const { violations } = await new AxeBuilder({ page })
       .include('trn-instrument-notices')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -239,6 +255,39 @@ test.describe('instalable y sin conexión', () => {
     await expect(updateNotice(page)).toHaveCount(0);
   });
 
+  test('al volver a la versión anterior se abre esa a la primera y, en un par de visitas, también sin red', async ({
+    page,
+  }) => {
+    await playPlate(page, site);
+    const before = await latest(page);
+    await publish(nextBuild());
+    await page.goto(`${site.url}/?sin3d=1`);
+    await expectSaved(page);
+    expect(await latest(page)).not.toBe(before);
+    await site.publish(BUILD);
+    await page.goto(`${site.url}/?sin3d=1`);
+    await expect(lead(page)).not.toContainText(NEXT_LEAD);
+    // Sin red se abriría aún la retirada: antes, el service worker tiene que borrar lo que ya no usa
+    // (al arrancar, con 5 s sin peticiones) y volver a encontrarse la publicada.
+    await expect
+      .poll(
+        async () => {
+          await stopServiceWorker(page);
+          await page.goto(`${site.url}/?sin3d=1`);
+          await expect(lead(page)).not.toContainText(NEXT_LEAD);
+          await page.waitForTimeout(6000);
+          return latest(page);
+        },
+        { timeout: 90_000 },
+      )
+      .toBe(before);
+    await site.disconnect();
+    await page.goto(`${site.url}/?sin3d=1`);
+    await expect(lead(page)).not.toContainText(NEXT_LEAD);
+    await new InstrumentDriver(page).control('play').click();
+    await new InstrumentDriver(page).expectScreen('EN MARCHA');
+  });
+
   test('si se publica sin service worker, el que había se retira solo', async ({ page }) => {
     await playPlate(page, site);
     await publish(buildWithoutServiceWorker());
@@ -247,12 +296,12 @@ test.describe('instalable y sin conexión', () => {
       .poll(
         () => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length),
         {
-          timeout: 30_000,
+          timeout: 60_000,
         },
       )
       .toBe(0);
     // Lo que guardaba lo borra al irse y, lo que en ese momento aún se estaba usando, segundos después.
-    await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 30_000 }).toEqual([]);
+    await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 60_000 }).toEqual([]);
   });
 
   test('se puede instalar: manifiesto e iconos', async ({ page, context }) => {

@@ -17,7 +17,7 @@ export const FAQ_CONTENT = {
     {
       question: '¿Funciona sin conexión?',
       answer:
-        'Sí, a partir de la primera vez que lo tocas: tu navegador guarda entonces los archivos de la web, y ya se abre, suena y graba sin red. Cuando hay conexión, se abre siempre la última versión.',
+        'Sí. La primera vez que lo tocas, a los pocos segundos, tu navegador guarda los archivos de la web: desde entonces se abre, suena y graba sin red. Cuando hay conexión, se abre siempre la última versión.',
     },
     {
       question: '¿Es un tocadiscos?',

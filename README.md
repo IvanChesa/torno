@@ -21,9 +21,9 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 - **Deshacer y rehacer** (3 estados por capa), **cambios de sonido en cola** hasta el siguiente compás y exactos a la muestra.
 - **Proyecto `.torno`** para guardar y cargar, **WAV estéreo de 24 bits** de la mezcla y de cada pista, y **autoguardado** local con recuperación.
 - **Un aparato 3D de verdad**: se gira, se inspecciona, se despieza y la cámara viaja hasta cada control desde la guía.
-- **Instalable y sin conexión**: la primera vez que se toca, el navegador guarda la web (`@angular/service-worker`), y desde entonces se abre, suena y graba sin red. El HTML sale siempre de la red cuando la hay: quien lo tiene instalado recibe cada versión nueva al abrirlo.
+- **Instalable y sin conexión**: la primera vez que se toca, a los pocos segundos, el navegador guarda la web (`@angular/service-worker`), y desde entonces se abre, suena y graba sin red. El HTML sale siempre de la red cuando la hay: quien lo tiene instalado recibe cada versión nueva al abrirlo.
 - **Accesible**: cada pieza del 3D es un elemento HTML enfocable con su etiqueta en español; todo se toca con teclado, con lector de pantalla y **sin WebGL** (el plato HTML).
-- **Privado**: 0 cookies, 0 analítica, 0 peticiones a terceros y 0 peticiones de red al grabar, guardar o exportar.
+- **Privado**: 0 cookies, 0 analítica y 0 peticiones a terceros. Grabar, guardar o exportar no pide nada a la red; lo único que puede coincidir es la copia de la propia web para tocar sin conexión.
 
 ## Capturas
 
@@ -85,7 +85,7 @@ Solo cifras medidas, cada una con su informe (donde está cómo se midió).
 | JS inicial de `/` · chunk 3D | 328,6 kB · 671,2 kB | [fase 13](docs/informes/fase-13.md) §6 |
 | 3D en el escritorio (RTX 3060) | 144 fps en los tres niveles, en una pantalla de 144 Hz; generación del aparato en 91–109 ms de mediana según el nivel (la peor de 39 cargas, 119 ms); 0 fps en reposo | [fase 11](docs/informes/fase-11.md) §6 |
 | Accesibilidad | axe: **0 violaciones** en las tres rutas, el móvil, a 320 px y con el zum al 200 % | [fase 8](docs/informes/fase-8.md) |
-| Privacidad | 0 cookies · 0 peticiones a terceros · 0 peticiones al grabar, guardar o exportar (e2e) | [fase 8](docs/informes/fase-8.md) §6 |
+| Privacidad | 0 cookies · 0 peticiones a terceros · 0 peticiones al grabar, guardar o exportar, con la web ya guardada (e2e) | [fase 8](docs/informes/fase-8.md) §6 · [fase 13](docs/informes/fase-13.md) §6 |
 
 ## Cómo se ha hecho
 

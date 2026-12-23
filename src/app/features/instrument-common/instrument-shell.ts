@@ -124,8 +124,8 @@ export class InstrumentShell {
       this.watchApproach(destroyRef);
     });
     destroyRef.onDestroy(() => this.store.setFilePicker(null));
-    // En cuanto el audio está en marcha: quien solo mira la web no se la descarga entera. Y nunca a
-    // mitad de una toma.
+    // Con el audio en marcha y sin grabar: quien solo mira la web no se la descarga entera. La
+    // descarga llega algo después y puede coincidir con una toma (`OfflineApp`).
     effect(() => {
       if (this.store.engineState() === 'ready' && this.store.audio().recording === 'idle') {
         this.offline.enable();

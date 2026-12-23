@@ -28,6 +28,9 @@ interface VersionData {
  *
  * - No se registra al cargar la página, sino cuando se le pide (`enable`): quien solo mira la web no
  *   se descarga nada de más. Por eso no va en `app.config.ts`, y su código llega con el instrumento.
+ * - La primera descarga la decide el service worker: cuando lleva 5 s sin peticiones, o a los 30 como
+ *   mucho (en `localhost`, al momento). Puede coincidir con una toma, que no lo nota: son archivos de
+ *   la propia web, sin ningún dato. Quien cierra antes la completa en la visita siguiente.
  * - El HTML sale siempre de la red, así que quien vuelve ya tiene la última versión
  *   (scripts/service-worker.mjs). El aviso (`updateReady`) es para una página que se quedó abierta
  *   mientras se publicaba otra, o que se abrió sin conexión.

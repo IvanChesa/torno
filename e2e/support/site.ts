@@ -38,8 +38,12 @@ export class Site {
   /** Las rutas pedidas desde la última vez que se vació. */
   readonly requests: string[] = [];
 
+  /**
+   * En `torno.localhost` y no en `localhost`, que el service worker de Angular reconoce: ahí baja la
+   * web al momento, y en producción, cuando lleva 5 s sin peticiones (revisión de la fase 13, #2).
+   */
   get url(): string {
-    return `http://localhost:${this.#port}`;
+    return `http://torno.localhost:${this.#port}`;
   }
 
   /** Publica un build: de golpe y entero, como Pages. Lo del anterior deja de estar. */
