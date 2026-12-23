@@ -3,10 +3,13 @@
 // - las cabeceras de seguridad (CSP con sus hashes, Permissions-Policy…), sin COOP ni COEP;
 // - la caché (el HTML se revalida; lo que lleva hash, inmutable) y el tipo de los módulos JS, del
 //   worklet, de los workers, de las fuentes y de las imágenes;
+// - lo que hace falta para instalarlo y tocarlo sin conexión (fase 13): el service worker, su lista,
+//   la página de reserva, el manifiesto y los iconos;
 // - sin cookies y sin Cloudflare Web Analytics; en *.pages.dev, `noindex`; en HTTPS, que http://
 //   redirige;
-// - con --build, que el HTML y las imágenes que se sirven son los de ese build y la CSP, la de su
-//   _headers: lo publicado es lo que probó el CI.
+// - con --build, que cada archivo que se sirve es, byte a byte, el de ese build, y la CSP, la de su
+//   _headers: lo publicado es lo que probó el CI. Un solo byte distinto en la lista del service
+//   worker, y quien ya lo tenía instalado se quedaría sin la versión nueva para tocar sin red.
 //
 // Lo usan el despliegue (.github/workflows/deploy.yml), tras subir, y un e2e contra
 // `wrangler pages dev` (e2e/headers.spec.ts). Solo hace GET y HEAD, sin datos ni credenciales.
@@ -16,11 +19,12 @@
 //        algo falla, lo repite todo mientras no pasen 120 s; con --build, antes espera a que la
 //        portada sea la del build, y desde entonces da al menos 30 s a lo demás)
 // Sale con código 1 si alguna comprobación falla (en la última vuelta).
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { filesIn, isHashed, servedPath } from './pages-files.mjs';
 import { headersFor, parseHeaders } from './pages-headers.mjs';
-import { isHashed } from './pages.mjs';
+import { OFFLINE_PAGE, SERVICE_WORKER, SERVICE_WORKER_LIST } from './pages.mjs';
 
 /** Las páginas prerenderizadas y su archivo en el build (scripts/pages.mjs). */
 const PAGES = [
@@ -60,24 +64,19 @@ const TYPES = [
   { extension: /\.svg$/, label: 'image/svg+xml', type: /^image\/svg\+xml/ },
 ];
 const ANY_TYPE = { label: 'con su tipo', type: /./ };
-/** Las imágenes: con --build se comparan byte a byte (Cloudflare podría recomprimirlas). */
-const IMAGE = /\.(webp|jpg)$/;
+
+/** Lo de tocar sin conexión, que no lleva hash: su tipo. Todo se revalida siempre. */
+const OFFLINE = [
+  { file: SERVICE_WORKER_LIST, type: /^application\/json/ },
+  { file: SERVICE_WORKER, type: /javascript/ },
+  { file: OFFLINE_PAGE, type: /^text\/html/ },
+  { file: 'manifest.webmanifest', type: /^application\/manifest\+json/ },
+];
 
 /**
  * @typedef {{ name: string, ok: boolean, detail: string }} Check
  * @typedef {{ url: string, label: string, type: RegExp }} Asset
  */
-
-/** Todos los archivos de una carpeta, con `/`. */
-async function filesOf(dir) {
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) =>
-      path.relative(dir, path.join(entry.parentPath, entry.name)).replaceAll('\\', '/'),
-    )
-    .sort();
-}
 
 /**
  * `fetch` que reintenta los cortes de red y de TLS (no las respuestas de error): el certificado de
@@ -260,7 +259,7 @@ export async function verifyPages(base, { build } = {}) {
   /** @type {Asset[]} */
   let assets = [main, styles].filter((file) => file !== undefined).map(asset);
   if (build) {
-    const hashed = (await filesOf(build)).filter(isHashed);
+    const hashed = (await filesIn(build)).filter(isHashed);
     const count = (pattern) => hashed.filter((file) => pattern.test(file)).length;
     const parts = {
       worklet: count(/^audio\/processor\.[^/]+\.js$/),
@@ -275,23 +274,24 @@ export async function verifyPages(base, { build } = {}) {
     );
     assets = hashed.map(asset);
   }
+  /** Si lo que se sirve es el archivo del build, byte a byte (Cloudflare podría retocarlo). */
+  const compare = async (response, file) => {
+    if (!build) return { same: true, sizes: '' };
+    const served = Buffer.from(await response.arrayBuffer());
+    const local = await readFile(path.join(build, file));
+    const same = served.equals(local);
+    const sizes = `${served.length} bytes servidos y ${local.length} en el build`;
+    return { same, sizes: same ? '' : ` · no es el del build: ${sizes}` };
+  };
   for (const { url, label, type } of assets) {
-    const compare = build !== undefined && IMAGE.test(url);
-    const response = await request(url, compare ? 'GET' : 'HEAD');
+    const response = await request(url, build ? 'GET' : 'HEAD');
     const contentType = response.headers.get('content-type') ?? '';
     const cache = response.headers.get('cache-control') ?? '';
+    const { same, sizes } = await compare(response, url);
     check(
       `${url}: ${label}, inmutable`,
-      response.status === 200 && type.test(contentType) && cache === IMMUTABLE,
-      `${response.status} · ${contentType} · ${cache}`,
-    );
-    if (!compare) continue;
-    const served = Buffer.from(await response.arrayBuffer());
-    const local = await readFile(path.join(build, url));
-    check(
-      `${url}: la imagen es la del build`,
-      served.equals(local),
-      `${served.length} bytes servidos y ${local.length} en el build`,
+      response.status === 200 && type.test(contentType) && cache === IMMUTABLE && same,
+      `${response.status} · ${contentType} · ${cache}${sizes}`,
     );
   }
   const favicon = await request('/favicon.svg', 'HEAD');
@@ -304,6 +304,38 @@ export async function verifyPages(base, { build } = {}) {
       faviconCache === 'public, max-age=86400',
     `${faviconType} · ${faviconCache}`,
   );
+
+  // --- Instalable y sin conexión (fase 13) -------------------------------------------------------
+  for (const { file, type } of OFFLINE) {
+    const url = servedPath(file);
+    const response = await request(url, build ? 'GET' : 'HEAD');
+    const contentType = response.headers.get('content-type') ?? '';
+    const cache = response.headers.get('cache-control') ?? '';
+    const { same, sizes } = await compare(response, file);
+    // El código del service worker lo pide el navegador saltándose su caché: en un dominio propio,
+    // Cloudflare puede ponerle unas horas (la «Browser Cache TTL» de la zona) sin que cambie nada.
+    const fresh = file === SERVICE_WORKER || /\b(no-cache|max-age=0)\b/.test(cache);
+    check(
+      `${url}: siempre el último`,
+      response.status === 200 &&
+        type.test(contentType) &&
+        fresh &&
+        !cache.includes('immutable') &&
+        same,
+      `${response.status} · ${contentType} · ${cache}${sizes}`,
+    );
+  }
+  const manifest = await (await request('/manifest.webmanifest')).json().catch(() => null);
+  const icons = (manifest?.icons ?? []).map((icon) => icon.src);
+  for (const url of [...icons, '/iconos/apple-touch-icon.png']) {
+    const response = await request(url, 'HEAD');
+    const contentType = response.headers.get('content-type') ?? '';
+    check(
+      `${url}: image/png`,
+      response.status === 200 && /^image\/png/.test(contentType),
+      `${response.status} · ${contentType}`,
+    );
+  }
 
   // --- Sin cookies; en HTTPS, http:// redirige ---------------------------------------------------
   check('Sin cookies (ningún Set-Cookie)', cookies.length === 0, cookies.join(' · '));

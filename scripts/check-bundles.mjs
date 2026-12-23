@@ -7,7 +7,8 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PAGES_CONFIG, routeFile } from './pages.mjs';
+import { PAGES_CONFIG } from './pages-files.mjs';
+import { routeFile } from './pages.mjs';
 
 const KB = 1000;
 const MIB = 1024 * 1024;

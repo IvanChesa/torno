@@ -4,8 +4,9 @@
 //    `/ruta` y redirige `/ruta/` y `/ruta.html` a `/ruta`: URLs sin barra final (CLAUDE.md). Con
 //    `ruta/index.html`, la URL buena para Pages sería `/ruta/`.
 // 2. `404.html` en la raíz (la página prerenderizada de `/404`): sin él, Pages toma la web por una
-//    aplicación de una sola página y responde con la portada, y un 200, a cualquier URL. Fuera
-//    `index.csr.html`, la página sin prerenderizar de Angular: aquí se prerenderiza todo.
+//    aplicación de una sola página y responde con la portada, y un 200, a cualquier URL. La página sin
+//    prerenderizar de Angular (`index.csr.html`) pasa a `sin-conexion.html`: la que abre el service
+//    worker sin red (scripts/service-worker.mjs). Vale para cualquier ruta, que pinta el navegador.
 // 3. El HTML prerenderizado lleva scripts en línea (el contrato de la repetición de eventos de
 //    Angular, su arranque y el que activa el CSS no crítico de Beasties). La CSP solo deja pasar los
 //    del propio sitio y los que tengan su hash: aquí se calculan (SHA-256 de cada script de todas las
@@ -13,23 +14,21 @@
 //    (public/_headers). Un atributo de evento en línea (onclick…) o un enlace javascript: rompen el
 //    build: la CSP los bloquearía.
 // 4. Cada archivo tiene que caer en su regla de caché, por la URL en la que lo sirve Pages: el JS, el
-//    CSS y las fuentes, con hash y `immutable`; el HTML, sin caché (se revalida siempre); nada sin
-//    hash, `immutable`. Y nada que empiece por punto: Pages lo publicaría.
+//    CSS y las fuentes, con hash y `immutable`; el HTML y lo del service worker, sin caché (se
+//    revalida siempre); nada sin hash, `immutable`. Y nada que empiece por punto: Pages lo publicaría.
 //
 // Es idempotente: la plantilla se lee de public/_headers, no del build.
 // Uso: node scripts/pages.mjs   (lo lanza `npm run build`)
 import { createHash } from 'node:crypto';
-import { readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { filesIn, isHashed, PAGES_CONFIG, servedPath } from './pages-files.mjs';
 import { headersFor, parseHeaders } from './pages-headers.mjs';
 
 export const PLACEHOLDER = '__SCRIPT_HASHES__';
 const ROOT = fileURLToPath(new URL('../dist/torno/browser/', import.meta.url));
 const TEMPLATE = fileURLToPath(new URL('../public/_headers', import.meta.url));
-
-/** Los archivos de Pages que no se sirven: los lee al desplegar. */
-export const PAGES_CONFIG = new Set(['_headers', '_redirects']);
 
 /**
  * Límites de `_headers` en Pages (plan gratuito): 100 reglas y 2000 caracteres por línea. La CSP
@@ -37,22 +36,22 @@ export const PAGES_CONFIG = new Set(['_headers', '_redirects']);
  */
 export const HEADERS_LIMITS = { rules: 100, lineLength: 2000 };
 
-/** Tipos de <script> que el navegador ejecuta (los JSON de Angular, no). */
-const EXECUTABLE = new Set(['', 'text/javascript', 'application/javascript', 'module']);
+/** La página que el service worker abre sin red, y la de Angular de la que sale. */
+export const OFFLINE_PAGE = 'sin-conexion.html';
+const CSR_PAGE = 'index.csr.html';
+
+/** El código del service worker y la lista de lo que guarda (scripts/service-worker.mjs). */
+export const SERVICE_WORKER = 'ngsw-worker.js';
+export const SERVICE_WORKER_LIST = 'ngsw.json';
 
 /**
- * Si un archivo del build lleva hash en el nombre. El JS y el CSS, el de Angular (`chunk-DJVAsKa_.js`,
- * con minúsculas y `_`) o el de esbuild (`processor.JUKLXABX.js`, el worklet); lo demás (fuentes e
- * imágenes que cita el CSS, en `media/`), el de Angular para los recursos, en mayúsculas
- * (`…-2NUMMRN6.woff2`): así una página como `sobre-el-proyecto.html` no pasa por tener hash.
- * @param {string} file ruta relativa al build, con `/`
+ * Lo que se revalida siempre, como el HTML: lo del service worker y el manifiesto. Con una copia
+ * vieja, una versión nueva tardaría en llegar a quien ya lo tiene instalado.
  */
-export function isHashed(file) {
-  const name = file.split('/').pop() ?? file;
-  return /\.(js|css)$/.test(name)
-    ? /[.-][A-Za-z0-9_-]{8}\.(js|css)$/.test(name)
-    : /[.-][A-Z0-9]{8}\.[a-z0-9]+$/.test(name);
-}
+const REVALIDATED = new Set([SERVICE_WORKER, SERVICE_WORKER_LIST, 'manifest.webmanifest']);
+
+/** Tipos de <script> que el navegador ejecuta (los JSON de Angular, no). */
+const EXECUTABLE = new Set(['', 'text/javascript', 'application/javascript', 'module']);
 
 /**
  * El código de los scripts en línea ejecutables de una página, tal cual (sin los de `src`).
@@ -134,17 +133,6 @@ export function headersLimitProblems(headers) {
 }
 
 /**
- * La URL en la que Pages sirve un archivo del build: sin `.html` y sin `index.html`.
- * @param {string} file ruta relativa al build, con `/`
- */
-export function servedPath(file) {
-  if (file === 'index.html') return '/';
-  if (file.endsWith('/index.html')) return `/${file.slice(0, -'index.html'.length)}`;
-  if (file.endsWith('.html')) return `/${file.slice(0, -'.html'.length)}`;
-  return `/${file}`;
-}
-
-/**
  * El archivo del build de una ruta prerenderizada, ya preparado para Pages (`/ruta` → `ruta.html`).
  * @param {string} route
  */
@@ -162,11 +150,11 @@ export function routeFile(route) {
 export function cacheProblem(rules, file) {
   const cache = headersFor(rules, servedPath(file)).get('cache-control') ?? '';
   const immutable = /\bimmutable\b/.test(cache);
-  if (file.endsWith('.html')) {
+  if (file.endsWith('.html') || REVALIDATED.has(file)) {
     // Sin regla, Pages pone `public, max-age=0, must-revalidate`: se revalida siempre.
     return cache === '' || (!immutable && /\b(no-cache|max-age=0)\b/.test(cache))
       ? null
-      : `${file}: el HTML no puede quedarse en caché (${cache})`;
+      : `${file}: no puede quedarse en caché (${cache})`;
   }
   // Todo lo que lleva hash, un año e inmutable; el JS, el CSS y las fuentes, siempre con hash.
   if (isHashed(file)) {
@@ -176,17 +164,6 @@ export function cacheProblem(rules, file) {
   }
   if (/\.(js|css|woff2)$/.test(file)) return `${file}: sin hash en el nombre`;
   return immutable ? `${file}: sin hash y con caché inmutable` : null;
-}
-
-/** Los archivos de una carpeta, con `/` y ordenados (readdir no da el mismo orden en Linux). */
-async function filesIn(dir) {
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) =>
-      path.relative(dir, path.join(entry.parentPath, entry.name)).replaceAll('\\', '/'),
-    )
-    .sort();
 }
 
 const exists = async (file) => (await stat(file).catch(() => null)) !== null;
@@ -255,7 +232,27 @@ export function addPosterPreload(html) {
 }
 
 /**
- * Pasa cada `ruta/index.html` a `ruta.html` y quita `index.csr.html`. Devuelve las rutas movidas.
+ * La página de reserva, a partir de la que Angular deja sin prerenderizar: fuera de los buscadores y
+ * con su hoja de estilos bloqueando el primer pintado. Angular la carga después, para que la red no
+ * lo retrase; aquí sale de la caché, y sin ella la página se vería un instante sin estilos.
+ * @param {string} html
+ */
+export function offlinePage(html) {
+  const page = html
+    .replace(
+      /<link rel="stylesheet" href="([^"]+)" media="print" data-beasties-media="all">\s*<noscript>.*?<\/noscript>/,
+      '<link rel="stylesheet" href="$1">',
+    )
+    .replace('</head>', '<meta name="robots" content="noindex"></head>');
+  if (/data-beasties-media="/.test(page)) {
+    throw new Error(`${CSR_PAGE}: su hoja de estilos no está como se esperaba`);
+  }
+  return page;
+}
+
+/**
+ * Pasa cada `ruta/index.html` a `ruta.html`, y `index.csr.html`, a la página de reserva. Devuelve las
+ * rutas movidas.
  * @param {string} root
  */
 export async function reorganizeRoutes(root) {
@@ -270,7 +267,11 @@ export async function reorganizeRoutes(root) {
     await rmdir(path.join(root, route)).catch(() => undefined);
     moved.push(`/${route}`);
   }
-  await rm(path.join(root, 'index.csr.html'), { force: true });
+  if (await exists(path.join(root, CSR_PAGE))) {
+    const html = await readFile(path.join(root, CSR_PAGE), 'utf8');
+    await writeFile(path.join(root, OFFLINE_PAGE), offlinePage(html));
+    await rm(path.join(root, CSR_PAGE));
+  }
   return moved;
 }
 

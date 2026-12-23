@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isHashed, servedPath } from './pages-files.mjs';
 import { headersFor, parseHeaders } from './pages-headers.mjs';
 import {
   addFontFaces,
@@ -16,12 +17,12 @@ import {
   headersLimitProblems,
   inlineHandlers,
   inlineScripts,
-  isHashed,
+  OFFLINE_PAGE,
+  offlinePage,
   PLACEHOLDER,
   processBuild,
   routeFile,
   scriptHash,
-  servedPath,
 } from './pages.mjs';
 
 const SOURCE = await readFile(new URL('../public/_headers', import.meta.url), 'utf8');
@@ -44,7 +45,16 @@ const BUILD_FILES = [
   'favicon.svg',
   'licencias/terceros.txt',
   'licencias/dm-sans-OFL.txt',
+  'iconos/torno-192.png',
+  'manifest.webmanifest',
+  'ngsw.json',
+  'ngsw-worker.js',
+  OFFLINE_PAGE,
 ];
+/** El JS, el CSS y las fuentes, que van con hash (el código del service worker, no). */
+const HASHED = BUILD_FILES.filter(
+  (file) => /\.(js|css|woff2)$/.test(file) && file !== 'ngsw-worker.js',
+);
 
 describe('public/_headers', () => {
   it('cabeceras de seguridad para todo: CSP, Permissions-Policy, nosniff…', () => {
@@ -81,10 +91,12 @@ describe('public/_headers', () => {
 
   it('caché: un año e inmutable con hash, la de Pages en el HTML y un día el resto', () => {
     const cacheOf = (file: string) => header(servedPath(file), 'cache-control');
-    for (const file of BUILD_FILES.filter((name) => /\.(js|css|woff2)$/.test(name))) {
-      expect(cacheOf(file), file).toBe(YEAR);
+    for (const file of HASHED) expect(cacheOf(file), file).toBe(YEAR);
+    for (const file of ['index.html', 'sobre-el-proyecto.html', '404.html', OFFLINE_PAGE]) {
+      expect(cacheOf(file), file).toBeUndefined();
     }
-    for (const file of ['index.html', 'sobre-el-proyecto.html', '404.html']) {
+    // Lo de tocar sin conexión, también la de Pages: una versión nueva no puede tardar en llegar.
+    for (const file of ['ngsw.json', 'ngsw-worker.js', 'manifest.webmanifest']) {
       expect(cacheOf(file), file).toBeUndefined();
     }
     for (const file of ['favicon.svg', 'licencias/terceros.txt', 'licencias/dm-sans-OFL.txt']) {
@@ -234,9 +246,7 @@ describe('rutas y caché para Pages', () => {
   });
 
   it('qué lleva hash: el JS y el CSS de Angular y esbuild, y los recursos de media/', () => {
-    for (const file of BUILD_FILES.filter((name) => /\.(js|css|woff2)$/.test(name))) {
-      expect(isHashed(file), file).toBe(true);
-    }
+    for (const file of HASHED) expect(isHashed(file), file).toBe(true);
     // Las imágenes que cite el CSS (o el póster de la fase 7) van a media/ con el mismo hash.
     expect(isHashed('media/poster-ABCD1234.webp')).toBe(true);
     for (const file of [
@@ -246,6 +256,7 @@ describe('rutas y caché para Pages', () => {
       'licencias/terceros.txt',
       'licencias/dm-sans-OFL.txt',
       'app.js',
+      'ngsw-worker.js',
       'media/logotipo.svg',
     ]) {
       expect(isHashed(file), file).toBe(false);
@@ -262,7 +273,9 @@ describe('rutas y caché para Pages', () => {
     // Un archivo sin hash en una carpeta inmutable (audio/) no puede quedarse en caché un año.
     expect(cacheProblem(rules, 'audio/sin-hash.json')).toMatch(/sin hash y con caché inmutable/);
     const broken = parseHeaders(`/*\n  Cache-Control: ${YEAR}\n`);
-    expect(cacheProblem(broken, 'index.html')).toMatch(/el HTML no puede/);
+    for (const file of ['index.html', 'ngsw.json', 'ngsw-worker.js', 'manifest.webmanifest']) {
+      expect(cacheProblem(broken, file), file).toMatch(/no puede quedarse en caché/);
+    }
     expect(cacheProblem(broken, 'favicon.svg')).toMatch(/sin hash y con caché inmutable/);
     const none = parseHeaders('/*\n  X-Uno: a\n');
     expect(cacheProblem(none, 'main-XRTRA2B6.js')).toMatch(/sin caché inmutable/);
@@ -301,20 +314,20 @@ describe('el paso tras el build', () => {
   const ANGULAR = {
     _headers: SOURCE,
     'index.html': '<script>uno()</script><script src="main-ABCDEFGH.js" type="module"></script>',
-    'index.csr.html': '<app-root></app-root>',
+    'index.csr.html': '<head></head><script>uno()</script><app-root></app-root>',
     'sobre-el-proyecto/index.html': '<script>uno()</script><script>dos()</script>',
     '404/index.html': '<h1>Página no encontrada</h1>',
     'main-ABCDEFGH.js': '',
     'favicon.svg': '',
   };
 
-  it('reorganiza las rutas, quita la CSR y escribe el _headers con los hashes', async () => {
+  it('reorganiza las rutas, prepara la página de reserva y escribe los hashes en el _headers', async () => {
     const root = await build(ANGULAR);
     expect(await processBuild({ root, template: SOURCE })).toEqual({
       moved: ['/404', '/sobre-el-proyecto'],
-      pages: 3,
+      pages: 4,
       hashes: 2,
-      files: 5,
+      files: 6,
       fontFaces: 0,
     });
     expect(await list(root)).toEqual([
@@ -323,6 +336,7 @@ describe('el paso tras el build', () => {
       'favicon.svg',
       'index.html',
       'main-ABCDEFGH.js',
+      OFFLINE_PAGE,
       'sobre-el-proyecto.html',
     ]);
     const written = await readFile(path.join(root, '_headers'), 'utf8');
@@ -390,6 +404,20 @@ describe('el paso tras el build', () => {
     // Sin un <picture> con prioridad alta, nada.
     const other = '<head></head><picture><img src="/img/a.webp"></picture>';
     expect(addPosterPreload(other)).toBe(other);
+  });
+
+  it('la página de reserva: fuera de los buscadores y con sus estilos antes de pintar', () => {
+    const style = '<link rel="stylesheet" href="styles-ABCDEFGH.css"';
+    const csr =
+      `<head>${style} media="print" data-beasties-media="all"><noscript>${style}></noscript></head>` +
+      '<body><app-root></app-root></body>';
+    expect(offlinePage(csr)).toBe(
+      `<head>${style}><meta name="robots" content="noindex"></head><body><app-root></app-root></body>`,
+    );
+    // Si Angular cambiara cómo la carga, el build falla: se vería un instante sin estilos.
+    expect(() =>
+      offlinePage(csr.replace('media="print" ', '').replace('<noscript>', '<noscript >')),
+    ).toThrow(/no está como se esperaba/);
   });
 
   it('falla si no hay build', async () => {

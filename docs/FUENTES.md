@@ -8,7 +8,7 @@ El modelo «Torno» de la fase 10 sigue igual de propio: procedural en Three.js 
 
 | Recurso | Archivo o paquete | Autor | Licencia | URL |
 |---|---|---|---|---|
-| Angular (lo que llega al navegador: `core`, `common`, `platform-browser`, `router`) | `@angular/*` 22.2 | Google LLC | MIT | https://github.com/angular/angular |
+| Angular (lo que llega al navegador: `core`, `common`, `platform-browser`, `router`, `service-worker`) | `@angular/*` 22.2 | Google LLC | MIT | https://github.com/angular/angular |
 | RxJS (lo usa el router de Angular) | `rxjs` 7.8 | RxJS authors | Apache-2.0 | https://github.com/ReactiveX/rxjs |
 | tslib (ayudantes del compilador de TypeScript) | `tslib` 2 | Microsoft | 0BSD | https://github.com/microsoft/tslib |
 | Barlow Condensed 700, subconjunto latino, redonda (los titulares y la marca) | `@fontsource/barlow-condensed` 5.3.1 → `files/barlow-condensed-latin-700-normal.woff2` | Copyright 2017 The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow · https://fontsource.org/fonts/barlow-condensed |
