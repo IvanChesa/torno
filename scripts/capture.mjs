@@ -285,40 +285,48 @@ function toneWav() {
   return wav;
 }
 
-/** Las canciones (fase 12): la lista, una puesta, la sesión sin su archivo y la guía. */
-async function captureSongs(browser, context, base, viewport) {
-  const page = await context.newPage();
+/**
+ * Las canciones (fase 12): la lista, una puesta, la sesión sin su archivo y la guía. Cada parte, en un
+ * navegador sin nada guardado: si no, la siguiente ofrecería recuperar la sesión de la anterior.
+ */
+async function captureSongs(browser, _context, base, viewport, options) {
+  let page = await browser.newPage(options);
   const cells = [];
   const fileFor = (name, label) => {
     const file = path.join(outDir, `canciones-${name}-${viewport}.jpg`);
     cells.push({ file, label });
     return file;
   };
-  const shoot = async (target, name, label) => {
+  const shoot = async (target, name, label, style = '') => {
     const file = fileFor(name, label);
-    await target.screenshot({ path: file, type: 'jpeg', quality: 88, animations: 'disabled' });
+    const image = { type: 'jpeg', quality: 88, animations: 'disabled', style };
+    await target.screenshot({ path: file, ...image });
     console.log(`✔ ${path.relative(ROOT, file)}`);
   };
-  const screen = page.locator('trn-instrument-screen');
-  const button = page.getByRole('button', { name: 'Poner una canción' });
-  const list = page.getByRole('group', { name: 'Canciones' });
+  const screen = () => page.locator('trn-instrument-screen');
+  const button = () => page.getByRole('button', { name: 'Poner una canción' });
+  const list = () => page.getByRole('group', { name: 'Canciones' });
   const row = async (name) => {
-    await button.click();
-    await list.getByRole('button', { name }).click();
+    await button().click();
+    await list().getByRole('button', { name }).click();
+  };
+  const fresh = async () => {
+    await page.close();
+    page = await browser.newPage(options);
   };
   /** El aparato parado, y pintado así (su estado llega hasta 10 veces por segundo). */
   const stopped = async () => {
-    await screen.getByText('PAUSA').first().waitFor();
+    await screen().getByText('PAUSA').first().waitFor();
     await page.waitForTimeout(200);
   };
   /** La pone, espera a tenerla entera y la para al principio (mantener «Reproducir»). */
   const putStopped = async (name, time) => {
     await row(name);
-    await screen.getByText(`/ ${time}`).first().waitFor({ timeout: 30_000 });
-    await screen.getByText('PREPARANDO').waitFor({ state: 'hidden', timeout: 60_000 });
+    await screen().getByText(`/ ${time}`).first().waitFor({ timeout: 30_000 });
+    await screen().getByText('PREPARANDO').waitFor({ state: 'hidden', timeout: 60_000 });
     await page.locator('[data-control="play"]').press('Shift+Enter');
     await stopped();
-    await screen.getByText(`0:00 / ${time}`).first().waitFor();
+    await screen().getByText(`0:00 / ${time}`).first().waitFor();
   };
   const blur = () =>
     page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
@@ -326,8 +334,8 @@ async function captureSongs(browser, context, base, viewport) {
   // Con el 3D: la lista abierta, tal como se ve en la pantalla, y Candil puesta.
   await openStage(page, base, {});
   await page.locator('trn-instrument-stage').scrollIntoViewIfNeeded();
-  await button.click();
-  await list.waitFor();
+  await button().click();
+  await list().waitFor();
   await page.mouse.move(0, 0);
   await page.waitForTimeout(400);
   await shoot(page, 'lista', 'La lista');
@@ -337,7 +345,8 @@ async function captureSongs(browser, context, base, viewport) {
   await page.waitForTimeout(400);
   await shootStage(page, fileFor('puesta', 'Una canción puesta'));
 
-  // El plato HTML, con la misma.
+  // El plato HTML, con otra.
+  await fresh();
   await openHome(page, `${base}/?captura=1&sin3d=1`);
   await putStopped('Ribera', '1:52');
   await blur();
@@ -349,13 +358,14 @@ async function captureSongs(browser, context, base, viewport) {
     await open();
     await (await chooser).setFiles(file);
   };
+  await fresh();
   const main = await openHome(page, `${base}/?captura=1&sin3d=1`);
   await chooseFile(() => row('Tu archivo'), {
     name: 'Mi maqueta.wav',
     mimeType: 'audio/wav',
     buffer: toneWav(),
   });
-  await screen.getByText('/ 0:20').first().waitFor({ timeout: 30_000 });
+  await screen().getByText('/ 0:20').first().waitFor({ timeout: 30_000 });
   const saved = page.waitForEvent('download');
   await choose(main, MENU.session, SESSION.save);
   const session = await readFile(await (await saved).path());
@@ -375,7 +385,8 @@ async function captureSongs(browser, context, base, viewport) {
   await page.locator('#guia figure img').waitFor();
   await page.mouse.move(0, 0);
   await page.waitForTimeout(400);
-  await shoot(page.locator('#guia'), 'guia', 'La guía');
+  // Es más alta que la ventana: la cabecera, que va fija, la taparía.
+  await shoot(page.locator('#guia'), 'guia', 'La guía', '.site-header { visibility: hidden; }');
 
   await contactSheet(browser, cells, 3, path.join(outDir, `canciones-${viewport}.jpg`));
   await page.close();
@@ -501,16 +512,17 @@ try {
     await measureStage(server.url);
   }
   for (const viewport of phaseArg ? VIEWPORTS : []) {
-    const context = await browser.newContext({
+    const options = {
       ...viewport.options,
       locale: 'es-ES',
       timezoneId: 'Europe/Madrid',
       reducedMotion: 'reduce',
       colorScheme: 'light',
-    });
+    };
+    const context = await browser.newContext(options);
     const only = { escenario: captureStage, canciones: captureSongs }[onlyArg];
     if (only) {
-      await only(browser, context, server.url, viewport.name);
+      await only(browser, context, server.url, viewport.name, options);
       await context.close();
       continue;
     }
