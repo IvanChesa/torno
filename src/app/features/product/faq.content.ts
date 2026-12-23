@@ -1,7 +1,8 @@
 /**
  * Las preguntas frecuentes (PLAN fase 7). Las siete de entonces, revisadas por Iván (05-11); en la
  * fase 11 («Marfil») llegan el titular y tres preguntas de la maqueta (instalar, el tocadiscos y el
- * código abierto), pendientes de revisar.
+ * código abierto), y en la 13, instalarlo como aplicación y tocar sin conexión. Las cuatro, pendientes
+ * de revisar.
  */
 export const FAQ_CONTENT = {
   reviewed: false,
@@ -11,7 +12,12 @@ export const FAQ_CONTENT = {
     {
       question: '¿Tengo que instalar algo?',
       answer:
-        'No. Torno se toca en el navegador, en el ordenador o en el móvil: ábrelo y pulsa reproducir.',
+        'No. Torno se toca en el navegador, en el ordenador o en el móvil: ábrelo y pulsa reproducir. Si lo quieres a mano, el menú de muchos navegadores deja instalarlo como una aplicación, en su propia ventana.',
+    },
+    {
+      question: '¿Funciona sin conexión?',
+      answer:
+        'Sí, a partir de la primera vez que lo tocas: tu navegador guarda entonces los archivos de la web, y ya se abre, suena y graba sin red. Cuando hay conexión, se abre siempre la última versión.',
     },
     {
       question: '¿Es un tocadiscos?',

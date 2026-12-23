@@ -2,10 +2,12 @@ import {
   afterNextRender,
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   viewChild,
 } from '@angular/core';
+import { OfflineApp } from '../../core/offline-app';
 import { CONTROLS, control, shortcutFor, type ControlId, type ControlSpec } from '../../instrument';
 import { SessionStore } from '../../state';
 import { FIRST_LOOP_TEXT_ID, FirstLoopProgress } from './first-loop-progress';
@@ -30,6 +32,7 @@ export function controlHintId(id: ControlId): string {
  * - los avisos y la región viva;
  * - el selector de archivos, que tiene que abrirse en el gesto;
  * - recuperar el autoguardado;
+ * - guardar la web en este navegador en cuanto se toca, para poder tocar sin conexión (`OfflineApp`);
  * - preparar la primera reproducción en silencio al acercarse el puntero, el foco o la vista.
  *
  * Cada instrumento pone dentro lo suyo: la pantalla y el plato, o el escenario 3D.
@@ -108,6 +111,7 @@ export class InstrumentShell {
   protected readonly controls = CONTROLS;
   protected readonly hintId = controlHintId;
 
+  private readonly offline = inject(OfflineApp);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('file');
 
@@ -116,9 +120,17 @@ export class InstrumentShell {
     afterNextRender(() => {
       this.store.setFilePicker(() => this.fileInput().nativeElement.click());
       void this.store.checkAutosave();
+      void this.offline.resume();
       this.watchApproach(destroyRef);
     });
     destroyRef.onDestroy(() => this.store.setFilePicker(null));
+    // En cuanto el audio está en marcha: quien solo mira la web no se la descarga entera. Y nunca a
+    // mitad de una toma.
+    effect(() => {
+      if (this.store.engineState() === 'ready' && this.store.audio().recording === 'idle') {
+        this.offline.enable();
+      }
+    });
   }
 
   /**

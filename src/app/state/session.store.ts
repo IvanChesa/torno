@@ -491,6 +491,25 @@ export class SessionStore {
     }
   }
 
+  /**
+   * Autoguarda ya, sin esperar, lo que haya en las capas: la página se va a recargar (hay una versión
+   * nueva, fase 13.c). Devuelve si se puede recargar sin perder nada; si no, avisa. Se llama desde un
+   * gesto y sin nada que contestar en el panel de recuperar.
+   */
+  async saveNow(): Promise<boolean> {
+    const engine = this.#engine;
+    if (!engine || !this.#hasContent()) return true;
+    // En reposo el núcleo no contesta: primero despierta.
+    if (engine.state === 'standby') engine.wake();
+    const since = Date.now();
+    if (await whenReady(engine, RECOVER_WAIT_MS)) {
+      await engine.autosaveNow(this.#tornoSettings(), 'main');
+    }
+    const saved = ((await this.#api.autosaveDates()).main ?? 0) >= since;
+    if (!saved) this.#show(text.problems['save-failed'], 'error');
+    return saved;
+  }
+
   /** Borrar el autoguardado (los dos huecos) desde la web o el menú. */
   async clearAutosave(): Promise<void> {
     this.#recovery.set(null);

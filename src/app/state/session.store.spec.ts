@@ -617,6 +617,52 @@ describe('SessionStore', () => {
     expect(engine.calls.filter((call) => call[0] === 'scheduleAutosave').at(-1)?.[2]).toBe('main');
   });
 
+  describe('antes de recargar la página (hay una versión nueva)', () => {
+    /** El motor autoguarda de verdad: deja la fecha nueva en su hueco. */
+    const saving = (engine: FakeEngine, autosave: FakeAutosave) => {
+      const autosaveNow = engine.autosaveNow.bind(engine);
+      vi.spyOn(engine, 'autosaveNow').mockImplementation(async (settings, slot) => {
+        await autosaveNow(settings, slot);
+        autosave.dates = { main: Date.now(), pending: null };
+      });
+    };
+
+    it('sin nada en las capas, no hay nada que guardar', async () => {
+      const { store, engine } = await setup();
+      expect(await store.saveNow()).toBe(true);
+      expect(engine.calls.filter((call) => call[0] === 'autosaveNow')).toEqual([]);
+    });
+
+    it('con sonido, autoguarda ya; en reposo, después de despertar el audio', async () => {
+      const { store, engine, autosave } = await setup();
+      saving(engine, autosave);
+      engine.emit(withContent());
+      expect(await store.saveNow()).toBe(true);
+      expect(engine.calls.filter((call) => call[0] === 'autosaveNow').at(-1)?.[2]).toBe('main');
+      expect(engine.calls.some((call) => call[0] === 'wake')).toBe(false);
+
+      engine.state = 'standby';
+      vi.spyOn(engine, 'wake').mockImplementation(() => {
+        engine.state = 'ready';
+        engine.emit({ type: 'state', state: 'ready', error: null });
+      });
+      expect(await store.saveNow()).toBe(true);
+      expect(engine.wake).toHaveBeenCalledOnce();
+      expect(engine.calls.filter((call) => call[0] === 'autosaveNow')).toHaveLength(2);
+    });
+
+    it('si no se ha guardado (sin sitio, por ejemplo), lo dice y no se puede recargar', async () => {
+      const { store, engine } = await setup();
+      engine.emit(withContent());
+      // La fecha del hueco sigue siendo la de antes.
+      expect(await store.saveNow()).toBe(false);
+      expect(store.message()).toMatchObject({
+        text: 'No se ha podido guardar la sesión.',
+        tone: 'error',
+      });
+    });
+  });
+
   it('si solo quedó el hueco nuevo, pasa a ser la sesión anterior', async () => {
     const { store, autosave } = await setup();
     autosave.dates = { main: null, pending: 1_700_000_600_000 };

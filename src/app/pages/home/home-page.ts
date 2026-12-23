@@ -11,6 +11,7 @@ import { noteInstrumentTap, preloadAudioEngine } from '../../audio/engine';
 import { isCaptureMode } from '../../core/capture-mode';
 import { isDiagnosticsMode } from '../../core/diagnostics-mode';
 import { isHtmlOnlyMode } from '../../core/html-only-mode';
+import { isInstalled } from '../../core/installed';
 import { MotionPreference } from '../../core/motion';
 import { onPresenceOrQuiet } from '../../core/page-presence';
 import type { ControlId } from '../../instrument';
@@ -48,10 +49,11 @@ import { HOME_CONTENT } from './home.content';
  * El instrumento es el aparato en 3D (PLAN §4.6 y fase 6), en `@defer`: llega con el primer gesto en
  * la página (mover el ratón, tocar, desplazar o una tecla) o cuando la página lleva unos segundos
  * quieta, nunca en plena carga (PLAN fase 8: su llegada bloquea el hilo principal y la carga tiene
- * que responder). Mientras, su póster, un render del propio aparato, con el sitio de la lectura de
- * la pantalla y de la barra (sin mover nada al llegar). Con `?sin3d=1`, el plato HTML en su lugar, en
- * reposo; si el navegador no tiene WebGL o el contexto se pierde y no vuelve, el plato también,
- * cuando el 3D falla (con su aviso). Nunca están los dos.
+ * que responder). Instalado y abierto desde su icono, llega sin esperar. Mientras, su póster, un
+ * render del propio aparato, con el sitio de la lectura de la pantalla y de la barra (sin mover nada
+ * al llegar). Con `?sin3d=1`, el plato HTML en su lugar, en reposo; si el navegador no tiene WebGL o
+ * el contexto se pierde y no vuelve, el plato también, cuando el 3D falla (con su aviso). Nunca
+ * están los dos.
  *
  * El escenario que lo rodea lleva `data-audio-unlock` (el desbloqueo nativo actúa en el gesto real
  * aunque la página no esté hidratada), y también «Tocar», que lleva al instrumento y le pasa el foco
@@ -499,8 +501,8 @@ export class HomePage {
     afterNextRender(() => {
       this.diagnostics.set(isDiagnosticsMode(location.search));
       this.htmlOnly.set(isHtmlOnlyMode(location.search));
-      // Las capturas no esperan a nadie.
-      if (isCaptureMode(location.search)) {
+      // Las capturas no esperan a nadie; quien abre Torno desde su icono, tampoco: viene a tocar.
+      if (isCaptureMode(location.search) || isInstalled(window)) {
         this.stageWanted.set(true);
         return;
       }

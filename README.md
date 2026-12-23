@@ -21,6 +21,7 @@ Pieza de portfolio de [Iván Chesa Lapena](https://ivanchesa.com), desarrollador
 - **Deshacer y rehacer** (3 estados por capa), **cambios de sonido en cola** hasta el siguiente compás y exactos a la muestra.
 - **Proyecto `.torno`** para guardar y cargar, **WAV estéreo de 24 bits** de la mezcla y de cada pista, y **autoguardado** local con recuperación.
 - **Un aparato 3D de verdad**: se gira, se inspecciona, se despieza y la cámara viaja hasta cada control desde la guía.
+- **Instalable y sin conexión**: la primera vez que se toca, el navegador guarda la web (`@angular/service-worker`), y desde entonces se abre, suena y graba sin red. El HTML sale siempre de la red cuando la hay: quien lo tiene instalado recibe cada versión nueva al abrirlo.
 - **Accesible**: cada pieza del 3D es un elemento HTML enfocable con su etiqueta en español; todo se toca con teclado, con lector de pantalla y **sin WebGL** (el plato HTML).
 - **Privado**: 0 cookies, 0 analítica, 0 peticiones a terceros y 0 peticiones de red al grabar, guardar o exportar.
 
@@ -100,13 +101,14 @@ Por fases, con un plan escrito antes de programar y una revisión independiente 
 - `npm start`: servidor de desarrollo (compila el worklet en modo vigilancia). Con `-- --host 0.0.0.0`, accesible desde el móvil en la red local.
 - `npm test`: tests unitarios (Vitest en Node para el núcleo de audio y Vitest con jsdom para Angular).
 - `npm run lint`: tipos de cada capa, ESLint (con las capas de la arquitectura) y Prettier.
-- `npm run build`: build estático con prerenderizado en `dist/torno/browser`, preparado para Cloudflare Pages (rutas como `ruta.html`, `404.html` y `_headers` con la CSP).
+- `npm run build`: build estático con prerenderizado en `dist/torno/browser`, preparado para Cloudflare Pages (rutas como `ruta.html`, `404.html` y `_headers` con la CSP) y con la lista de lo que guarda el *service worker* (`scripts/service-worker.mjs`).
 - `node scripts/serve-pages.mjs`: el build en `http://localhost:4300`, servido por `wrangler pages dev` como en Cloudflare Pages (`npm run build` antes).
 - `npm run e2e`: Playwright (Chromium y WebKit) contra `ng serve` y contra el build servido como en Pages (`npm run build` antes). Usa los puertos 4317 y 4318; con dos copias del repositorio a la vez, cada una los suyos: `E2E_DEV_PORT` y `E2E_STATIC_PORT` (y `LIGHTHOUSE_PORT`, el de `npm run lighthouse`).
 - `npm run check`: lint, tests, build, presupuestos de tamaño y límites de Pages. Obligatorio antes de cerrar una fase.
 - `npm run capturas -- --fase=N`: capturas deterministas (`?captura=1`) en `docs/informes/img/fase-N/` (`npm run build` antes).
 - `node scripts/readme-gif.mjs`: el GIF de este README, grabado del build con la GPU (`npm run build` antes).
 - `node scripts/render-poster.mjs`: las imágenes de la web renderizadas con el propio motor (los pósteres del 3D, los renders de las secciones y la imagen Open Graph) en `src/images/` (`npm run build` antes y después).
+- `node scripts/render-icons.mjs`: los iconos de la aplicación instalada, a partir de `public/favicon.svg` y de los colores de la web, en `public/iconos/`.
 - `node scripts/loop-anatomy.mjs`: las formas de onda de «Anatomía de un bucle», con la misma síntesis (si cambia un sonido).
 - `node scripts/capture-maqueta.mjs`: las capturas de la maqueta de la portada (`docs/maqueta/`).
 - `node scripts/verify-pages.mjs <URL> [--build dist/torno/browser]`: comprueba un despliegue como con `curl` (rutas, redirecciones, 404, cabeceras, caché y que sirve ese build).

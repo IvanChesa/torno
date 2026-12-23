@@ -1,14 +1,18 @@
 import { Component, computed, effect, ElementRef, inject, viewChild } from '@angular/core';
+import { OfflineApp } from '../../core/offline-app';
 import { SESSION_CONTENT, SessionStore } from '../../state';
 import { FIRST_LOOP_CONTENT } from './first-loop.content';
 import { FirstLoopProgress } from './first-loop-progress';
 import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
+import { focusControl } from './spotlight';
+import { UPDATE_CONTENT } from './update.content';
 
 /**
  * Avisos alrededor del instrumento: el estado del audio («Toca para activar el sonido», reposo…),
  * los errores (en una región `role="alert"` que siempre está), recuperar el autoguardado, la chuleta
- * de atajos (con el botón que relanza la guía «Tu primer bucle») y el aviso de que la sesión se
- * autoguarda en este navegador.
+ * de atajos (con el botón que relanza la guía «Tu primer bucle»), la versión nueva que se ha
+ * publicado con la página abierta (`OfflineApp`) y el aviso de que la sesión se autoguarda en este
+ * navegador.
  */
 @Component({
   selector: 'trn-instrument-notices',
@@ -112,6 +116,21 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
         </div>
       </section>
     }
+    <div class="update" [class.panel]="updateReady()">
+      <p class="notice" role="status">
+        @if (updateReady()) {
+          {{ updateText.ready }}
+        }
+      </p>
+      @if (updateReady()) {
+        <div class="actions">
+          <button type="button" class="button" (click)="reload()">{{ updateText.reload }}</button>
+          <button type="button" class="button button--secondary" (click)="postponeUpdate()">
+            {{ updateText.later }}
+          </button>
+        </div>
+      }
+    </div>
     <p class="autosave">
       {{ text.autosave.note }}
       <button type="button" class="link-button" (click)="store.clearAutosave()">
@@ -157,6 +176,11 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
       padding: var(--space-5);
       border-radius: var(--radius-panel);
       background: var(--color-surface);
+    }
+
+    /* Sin versión nueva, solo queda su región viva: que no ocupe sitio en la rejilla. */
+    .update:not(.panel) {
+      display: contents;
     }
 
     .actions {
@@ -223,6 +247,7 @@ export class InstrumentNotices {
   protected readonly guideText = FIRST_LOOP_CONTENT;
   protected readonly engineText = SESSION_CONTENT.engine;
   protected readonly recoveryText = SESSION_CONTENT.recovery;
+  protected readonly updateText = UPDATE_CONTENT;
   protected readonly shortcuts = [...this.text.help.shortcuts, ...this.text.help.controls];
 
   /** Aviso del estado del audio (o `null` si suena con normalidad). */
@@ -250,6 +275,20 @@ export class InstrumentNotices {
     };
   });
 
+  /**
+   * Hay una versión nueva, y se puede decir: nunca mientras se graba o se guarda, ni con la pregunta
+   * de recuperar sin contestar (primero una cosa y luego la otra).
+   */
+  protected readonly updateReady = computed(
+    () =>
+      this.offline.updateReady() &&
+      this.store.audio().recording === 'idle' &&
+      this.store.busy() === 'idle' &&
+      this.store.recovery() === null,
+  );
+
+  private readonly offline = inject(OfflineApp);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly guide = inject(FirstLoopProgress);
   /** «Cancelar», el primero al pedir confirmación: el foco pasa a él (el botón pulsado se ha ido). */
   private readonly cancelRecoverButton = viewChild<ElementRef<HTMLButtonElement>>('cancelRecover');
@@ -260,6 +299,18 @@ export class InstrumentNotices {
 
   protected closeHelp(): void {
     this.store.input({ type: 'toggle-help' });
+  }
+
+  /** «Recargar», con lo que haya en las capas ya autoguardado. Si no se puede guardar, no recarga. */
+  protected async reload(): Promise<void> {
+    if (await this.store.saveNow()) this.offline.reload();
+  }
+
+  /** «Ahora no»: el aviso se va y el foco pasa a la tecla de reproducir, para no perderse. */
+  protected postponeUpdate(): void {
+    this.offline.postpone();
+    const instrument = this.host.nativeElement.parentElement;
+    if (instrument) focusControl(instrument, 'play');
   }
 
   /** La guía, otra vez: la chuleta se cierra y el foco pasa a ella. */
