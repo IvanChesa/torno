@@ -1,0 +1,432 @@
+/**
+ * La platina: prepara la canción que se pone y se la da al núcleo por páginas (PLAN fase 12).
+ *
+ * - **Una incluida** la renderiza una copia del worker de síntesis solo para ella, y empieza a sonar
+ *   en cuanto lleva ventaja de sobra para no quedarse sin música (`leadProgress`). Lo demás sigue
+ *   llegando mientras suena.
+ * - **Un archivo del equipo** llega entero (`song-file.ts`).
+ *
+ * Solo se prepara una a la vez: pedir otra, o quitarla, cancela la anterior. Durante una toma el
+ * núcleo no cambia de canción, así que la que esté lista espera a que acabe.
+ */
+import { SONG_TRACK } from '../core/constants';
+import {
+  PROTOCOL_VERSION,
+  isCurrentMessage,
+  type CoreCommandBody,
+  type CoreStatus,
+  type Notice,
+  type SongData,
+  type SongSource,
+  type SynthWorkerRequest,
+  type SynthWorkerResponse,
+} from '../core/protocol';
+import { createSynthWorker } from './synth-worker';
+
+/** Una canción que se está preparando. */
+export interface SongLoading {
+  readonly source: SongSource;
+  /** El id de la canción incluida o el nombre del archivo. */
+  readonly id: string;
+  /** Lo que lleva de lo que necesita para empezar a sonar, de 0 a 1; `null` si no se puede saber. */
+  readonly progress: number | null;
+}
+
+/** Cómo se pone una canción. */
+export interface SongOptions {
+  readonly level: number;
+  readonly filter: number;
+  readonly repeat: boolean;
+  /** ¿Suena en cuanto está? */
+  readonly play: boolean;
+  /** El sitio que tenía en la sesión que se abre; sin él, la coloca el núcleo. */
+  readonly place?: SongPlace;
+}
+
+/** El sitio de una canción en una sesión guardada. */
+export interface SongPlace {
+  /** Pulso en el que empieza. */
+  readonly startBeat: number;
+  /** Tempo del transporte, que puede no ser el de la canción. */
+  readonly tempo: number;
+}
+
+/** Lo que mide una canción a la frecuencia del contexto: como en `SongData`. */
+export type SongHead = Pick<SongData, 'frames' | 'bpm' | 'barFrame' | 'gain'>;
+
+/** Una canción entera, ya en páginas. */
+export interface ReadySong extends SongHead {
+  readonly pages: readonly Int16Array<ArrayBuffer>[];
+}
+
+export type SongErrorCode =
+  /** Una canción incluida no se ha podido preparar. */
+  | 'song-failed'
+  /** El archivo no es de un formato que este navegador sepa leer. */
+  | 'song-format'
+  /** El formato es de los que lee, pero el archivo no está bien. */
+  | 'song-damaged'
+  | 'song-too-long'
+  | 'song-memory'
+  /** El navegador no deja leer el archivo. */
+  | 'file-read';
+
+/** Una canción que no se ha podido preparar, y por qué. */
+export class SongError extends Error {
+  constructor(readonly code: SongErrorCode) {
+    super(code);
+  }
+}
+
+/** Lo que la platina necesita del motor. */
+export interface SongDeckHost {
+  /** Envía un comando al núcleo. */
+  send(command: CoreCommandBody, transfer?: Transferable[]): void;
+  /** ¿Puede cambiar de canción el núcleo ahora mismo? Durante una toma, no. */
+  canSetSong(): boolean;
+  /** A cuántas veces su velocidad sonaría una canción de `bpm`. */
+  songSpeed(bpm: number): number;
+  onLoading(loading: SongLoading | null): void;
+  onError(code: SongErrorCode): void;
+}
+
+/** Con menos música que esta por delante, no empieza a sonar. */
+const MIN_LEAD_SECONDS = 2;
+/** Parte del ritmo que lleva el render con la que se cuenta: hay trozos con mucha más música que otros. */
+const RENDER_PACE = 0.7;
+/** Sin noticias del worker en este tiempo, se da por perdido. */
+const WORKER_TIMEOUT_MS = 20_000;
+
+/**
+ * Cuánto de lo necesario para empezar a sonar está ya hecho (1: puede empezar), de una canción de
+ * `seconds` que lleva `done` segundos renderizados en `elapsed` y que sonaría a `speed` veces su
+ * velocidad. Si el render va más deprisa que la música, basta con un margen; si va más despacio, la
+ * ventaja tiene que durar hasta que el render acabe: d ≥ s · (1 − ritmo / velocidad).
+ */
+export function leadProgress(
+  seconds: number,
+  done: number,
+  elapsed: number,
+  speed: number,
+): number {
+  if (done >= seconds) return 1;
+  if (done <= 0) return 0;
+  const pace = elapsed > 0 ? (RENDER_PACE * done) / elapsed : Infinity;
+  const lead = Math.max(MIN_LEAD_SECONDS, seconds * (1 - pace / speed));
+  return Math.min(1, done / Math.min(seconds, lead));
+}
+
+/** Una canción que se prepara o que está llegando al núcleo. */
+interface Job {
+  readonly serial: number;
+  readonly source: SongSource;
+  readonly id: string;
+  readonly sampleRate: number;
+  readonly place: SongPlace | undefined;
+  /** Empieza a prepararla. Se repite si el núcleo no ha podido quedársela. */
+  readonly start: () => void;
+  level: number;
+  filter: number;
+  repeat: boolean;
+  play: boolean;
+  head: SongHead | null;
+  /** Páginas que aún no tiene el núcleo. */
+  pages: Int16Array<ArrayBuffer>[];
+  /** Muestras preparadas y lo que se ha tardado, en segundos. */
+  done: number;
+  elapsed: number;
+  progress: number | null;
+  /** Ya se le ha dado al núcleo: lo que llegue después va detrás. */
+  sent: boolean;
+  worker: Worker | null;
+  timeout: ReturnType<typeof setTimeout> | undefined;
+}
+
+let nextSerial = 1;
+
+export class SongDeck {
+  readonly #host: SongDeckHost;
+  readonly #createWorker: () => Worker;
+  /** La que se está preparando. La que suena sigue hasta que esta entra. */
+  #next: Job | null = null;
+  /** La que ya tiene el núcleo, mientras le quede música por llegar. */
+  #current: Job | null = null;
+
+  constructor(host: SongDeckHost, createWorker = () => createSynthWorker('torno-cancion')) {
+    this.#host = host;
+    this.#createWorker = createWorker;
+  }
+
+  /** La canción que se está preparando, o `null`. */
+  get loading(): SongLoading | null {
+    const job = this.#next;
+    return job && { source: job.source, id: job.id, progress: job.progress };
+  }
+
+  /** ¿Le sigue llegando música a la que tiene el núcleo? */
+  get delivering(): boolean {
+    return this.#current !== null;
+  }
+
+  /** Prepara una canción incluida, a la frecuencia del contexto. */
+  loadLibrary(id: string, sampleRate: number, options: SongOptions): void {
+    const job = this.#begin('library', id, sampleRate, options, () => this.#render(job));
+    job.start();
+  }
+
+  /**
+   * Prepara un archivo del equipo. `read` lo lee entero (o falla con un `SongError`); si entretanto
+   * se cancela, `alive` le dice que lo deje.
+   */
+  loadFile(
+    name: string,
+    sampleRate: number,
+    read: (alive: () => boolean) => Promise<ReadySong>,
+    options: SongOptions,
+  ): void {
+    const job = this.#begin('file', name, sampleRate, options, () => {
+      read(() => this.#next === job).then(
+        ({ pages, ...head }) => {
+          if (this.#next !== job) return;
+          job.head = head;
+          job.pages = [...pages];
+          job.done = head.frames;
+          this.#advance(job);
+        },
+        (error: unknown) => this.#fail(job, error instanceof SongError ? error.code : 'file-read'),
+      );
+    });
+    job.start();
+  }
+
+  /** Deja la canción que se estuviera preparando. La que ya tiene el núcleo no se toca. */
+  cancel(): void {
+    if (!this.#next) return;
+    this.#close(this.#next);
+    this.#next = null;
+    this.#host.onLoading(null);
+  }
+
+  /** Lo que se toca mientras se prepara una canción vale también para ella. */
+  onCommand(command: CoreCommandBody): void {
+    switch (command.type) {
+      // El núcleo se queda sin canción: ni la que viene ni lo que falte de la que hay.
+      case 'set-song':
+      case 'load-session':
+      case 'reset':
+        this.cancel();
+        this.#finish();
+        return;
+    }
+    const job = this.#next;
+    if (!job) return;
+    switch (command.type) {
+      case 'play':
+        job.play = true;
+        return;
+      case 'pause':
+      case 'stop':
+      case 'standby':
+        job.play = false;
+        return;
+      case 'set-level':
+        if (command.layer === SONG_TRACK) job.level = command.level;
+        return;
+      case 'set-filter':
+        if (command.layer === SONG_TRACK) job.filter = command.amount;
+        return;
+      case 'set-song-repeat':
+        job.repeat = command.repeat;
+        return;
+    }
+  }
+
+  /** Con cada estado del núcleo: si ya la tiene, si no la ha querido o si puede entrar. */
+  onStatus(status: CoreStatus): void {
+    const job = this.#next;
+    if (!job) return;
+    if (job.sent) {
+      for (let i = 0; i < status.noticeCount; i++) {
+        if (this.#refused(job, status.notices[i]!)) return;
+      }
+      if (status.song.serial === job.serial) this.#arrived(job);
+    } else if (job.head) {
+      this.#advance(job);
+    }
+  }
+
+  #begin(
+    source: SongSource,
+    id: string,
+    sampleRate: number,
+    { level, filter, repeat, play, place }: SongOptions,
+    start: () => void,
+  ): Job {
+    if (this.#next) this.#close(this.#next);
+    const progress = source === 'library' ? 0 : null;
+    this.#next = {
+      serial: nextSerial++,
+      source,
+      id,
+      sampleRate,
+      place,
+      start,
+      level,
+      filter,
+      repeat,
+      play,
+      head: null,
+      pages: [],
+      done: 0,
+      elapsed: 0,
+      progress,
+      sent: false,
+      worker: null,
+      timeout: undefined,
+    };
+    this.#host.onLoading({ source, id, progress });
+    return this.#next;
+  }
+
+  // --- Una canción incluida ----------------------------------------------------------------------
+
+  #render(job: Job): void {
+    const worker = this.#createWorker();
+    job.worker = worker;
+    worker.onmessage = (event: MessageEvent<unknown>) => {
+      if (job.worker !== worker || !isCurrentMessage(event.data)) return;
+      this.#watch(job);
+      const message = event.data as SynthWorkerResponse;
+      switch (message.type) {
+        case 'song': {
+          const { frames, bpm, barFrame } = message;
+          job.head = { frames, bpm, barFrame, gain: 1 };
+          return;
+        }
+        case 'song-page':
+          job.pages.push(message.page);
+          job.done += message.page.length / 2;
+          job.elapsed = message.renderMs / 1000;
+          this.#advance(job);
+          if (job.done === job.head?.frames) this.#close(job);
+          return;
+        case 'error':
+          this.#fail(job, 'song-failed');
+          return;
+      }
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      this.#fail(job, 'song-failed');
+    };
+    this.#watch(job);
+    const request: SynthWorkerRequest = {
+      v: PROTOCOL_VERSION,
+      type: 'render-song',
+      id: job.serial,
+      song: job.id,
+      sampleRate: job.sampleRate,
+    };
+    worker.postMessage(request);
+  }
+
+  #watch(job: Job): void {
+    clearTimeout(job.timeout);
+    job.timeout = setTimeout(() => this.#fail(job, 'song-failed'), WORKER_TIMEOUT_MS);
+  }
+
+  /** Suelta el worker: lo que tuviera a medias, y su memoria, se van con él. */
+  #close(job: Job): void {
+    clearTimeout(job.timeout);
+    job.worker?.terminate();
+    job.worker = null;
+    if (this.#current === job) this.#current = null;
+  }
+
+  /** Deja de traer lo que le falte a la canción que tiene el núcleo. */
+  #finish(): void {
+    if (this.#current) this.#close(this.#current);
+  }
+
+  /** Avisa de que no ha salido, salvo que ya nadie la espere. */
+  #fail(job: Job, code: SongErrorCode): void {
+    if (job !== this.#next && job !== this.#current) return;
+    this.#close(job);
+    if (job === this.#next) this.cancel();
+    this.#host.onError(code);
+  }
+
+  // --- Hacia el núcleo ---------------------------------------------------------------------------
+
+  /** Le da al núcleo lo que haya, si ya es el momento. */
+  #advance(job: Job): void {
+    const { head, pages } = job;
+    if (!head) return;
+    if (job.sent) {
+      job.pages = [];
+      if (pages.length === 0) return;
+      this.#host.send({ type: 'append-song', serial: job.serial, pages }, buffersOf(pages));
+      return;
+    }
+    const speed = job.place && head.bpm > 0 ? job.place.tempo / head.bpm : undefined;
+    const progress = leadProgress(
+      head.frames / job.sampleRate,
+      job.done / job.sampleRate,
+      job.elapsed,
+      speed ?? this.#host.songSpeed(head.bpm),
+    );
+    if (progress !== job.progress) {
+      job.progress = progress;
+      this.#host.onLoading({ source: job.source, id: job.id, progress });
+    }
+    if (progress === 1 && this.#host.canSetSong()) this.#put(job, head);
+  }
+
+  #put(job: Job, head: SongHead): void {
+    const { serial, source, id, level, filter, repeat, place, pages } = job;
+    job.sent = true;
+    job.pages = [];
+    const startBeat = place?.startBeat ?? null;
+    const song: SongData = {
+      ...head,
+      id,
+      source,
+      serial,
+      level,
+      filter,
+      repeat,
+      startBeat,
+      pages,
+    };
+    this.#host.send({ type: 'set-song', song }, buffersOf(pages));
+    if (place) this.#host.send({ type: 'set-tempo', bpm: place.tempo });
+    if (job.play) this.#host.send({ type: 'play' });
+  }
+
+  /** Ya la tiene el núcleo: a la de antes no le hace falta nada más. */
+  #arrived(job: Job): void {
+    this.#finish();
+    this.#next = null;
+    if (job.done !== job.head?.frames) this.#current = job;
+    this.#host.onLoading(null);
+  }
+
+  /**
+   * ¿No se ha quedado el núcleo con la canción? Si ha empezado una toma justo antes, se prepara otra
+   * vez (las páginas ya no están aquí) y espera a que acabe. Con lo demás, no hay nada que hacer.
+   */
+  #refused(job: Job, { command, code, reason }: Notice): boolean {
+    if (command !== 'set-song') return false;
+    if (code === 'locked' || reason === 'busy') {
+      this.#close(job);
+      Object.assign(job, { head: null, pages: [], done: 0, elapsed: 0, sent: false });
+      job.start();
+      return true;
+    }
+    if (code !== 'rejected') return false;
+    this.#fail(job, reason === 'no-memory' ? 'song-memory' : 'song-failed');
+    return true;
+  }
+}
+
+const buffersOf = (pages: readonly Int16Array<ArrayBuffer>[]) => pages.map((page) => page.buffer);

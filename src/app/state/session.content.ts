@@ -80,6 +80,26 @@ export const SESSION_CONTENT = {
       'AUTOGUARDADO LLENO',
       'El navegador no deja más espacio para el autoguardado. Guarda la sesión en un archivo.',
     ),
+    'song-failed': message(
+      'CANCIÓN NO DISPONIBLE',
+      'No se ha podido preparar esa canción. Prueba otra vez.',
+    ),
+    'song-format': message(
+      'FORMATO NO COMPATIBLE',
+      'Este navegador no sabe leer ese archivo. Prueba con un MP3, un WAV, un M4A o un OGG.',
+    ),
+    'song-damaged': message(
+      'ARCHIVO DAÑADO',
+      'Ese archivo está dañado o incompleto. No se ha cambiado nada.',
+    ),
+    'song-too-long': message(
+      'CANCIÓN DEMASIADO LARGA',
+      'Esa canción pasa de 6 minutos, que es lo que cabe. Prueba con otra más corta.',
+    ),
+    'song-memory': message(
+      'LA CANCIÓN NO CABE',
+      'No queda memoria para esa canción. Borra alguna capa o prueba con otra más corta.',
+    ),
     'no-web-audio': message(
       'SIN AUDIO',
       'Este navegador no tiene Web Audio: el instrumento no puede sonar.',

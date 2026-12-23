@@ -7,6 +7,7 @@
  *   tiene suspendido, espera a un toque («Toca para activar el sonido» / «Toca para reanudar»).
  * - **Comandos** hacia `LoopCore` (los de antes de que el nodo exista esperan en una cola) y
  *   **estado** de vuelta (≤ 30/s), que se reparte a quien escuche.
+ * - **Canción**: la prepara la platina (`song-deck.ts`), que se la da al núcleo según llega.
  * - **Micrófono** solo al grabar o calibrar, con `play-and-record` en la sesión de audio, y suelto
  *   al acabar la toma, en reposo y con la pestaña oculta.
  * - **Reposo**: cancela la toma, pausa, suelta el micrófono y suspende el contexto.
@@ -62,6 +63,8 @@ import {
 } from './latency';
 import { Microphone, MicrophoneError, type MicrophoneErrorCode } from './microphone';
 import { resampleSession } from './resample';
+import { SongDeck, type SongErrorCode, type SongLoading, type SongOptions } from './song-deck';
+import { createSynthWorker } from './synth-worker';
 import { holdAudioUnlock, onAudioUnlock, setAudioSessionType, unlockedContext } from './unlock';
 import { WORKLET_PATH } from './worklet-url.generated';
 
@@ -100,6 +103,7 @@ export type EngineErrorCode =
   | 'export-empty'
   /** El navegador no deja más espacio para el autoguardado. */
   | 'autosave-quota'
+  | SongErrorCode
   | MicrophoneErrorCode;
 
 export type MicState = 'off' | 'requesting' | 'on';
@@ -108,6 +112,8 @@ export type EngineEvent =
   | { readonly type: 'state'; readonly state: EngineState; readonly error: EngineErrorCode | null }
   | { readonly type: 'status'; readonly status: CoreStatus }
   | { readonly type: 'mic'; readonly mic: MicState }
+  /** La canción que se está preparando (`null` al entrar, al cancelarla o si falla). */
+  | { readonly type: 'song'; readonly loading: SongLoading | null }
   /** Algo no ha salido (el motor sigue funcionando): la interfaz lo cuenta. */
   | { readonly type: 'problem'; readonly code: EngineErrorCode };
 
@@ -173,6 +179,14 @@ export class AudioEngine {
   /** Cambia con cada «Grabar»: una petición cancelada no revive si después se hace otra. */
   #recordRequest = 0;
   #latency: LatencySetting = loadLatency();
+
+  readonly #songs = new SongDeck({
+    send: (command, transfer) => this.#post(command, transfer),
+    canSetSong: () => (this.#status?.recording ?? 'idle') === 'idle' && !this.#calibrationRun,
+    songSpeed: (bpm) => this.#songSpeed(bpm),
+    onLoading: (loading) => this.#emit({ type: 'song', loading }),
+    onError: (code) => this.#emit({ type: 'problem', code }),
+  });
 
   #synth: Worker | null = null;
   /**
@@ -383,6 +397,11 @@ export class AudioEngine {
 
   /** Envía un comando al núcleo (si el nodo aún no existe, espera en la cola). */
   send(command: CoreCommandBody, transfer: Transferable[] = []): void {
+    this.#songs.onCommand(command);
+    this.#post(command, transfer);
+  }
+
+  #post(command: CoreCommandBody, transfer: Transferable[] = []): void {
     const message = { v: PROTOCOL_VERSION, ...command } as CoreCommand;
     if (this.#node) this.#node.port.postMessage(message, transfer);
     else this.#queue.push({ command: message, transfer });
@@ -400,6 +419,7 @@ export class AudioEngine {
         this.#status = event;
         for (let i = 0; i < event.noticeCount; i++) this.#onNotice(event.notices[i]!);
         for (const waiter of this.#statusWaiters) waiter(event);
+        this.#songs.onStatus(event);
         this.#emit({ type: 'status', status: event });
         return;
       case 'session':
@@ -766,13 +786,7 @@ export class AudioEngine {
   }
 
   #renderSound(id: string, sampleRate: number): Promise<RenderSoundResponse> {
-    const worker = (this.#synth ??= new Worker(
-      new URL('../workers/synth.worker', import.meta.url),
-      {
-        type: 'module',
-        name: 'torno-sintesis',
-      },
-    ));
+    const worker = (this.#synth ??= createSynthWorker('torno-sintesis'));
     const request: SynthWorkerRequest = {
       v: PROTOCOL_VERSION,
       type: 'render-sound',
@@ -793,6 +807,36 @@ export class AudioEngine {
       worker.postMessage(request);
     });
     return withTimeout(response, REQUEST_TIMEOUT_MS);
+  }
+
+  // --- Canción ----------------------------------------------------------------------------------
+
+  /** Pone una canción incluida. Si ya es la que está puesta, vuelve al principio. */
+  playSong(id: string, options: SongOptions): void {
+    const song = this.#status?.song;
+    if (song?.present && song.source === 'library' && song.id === id && this.#wholeSong()) {
+      this.#songs.cancel();
+      this.#post({ type: 'restart-song' });
+      if (options.play) this.#post({ type: 'play' });
+      return;
+    }
+    void this.start();
+    const rate = (this.#context ?? unlockedContext())?.sampleRate;
+    if (rate) this.#songs.loadLibrary(id, rate, options);
+    else this.#emit({ type: 'problem', code: 'song-failed' });
+  }
+
+  /** ¿Está entera la canción que hay puesta, o llegando? (Si su render falló a medias, no.) */
+  #wholeSong(): boolean {
+    const song = this.#status?.song;
+    return song !== undefined && (song.loaded >= song.duration || this.#songs.delivering);
+  }
+
+  /** A cuántas veces su velocidad sonaría una canción: sin bucles, el tempo lo pone ella. */
+  #songSpeed(bpm: number): number {
+    const status = this.#status;
+    if (!status || bpm <= 0 || !status.layers.some((layer) => layer.hasContent)) return 1;
+    return status.bpm / bpm;
   }
 
   /**

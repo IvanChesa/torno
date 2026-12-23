@@ -22,6 +22,7 @@ export type {
   RecordOptions,
 } from './engine';
 export type { LatencyMode, LatencySetting } from './latency';
+export type { SongErrorCode, SongLoading, SongOptions, SongPlace } from './song-deck';
 export type {
   CoreCommandBody,
   CoreStatus,
