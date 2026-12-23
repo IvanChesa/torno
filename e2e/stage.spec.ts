@@ -102,6 +102,83 @@ for (const density of [1.5, 2]) {
   });
 }
 
+/** El color medio (RGB) de cada imagen. Se leen en una página en blanco: en la web, la CSP lo impide. */
+async function averageColors(page: Page, files: readonly Buffer[]): Promise<number[][]> {
+  const blank = await page.context().newPage();
+  const colors = await blank.evaluate(
+    (images) =>
+      Promise.all(
+        images.map(async (image) => {
+          const bytes = Uint8Array.from(atob(image), (char) => char.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes]));
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+          context.drawImage(bitmap, 0, 0);
+          const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+          const sum = [0, 0, 0];
+          for (let i = 0; i < data.length; i++) if (i % 4 < 3) sum[i % 4]! += data[i]!;
+          return sum.map((value) => value / (data.length / 4));
+        }),
+      ),
+    files.map((file) => file.toString('base64')),
+  );
+  await blank.close();
+  return colors;
+}
+
+// A pantalla completa, en una pantalla grande, el MSAA no cabe en la memoria de §5: se pintan todos
+// los píxeles y los cantos los suaviza un filtro (`scene/output.ts`). El póster, una captura del
+// propio motor, dice de qué color tiene que verse el aparato en los dos sitios.
+test.describe('a pantalla completa, a 2×', () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 1280, height: 720 } });
+
+  test('el aparato se pinta con todos los píxeles y con el filtro, y se ve como en la página y en su póster', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(120_000);
+    await page.goto('/?captura=1&diagnostico=1');
+    await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+    const poster = await stage(page)
+      .locator('.stage3d__poster')
+      .evaluate((image: HTMLImageElement) => image.currentSrc);
+    const figures = page.locator('trn-stage-dev .dev__line').first();
+    /** El aparato entero y el centro de su tecla de reproducir. */
+    const look = async () => {
+      const box = (await page.locator('trn-stage-controls [data-control="play"]').boundingBox())!;
+      const [width, height] = [box.width / 3, box.height / 3];
+      const clip = { x: box.x + width, y: box.y + height, width, height };
+      return [await stage(page).screenshot(), await page.screenshot({ clip })];
+    };
+    await expect(figures).toContainText('high 2× · MSAA 4');
+    const inPage = await look();
+
+    await page.getByRole('button', { name: 'Pantalla completa' }).click();
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await expect(figures).toContainText('high 2× · filtro', { timeout: 15_000 });
+    const memory = Number(/([\d.]+) MB/.exec((await figures.textContent())!)![1]);
+    expect(memory).toBeLessThanOrEqual(96);
+    const pixels = await stage(page)
+      .locator('canvas')
+      .evaluate((canvas: HTMLCanvasElement) => canvas.width / canvas.clientWidth);
+    expect(pixels).toBeCloseTo(2, 2);
+    const full = await look();
+    await page.evaluate(() => document.exitFullscreen());
+
+    const [reference, ...colors] = await averageColors(page, [
+      await (await page.request.get(poster)).body(),
+      ...inPage,
+      ...full,
+    ]);
+    for (const [whole, key] of [colors.slice(0, 2), colors.slice(2)] as [number[], number[]][]) {
+      for (const channel of [0, 1, 2]) {
+        expect(Math.abs(whole[channel]! - reference![channel]!)).toBeLessThan(3);
+      }
+      // La tecla, cobalto, en su sitio.
+      expect(key[2]! - key[0]!).toBeGreaterThan(80);
+    }
+  });
+});
+
 test.describe('escenario 3D', () => {
   test('llega con su póster, se funde al primer fotograma, pasa axe y no da errores', async ({
     page,

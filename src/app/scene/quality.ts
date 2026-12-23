@@ -1,7 +1,8 @@
 /**
  * Niveles de calidad del 3D (PLAN §4.6 y §5): lo que se pinta por píxel CSS, los segmentos de las
  * piezas torneadas y el tamaño del entorno y de las texturas. Lógica pura, sin `three`: se prueba en
- * Node. Los cantos se suavizan siempre (MSAA), en todos los niveles.
+ * Node. Los cantos se suavizan siempre, en todos los niveles: con MSAA si cabe en la memoria y, si
+ * no, con un filtro (`output.ts`).
  *
  * El nivel inicial sale del dispositivo (el escritorio empieza en alto y el móvil en bajo, como
  * mide §5) y **solo baja**, nunca sube solo: si los FPS no llegan mientras algo se mueve, pasa al
@@ -86,34 +87,42 @@ export function initialQuality(device: DeviceHints): QualityLevel {
   return weak ? 'medium' : 'high';
 }
 
-/** El lienzo en la página: su tamaño en píxeles CSS y las muestras de su MSAA (`1` o menos: sin él). */
+/** El lienzo en la página: su tamaño en píxeles CSS y las muestras de MSAA que da la tarjeta. */
 export interface CanvasSize {
   readonly width: number;
   readonly height: number;
   readonly samples: number;
 }
 
+/** Cómo se pinta el lienzo. */
+export interface CanvasPlan {
+  /** Los píxeles por píxel CSS. */
+  readonly pixelRatio: number;
+  /** Las muestras del MSAA; con `0`, los cantos los suaviza un filtro (`SceneOutput`). */
+  readonly samples: number;
+}
+
 /**
- * Píxeles por píxel CSS para un nivel: los de la pantalla, hasta el tope del nivel y sin que el
- * lienzo pase de su memoria. En la página caben siempre; el límite solo baja a pantalla completa en
- * pantallas grandes y densas. Ahí se prefiere pintar algo menos y con los cantos suaves: hasta la
- * fase 13, desde 1,5 se pintaba sin MSAA y los cantos se veían dentados.
+ * Cómo se pinta el lienzo en un nivel: con los píxeles de la pantalla, hasta el tope del nivel, y con
+ * MSAA si cabe en su memoria. En la página cabe siempre. A pantalla completa, en una pantalla grande,
+ * no: ahí se suaviza con el filtro, que ocupa la tercera parte, y si tampoco así caben, se pinta algo
+ * menos.
  *
- * En una pantalla densa puede bajar de 1: el lienzo tiene los mismos píxeles con cualquier escala del
- * sistema (un 4K al 125, al 150 o al 200 %). En una a 1×, nunca, aunque se pase de la memoria: pintar
- * menos de los que tiene y estirarlos se ve borroso.
+ * Menos de los que tiene la pantalla, solo en las densas: a 1× los píxeles son grandes, y estirarlos
+ * se ve borroso. Ahí se pintan todos aunque no quepan: pasa con un 4K al 100 %, con 101 MB en total.
  */
-export function pixelRatioFor(
+export function canvasPlan(
   level: QualityLevel,
   devicePixelRatio: number,
   { width, height, samples }: CanvasSize,
-): number {
-  if (!(devicePixelRatio > 1)) return 1;
+): CanvasPlan {
   const { maxPixelRatio, maxCanvasMb } = QUALITY[level];
-  // La memoria crece con el cuadrado de lo que se pinta por píxel CSS.
-  const atOne = drawingBufferBytes(width, height, samples);
-  const fits = atOne > 0 ? Math.sqrt((maxCanvasMb * 2 ** 20) / atOne) : Infinity;
-  return Math.min(devicePixelRatio, maxPixelRatio, fits);
+  const wanted = devicePixelRatio > 1 ? Math.min(devicePixelRatio, maxPixelRatio) : 1;
+  // Los píxeles por píxel CSS que caben: la memoria crece con su cuadrado.
+  const fits = (count: number) =>
+    Math.sqrt((maxCanvasMb * 2 ** 20) / drawingBufferBytes(width, height, count));
+  if (fits(samples) >= wanted) return { pixelRatio: wanted, samples };
+  return { pixelRatio: wanted > 1 ? Math.min(wanted, fits(0)) : 1, samples: 0 };
 }
 
 /** El nivel de debajo, o `null` si ya es el más bajo. */
@@ -196,13 +205,9 @@ export function textureBytes({ width, height, bytesPerTexel, mipmaps }: TextureS
 }
 
 /**
- * El lienzo: el búfer de color que se ve, el de detrás y el de profundidad (24 bits + 8 de
- * plantilla); con MSAA, el color y la profundidad multiplicados por las muestras, más la copia
- * resuelta.
+ * El lienzo (el que se ve y el de detrás) y el destino en el que se pinta (`SceneOutput`): su color y
+ * su profundidad y, con MSAA, otra vez los dos por cada muestra. A 4 bytes por píxel cada uno.
  */
 export function drawingBufferBytes(width: number, height: number, samples: number): number {
-  const pixels = width * height;
-  const color = 4 * pixels;
-  if (samples <= 1) return 3 * color;
-  return 2 * samples * color + 2 * color;
+  return 4 * width * height * (4 + 2 * samples);
 }

@@ -93,14 +93,16 @@ import {
   type SceneMotion,
   type Waveform,
 } from './options';
+import { SceneOutput } from './output';
 import { controlShapes, projectControls, type ControlShape } from './projection';
 import {
+  canvasPlan,
   drawingBufferBytes,
   FrameMonitor,
   initialQuality,
-  pixelRatioFor,
   QUALITY,
   textureBytes,
+  type CanvasPlan,
   type DeviceHints,
   type QualityLevel,
 } from './quality';
@@ -132,7 +134,7 @@ export type SceneEvent =
 export interface SceneStats {
   readonly quality: QualityLevel;
   readonly pixelRatio: number;
-  /** Las muestras del MSAA que ha dado el navegador (`0`: sin él). */
+  /** Las muestras del MSAA (`0`: sin él, con el filtro de `SceneOutput`). */
   readonly samples: number;
   readonly drawCalls: number;
   readonly triangles: number;
@@ -234,10 +236,12 @@ export function deviceHints(): DeviceHints {
 export class SceneEngine {
   readonly #canvas: HTMLCanvasElement;
   readonly #renderer: WebGLRenderer;
+  readonly #output: SceneOutput;
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(FOV, 1, 0.01, 10);
   readonly #onEvent: ((event: SceneEvent) => void) | undefined;
   readonly #capture: boolean;
+  /** Las muestras de MSAA que da la tarjeta (4, como el del lienzo de los navegadores). */
   readonly #samples: number;
   readonly #monitor: FrameMonitor;
   #level: QualityLevel;
@@ -269,6 +273,8 @@ export class SceneEngine {
   /** El `requestAnimationFrame` pedido, o 0. */
   #frame = 0;
   #frames = 0;
+  /** Lo del último fotograma, sin la copia al lienzo. */
+  #drawn = { calls: 0, triangles: 0 };
   #buildMs = 0;
   #ready = false;
   #lost = false;
@@ -310,14 +316,14 @@ export class SceneEngine {
     this.#monitor = new FrameMonitor(this.#level);
     this.#renderer = new WebGLRenderer({
       canvas: this.#canvas,
-      // Con MSAA siempre (no se puede cambiar con el contexto ya creado): si el lienzo no cabe en su
-      // memoria, se pinta a menos píxeles (`pixelRatioFor`).
-      antialias: true,
+      // El MSAA y la profundidad los lleva el destino en el que se pinta.
+      antialias: false,
+      depth: false,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    const gl = this.#renderer.getContext();
-    this.#samples = Number(gl.getParameter(gl.SAMPLES)) || 0;
+    this.#samples = Math.min(4, this.#renderer.capabilities.maxSamples);
+    this.#output = new SceneOutput(this.#renderer);
     this.#renderer.setClearColor(0x000000, 0);
     this.#renderer.toneMapping = NeutralToneMapping;
 
@@ -521,10 +527,12 @@ export class SceneEngine {
     if (this.#disposed || width <= 0 || height <= 0) return;
     // El mismo tamaño otra vez (el `ResizeObserver` avisa siempre al empezar a observar), salvo
     // decimales de píxel: nada que pintar.
+    const { pixelRatio, samples } = this.#canvasPlan();
     const same =
       Math.abs(width - this.#width) < 0.5 &&
       Math.abs(height - this.#height) < 0.5 &&
-      this.#pixelRatio(this.#width, this.#height) === this.#renderer.getPixelRatio();
+      pixelRatio === this.#renderer.getPixelRatio() &&
+      samples === this.#output.samples;
     if (same) return;
     this.#width = width;
     this.#height = height;
@@ -537,9 +545,9 @@ export class SceneEngine {
     return {
       quality: this.#level,
       pixelRatio: this.#renderer.getPixelRatio(),
-      samples: this.#samples,
-      drawCalls: info.render.calls,
-      triangles: info.render.triangles,
+      samples: this.#output.samples,
+      drawCalls: this.#drawn.calls,
+      triangles: this.#drawn.triangles,
       geometries: info.memory.geometries,
       textures: info.memory.textures,
       programs: info.programs?.length ?? 0,
@@ -602,6 +610,7 @@ export class SceneEngine {
     this.#highlight = null;
     this.#environment?.target.dispose();
     this.#environment = null;
+    this.#output.dispose();
     this.#renderer.dispose();
     // El contexto también, sin esperar al recolector: Chrome pierde el más antiguo pasados 16.
     this.#renderer.forceContextLoss();
@@ -823,6 +832,7 @@ export class SceneEngine {
       await this.#renderer.compileAsync(mesh, this.#camera, target);
       await yieldToMain();
     }
+    if (!this.#disposed) await this.#output.compile();
   }
 
   /**
@@ -904,16 +914,18 @@ export class SceneEngine {
 
   // --- Tamaño y encuadre --------------------------------------------------------------------------
 
-  /** Los píxeles por píxel CSS de un tamaño, con el nivel y la pantalla de ahora. */
-  #pixelRatio(width: number, height: number): number {
-    const size = { width, height, samples: this.#samples };
-    return pixelRatioFor(this.#level, globalThis.devicePixelRatio || 1, size);
+  /** Cómo se pinta el lienzo con el tamaño, el nivel y la pantalla de ahora. */
+  #canvasPlan(): CanvasPlan {
+    const size = { width: this.#width, height: this.#height, samples: this.#samples };
+    return canvasPlan(this.#level, globalThis.devicePixelRatio || 1, size);
   }
 
   #applySize(): void {
     if (this.#width <= 0 || this.#height <= 0) return;
-    this.#renderer.setPixelRatio(this.#pixelRatio(this.#width, this.#height));
+    const { pixelRatio, samples } = this.#canvasPlan();
+    this.#renderer.setPixelRatio(pixelRatio);
     this.#renderer.setSize(this.#width, this.#height, false);
+    this.#output.setSize(this.#canvas.width, this.#canvas.height, samples);
     this.#camera.aspect = this.#width / this.#height;
     this.#camera.updateProjectionMatrix();
     const build = this.#build;
@@ -1024,7 +1036,10 @@ export class SceneEngine {
       const disc = build.model.controls.get('disc');
       if (disc) disc.rotation.y = (time / 1000) * Math.PI;
     }
-    this.#renderer.render(this.#scene, this.#camera);
+    this.#output.render(this.#scene, this.#camera);
+    const { calls, triangles } = this.#renderer.info.render;
+    this.#drawn = { calls, triangles };
+    this.#output.present();
     this.#frames++;
     if (!this.#ready) {
       this.#ready = true;
@@ -1110,7 +1125,7 @@ export class SceneEngine {
     // El entorno: RGBA de media precisión (8 bytes por texel), sin mipmaps.
     const environment = this.#environment?.target;
     if (environment) bytes += environment.width * environment.height * 8;
-    bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, this.#samples);
+    bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, this.#output.samples);
     return bytes;
   }
 }
