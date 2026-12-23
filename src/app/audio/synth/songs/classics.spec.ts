@@ -1,5 +1,6 @@
-// Los tres clásicos, sobre el papel: que el arreglo respeta las notas de la obra, comprobadas contra
-// el análisis armónico y las melodías de las ediciones de docs/FUENTES.md. Cómo suenan se comprueba
+// Los tres clásicos, sobre el papel: que el arreglo respeta la obra nota a nota, comprobado contra una
+// segunda transcripción escrita de otra manera (por voces, por casillas y de aguda a grave) para que
+// una errata no pueda repetirse en las dos. Las ediciones, en docs/FUENTES.md. Cómo suenan se comprueba
 // en classics.render.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { ELISE } from './elise';
@@ -25,6 +26,54 @@ const pitches = (text: string) =>
     .map(pitch);
 const classes = (notes: readonly ScoreNote[]) =>
   [...new Set(notes.map(({ midi }) => midi % 12))].sort((a, b) => a - b);
+
+type Placed = readonly [beat: number, midi: number];
+/** Lo que se toca y cuándo, por orden y de grave a aguda. */
+const placed = (notes: readonly ScoreNote[]): Placed[] =>
+  notes.map(({ beat, midi }): Placed => [beat, midi]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+/**
+ * Lee compases escritos por casillas iguales: un nombre, la nota que entra; `/`, varias a la vez, de
+ * aguda a grave; `.`, ninguna.
+ */
+const grid = (text: string, firstBar: number, beatsPerBar: number): Placed[] =>
+  text
+    .split('|')
+    .flatMap((bar, index) => {
+      const cells = bar.trim().split(/\s+/);
+      return cells.flatMap((cell, place) =>
+        cell === '.'
+          ? []
+          : cell.split('/').map((name): Placed => {
+              const beat = (firstBar - 1 + index + place / cells.length) * beatsPerBar;
+              return [beat, pitch(name)];
+            }),
+      );
+    })
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+
+/**
+ * Las notas del arreglo que no son de la obra: ni las toca el piano en ese compás ni son de la escala
+ * (y una nota de la escala que la obra altera en ese compás tampoco vale).
+ */
+function strangers(song: Song, scaleText: string, original: readonly string[]): string[] {
+  const scale = new Set(scaleText.split(' ').map((name) => pitch(`${name}4`) % 12));
+  const work = original.flatMap((name) => track(song, name));
+  return song.tracks
+    .filter(({ name }) => !original.includes(name) && !/batería|platillo|escobillas/.test(name))
+    .flatMap(({ name, notes }) =>
+      notes.flatMap((note) => {
+        const bar = Math.floor(note.beat / song.beatsPerBar + 1e-9) + 1;
+        const played = new Set(classes(between(song, work, bar, bar)));
+        const pitchClass = note.midi % 12;
+        const altered = [1, 11].some((step) => {
+          const neighbour = (pitchClass + step) % 12;
+          return played.has(neighbour) && !scale.has(neighbour);
+        });
+        const fine = played.has(pitchClass) || (scale.has(pitchClass) && !altered);
+        return fine ? [] : [`${name}, compás ${bar}: ${note.midi}`];
+      }),
+    );
+}
 
 describe('el Preludio en do mayor', () => {
   /** El análisis armónico de la obra: el acorde de cada compás y, tras la barra, su bajo. */
@@ -66,13 +115,31 @@ describe('el Preludio en do mayor', () => {
   };
   const piano = track(PRELUDE, 'piano');
 
-  it('el piano toca la obra entera: 35 compases y 549 notas, con la armonía de Bach', () => {
+  /** Las cinco voces de los compases 1 a 32, cada una de corrido, de la más grave a la más aguda. */
+  const VOICES = [
+    `C4 C4 B3 C4  C4 C4 B3 B3  A3 D3 G3 G3  F3 F3 E3 E3
+     D3 G2 C3 C3  F2 F#2 Ab2 G2  G2 G2 G2 G2  G2 G2 G2 C2`,
+    `E4 D4 D4 E4  E4 D4 D4 C4  C4 A3 B3 Bb3  A3 Ab3 G3 F3
+     F3 D3 E3 G3  F3 C3 F3 F3  E3 D3 D3 Eb3  E3 D3 D3 C3`,
+    `G4 A4 G4 G4  A4 F#4 G4 E4  E4 D4 D4 E4  D4 D4 C4 A3
+     A3 G3 G3 Bb3  A3 A3 B3 G3  G3 G3 G3 A3  G3 G3 G3 G3`,
+    `C5 D5 D5 C5  E5 A4 D5 G4  G4 F#4 G4 G4  A4 F4 G4 C4
+     C4 B3 C4 C4  C4 C4 C4 B3  C4 C4 B3 C4  C4 C4 B3 Bb3`,
+    `E5 F5 F5 E5  A5 D5 G5 C5  C5 C5 B4 C#5  D5 B4 C5 F4
+     F4 F4 E4 E4  E4 Eb4 D4 D4  E4 F4 F4 F#4  G4 F4 F4 E4`,
+  ].map(pitches);
+
+  it('el piano toca la obra entera: 35 compases y 549 notas, voz por voz y con su armonía', () => {
     expect(piano).toHaveLength(34 * 16 + 5);
     ANALYSIS.forEach((symbol, index) => {
       const bar = between(PRELUDE, piano, index + 1, index + 1);
       const { tones, bass } = harmony(symbol);
       expect(classes(bar), `compás ${index + 1}: ${symbol}`).toEqual(tones);
       expect(bar[0]!.midi % 12, `bajo del compás ${index + 1}`).toBe(bass);
+      expect(
+        bar.slice(0, 5).map(({ midi }) => midi),
+        `compás ${index + 1}`,
+      ).toEqual(VOICES.map((voice) => voice[index]));
     });
   });
 
@@ -105,68 +172,95 @@ describe('el Preludio en do mayor', () => {
         }
       });
     }
+    // La contramelodía tiene notas de paso, pero siempre de la escala de ese compás.
+    expect(strangers(PRELUDE, 'C D E F G A B', ['piano'])).toEqual([]);
   });
 });
 
 describe('Para Elisa', () => {
-  const right = track(ELISE, 'piano, mano derecha');
-  const left = track(ELISE, 'piano, mano izquierda');
-  const melody = (first: number, last: number) =>
-    between(ELISE, right, first, last).map(({ midi }) => midi);
+  // Las dos manos por casillas: seis semicorcheas por compás o, donde hace falta, doce fusas.
   const THEME = `
-    E5 D#5 E5 B4 D5 C5 | A4 C4 E4 A4 | B4 E4 G#4 B4 | C5 E4 E5 D#5 |
-    E5 D#5 E5 B4 D5 C5 | A4 C4 E4 A4 | B4 E4 C5 B4`;
+    E5 D#5 E5 B4 D5 C5 | A4 . . C4 E4 A4 | B4 . . E4 G#4 B4 | C5 . . E4 E5 D#5 |
+    E5 D#5 E5 B4 D5 C5 | A4 . . C4 E4 A4 | B4 . . E4 C5 B4`;
+  const THEME_LEFT = `
+    . | A2 E3 A3 . . . | E2 E3 G#3 . . . | A2 E3 A3 . . . |
+    . | A2 E3 A3 . . . | E2 E3 G#3 . . .`;
+  const LINK = 'A4 . . B4 C5 D5';
+  const REST = 'A2 E3 A3 . . .';
   const SECOND = `
-    E5 G4 F5 E5 | D5 F4 E5 D5 | C5 E4 D5 C5 | B4 E4 E5 | E5 E6 D#5 | E5 D#5 E5 D#5`;
+    E5 . . G4 F5 E5 | D5 . . F4 E5 D5 | C5 . . E4 D5 C5 | B4 . . E4 E5 . |
+    . E5 E6 . . D#5 | E5 . . D#5 E5 D#5`;
+  const SECOND_LEFT = `
+    C3 G3 C4 . . . | G2 G3 B3 . . . | A2 E3 A3 . . . | E2 E3 E4 . . E4 |
+    E5 . . D#5 E5 . | . D#5 E5 . . .`;
+  const RUN = 'C5 G5 G4 G5 A4 G5 B4 G5 C5 G5 D5 G5 | E5 G5 C6 B5 A5 G5 F5 E5 D5 G5 F5 D5';
+  const EPISODE = `
+    A4 . . C5/E4 C5/F4 C5/G4/E4 |
+    C5 . . . . . . . F5 . . E5 | E5 . . . D5 . . . Bb5 . . A5 | A5 G5 F5 E5 D5 C5 |
+    Bb4 . . . A4 . . . A4 G4 A4 Bb4 | C5 . . . D5 D#5 | E5 . . E5 F5 A4 |
+    C5 . . . . . . . D5 . . B4 | ${RUN} | ${RUN} |
+    E5 F5 E5 D#5 E5 B4 E5 D#5 E5 B4 E5 D#5 | E5 . . B4 E5 D#5 | E5 . . B4 E5 D#5 |
+    E5 D#5 E5 D#5 E5 D#5`;
+  const EPISODE_LEFT = `
+    A2 E3 A3 C4/Bb3 C4/A3 C4/Bb3/G3 |
+    F3 A3 C4 A3 C4 A3 | F3 Bb3 D4 Bb3 D4 Bb3 | F3 E4 Bb3/G3/F3 E4 Bb3/G3/F3 E4 |
+    F3 A3 C4 A3 C4 A3 | F3 A3 C4 A3 C4 A3 | E3 A3 C4 A3 D4/D3 F3 |
+    G3 E4 G3 E4 G3 F4 | E4/C4 . . G4/F4 G4/E4 G4/F4/D4 | G4/E4/C4 . A3/F3 . B3/G3 . |
+    C4 . . G4/F4 G4/E4 G4/F4/D4 | G4/E4/C4 . A3/F3 . B3/G3 . |
+    B3/G#3 . . . . . | . | . | .`;
+  const RIGHT = [THEME, LINK, SECOND, THEME, EPISODE, THEME, LINK, SECOND, THEME, 'A4'];
+  const LEFT = [
+    ...[THEME_LEFT, REST, SECOND_LEFT, THEME_LEFT, EPISODE_LEFT],
+    ...[THEME_LEFT, REST, SECOND_LEFT, THEME_LEFT, 'A2/A1'],
+  ];
 
-  it('el tema suena entero en la caja de música y en el piano, y vuelve', () => {
-    const box = track(ELISE, 'caja de música').map((note) => ({ ...note, midi: note.midi - 12 }));
-    const highest = between(ELISE, box, 1, 7).filter(({ midi }) => midi >= pitch('C4'));
-    // La caja toca las dos manos: quito el la y el sol♯ del acompañamiento, que se cruzan.
-    const tune = highest.filter(({ beat, midi }) => !isAccompaniment(beat, midi, box));
-    expect(tune.map(({ midi }) => midi)).toEqual(pitches(THEME));
-    expect(melody(9, 15)).toEqual(pitches(THEME));
-    expect(melody(46, 52)).toEqual(pitches(THEME));
-    // Y empieza en la anacrusa.
-    expect(box.filter(({ beat }) => beat < 0).map(({ midi }) => midi)).toEqual(pitches('E5 D#5'));
-  });
-
-  it('la segunda parte lleva otra vez al tema, las dos veces', () => {
-    for (const bar of [17, 54]) {
-      expect(melody(bar, bar + 5)).toEqual(pitches(SECOND));
-      expect(melody(bar + 6, bar + 12)).toEqual(pitches(THEME));
+  it('el piano toca las dos manos de Beethoven, nota a nota, del compás 9 al 67', () => {
+    const hands = { derecha: RIGHT, izquierda: LEFT };
+    for (const [name, text] of Object.entries(hands)) {
+      const written = grid(text.join(' | '), 9, ELISE.beatsPerBar);
+      // Las dos notas de adorno, aparte.
+      const notes = track(ELISE, `piano, mano ${name}`).filter(({ beats }) => beats > 0.12);
+      const played = placed(notes).filter(([beat]) => beat < 45 - 0.2 || beat >= 45);
+      for (let bar = 9; bar <= 67; bar++) {
+        const inBar = ([beat]: Placed) => Math.floor(beat / ELISE.beatsPerBar + 1e-9) + 1 === bar;
+        const [is, should] = [played, written].map((all) => all.filter(inBar));
+        expect(
+          is!.map(([, midi]) => midi),
+          `mano ${name}, compás ${bar}`,
+        ).toEqual(should!.map(([, midi]) => midi));
+        is!.forEach(([beat], index) => expect(beat).toBeCloseTo(should![index]![0]));
+      }
+      expect(played).toHaveLength(written.length);
     }
-  });
-
-  it('el episodio en fa es el de Beethoven, con sus dos notas de adorno', () => {
-    const ornaments = right.filter(({ beat }) => beat < 45 && beat > 44.8);
+    const ornaments = track(ELISE, 'piano, mano derecha').filter(
+      ({ beat }) => beat < 45 && beat > 44.8,
+    );
     expect(ornaments.map(({ midi }) => midi)).toEqual(pitches('F4 A4'));
-    expect(melody(31, 37)).toEqual(
-      pitches(`C5 F5 E5 | E5 D5 Bb5 A5 | A5 G5 F5 E5 D5 C5 | Bb4 A4 A4 G4 A4 Bb4 |
-        C5 D5 D#5 | E5 E5 F5 A4 | C5 D5 B4`),
+  });
+
+  it('la caja de música toca lo mismo una octava más arriba, y al final lo vuelve a empezar', () => {
+    const box = track(ELISE, 'caja de música').map((note) => ({ ...note, midi: note.midi - 12 }));
+    const written = [
+      ...grid(`${THEME} | A4 . . . E5 D#5`, 1, ELISE.beatsPerBar),
+      ...grid(`${THEME_LEFT} | ${REST}`, 1, ELISE.beatsPerBar),
+    ].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    expect(placed(between(ELISE, box, 1, 8))).toEqual(written);
+    // Y empieza en la anacrusa.
+    expect(placed(box.filter(({ beat }) => beat < 0))).toEqual(
+      pitches('E5 D#5').map((midi, index) => [-0.5 + 0.25 * index, midi]),
     );
-    expect(melody(38, 39)).toEqual(
-      pitches('C5 G5 G4 G5 A4 G5 B4 G5 C5 G5 D5 G5 | E5 G5 C6 B5 A5 G5 F5 E5 D5 G5 F5 D5'),
+    // En la última vuelta va con la mano derecha, nota a nota, y cuando el piano calla sigue sola.
+    const right = track(ELISE, 'piano, mano derecha');
+    expect(placed(between(ELISE, box, 64, 66))).toEqual(placed(between(ELISE, right, 64, 66)));
+    expect(between(ELISE, box, 67, 70).map(({ midi }) => midi)).toEqual(
+      pitches('E5 D#5 E5 D#5 E5 B4 D5 C5 A4'),
     );
   });
 
-  it('la mano izquierda lleva la armonía: la menor y mi, y do y sol en la segunda parte', () => {
-    const roots = (first: number, last: number) =>
-      Array.from({ length: last - first + 1 }, (_, index) => {
-        const [bass] = between(ELISE, left, first + index, first + index);
-        return bass ? bass.midi : null;
-      });
-    const [A, E, C, G] = pitches('A2 E2 C3 G2');
-    expect(roots(9, 16)).toEqual([null, A, E, A, null, A, E, A]);
-    expect(roots(17, 20)).toEqual([C, G, A, E]);
+  it('lo que añade el arreglo es de la escala de cada compás', () => {
+    const work = ['piano, mano derecha', 'piano, mano izquierda', 'caja de música'];
+    expect(strangers(ELISE, 'A B C D E F G G#', work)).toEqual([]);
   });
-
-  /** Una nota del acompañamiento: la tercera de su compás en la mano izquierda, a medio compás. */
-  function isAccompaniment(beat: number, midi: number, notes: readonly ScoreNote[]): boolean {
-    const bar = Math.floor(beat / ELISE.beatsPerBar);
-    const low = notes.find((note) => note.beat === bar * ELISE.beatsPerBar && note.midi < 57);
-    return low !== undefined && beat === low.beat + 0.5 && midi > low.midi && midi < pitch('A4');
-  }
 });
 
 describe('la Gymnopédie n.º 1', () => {
@@ -182,29 +276,39 @@ describe('la Gymnopédie n.º 1', () => {
       .flatMap((token, index) => (/[-.]/.test(token) ? [] : [[4 * 3 + index, pitch(token)]]));
     const piano = track(GYMNOPEDIE, 'piano, melodía');
     const ocarina = track(GYMNOPEDIE, 'ocarina');
-    const played = [
-      ...between(GYMNOPEDIE, piano, 5, 12),
-      ...between(GYMNOPEDIE, ocarina, 13, 31),
-      ...between(GYMNOPEDIE, piano, 32, 39),
+    // Se la reparten: el piano, la ocarina, otra vez el piano, la ocarina en lo más alto y el piano.
+    const turns = [
+      { notes: piano, from: 0, until: 12 * 3 },
+      { notes: ocarina, from: 12 * 3, until: 21 * 3 },
+      { notes: piano, from: 21 * 3, until: 25 * 3 + 2 },
+      { notes: ocarina, from: 25 * 3 + 2, until: 31 * 3 },
+      { notes: piano, from: 31 * 3, until: 39 * 3 },
     ];
+    const played = turns.flatMap(({ notes, from, until }) =>
+      notes.filter(({ beat }) => beat >= from && beat < until),
+    );
     expect(played.map(({ beat, midi }) => [beat, midi])).toEqual(written);
-    // En la parte central, el piano y la ocarina van a la vez.
-    const middle = (notes: readonly ScoreNote[]) =>
-      between(GYMNOPEDIE, notes, 22, 31).map(({ beat, midi }) => [beat, midi]);
-    expect(middle(piano)).toEqual(middle(ocarina));
+    // Y nadie más la toca, salvo el piano una octava por encima de la ocarina.
+    expect(piano.length + ocarina.length).toBe(written.length);
+    expect(placed(track(GYMNOPEDIE, 'piano, octava'))).toEqual(
+      placed(ocarina.filter(({ beat }) => beat >= 25 * 3)).map(([beat, midi]) => [beat, midi + 12]),
+    );
   });
 
-  it('el bajo se mece entre sol y re, y el acorde cae siempre en el segundo tiempo', () => {
-    const hand = track(GYMNOPEDIE, 'piano, mano izquierda');
-    const basses = Array.from({ length: 39 }, (_, bar) => {
-      const [first, second] = between(GYMNOPEDIE, hand, bar + 1, bar + 1);
-      expect(first!.beat).toBe(3 * bar);
-      if (bar < 36) expect(second!.beat, `compás ${bar + 1}`).toBe(3 * bar + 1);
-      return first!.midi;
-    });
-    expect(basses).toEqual(
-      pitches(`${'G2 D2 '.repeat(8)} F#2 B1 E2 E2 D2 A1 D2 D2 D2 D2 D2 D2 D2 D2 D2
-        E2 E2 E2 E2 E2 E2 A2 D2`),
-    );
+  it('la mano izquierda es la de Satie: el bajo en el primer tiempo y el acorde en el segundo', () => {
+    const HAND = `
+      ${'G2 F#4/D4/B3 . | D2 F#4/C#4/A3 . | '.repeat(8)}
+      F#2 F#4/C#4/A3 . | B1 F#4/D4/B3 . | E2 B3/G3 . | E2 G4/D4/B3 . |
+      D2 D4/A3/F3 . | A1 E4/C4/A3 . | D2 E4/B3/G3 . | D2 E4/B3/G3/D3 . |
+      D2 D4/A3/E3/C3 . | D2 D4/A3/F#3/C3 . | D2 F4/C4/A3 . | D2 E4/C4/A3 . |
+      D2 E4/B3/G3/D3 . | D2 D4/A3/E3/C3 . | D2 D4/A3/F#3/C3 . |
+      E2 G4/E4/B3 . | E2 A4/F4/D4/A3 . | E2 F4/C4/A3 . | E2 A4/E4/C4 . |
+      E2 A4/F4/C4/A3 . | E2 D4/A3/B2 G4/D4/B3/E3 | A4/E4/C4/G3/A2 . . | A4/F4/D4/D3/A2/D2 . .`;
+    expect(placed(track(GYMNOPEDIE, 'piano, mano izquierda'))).toEqual(grid(HAND, 1, 3));
+  });
+
+  it('lo que añade el arreglo es de la escala de cada compás', () => {
+    const work = ['piano, melodía', 'piano, mano izquierda', 'ocarina', 'piano, octava'];
+    expect(strangers(GYMNOPEDIE, 'D E F# G A B C#', work)).toEqual([]);
   });
 });
