@@ -584,3 +584,31 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE G (fase 11, rediseño «Mar
 
 - 22-12-2026 · Arreglados con el OK de Iván («Arréglalos») los dos fallos pequeños que salieron al publicar la 1.2.0, y fusionados en `main` con su OK («Publícala») para la **1.2.1** (`ba553cd`, fusión `319a2ca`): «Grabar» nada más salir del reposo espera al audio en vez de perderse (`bff5511`), y la comprobación del despliegue se repite mientras termina de llegar, en vez de dar la alarma (`c1ec356`). La revisión independiente encontró otro, desde la 1.0.0: con el audio aún cargando, el micrófono podía abrirse con la pestaña oculta (`5ba1e67`). `npm run check` en verde (665 tests en Node, 98 en Angular, los mismos pesos). Detalle en el informe de la fase 11, «Arreglos tras publicar». El CI de la rama, en verde (run 51177973849: 230 e2e y 10 comparaciones visuales). Las fases 12 y 13 tocan los mismos archivos (`engine.ts` y `verify-pages.mjs`): conviene que traigan `main` a su rama cuanto antes.
 - 23-12-2026 · Publicada la **1.2.1** en torno.ivanchesa.com (etiqueta `v1.2.1` sobre `319a2ca`), con el CI de `main` (run 51180754427), staging (run 51182529687) y producción (run 51285557354) en verde. La publicación se quedó a medias la noche del 22, al cerrarse la app, y se retomó por la mañana. En la web de verdad, «Grabar» ya no se pierde al salir del reposo (30 intentos), y la comprobación nueva del despliegue hizo falta en los dos: faltaban archivos por llegar en la primera vuelta y la segunda salió entera. Detalle en el informe de la fase 11, «Arreglos tras publicar».
+
+### Fase 13, mejoras (bloque I) · 2026-12-23 · lista, sin fusionar (a la espera del OK de Iván)
+
+Encargo de la sesión de estrategia: «Haz el BLOQUE I (fase 13, mejoras) en modo autónomo […] Para antes de fusionar y avísame.» Rama `fase-13-mejoras`, solo en local y en su propio worktree (`../torno-fase-13`): sin fusionar, sin push y sin etiqueta. Informe: `docs/informes/fase-13.md`. Al fusionar, su fila en «Fases».
+
+**Hecho.**
+- **«Tu primer bucle»** (13.a): una guía de cinco pasos para la primera visita, en su propia fila debajo del aparato. Avanza sola con el gesto (ratón, dedo o teclado), señala el control, se salta, se cierra y no vuelve; se relanza en «Atajos». Nunca suena nada por su cuenta.
+- **El aparato, más nítido** (13.b): cantos lisos a cualquier densidad y también a pantalla completa, hasta en un 5K, donde se pinta por franjas para no pasar de la memoria de §5; el vinilo, igual de negro en el móvil; el estado, legible en la pantalla del aparato con «Controles»; las imágenes de detalle, renderizadas de cerca.
+- **Instalable y sin conexión** (13.c). La condición de parada del plan no se ha dado: el HTML sale siempre de la red y todo lo demás lleva el hash en el nombre, así que una publicación llega a la primera. Probado con cuatro publicaciones seguidas de builds de verdad, incluida la vuelta a la 1.2.
+- **Accesibilidad** (13.d): las etiquetas de los iconos se cierran con Escape y aguantan el puntero; los temas de contraste de Windows, con todo a la vista.
+- **Cabos sueltos** (13.e): puertos del e2e por variable de entorno, imágenes con hash en el nombre, `verify-pages` comparándolas con el build, y §9 al día.
+- De paso, un fallo que ya estaba publicado: en el plato HTML, con el dedo, los diales de las capas se soltaban solos a los 22 px.
+
+**Métricas:** 708 tests en Node + 118 en Angular · 275 e2e en verde (17 saltados a propósito) · JS inicial de `/` 328,7 kB (328,6 en `main`; el aviso salta en 330) · chunk 3D 673,8 kB (669,1) · primera visita 541,6 kB sin el 3D (536,4) y 1,39 MB con él · VRAM en alto 49,9 MB a 1× (47,5), 68,5 a 1,5× y 94,5 a 2× (≤ 96), con 3 MB del entorno que el panel no contaba y que van sumados en las dos versiones; a pantalla completa, 95,9 como mucho · 144 fps en los nueve casos de densidad y nivel, y de 139 a 144 a pantalla completa · sin conexión, 39 archivos y 1,63 MB, que se bajan al tocar · Lighthouse móvil en este equipo, `/`: 95 · 100 · 100 con LCP de 2,50 s (`main`, en el mismo rato, 2,50); por HTTP/2, como en producción, 1,95 s (1,98).
+
+**Desviaciones** (informe, §4): en el móvil, «Controles» ya no enseña el aparato entero; a pantalla completa, en una pantalla grande, el aparato se pinta por franjas (solo se pasa de la memoria un 4K al 100 % en el nivel bajo: 50,6 MB, para 48); el diagrama de las capas no necesitaba cambios con «Marfil»; `session.store.ts` tiene un método más.
+
+**Revisión independiente** (`docs/revisiones/fase-13.md`), en tres rondas y sin Bloqueantes en ninguna:
+- **La primera:** CAMBIOS NECESARIOS. El Importante (en la primera visita, la página saltaba al llegar el 3D), los 3 Menores y las 3 Sugerencias, corregidos.
+- **La segunda,** de los arreglos: APROBADA CON CAMBIOS MENORES. Sus 3 Menores, corregidos: de ahí salen las franjas, en lugar de un filtro que emborronaba, y que la prueba en el iPhone sea condición.
+- **La tercera,** de las franjas: APROBADA CON CAMBIOS MENORES. Sus 3 Menores y la Sugerencia, corregidos: en un 4K, bajar de nivel ya no va peor, y la memoria cuenta esos 3 MB.
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 13»):
+- **El OK** para fusionar con `--no-ff` y publicar como **1.3.0** (la entrada del CHANGELOG, en el informe, §10).
+- **Los textos nuevos** (`reviewed: false`): la guía, el aviso de versión nueva y dos preguntas de la portada.
+- **En tus móviles**, las pruebas 27 a 30, y otra vez la 20. La 30, en el iPhone y en la vista previa, es condición para la etiqueta, con los fps: el 3D llega a la pantalla de otra forma.
+- **El primer CI:** cinco referencias visuales nuevas, y el LCP de `/`.
+- Aparte, y ya pasaba: a pantalla completa no se ven la chuleta de «Atajos» ni los avisos.
