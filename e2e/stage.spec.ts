@@ -36,6 +36,35 @@ async function approach(page: Page): Promise<void> {
   if (box) await page.mouse.move(box.x + 4, box.y + 4);
 }
 
+/**
+ * Llega con la rueda, como quien baja por la página, y vigila el sitio del instrumento fotograma a
+ * fotograma hasta que el 3D está listo: comparar solo el antes y el después no veía que en medio
+ * encogía y volvía (revisión de la fase 13, #1). Devuelve los altos por los que pasa y la suma de los
+ * saltos de la página, también los de justo después de un gesto.
+ */
+async function scrollToStage(page: Page): Promise<{ heights: number[]; shift: number }> {
+  const seen = await page.evaluateHandle(() => {
+    const place = document.querySelector('#instrumento .stage')!;
+    const result = { heights: new Set<number>(), shift: 0 };
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        result.shift += (entry as PerformanceEntry & { value: number }).value;
+      }
+    }).observe({ type: 'layout-shift' });
+    const frame = () => {
+      result.heights.add(Math.round(place.getBoundingClientRect().height));
+      requestAnimationFrame(frame);
+    };
+    frame();
+    return result;
+  });
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.wheel(0, 100);
+  await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+  return seen.evaluate(({ heights, shift }) => ({ heights: [...heights], shift }));
+}
+
 async function openStage(page: Page, url = '/'): Promise<void> {
   await page.goto(url);
   await approach(page);
@@ -158,8 +187,10 @@ test.describe('escenario 3D', () => {
         img.clientWidth / img.clientHeight,
       ]);
       expect(shown).toBeCloseTo(natural!, 1);
-      await approach(page);
-      await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+      const { heights, shift } = await scrollToStage(page);
+      // Ni un fotograma con otro alto (la línea del autoguardado llegaba tarde), y el CLS de §5.
+      expect(heights).toEqual([Math.round(before.all.height)]);
+      expect(shift).toBeLessThanOrEqual(0.05);
       const { all: after, reading } = await boxes();
       expect(after.width).toBeCloseTo(before.all.width, 0);
       expect(after.height).toBeCloseTo(before.all.height, 0);
@@ -761,8 +792,9 @@ test.describe('la primera visita, en 3D', () => {
         bar: `${marker} .bar`,
         all: '#instrumento',
       });
-      await approach(page);
-      await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+      const { heights, shift } = await scrollToStage(page);
+      expect(heights, `${where}, en cada fotograma`).toEqual([before['all']![1]]);
+      expect(shift, `${where}, los saltos`).toBeLessThanOrEqual(0.05);
       await expect(guide(page)).toBeVisible();
       const after = await rows({
         stage: '.stage3d',

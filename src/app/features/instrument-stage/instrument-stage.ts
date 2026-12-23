@@ -110,6 +110,8 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     StageDev,
     StageToolbar,
   ],
+  // Ya tiene sus datos: `@defer` lo inserta un tic antes (la reserva de la portada, HomePage).
+  host: { '[attr.data-llegado]': "''" },
   template: `
     <trn-instrument-shell>
       <div class="frame" #frame [class.has-guide]="guide.open()">

@@ -133,8 +133,10 @@ import { HOME_CONTENT } from './home.content';
             cada uno: solo se descarga el trozo del que se usa.
 
             Al cumplirse el de fuera, su marcador se va y el de dentro llega un tic después: en ese
-            fotograma no había nada y la página saltaba (CLS de 0,6 al llegar el 3D, fase 8). La
-            reserva, un marcador más, solo se ve entonces (.stage__reserve, con :has()).
+            fotograma no había nada y la página saltaba (CLS de 0,6 al llegar el 3D, fase 8). Y el
+            instrumento entra sin sus datos, que le llegan otro tic después: sin la fila de la guía,
+            la página encogía y volvía (CLS de 0,15, revisión de la fase 13, #1). La reserva, un
+            marcador más, solo se ve en esos dos huecos (.stage__reserve, con :has()).
           -->
           <trn-stage-placeholder class="stage__reserve" aria-hidden="true" alt="" />
           @defer (on interaction; when stageWanted()) {
@@ -392,16 +394,16 @@ import { HOME_CONTENT } from './home.content';
 
     /*
      * La reserva del sitio del instrumento: solo cuando en .stage no hay ni marcador ni instrumento
-     * (el tic entre el marcador del @defer de fuera y el de dentro).
+     * con sus datos (data-llegado). Son dos tics: el que va del marcador del @defer de fuera al de
+     * dentro y el que va de insertar el instrumento a su primera pasada de datos.
      */
-    .stage__reserve {
+    .stage__reserve,
+    trn-instrument-stage:not([data-llegado]),
+    trn-html-instrument:not([data-llegado]) {
       display: none;
     }
 
-    .stage:not(
-        :has(trn-instrument-stage, trn-html-instrument, trn-stage-placeholder:not(.stage__reserve))
-      )
-      > .stage__reserve {
+    .stage:not(:has([data-llegado], trn-stage-placeholder:not(.stage__reserve))) > .stage__reserve {
       display: grid;
     }
 

@@ -57,6 +57,8 @@ import { InstrumentTracks } from './instrument-tracks';
     InstrumentTools,
     InstrumentTracks,
   ],
+  // Ya tiene sus datos: `@defer` lo inserta un tic antes (la reserva de la portada, HomePage).
+  host: { '[attr.data-llegado]': "''" },
   templateUrl: './html-instrument.html',
   styleUrls: ['./html-instrument.css', './plate-controls.css'],
 })
