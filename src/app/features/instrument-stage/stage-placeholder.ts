@@ -72,8 +72,9 @@ import { STAGE_POSTER } from './stage-poster';
     }
 
     /*
-     * La barra: lo que reserva StageToolbar (una fila en el escritorio; tres en el móvil, en
-     * horizontal y si la caja del instrumento no da para una: --stage-toolbar-height).
+     * La barra: lo que reserva StageToolbar (dos filas en el escritorio; tres en el móvil y si la
+     * caja del instrumento no da para las cinco vistas, y cuatro en horizontal:
+     * --stage-toolbar-height).
      */
     .bar {
       block-size: var(--stage-toolbar-height);

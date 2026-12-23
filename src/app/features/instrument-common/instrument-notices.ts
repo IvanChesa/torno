@@ -4,8 +4,9 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 
 /**
  * Avisos alrededor del instrumento: el estado del audio («Toca para activar el sonido», reposo…),
- * los errores (en una región `role="alert"` que siempre está), recuperar el autoguardado, la chuleta
- * de atajos y el aviso de que la sesión se autoguarda en este navegador.
+ * los auriculares mientras se graba con una canción puesta, los errores (en una región
+ * `role="alert"` que siempre está), recuperar el autoguardado, la chuleta de atajos y el aviso de
+ * que la sesión se autoguarda en este navegador.
  */
 @Component({
   selector: 'trn-instrument-notices',
@@ -25,8 +26,8 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
         }
       </p>
     }
-    <p class="notice" role="status">
-      @if (engineNotice(); as notice) {
+    <p class="notice" [class.notice--strong]="store.headphones()" role="status">
+      @if (statusNotice(); as notice) {
         {{ notice }}
       }
     </p>
@@ -139,6 +140,11 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
       clip-path: inset(50%);
     }
 
+    .notice--strong {
+      color: var(--color-ink);
+      font-weight: var(--weight-strong);
+    }
+
     .notice--error {
       color: var(--color-error);
     }
@@ -216,14 +222,17 @@ export class InstrumentNotices {
   protected readonly recoveryText = SESSION_CONTENT.recovery;
   protected readonly shortcuts = [...this.text.help.shortcuts, ...this.text.help.controls];
 
-  /** Aviso del estado del audio (o `null` si suena con normalidad). */
-  protected readonly engineNotice = computed(() => {
+  /**
+   * El estado del audio, si no suena con normalidad; si no, los auriculares, mientras se graba con
+   * una canción puesta; o nada.
+   */
+  protected readonly statusNotice = computed(() => {
     const state = this.store.engineState();
     if (this.store.needsGesture()) return this.engineText.needsGesture;
     if (state === 'loading') return this.engineText.loading;
     if (state === 'interrupted') return this.engineText.interrupted;
     if (state === 'standby') return this.engineText.standby;
-    return null;
+    return this.store.headphones() ? SESSION_CONTENT.headphones : null;
   });
 
   protected readonly fatalError = computed(() => {

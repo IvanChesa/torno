@@ -7,7 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { CONTROLS, control, shortcutFor, type ControlId, type ControlSpec } from '../../instrument';
-import { SessionStore } from '../../state';
+import { SessionStore, type PickedFile } from '../../state';
 import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 import { InstrumentNotices } from './instrument-notices';
 
@@ -26,7 +26,7 @@ export function controlHintId(id: ControlId): string {
  * - el grupo con su nombre y las pistas de cada control;
  * - los atajos con el foco dentro (las teclas que no ha usado el control);
  * - los avisos y la región viva;
- * - el selector de archivos, que tiene que abrirse en el gesto;
+ * - los selectores de archivos (una sesión o una canción), que tienen que abrirse en el gesto;
  * - recuperar el autoguardado;
  * - preparar la primera reproducción en silencio al acercarse el puntero, el foco o la vista.
  *
@@ -57,14 +57,24 @@ export function controlHintId(id: ControlId): string {
 
     <p class="visually-hidden" aria-live="polite">{{ store.announcement() }}</p>
     <input
-      #file
+      #session
       type="file"
       accept=".torno,application/x-torno"
       class="visually-hidden"
       tabindex="-1"
       aria-hidden="true"
       [attr.aria-label]="text.fileInputLabel"
-      (change)="onFile($event)"
+      (change)="onFile('session', $event)"
+    />
+    <input
+      #song
+      type="file"
+      accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus"
+      class="visually-hidden"
+      tabindex="-1"
+      aria-hidden="true"
+      [attr.aria-label]="text.songInputLabel"
+      (change)="onFile('song', $event)"
     />
   `,
   styles: `
@@ -104,12 +114,16 @@ export class InstrumentShell {
   protected readonly hintId = controlHintId;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('file');
+  private readonly sessionInput = viewChild.required<ElementRef<HTMLInputElement>>('session');
+  private readonly songInput = viewChild.required<ElementRef<HTMLInputElement>>('song');
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
-      this.store.setFilePicker(() => this.fileInput().nativeElement.click());
+      this.store.setFilePicker((kind) => {
+        const input = kind === 'song' ? this.songInput() : this.sessionInput();
+        input.nativeElement.click();
+      });
       void this.store.checkAutosave();
       this.watchApproach(destroyRef);
     });
@@ -139,11 +153,13 @@ export class InstrumentShell {
     destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  protected onFile(event: Event): void {
+  protected onFile(kind: PickedFile, event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (file) void this.store.openFile(file);
+    if (!file) return;
+    if (kind === 'song') this.store.openSong(file);
+    else void this.store.openFile(file);
   }
 
   /**
@@ -168,6 +184,9 @@ export class InstrumentShell {
         return;
       case 'select':
         this.store.input({ type: 'select', layer: shortcut.layer });
+        return;
+      case 'select-song':
+        this.store.input({ type: 'select-song' });
         return;
       case 'help':
         this.store.input({ type: 'toggle-help' });

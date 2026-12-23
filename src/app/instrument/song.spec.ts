@@ -298,6 +298,21 @@ describe('a quién mueven el disco y el brazo', () => {
       { type: 'record', layer: 2, bars: 0, countIn: true, fitTempo: true },
     ]);
   });
+
+  it('al grabar, el disco, el brazo y la pantalla pasan a la capa; durante la toma, el 0 vuelve', () => {
+    const { state } = play([press('record')], WITH_SONG, onSong());
+    expect(state.onSong).toBe(false);
+    expect(displayModel(state, taking(), { ...CONTEXT, recordSeconds: 2 })).toMatchObject({
+      lines: ['90 BPM · EN MARCHA', 'CAPA 1 · VACÍA'],
+      status: 'GRABANDO 2,0 S',
+    });
+    const back = play([{ type: 'select-song' }, press('record')], taking(), state);
+    // Cerrar la toma no cambia a quién mueven.
+    expect(back.state.onSong).toBe(true);
+    expect(back.intents).toEqual([
+      { type: 'record', layer: 0, bars: 0, countIn: true, fitTempo: true },
+    ]);
+  });
 });
 
 describe('reproducir', () => {

@@ -369,10 +369,11 @@ import { HOME_CONTENT } from './home.content';
     }
 
     /*
-     * La caja del instrumento es un contenedor: si su columna no da para la barra del 3D en una fila
-     * (entre 860 y unos 1200 px de ancho, o con zum), la barra va en tres filas, como en el móvil, y
-     * el marcador reserva lo mismo (revisión de la fase 8, #1). El umbral es el ancho de la barra de
-     * fichas de «Marfil», medido (StageToolbar).
+     * La caja del instrumento es un contenedor: si su columna no da para la lectura en una línea
+     * (entre 860 y unos 1150 px de ancho, o con zum) o para las cinco vistas de la barra en una fila
+     * (por debajo de unos 920), van en dos líneas y en tres filas, como en el móvil, y el marcador
+     * reserva lo mismo (revisión de la fase 8, #1). Los umbrales son anchos medidos (InstrumentScreen
+     * y StageToolbar).
      */
     .stage {
       container: instrumento / inline-size;
@@ -383,6 +384,13 @@ import { HOME_CONTENT } from './home.content';
       trn-instrument-stage,
       trn-html-instrument {
         --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
+      }
+    }
+
+    @container instrumento (max-width: 29.99rem) {
+      trn-stage-placeholder,
+      trn-instrument-stage,
+      trn-html-instrument {
         --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
       }
     }

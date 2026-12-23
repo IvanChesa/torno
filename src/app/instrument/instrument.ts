@@ -443,15 +443,19 @@ function press(
       }
       return done(started, { type: 'play' });
     }
-    case 'record':
-      return done(state, {
+    case 'record': {
+      const taking = status.recording !== 'idle';
+      // Se graba en una capa: al empezar, la pantalla dice en cuál, y el disco y el brazo van con ella.
+      const next = taking || !state.onSong ? state : { ...state, onSong: false };
+      return done(next, {
         type: 'record',
         // Con una toma en marcha, grabar la cierra (en su capa).
-        layer: status.recording !== 'idle' ? status.recordLayer : state.selected,
+        layer: taking ? status.recordLayer : state.selected,
         bars: settings.takeBars,
         countIn: settings.countIn,
         fitTempo: settings.fitTempo,
       });
+    }
     case 'undo':
       if (status.recording !== 'idle') return done(state, { type: 'locked' });
       return done(state, { type: 'undo', layer: state.selected });

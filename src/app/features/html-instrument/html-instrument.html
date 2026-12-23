@@ -24,7 +24,13 @@
       [style.--size]="plate.disc.size"
       [style.--label]="plate.disc.label"
     >
-      <div #disc trnControl="disc" class="disc" [attr.aria-describedby]="hintId('disc')">
+      <div
+        #disc
+        trnControl="disc"
+        class="disc"
+        [class.has-song]="store.display().song"
+        [attr.aria-describedby]="hintId('disc')"
+      >
         <span class="disc__mark" aria-hidden="true"></span>
       </div>
     </div>
@@ -60,6 +66,7 @@
   </p>
 
   <div class="tools">
+    <trn-song-picker />
     <trn-instrument-tools />
   </div>
 </trn-instrument-shell>

@@ -1,0 +1,256 @@
+:host {
+  display: contents;
+}
+
+/* El botón: una píldora como las de la barra, con un disco pequeño delante. */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-2) var(--space-3);
+  letter-spacing: 0;
+  white-space: nowrap;
+  anchor-name: --poner-una-cancion;
+}
+
+.record {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.record__vinyl {
+  fill: var(--instrument-vinyl);
+}
+
+.record__label {
+  fill: var(--instrument-label);
+  transition: fill var(--duration) var(--ease-out);
+}
+
+.record.has-song .record__label {
+  fill: var(--instrument-label-song);
+}
+
+.record__spindle {
+  fill: var(--instrument-aluminium);
+}
+
+/* En el móvil más estrecho (320 px), sin el disco: el botón y las opciones, en una fila. */
+@container instrumento (max-width: 18.99rem) {
+  .record {
+    display: none;
+  }
+
+  .trigger {
+    padding-inline: var(--space-2);
+  }
+}
+
+/*
+ * La lista. Sin nada más (el móvil y los navegadores sin anclas), una hoja desde abajo a todo el
+ * ancho, que se desplaza por dentro si no cabe.
+ */
+.list {
+  display: none;
+  position: fixed;
+  z-index: 10;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: none;
+  max-block-size: 85dvh;
+  margin: 0;
+  padding: var(--space-3) var(--space-2);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: var(--color-cream);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  text-align: start;
+}
+
+/*
+ * Al abrir y al cerrar, un fundido corto (nada, con el movimiento en pausa). Las dos reglas, por
+ * separado: un navegador sin `:popover-open` tira entera la que lo lleve.
+ */
+.list {
+  opacity: 0;
+  translate: 0 var(--space-2);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out),
+    display var(--duration-fast),
+    overlay var(--duration-fast);
+  transition-behavior: allow-discrete;
+}
+
+.list:popover-open {
+  display: block;
+  opacity: 1;
+  translate: 0 0;
+}
+
+.list.is-open {
+  display: block;
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  .list:popover-open {
+    opacity: 0;
+    translate: 0 var(--space-2);
+  }
+}
+
+.intro {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2);
+  color: var(--color-ink-muted);
+  font-size: var(--text-s);
+  line-height: 1.4;
+}
+
+.songs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Una canción: el título y lo que dura y, debajo, quién la compuso o a qué suena. */
+.row {
+  display: grid;
+  grid-template: 'title time' 'note note' / minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  inline-size: 100%;
+  min-block-size: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.row__title {
+  grid-area: title;
+  font-weight: var(--weight-medium);
+}
+
+.row__time {
+  grid-area: time;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.row__note {
+  grid-area: note;
+  overflow-wrap: anywhere;
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.file {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-line);
+}
+
+/* La puesta, en negativo, como los conmutadores pulsados: no depende solo del color. */
+.row[aria-current],
+.row[aria-current] .row__note {
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}
+
+.remove {
+  min-block-size: var(--target-min);
+  margin-block-start: var(--space-1);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: var(--text-s);
+  text-decoration: underline var(--color-accent) 0.08em;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.row:hover:not([aria-current]) {
+  background: var(--color-surface-soft);
+}
+
+.row:active:not([aria-current]) {
+  background: var(--color-surface-2);
+}
+
+/* El foco, por dentro: la lista recorta lo que sale de ella. */
+.row:focus-visible,
+.remove:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.row[aria-current]:focus-visible {
+  outline-color: var(--color-focus-on-dark);
+}
+
+/* En un móvil tumbado, a dos columnas: entera, sin desplazarse. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .songs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .file {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Con sitio, un panel estrecho: en el centro o, con anclas de CSS, pegado al botón. */
+@media (min-width: 48rem) and (not ((orientation: landscape) and (max-height: 32rem))) {
+  .list {
+    inset: 0;
+    inline-size: 22rem;
+    block-size: fit-content;
+    margin: auto;
+  }
+
+  /* Encima del botón, sin llegar a la cabecera, que es fija; o debajo, si ahí hay más sitio. */
+  @supports (position-area: block-end) {
+    .list {
+      position-anchor: --poner-una-cancion;
+      position-area: block-start span-inline-end;
+      position-try-fallbacks: --lista-debajo, flip-inline;
+      position-try-order: most-block-size;
+      inset: auto;
+      inset-block: var(--header-height) 0;
+      max-block-size: calc(100% - var(--header-height) - 2 * var(--space-2));
+      margin: 0;
+      margin-block: var(--space-2);
+    }
+  }
+}
+
+@position-try --lista-debajo {
+  position-area: block-end span-inline-end;
+  inset: auto;
+  max-block-size: calc(100% - 2 * var(--space-2));
+}
+
+@media (forced-colors: active) {
+  .list {
+    border: 1px solid;
+  }
+
+  .row[aria-current],
+  .row[aria-current] .row__note {
+    background: SelectedItem;
+    color: SelectedItemText;
+  }
+}
