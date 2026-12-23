@@ -87,14 +87,14 @@ const PIANO_ARC: Curve = [
   [34 * BAR, -0.08],
 ];
 
-/** Los graves de la cuerda, una octava por debajo del bajo de Bach. */
+/** Los graves de la cuerda: el bajo de Bach una octava más abajo o, donde él ya baja tanto, al unísono. */
 const LOW_STRINGS = `
   C3:4 | C3 | B2 | B2 | A2 | D2 | G2 | G2 |
   F2 | F2 | E2 | E2 | D2 | G2 | C2 | C2 |
   F2 | F#2 | Ab2 | G1 | G1 | G1 | G1 | G1 | G1 | G1 | G1 |
   C2 | C2 | C2 | C2:6 .:2 |`;
 
-/** El acorde de la cuerda: a cuatro voces, moviéndose lo menos posible. */
+/** El acorde de la cuerda: a tres voces, y a cuatro al final del pedal, moviéndose lo menos posible. */
 const STRINGS_CHORDS = `
   [C4 E4 A4]:4 | [D4 F#4 A4] | [D4 G4 B4] | [C4 E4 G4] | [C4 E4 G4] | [C4 D4 F#4] | [B3 D4 G4] |
   [Bb3 E4 G4] | [A3 D4 F4] | [Ab3 D4 F4] | [G3 C4 E4] | [A3 C4 F4] | [A3 C4 F4] | [B3 D4 F4] | [G3 C4 E4] |
@@ -113,6 +113,12 @@ const COUNTER_HIGH = `
   G4:2 C5:2 | E5:3 A4:1, | Eb5:3 C5:1 | D5:4 | .:2 G4:1 B4 |
   C5:2 E5:2 | F5:3 D5:1, | G5:2 F5:1 D5 | A5:3 F#5:1, | G5:2 C6:2 | C6:4 | B5:3 .:1 |
   Bb5:3 G5:1 | A5:2 F5:2, | G5:1 F5 D5 B4 | E5:6 .:2 |`;
+
+/** En el acorde final, lo que se sostiene se apaga con el piano en vez de aguantar hasta el corte. */
+const FADE: Curve = [
+  [34 * BAR + 1, 0],
+  [34 * BAR + 10, -26],
+];
 
 const pedal = pedalEvery(BAR, 0, 34 * BAR);
 /** Peso de cada semicorchea: el bajo, el tenor, y la segunda mitad del compás, algo más suave. */
@@ -175,7 +181,7 @@ export const PRELUDE: Song = {
         [35 * BAR, -0.14],
       ]),
       style: { loose: 0, uneven: 0.015, length: 1.04 },
-      channel: { db: -9, room: -9, eq: [['lowpass', 1400]] },
+      channel: { db: -9, room: -9, eq: [['lowpass', 1400]], fader: FADE },
     },
     {
       name: 'colchón',
@@ -189,7 +195,8 @@ export const PRELUDE: Song = {
           [4 * BAR, -3],
           [8 * BAR, 0],
           [31 * BAR, 1],
-          [35 * BAR, -3],
+          [34 * BAR + 1, -2],
+          [34 * BAR + 10, -28],
         ],
       },
     },
@@ -210,7 +217,7 @@ export const PRELUDE: Song = {
         ],
       ),
       style: { loose: 0, uneven: 0.02, length: 1.05 },
-      channel: { db: -11, room: -3, eq: [['highpass', 170]] },
+      channel: { db: -11, room: -3, eq: [['highpass', 170]], fader: FADE },
     },
     {
       name: 'contramelodía',
@@ -236,6 +243,7 @@ export const PRELUDE: Song = {
         room: -3,
         echo: { db: -20, beats: 1, feedback: 0.3 },
         eq: [['highshelf', 3500, -3]],
+        fader: FADE,
       },
     },
     {
@@ -249,7 +257,7 @@ export const PRELUDE: Song = {
         [35 * BAR, -0.2],
       ]),
       style: { loose: 0.008, uneven: 0.02, length: 1.03 },
-      channel: { db: -9, pan: -0.2, room: -4, eq: [['highpass', 260]] },
+      channel: { db: -9, pan: -0.2, room: -4, eq: [['highpass', 260]], fader: FADE },
     },
     {
       name: 'coro',
@@ -299,7 +307,7 @@ export const PRELUDE: Song = {
         ...voice('.:2 C6:1 G6 |', 35, 0.3),
       ],
       style: { loose: 0.012 },
-      channel: { db: -10, pan: 0.35, room: -2 },
+      channel: { db: -4, pan: 0.35, room: -2 },
     },
     {
       name: 'platillo',

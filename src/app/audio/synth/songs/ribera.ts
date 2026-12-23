@@ -51,16 +51,16 @@ const GUITAR = {
   end: '[E2 B2 G3 B3 F#4 B4]:32',
 };
 
-/** El tema de la ocarina (en corcheas). */
+/** El tema de la ocarina (en corcheas). Al acabar cada frase respira: un silencio de corchea. */
 const THEME_A = {
   m1: 'E5:3 F#5:1 G5:2 E5:2',
   m2: 'A5:3 G5:1 F#5:2 D#5:2,',
   m3: 'E5:2, B4:1 E5:1 G5:2 B5:2',
-  m4: 'A5:1 G5:1 F#5:1 G5:1 F#5:4,',
+  m4: 'A5:1 G5:1 F#5:1 G5:1 F#5:3 .:1',
   m5: 'E5:3 F#5:1 G5:2 B5:2,',
   m6: 'C6:3 B5:1 A5:2 F#5:2,',
   m7: 'G5:1 F#5:1 E5:1 F#5:1 G5:2, E5:2',
-  m8: 'A5:1 G5:1 F#5:1 E5:1 D#5:2, B4:2',
+  m8: 'A5:1 G5:1 F#5:1 E5:1 D#5:2 .:1 B4:1',
   // Con mordentes, como los hace un dedo que aletea en el agujero.
   n1: 'E5:0.25 F#5:0.25 E5:2.5 F#5:1 G5:0.25 A5:0.25 G5:1.5 E5:2',
   n2: 'A5:3 G5:0.5 A5:0.5 F#5:2 D#5:2,',
@@ -78,40 +78,43 @@ const THEME_A = {
   o1: 'E5:3 F#5:1 G5:2 E5:2',
   o2: 'F#5:6 .:2',
   o3: 'G5:2 F#5:2 E5:2 D#5:2',
-  end: 'E5:8',
+  end: 'E5:5 .:3',
 };
 
-/** La segunda voz del tema: la flauta, una tercera por encima. */
+/**
+ * La segunda voz del tema: la flauta, en terceras y sextas por debajo. Por encima se llevaría la
+ * melodía.
+ */
 const SECOND_VOICE = {
-  m1: 'G5:3 A5:1 B5:2 G5:2',
-  m2: 'C6:3 B5:1 A5:2 F#5:2,',
-  m3: 'G5:2, E5:1 G5:1 B5:2 D6:2',
-  m4: 'C6:1 B5:1 A5:1 B5:1 A5:4,',
-  m5: 'G5:3 A5:1 B5:2 D6:2,',
-  m6: 'E6:3 D6:1 C6:2 A5:2,',
-  m7: 'B5:1 A5:1 G5:1 A5:1 B5:2, G5:2',
-  m8: 'C6:1 B5:1 A5:1 G5:1 F#5:2 D#5:2',
+  m1: 'B4:3 D5:1 E5:2 B4:2',
+  m2: 'C5:3 E5:1 D#5:2 B4:2,',
+  m3: 'G4:2, G4:1 B4:1 E5:2 G5:2',
+  m4: 'C5:1 B4:1 A4:1 B4:1 A4:3 .:1',
+  m5: 'B4:3 D5:1 E5:1 F#5:1 G5:2,',
+  m6: 'E5:3 D5:1 D#5:4,',
+  m7: 'E5:1 D5:1 B4:1 D5:1 E5:2, B4:2',
+  m8: 'C5:1 B4:1 A4:1 G4:1 F#4:2 .:1 D#4:1',
 };
 
 /** El estribillo, en sol mayor: más alto y más largo. */
 const THEME_B = {
   b1: 'B5:3 A5:1, A5:2 F#5:2',
-  b2: 'G5:3 F#5:1 E5:4,',
+  b2: 'G5:3 F#5:1 E5:3 .:1',
   b3: 'D5:2 G5:2, G5:1 E5:1 G5:2',
   b4: 'A5:3 G5:1 F#5:2 A5:2,',
   b5: 'B5:3 C6:1 D6:2 A5:2',
-  b6: 'B5:3 G5:1 E5:4,',
+  b6: 'B5:3 G5:1 E5:3 .:1',
   b7: 'C6:2 B5:1 A5:1 B5:2, D#5:2',
   b8: 'E5:6 .:2',
 };
 /** Y su voz de abajo, en sextas y terceras. */
 const LOWER_B = {
   b1: 'D5:4, D5:4',
-  b2: 'B4:4 C5:4,',
+  b2: 'B4:4 C5:3 .:1',
   b3: 'B4:4 C5:4',
   b4: 'C5:4 D5:2 C5:2,',
   b5: 'D5:3 E5:1 F#5:2 D5:2',
-  b6: 'E5:4 C5:4,',
+  b6: 'E5:4 C5:3 .:1',
   b7: 'E5:2 D5:1 C5:1 D#5:2 B4:2',
   b8: 'B4:6 .:2',
 };
@@ -130,14 +133,23 @@ const BASS = {
   end: 'E1:32',
 };
 
-/** Marimba y kalimba: donde una calla, toca la otra. */
+/**
+ * Marimba y kalimba: donde una calla, toca la otra. En `a` y `b` la marimba solo marca el acorde; en
+ * `c` y `d` canta por arriba, y en `e` y `f` lo hace en terceras.
+ */
 const MARIMBA_PART = {
   a: 'E3:1 . B3 E4 . B3 . G3 C3 . G3 E4 . G3 . B3',
   b: 'A3:1 . C4 E4 . C4 . E3 B3 . D#4 F#4 . D#4 . A3',
+  c: 'E3:1 . G4 F#4 . E4 . B3 C3 . G4 E4 . D4 . G3',
+  d: 'A3:1 . C5 B4 . A4 . E4 B3 . A4 F#4 . D#4 . B3',
+  e: 'E3:1 . [G4 B4] [F#4 A4] . [E4 G4] . B3 C3 . [E4 G4] [C4 E4] . [D4 G4] . G3',
+  f: 'A3:1 . [A4 C5] [G4 B4] . [E4 A4] . E4 B3 . [F#4 A4] [D#4 F#4] . [B3 D#4] . A3',
 };
 const KALIMBA_PART = {
   a: '. B4 . . E5 . G4 . . B4 . . E5 . D5 .',
   b: '. C5 . . E5 . G4 . . A4 . . F#5 . D#5 .',
+  c: '. B4 . . E5 . F#5 . . B4 . . E5 . G5 .',
+  d: '. C5 . . E5 . B4 . . A4 . . F#5 . B5 .',
 };
 
 const STRING_PARTS = {
@@ -206,11 +218,15 @@ const groove = drummer(GROOVES, BAR);
 const drums = [
   ...groove('..ababab', THEME, -0.05),
   ...groove('cdcdcdcf', CHORUS),
-  ...groove('egegegef', DANCE, 0.04),
+  ...shape(groove('egegegef', DANCE), [
+    [DANCE * BAR, -0.08],
+    [RETURN * BAR, 0.02],
+  ]),
   ...groove('cdcdcdcf', RETURN, 0.06),
   ...groove('cdc.', TAG, -0.02),
   ...groove('z', TAG + 3),
   hitAt('crash', CHORUS * BAR, 0.4),
+  hitAt('crash', DANCE * BAR, 0.44),
   hitAt('crash', RETURN * BAR, 0.52),
   hitAt('crash', TAG * BAR, 0.4),
 ];
@@ -283,7 +299,7 @@ export const RIBERA: Song = {
         ...play(GUITAR, 'a1 a2 o3 end', OUTRO, 0.5),
       ],
       style: { loose: 0.005, uneven: 0.05, spread: 0.014, meter: WEIGHTS, pedal },
-      channel: { db: 4, pan: -0.2, room: -13 },
+      channel: { db: 3, pan: -0.2, room: -13 },
     },
     {
       name: 'ocarina',
@@ -312,6 +328,11 @@ export const RIBERA: Song = {
         pan: 0.08,
         room: -5,
         echo: { db: -20, beats: 0.75, feedback: 0.3 },
+        // Cuando vuelve el tema hay más gente tocando.
+        fader: [
+          [RETURN * BAR - 1, 0],
+          [RETURN * BAR, 1.5],
+        ],
       },
     },
     {
@@ -328,7 +349,16 @@ export const RIBERA: Song = {
         ),
       ],
       style: { loose: 0.01, uneven: 0.025, late: 0.016, sing: 0.12 },
-      channel: { db: -5, pan: -0.3, room: -5 },
+      channel: {
+        db: -5,
+        pan: -0.3,
+        room: -5,
+        // Canta por debajo de la ocarina: necesita algo más, sobre todo en el estribillo.
+        fader: [
+          [DANCE * BAR, 3],
+          [RETURN * BAR, 2],
+        ],
+      },
     },
     {
       name: 'contrabajo',
@@ -347,11 +377,11 @@ export const RIBERA: Song = {
     {
       name: 'percusión',
       instrument: kit({
-        shaker: { pan: 0.35, db: -10 },
-        frameDrum: { pan: -0.08, db: 1 },
-        uduLow: { pan: 0.12, db: 1 },
-        uduHigh: { pan: 0.2, db: -1 },
-        rim: { pan: -0.3, db: -7 },
+        shaker: { pan: 0.35, db: -7 },
+        frameDrum: { pan: -0.08, db: 0 },
+        uduLow: { pan: 0.12, db: 0 },
+        uduHigh: { pan: 0.2, db: 1 },
+        rim: { pan: -0.3, db: -4 },
         crash: { pan: -0.3, db: -9 },
       }),
       notes: drums,
@@ -362,21 +392,20 @@ export const RIBERA: Song = {
       name: 'marimba',
       instrument: struckBars(MARIMBA),
       notes: [
-        ...shape(play(MARIMBA_PART, 'a b a b a b a b', DANCE, 0.6), [
-          [DANCE * BAR, -0.08],
-          [(DANCE + 4) * BAR, 0.02],
-          [RETURN * BAR, 0.06],
+        ...shape(play(MARIMBA_PART, 'a b c d c d e f', DANCE, 0.6), [
+          [DANCE * BAR, 0],
+          [RETURN * BAR, 0.05],
         ]),
-        ...play(MARIMBA_PART, 'a b a b a b a b', RETURN, 0.46),
+        ...play(MARIMBA_PART, 'a b a b c d a b', RETURN, 0.46),
       ],
       style: { loose: 0.005, uneven: 0.05, meter: [0.08, 0, 0.02, 0, 0.04, 0, 0.02, 0] },
-      channel: { db: 4, pan: -0.32, room: -9 },
+      channel: { db: 4.5, pan: -0.32, room: -9 },
     },
     {
       name: 'kalimba',
       instrument: struckBars(KALIMBA),
       notes: [
-        ...play(KALIMBA_PART, 'a b a b a b', DANCE + 2, 0.56),
+        ...play(KALIMBA_PART, 'a b c d c d', DANCE + 2, 0.56),
         ...play(KALIMBA_PART, 'a b a b', RETURN + 4, 0.46),
       ],
       style: { loose: 0.006, uneven: 0.05 },

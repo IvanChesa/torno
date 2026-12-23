@@ -11,9 +11,9 @@ import { auditSong } from './test-harness';
  * la huella: se actualiza aquí a propósito, e Iván vuelve a escuchar esa canción.
  */
 const APPROVED: Readonly<Record<string, string>> = {
-  candil: 'ef262aa6',
-  ronda: '84003eb4',
-  ribera: 'e66c8f0a',
+  candil: '04310228',
+  ronda: '70447130',
+  ribera: '64e7dd73',
 };
 
 it.each([CANDIL, RONDA, RIBERA])(

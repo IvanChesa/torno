@@ -1,8 +1,9 @@
 /**
  * «Para Elisa», WoO 59, de Ludwig van Beethoven (1810), con arreglo propio: empieza una caja de
- * música, el piano le quita la melodía y se le van sumando el contrabajo, la cuerda y las escobillas;
- * en el episodio en fa entran el arpa y la celesta; el tema vuelve con una voz nueva por encima
- * (escrita para este arreglo) y al final la caja de música lo repite hasta quedarse sin cuerda.
+ * música, el piano le quita la melodía y se le van sumando el contrabajo y la cuerda; en el episodio
+ * en fa entran el arpa, la celesta y las escobillas; el tema vuelve con una voz nueva por encima
+ * (escrita para este arreglo), y en la última vuelta se le suma la caja de música, que sigue sola
+ * hasta quedarse sin cuerda.
  *
  * Son el tema, su segunda parte y el primer episodio; falta el segundo, el de las notas repetidas en
  * el bajo. La edición consultada, en docs/FUENTES.md.
@@ -26,6 +27,8 @@ const SECOND = 16;
 const EPISODE = 30;
 const RETURN = 45;
 const CODA = 67;
+/** Donde el tema suena por última vez. */
+const LAST_TURN = CODA - 4;
 const BARS = 70;
 
 const play = reader(BAR);
@@ -128,14 +131,14 @@ const EPISODE_ARC: Curve = [
 ];
 
 const melody = [
-  ...shape(play(RIGHT, `${THEME} a8b`, PIANO, 0.55), breathe(PIANO, 0.05)),
-  ...shape(play(RIGHT, `${SECOND_PART} a22`, SECOND, 0.57), climb(SECOND, 0.09)),
+  ...shape(play(RIGHT, `${THEME} a8b`, PIANO, 0.55), breathe(PIANO, 0.1)),
+  ...shape(play(RIGHT, `${SECOND_PART} a22`, SECOND, 0.57), climb(SECOND, 0.14)),
   // Las dos notas de adorno con las que entra el episodio.
   { beat: EPISODE * BAR - 0.14, beats: 0.14, midi: pitch('F4'), velocity: 0.42 },
   { beat: EPISODE * BAR - 0.07, beats: 0.12, midi: pitch('A4'), velocity: 0.46 },
   ...shape(play(RIGHT, EPISODE_RIGHT, EPISODE, 0.6), EPISODE_ARC),
-  ...shape(play(RIGHT, `${THEME} a8b`, RETURN, 0.6), breathe(RETURN, 0.06)),
-  ...shape(play(RIGHT, `${SECOND_PART} end`, RETURN + 8, 0.62), climb(RETURN + 8, 0.12)),
+  ...shape(play(RIGHT, `${THEME} a8b`, RETURN, 0.6), breathe(RETURN, 0.11)),
+  ...shape(play(RIGHT, `${SECOND_PART} end`, RETURN + 8, 0.62), climb(RETURN + 8, 0.15)),
 ];
 
 const accompaniment = [
@@ -204,11 +207,16 @@ const pedalLeft = lifts(
   `${THEME_LEFT} ${SECOND_LEFT} a22 ${EPISODE_LEFT} ${THEME_LEFT} ${SECOND_LEFT} end`,
 );
 
-/** La caja de música: las dos manos, una octava por encima. */
+/**
+ * La caja de música: las dos manos, una octava por encima. En la última vuelta del tema vuelve a
+ * sonar, muy bajito, encima del piano: cuando él calla, ella sigue.
+ */
 const musicBox = [
   ...pickup(0.5, BOX),
   ...shape(play(RIGHT, `${THEME} a8`, BOX, 0.55, OCTAVE), breathe(BOX, 0.05)),
   ...play(LEFT, THEME_LEFT, BOX, 0.36, OCTAVE),
+  ...pickup(0.24, LAST_TURN),
+  ...play(RIGHT, 'a1 a2 a7', LAST_TURN, 0.28, OCTAVE),
   ...pickup(0.42, CODA),
   ...play(RIGHT, 'a1', CODA, 0.4, OCTAVE),
   { beat: (CODA + 1) * BAR, beats: 3, midi: pitch('A5'), velocity: 0.36 },
@@ -244,7 +252,6 @@ const PIZZ = {
   e: '.:2 [G#3 B3] [B3 D4]?',
   c: '.:2 [G3 C4] [C4 E4]?',
   g: '.:2 [G3 B3] [B3 D4]?',
-  e13: '.:2 E4:1 . . E4',
 };
 
 const pizzicato = [
@@ -286,23 +293,24 @@ const strings = [
   ),
 ];
 
-/** La voz nueva: contesta al tema desde arriba, en los huecos que deja. */
+/** La voz nueva: contesta al tema desde arriba, en los huecos que deja, y la última vez sube más. */
 const DESCANT = `
   .:6 | .:2 C6:4 | B5:4 G#5:2 | A5:6 | .:6 | .:2 C6:4 | D6:4 B5:2 | C6:4 .:2 |
   .:3 C6:3 | .:3 B5:3 | .:3 A5:3 | G#5:6 | .:6 | .:6 | .:6 |
-  .:2 C6:4 | B5:4 G#5:2 | A5:6 | .:6 | .:2 C6:4 | B5:2 A5 G#5 | A5:6 |`;
+  .:2 E6:4 | D6:4 B5:2 | C6:6 | .:6 | .:2 E6:4 | D6:3 C6:2 B5:1 | A5:6 |`;
 
-/** Un vals lento: `k`, el compás del bombo; `t`, el de la escobilla. */
+/** Un vals lento: `k`, el compás del bombo; `t`, el de la escobilla, y `s`, el que cierra la frase. */
 const GROOVES: Readonly<Record<string, DrumBar>> = {
   k: { kick: 'x.....', brushSweep: 'o...-.', ride: '..-.-.' },
   t: { brushTap: 'x...-.', brushSweep: '..o...', ride: '-.-.-.' },
+  s: { brushTap: 'x..-o-', brushSweep: '..o...', ride: '-.-...', kick: '....-.' },
 };
 const groove = drummer(GROOVES, BAR);
 
+// Callan cuando vuelve el tema y entran otra vez con la segunda parte: así, la vuelta crece.
 const drums = [
-  ...groove('ktkt...ktk.ktk', SECOND, -0.08),
-  ...groove('ktktktkktktk...', EPISODE, -0.03),
-  ...groove('.ktktktkktkt...ktktktk', RETURN),
+  ...groove('ktksktsktksk...', EPISODE, -0.03),
+  ...groove('........ktks...ktsktsk', RETURN),
 ];
 
 /** El arpa sube en escala hasta la primera nota del episodio. */
@@ -344,7 +352,7 @@ export const ELISE: Song = {
     { name: 'coda', bar: CODA },
   ],
   lead: 0.65,
-  ending: [CODA - 0.5, 2.4],
+  ending: [CODA - 0.5, 6],
   rubato: [8, 0.028],
   tail: 4.5,
   room: {
@@ -418,10 +426,12 @@ export const ELISE: Song = {
         db: -9,
         room: -4,
         eq: [['highpass', 170]],
-        // Al final se queda debajo de la caja de música.
+        // Al final se queda debajo de la caja de música y se apaga con el último acorde.
         fader: [
           [(CODA - 2) * BAR, 0],
           [CODA * BAR, -4],
+          [(CODA + 1) * BAR, -4],
+          [(BARS + 2) * BAR, -28],
         ],
       },
     },
@@ -430,16 +440,25 @@ export const ELISE: Song = {
       instrument: ensemble(WARM_PAD),
       notes: tie(strings.filter((note) => note.beat >= EPISODE * BAR)),
       style: { loose: 0, uneven: 0.01, length: 1.05 },
-      channel: { db: -13, room: -5 },
+      channel: {
+        db: -13,
+        room: -5,
+        fader: [
+          [(CODA + 1) * BAR, 0],
+          [(BARS + 2) * BAR, -24],
+        ],
+      },
     },
     {
       name: 'flauta',
       instrument: wind(FLUTE),
       notes: shape(read(DESCANT, { unit: 0.25, bar: BAR, from: RETURN * BAR, velocity: 0.5 }), [
         [RETURN * BAR, -0.04],
-        [(RETURN + 10) * BAR, 0.12],
+        [(RETURN + 10) * BAR, 0.1],
         [(RETURN + 14) * BAR, 0],
-        [(RETURN + 21) * BAR, -0.1],
+        [(RETURN + 16) * BAR, 0.12],
+        [(RETURN + 19.5) * BAR, 0.1],
+        [(RETURN + 21.5) * BAR, -0.08],
       ]),
       style: { loose: 0.009, uneven: 0.02, late: 0.008, sing: 0.12 },
       channel: { db: -8, pan: -0.18, room: -4, echo: { db: -20, beats: 0.75, feedback: 0.3 } },

@@ -19,14 +19,14 @@ const BPM = 120;
 const BAR = 4;
 const LEAD = 0.3;
 const GROOVE = 8;
-const BUILD = 16;
-const DROP = 20;
-const BREAK = 28;
-const BUILD_2 = 34;
-const DROP_2 = 36;
-const TAG = 44;
-const OUTRO = 48;
-const BARS = 52;
+const BUILD = 12;
+const DROP = 16;
+const BREAK = 24;
+const BUILD_2 = 30;
+const DROP_2 = 32;
+const TAG = 40;
+const OUTRO = 44;
+const BARS = 48;
 
 const play = reader(BAR);
 
@@ -60,8 +60,8 @@ const HOOK = {
   h1: 'G5:3 Bb5:3 A5:2 G5:3 F5:3 D5:2',
   h2: 'Eb5:3 G5:3 F5:2 D5:6 .:2',
   h3: 'G5:3 Bb5:3 D6:2 C6:3 Bb5:3 G5:2',
-  h4: 'C6:3 Bb5:3 A5:2 G5:3 F#5:5',
-  h6: 'Eb5:3 G5:3 F5:2 D5:4 F5:2 G5:2',
+  h4: 'C6:3 Bb5:3 A5:2 G5:3 F#5:3 .:2',
+  h6: 'Eb5:3 G5:3 F5:2 D5:4 F#5:2 A5:2',
   h7: 'Bb5:3 D6:3 C6:2 Bb5:3 A5:3 G5:2',
   h8: 'Eb6:3 D6:3 C6:2 A5:3 F#5:3 D5:2',
   // Un anuncio del gancho, antes del estribillo.
@@ -69,8 +69,30 @@ const HOOK = {
   p2: 'Eb5:3 .:13',
   p3: '.:8 C6:3 Bb5:3 G5:2',
   p4: 'A5:3 .:13',
+  // Las dos notas que empujan hacia el estribillo.
+  up: '.:14 D5:1 F#5:1',
   end: 'G5:16',
 };
+
+/** La segunda voz del gancho en el estribillo final: por debajo, en notas del acorde. */
+const HARMONY = {
+  h1: 'D5:3 G5:3 F5:2 D5:6 Bb4:2',
+  h2: 'C5:3 Eb5:3 D5:2 A4:6 .:2',
+  h3: 'D5:3 G5:3 Bb5:2 G5:6 D5:2',
+  h4: 'Eb5:3 G5:3 F5:2 D5:6 .:2',
+  h6: 'C5:3 Eb5:3 D5:2 A4:4 D5:2 F#5:2',
+  h7: 'G5:3 Bb5:3 A5:2 G5:3 F5:3 D5:2',
+  h8: 'G5:3 Bb5:3 G5:2 D5:6 A4:2',
+};
+
+/** Un pulso antes de cada estribillo se calla todo: solo quedan la sala, el eco y dos notas. */
+const HUSH = [DROP, DROP_2].map((bar) => bar * BAR - 1);
+const hush = (notes: readonly ScoreNote[]): ScoreNote[] =>
+  notes.flatMap((note) => {
+    const gap = HUSH.find((beat) => note.beat < beat + 1 && note.beat + note.beats > beat);
+    if (gap === undefined) return [note];
+    return note.beat < gap ? [{ ...note, beats: gap - note.beat }] : [];
+  });
 
 /** El gancho, al doble de lento, sobre otros acordes. */
 const SLOW_HOOK = {
@@ -90,6 +112,11 @@ const COUNTER = {
   c2: 'Bb5:8 A5:8',
   c3: 'D6:8 F6:8',
   c4: 'C6:8 D6:8',
+  // En los cuatro últimos compases canta por encima del gancho y se resuelve con el acorde.
+  d1: 'F6:8 G6:8',
+  d2: 'Eb6:8 D6:8',
+  d3: 'G6:8 F6:8',
+  d4: 'G6:11 F#6:5',
 };
 
 /** Raíces del bajo por medio compás. */
@@ -118,23 +145,45 @@ function bassLine(pattern: string, from: number, bars: number, velocity: number)
 /** Notas del arpegio por acorde, de grave a aguda. */
 const ARPEGGIO = {
   a: ['G4 Bb4 D5 F5 A5', 'G4 Bb4 D5 Eb5 G5'],
-  b: ['G4 C5 D5 Eb5 G5', 'F#4 A4 C5 D5 G5'],
+  b: ['G4 C5 D5 Eb5 G5', 'A4 C5 D5 F#5 A5'],
 } as const;
-/** Orden en que se tocan y peso de cada semicorchea. */
-const ORDER = [0, 2, 4, 1, 3, 2, 4, 3];
-const WEIGHT = [0.1, -0.08, 0, -0.1, 0.06, -0.08, 0.02, -0.1];
 
-function arpeggio(from: number, bars: number, velocity: number, transpose = 0): ScoreNote[] {
+/** Los dibujos del arpegio: qué nota del acorde suena en cada semicorchea (`.`, ninguna). */
+const FIGURES = {
+  // Entrada: tres notas por acorde; luego, cinco.
+  few: '4..2..3.',
+  more: '4.24.34.',
+  roll: '02413243',
+  // La nota más aguda, con el ritmo del gancho: tres, tres y dos.
+  hook: '40241342',
+  // De abajo arriba y vuelta.
+  run: '01234321',
+} as const;
+type Figure = keyof typeof FIGURES;
+
+/** Cuánto pesa cada semicorchea: a contratiempo en `roll`; en los demás, donde cae el gancho. */
+const ROLL_WEIGHT = [0.1, -0.08, 0, -0.1, 0.06, -0.08, 0.02, -0.1];
+const HOOK_WEIGHT = [0.1, -0.1, -0.05, 0.07, -0.1, -0.05, 0.07, -0.08];
+
+function arpeggio(
+  figure: Figure,
+  from: number,
+  bars: number,
+  velocity: number,
+  transpose = 0,
+): ScoreNote[] {
+  const weight = figure === 'roll' ? ROLL_WEIGHT : HOOK_WEIGHT;
   const notes: ScoreNote[] = [];
   for (let bar = 0; bar < bars; bar++) {
     const halves = ARPEGGIO[bar % 2 === 0 ? 'a' : 'b'].map((half) => half.split(' ').map(pitch));
     for (let step = 0; step < 16; step++) {
-      const chord = halves[step < 8 ? 0 : 1]!;
+      const place = FIGURES[figure][step % 8]!;
+      if (place === '.') continue;
       notes.push({
         beat: (from + bar) * BAR + step / 4,
         beats: 0.25,
-        midi: chord[ORDER[step % 8]!]! + transpose,
-        velocity: velocity + WEIGHT[step % 8]!,
+        midi: halves[step < 8 ? 0 : 1]![Number(place)]! + transpose,
+        velocity: velocity + weight[step % 8]!,
       });
     }
   }
@@ -145,11 +194,6 @@ const GROOVES: Readonly<Record<string, DrumBar>> = {
   // Entrada: solo un pulso de platillo.
   t: { hat: '..o...o...o...o.', shaker: '-.-.-.-.-.-.-.-.' },
   k: { clubKick: 'x...x...x...x...', hat: '..o...o...o...o.', shaker: '-.-.-.-.-.-.-.-.' },
-  g: {
-    clubKick: 'x...x...x...x...',
-    openHat: '..o...o...o...o.',
-    hat: '-..--..--..--..-',
-  },
   c: {
     clubKick: 'x...x...x...x...',
     clubSnare: '....x.......x...',
@@ -177,6 +221,21 @@ const GROOVES: Readonly<Record<string, DrumBar>> = {
     hat: 'o.-oo.-oo.-oo.-o',
     shaker: 'o--oo--oo--oo--o',
   },
+  // Estribillo final: el platillo a corcheas y la maraca sin parar.
+  p: {
+    clubKick: 'X...X...X...X...',
+    clubSnare: '....X..-....X...',
+    openHat: '..x...x...x...x.',
+    ride: 'o.-.o.-.o.-.o.-.',
+    shaker: 'o-xoo-xoo-xoo-xo',
+  },
+  q: {
+    clubKick: 'X...X...X..oX...',
+    clubSnare: '....X..-.-..X.-x',
+    openHat: '..x...x...x...x.',
+    ride: 'o.-.o.-.o.-.o.oo',
+    shaker: 'o-xoo-xoo-xoo-xo',
+  },
   f: {
     clubKick: 'X...X...X.......',
     clubSnare: '....X.......x.xX',
@@ -189,7 +248,6 @@ const GROOVES: Readonly<Record<string, DrumBar>> = {
   w: { clubSnare: 'oooooooooooooooo' },
   y: { clubSnare: 'xxxxxxxxxxxx....' },
   b: { shaker: '-.-.-.-.-.-.-.-.' },
-  z: { clubKick: 'x...............' },
 };
 
 const groove = drummer(GROOVES, BAR);
@@ -197,19 +255,19 @@ const groove = drummer(GROOVES, BAR);
 const drums = [
   ...groove('..tt', 0, -0.06),
   ...groove('kkkk', 4, -0.05),
-  ...groove('ggggcccd', GROOVE),
+  ...groove('cccd', GROOVE),
   ...shape(groove('uvwy', BUILD), [
-    [BUILD * BAR, -0.12],
-    [DROP * BAR, 0.16],
+    [BUILD * BAR, -0.14],
+    [DROP * BAR, 0.06],
   ]),
   ...groove('mnmnmnmf', DROP),
   ...shape(groove('..bbbbwy', BREAK), [
     [BREAK * BAR, 0],
     [BUILD_2 * BAR - 0.1, 0],
-    [BUILD_2 * BAR, -0.22],
-    [DROP_2 * BAR, 0.16],
+    [BUILD_2 * BAR, -0.24],
+    [DROP_2 * BAR, 0.08],
   ]),
-  ...groove('mnmnmnmnmnmf', DROP_2),
+  ...groove('pqpqpqpqpqpf', DROP_2),
   ...groove('kkt', OUTRO, -0.02),
   hitAt('crash', GROOVE * BAR, 0.55),
   hitAt('crash', DROP * BAR, 0.74),
@@ -235,14 +293,12 @@ const OPEN: Curve = [
   [0, 0.3],
   [GROOVE * BAR, 0.75],
   [BUILD * BAR, 0.9],
-  [DROP * BAR, 1.9],
-  [DROP * BAR + 0.01, 1.25],
-  [BREAK * BAR, 1.25],
+  [DROP * BAR, 1.8],
+  [BREAK * BAR, 1.4],
   [BREAK * BAR + 0.01, 0.4],
   [BUILD_2 * BAR, 0.6],
   [DROP_2 * BAR, 2],
-  [DROP_2 * BAR + 0.01, 1.35],
-  [OUTRO * BAR, 1.3],
+  [OUTRO * BAR, 1.5],
   [BARS * BAR, 0.3],
 ];
 const openness = (time: number) => curveAt(OPEN, ((time - LEAD) * BPM) / 60);
@@ -283,7 +339,7 @@ export const RONDA: Song = {
       ['peak', 280, -1.5, 0.9],
       ['highshelf', 2600, 2.5],
     ],
-    compressor: { threshold: -16, ratio: 2, attack: 0.015, release: 0.12, knee: 6 },
+    compressor: { threshold: -18, ratio: 2, attack: 0.015, release: 0.12, knee: 6, lowCut: 180 },
     drive: 1.2,
   },
   tracks: [
@@ -294,6 +350,7 @@ export const RONDA: Song = {
         clubSnare: { pan: 0, db: -3 },
         hat: { pan: 0.22, db: -7 },
         openHat: { pan: -0.16, db: -5 },
+        ride: { pan: 0.28, db: -9 },
         shaker: { pan: -0.35, db: -7 },
         crash: { pan: 0.25, db: -7 },
         boom: { pan: 0, db: -3 },
@@ -311,10 +368,11 @@ export const RONDA: Song = {
       instrument: synth(SYNTH_BASS),
       notes: [
         ...bassLine('..x...x...x...x.', 4, 4, 0.6),
-        ...bassLine('..xx..xo..xx..xo', GROOVE, 8, 0.72),
+        ...bassLine('..xx..xo..xx..xo', GROOVE, 4, 0.72),
         ...bassLine('..x...x...x...x.', BUILD, 2, 0.68),
         ...bassLine('..xx..xo..xx..xo', DROP, 8, 0.8),
-        ...bassLine('..xx..xo..xx..xo', DROP_2, 12, 0.82),
+        // Y al final rueda: las tres semicorcheas que deja libres el bombo.
+        ...bassLine('.xxo.xxo.xxo.xox', DROP_2, 12, 0.76),
         ...bassLine('..x...x...x...x.', OUTRO, 2, 0.68),
       ],
       style: { loose: 0.0015, uneven: 0.03, length: 0.9 },
@@ -338,12 +396,14 @@ export const RONDA: Song = {
             velocity: 0.7,
           }),
         ),
-        ...BREAK_ROOTS.map((name, bar) => ({
-          beat: (BREAK + bar) * BAR,
-          beats: 4,
-          midi: pitch(name),
-          velocity: 0.56,
-        })),
+        ...hush(
+          BREAK_ROOTS.map((name, bar) => ({
+            beat: (BREAK + bar) * BAR,
+            beats: 4,
+            midi: pitch(name),
+            velocity: 0.56,
+          })),
+        ),
         { beat: (BARS - 1) * BAR, beats: 7, midi: pitch('G1'), velocity: 0.66 },
       ],
       style: { loose: 0, uneven: 0.01, length: 0.98 },
@@ -352,14 +412,30 @@ export const RONDA: Song = {
     {
       name: 'arpegio',
       instrument: synth(SYNTH_PLUCK, openness),
-      notes: [
-        ...shape(arpeggio(0, BREAK, 0.6), [
-          [0, -0.14],
-          [GROOVE * BAR, 0],
-          [DROP * BAR, 0.04],
-        ]),
-        ...arpeggio(BUILD_2, BARS - 1 - BUILD_2, 0.6),
-      ],
+      notes: hush([
+        ...shape(
+          [
+            ...arpeggio('few', 0, 2, 0.6),
+            ...arpeggio('more', 2, 2, 0.6),
+            ...arpeggio('roll', 4, 4, 0.6),
+            ...arpeggio('hook', GROOVE, DROP - GROOVE, 0.6),
+            ...arpeggio('roll', DROP, 4, 0.6),
+            ...arpeggio('hook', DROP + 4, 4, 0.6),
+          ],
+          [
+            [0, -0.06],
+            [4 * BAR, -0.08],
+            [GROOVE * BAR, 0],
+            [DROP * BAR, 0.04],
+          ],
+        ),
+        ...arpeggio('more', BUILD_2, 2, 0.6),
+        ...arpeggio('run', DROP_2, 8, 0.58),
+        ...arpeggio('roll', TAG, 5, 0.6),
+        // Y se vacía como se llenó.
+        ...arpeggio('more', OUTRO + 1, 1, 0.58),
+        ...arpeggio('few', OUTRO + 2, 1, 0.56),
+      ]),
       style: { loose: 0.002, uneven: 0.04 },
       channel: {
         db: 0,
@@ -372,11 +448,15 @@ export const RONDA: Song = {
     {
       name: 'arpegio agudo',
       instrument: synth({ ...SYNTH_PLUCK, sweepDecay: 0.05 }, openness),
-      // El segundo estribillo empieza donde acabó el primero, con el arpegio agudo ya puesto.
-      notes: [...arpeggio(DROP + 4, 4, 0.5, 12), ...arpeggio(DROP_2, 12, 0.52, 12)],
+      // En el estribillo final los dos arpegios cambian de dibujo, y el agudo suena desde el principio.
+      notes: [
+        ...arpeggio('run', DROP + 4, 4, 0.5, 12),
+        ...arpeggio('hook', DROP_2, 8, 0.52, 12),
+        ...arpeggio('run', TAG, 4, 0.52, 12),
+      ],
       style: { loose: 0.002, uneven: 0.05 },
       channel: {
-        db: -2,
+        db: 1,
         pan: 0.35,
         room: -9,
         duck: 4,
@@ -386,56 +466,60 @@ export const RONDA: Song = {
     {
       name: 'acordes',
       instrument: synth(SAW_CHORD),
-      notes: [
+      notes: hush([
         ...shape(play(STABS, everyOther('a b', 2), BUILD, 0.42), [
           [BUILD * BAR, -0.14],
-          [DROP * BAR, 0.14],
+          [DROP * BAR, 0.08],
         ]),
-        ...play(CHORDS, everyOther('c b', 4), DROP, 0.6),
-        ...play(CHORDS, everyOther('c b', 6), DROP_2, 0.64),
-      ],
+        ...play(CHORDS, everyOther('c b', 4), DROP, 0.64),
+        ...play(CHORDS, everyOther('c b', 6), DROP_2, 0.68),
+      ]),
       style: { loose: 0.001, uneven: 0.02, length: 0.92 },
-      channel: { db: -2, room: -12, duck: 9, eq: [['highpass', 170]] },
+      channel: { db: -1.5, room: -12, duck: 7, eq: [['highpass', 170]] },
     },
     {
       name: 'colchón',
       instrument: ensemble(WARM_PAD),
-      notes: tie([
-        ...play(CHORDS, everyOther('a b', 10), 0, 0.5),
-        ...play(CHORDS, 'k1 k2 k3 k4 k1 k2 k7 k8', BREAK, 0.56),
-        ...play(CHORDS, everyOther('c b', 2), OUTRO - 4, 0.46),
-        ...play(CHORDS, 'a b a end', OUTRO, 0.5),
-      ]),
+      notes: hush(
+        tie([
+          ...play(CHORDS, everyOther('a b', DROP / 2), 0, 0.5),
+          ...play(CHORDS, 'k1 k2 k3 k4 k1 k2 k7 k8', BREAK, 0.56),
+          ...play(CHORDS, everyOther('c b', 2), OUTRO - 4, 0.46),
+          ...play(CHORDS, 'a b a end', OUTRO, 0.5),
+        ]),
+      ),
       style: { loose: 0, uneven: 0.01, length: 1.05 },
       channel: { db: -6, room: -7, duck: 7 },
     },
     {
       name: 'coro',
       instrument: ensemble(CHOIR),
-      notes: [
+      notes: hush([
         ...shape(play(CHORDS, 'k1 k2 k3 k4 k1 k2 k7 k8', BREAK, 0.44, { transpose: 12 }), [
           [BREAK * BAR, -0.12],
           [(BREAK + 4) * BAR, 0],
-          [DROP_2 * BAR, 0.16],
+          [DROP_2 * BAR, 0.08],
         ]),
         // Y a mitad del último estribillo entra también el coro.
         ...tie(play(CHORDS, everyOther('o1 o2', 4), DROP_2 + 4, 0.66)),
-      ],
+      ]),
       style: { loose: 0, uneven: 0.02, length: 1.05 },
-      channel: { db: -12, room: -3, eq: [['highpass', 300]] },
+      channel: { db: -9, room: -3, eq: [['highpass', 300]] },
     },
     {
       name: 'solista',
       instrument: synth(SYNTH_LEAD),
       notes: [
-        ...play(HOOK, 'p1 p2 p3 p4', GROOVE + 4, 0.5),
+        ...play(HOOK, 'p1 p2 p3 p4', GROOVE, 0.5),
+        ...play(HOOK, 'up', DROP - 1, 0.56),
+        ...play(HOOK, 'up', DROP_2 - 1, 0.6),
         ...play(HOOK, 'h1 h2 h3 h4 h1 h6 h7 h8', DROP, 0.62),
         ...play(HOOK, 'h1 h2 h3 h4 h1 h6 h7 h8 h3 h4 h7 h8', DROP_2, 0.64),
         ...play(HOOK, 'end', BARS - 1, 0.5),
       ],
       style: { loose: 0.003, uneven: 0.03, length: 0.9 },
       channel: {
-        db: -2.5,
+        db: 0.5,
         room: -9,
         duck: 2,
         chorus: 0.25,
@@ -443,19 +527,20 @@ export const RONDA: Song = {
       },
     },
     {
-      name: 'solista, octava baja',
+      name: 'segunda voz',
       instrument: synth({ ...SYNTH_LEAD, pulse: 0, cutoff: 900, sweep: 1800 }),
       notes: [
+        // En el primer estribillo, la octava de abajo; en el último, otra melodía.
         ...play(HOOK, 'h1 h2 h3 h4 h1 h6 h7 h8', DROP, 0.54, { transpose: -12 }),
-        ...play(HOOK, 'h1 h2 h3 h4 h1 h6 h7 h8 h3 h4 h7 h8', DROP_2, 0.58, { transpose: -12 }),
+        ...play(HARMONY, 'h1 h2 h3 h4 h1 h6 h7 h8 h3 h4 h7 h8', DROP_2, 0.58),
       ],
       style: { loose: 0.003, uneven: 0.03, length: 0.9 },
-      channel: { db: -3, room: -12, duck: 2 },
+      channel: { db: -1, room: -12, duck: 2 },
     },
     {
       name: 'piano',
       instrument: piano({ hammer: 640 }),
-      notes: [
+      notes: hush([
         ...play(
           {
             k1: 'G3:2 D4 F4 Bb4 D4 F4 D4 G3',
@@ -475,36 +560,38 @@ export const RONDA: Song = {
           midi: pitch(name),
           velocity: 0.46,
         })),
-      ],
+      ]),
       style: {
         loose: 0.006,
         uneven: 0.04,
         meter: [0.05, -0.03, 0, -0.03],
-        pedal: pedalEvery(BAR / 2, BREAK * BAR, DROP_2 * BAR),
+        // El último se levanta un pulso antes, con el silencio.
+        pedal: [...pedalEvery(BAR / 2, BREAK * BAR, DROP_2 * BAR - 2), DROP_2 * BAR - 1],
       },
       channel: { db: 3, room: -8 },
     },
     {
       name: 'ocarina',
       instrument: wind(OCARINA),
-      notes: [
+      notes: hush([
         ...shape(play(SLOW_HOOK, 's1 s2 s3 s4 s5 s6 s7 s8', BREAK, 0.62), [
           [BREAK * BAR, -0.04],
           [(BREAK + 5) * BAR, 0.08],
           [DROP_2 * BAR, 0.02],
         ]),
-        ...play(HOOK, 'h3 h4 h7 h8', TAG, 0.56),
-      ],
+        // Y al final canta con la cuerda, por detrás del gancho, que lo lleva el solista.
+        ...play(COUNTER, 'd1 d2 d3 d4', TAG, 0.46),
+      ]),
       style: { loose: 0.007, uneven: 0.02, late: 0.01, sing: 0.12 },
       channel: { db: -5.5, pan: 0.08, room: -4, echo: { db: -14, beats: 0.75, feedback: 0.4 } },
     },
     {
       name: 'cuerda',
       instrument: ensemble({ ...STRINGS, attack: 0.18, release: 0.4 }),
-      notes: [
-        ...play(COUNTER, 'c1 c2 c3 c4 c1 c2 c3 c4 c1 c2 c3 c4', DROP_2, 0.54),
+      notes: hush([
+        ...play(COUNTER, 'c1 c2 c3 c4 c1 c2 c3 c4 d1 d2 d3 d4', DROP_2, 0.54),
         ...play(CHORDS, 'k1 k2 k7 k8', BREAK + 4, 0.46),
-      ],
+      ]),
       style: { loose: 0.004, uneven: 0.02, length: 1.04 },
       channel: { db: -5, pan: -0.15, room: -5, duck: 3, eq: [['highpass', 240]] },
     },
@@ -513,12 +600,12 @@ export const RONDA: Song = {
       instrument: riser('up'),
       notes: [
         { beat: (GROOVE - 2) * BAR, beats: 2 * BAR, midi: 60, velocity: 0.62 },
-        { beat: BUILD * BAR, beats: 4 * BAR, midi: 60, velocity: 0.8 },
-        { beat: (DROP_2 - 3) * BAR, beats: 3 * BAR, midi: 60, velocity: 0.8 },
+        { beat: BUILD * BAR, beats: 4 * BAR - 1, midi: 60, velocity: 0.74 },
+        { beat: (DROP_2 - 3) * BAR, beats: 3 * BAR - 1, midi: 60, velocity: 0.76 },
         { beat: (OUTRO - 1) * BAR, beats: BAR, midi: 60, velocity: 0.55 },
       ],
       style: { loose: 0, uneven: 0 },
-      channel: { db: -12, room: -10 },
+      channel: { db: -14, room: -10 },
     },
     {
       name: 'caídas',

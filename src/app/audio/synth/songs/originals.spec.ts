@@ -1,6 +1,6 @@
 // CANDIL, RONDA y RIBERA, sobre el papel: que están en su tono, que su tema va sobre la progresión
-// de la colección (y por eso cualquier bucle encaja encima) y que no son un bucle largo. Cómo suenan
-// se comprueba en originals.render.spec.ts.
+// de la colección (y por eso ahí encajan también sus bucles de bajo y de acordes) y que no son un
+// bucle largo. Cómo suenan se comprueba en originals.render.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { chordAt, D_MINOR_PITCH_CLASSES, LIBRARY_BPM } from '../music';
 import { CANDIL } from './candil';
@@ -56,8 +56,8 @@ describe('la progresión de la colección', () => {
   it.each([
     { song: CANDIL, name: 'contrabajo', bar: 4, bars: 8 },
     { song: CANDIL, name: 'contrabajo', bar: 28, bars: 8 },
-    { song: RONDA, name: 'fondo', bar: 20, bars: 8 },
-    { song: RONDA, name: 'fondo', bar: 36, bars: 12 },
+    { song: RONDA, name: 'fondo', bar: 16, bars: 8 },
+    { song: RONDA, name: 'fondo', bar: 32, bars: 12 },
     { song: RIBERA, name: 'contrabajo', bar: 8, bars: 4 },
     { song: RIBERA, name: 'contrabajo', bar: 20, bars: 8 },
     { song: RIBERA, name: 'contrabajo', bar: 28, bars: 7 },

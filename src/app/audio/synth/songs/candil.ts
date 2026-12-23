@@ -2,8 +2,9 @@
  * CANDIL: jazz de madrugada, a la luz de una llama. Re menor, 90 BPM.
  *
  * El piano eléctrico presenta el motivo solo, entre grillos; el vibráfono canta el tema con el
- * contrabajo y las escobillas; la parte central se va a fa mayor y la lleva una ocarina; el tema
- * vuelve con todos y se despide como empezó.
+ * contrabajo y las escobillas, y en la segunda vuelta lo adorna; la parte central se va a fa mayor y
+ * la lleva una ocarina; el tema vuelve en ella, con el contrabajo caminando y el vibráfono
+ * contestando, y se despide como empezó.
  */
 import { crickets, embers } from './ambience';
 import { bars as struckBars, VIBRAPHONE } from './bars';
@@ -59,29 +60,62 @@ const COMP = {
   i1: chords('Dm9:8 Bb9:8'),
   i2: chords('Gm9:8 Asus:4 A7:4'),
   o3: chords('Bb9:8 A7b9:8'),
+  // En la vuelta con todos, cada acorde llega una corchea antes que el bajo.
+  p1: chords('Dm9:4 .:2 Bb9:6 .:2 Gm9:2'),
+  p2: chords('-:4 .:2 Asus:5 .:1 A7:4'),
+  p3: chords('Dm9:3 .:3 Bb9:6 .:2 Gm9:2'),
+  p4: chords('-:4 .:4 Asus:3 .:1 A7:4'),
+  p6: chords('-:6 .:2 Asus:4 A7b9:4'),
+  p7: chords('Dm9:3 .:1 Dm9?:4 Bb9:5 .:1 Gm9:2'),
   // El último acorde se queda sonando: dos compases.
   end: chords('Dm9:32'),
 };
 
-/** El tema: un salto de quinta hasta la novena del acorde y una caída con síncopa. */
+/**
+ * El tema: un salto de quinta hasta la novena del acorde y una caída con síncopa (`t1`). Vuelve
+ * varias veces, pero nunca dos seguidas igual: cambia de sitio, cruza la barra o deja un hueco.
+ */
 const MELODY = {
-  t1: '.:2 A4:2 E5:3 D5:1 C5:2 D5:2 A4:4',
-  t2: '.:2 A4:2 D5:3 C5:1 Bb4:2 A4:2 G4:4',
+  // Entrada: el motivo, un suspiro, el motivo del revés y otro suspiro.
+  i1: '.:2 A4:2 E5!:3 D5:1 C5:2 D5:2 A4:4',
+  i2: '-:4 .:4 D5:2 C5:2 A4:4',
+  i3: '.:2 A4:2 D5:3 E5:1 F5!:2 E5:2 C5:4',
+  i4: '-:4 Bb4:2 A4:2 G4:4 .:4',
+  t1: '.:2 A4:2 E5!:3 D5:1 C5:2 D5:2 A4:4',
+  t2: '.:2 A4:2 D5:3 C5:1 Bb4:1 A4:1 G4:6',
   t3: '.:2 A4:2 E5:3 D5:1 C5:2 D5:2 F5:4',
-  t4: '.:2 E5:2 F5:2 D5:6 C#5:4',
-  t6: '.:2 A4:2 D5:3 F5:1 E5:2 D5:2 Bb4:4',
-  t7: '.:2 A4:2 A5:3 G5:1 F5:2 E5:2 C5:4',
+  t4: '-:2 E5:2 F5:2 D5:6 C#5:4',
+  t6: '.:2 A4:1 C5:1 D5:3 F5:1 E5:3 D5:1 Bb4:4',
+  t7: '.:2 A4:2 A5!:5 G5:1 F5:1 E5:1 F5:2 C5:2',
   t8: 'Bb4:2 D5:2 F5:2 E5:3 D5:1 C#5:2 A4:4',
-  // Con adornos, cuando se repite.
-  u1: '.:1 G4:1 A4:2 E5:3 D5:1 C5:1 D5:1 F5:1 D5:1 A4:4',
-  u4: '.:2 E5:2 F5:2 A5:4 G5:2 E5:2 C#5:2',
-  u5: '.:2 A4:1 C5:1 E5:3 D5:1 C5:2 D5:1 C5:1 A4:4',
-  u7: '.:2 A4:2 A5:3 G5:1 F5:1 G5:1 E5:2 C5:4',
+  // Segunda vuelta: con adornos, y más corto donde contesta la ocarina.
+  u1: '.:1 G4:1 A4:2 E5!:3 D5:1 C5:1 D5:1 F5:1 D5:1 A4:4',
+  u2: '-:2 .:2 D5:3 C5:1 Bb4:1 A4:3 G4:4',
+  u3: '.:6 A4:1 C5:1 D5:3 C5:1 F5:4',
+  u4: '-:2 E5:2 F5:2 A5!:4 G5:2 E5:2 C#5:2',
+  u5: 'A4:1 C5:1 E5!:5 D5:1 C5:2 D5:2 A4:4',
+  u6: '-:2 .:1 A4:1 D5:3 F5:1 E5:3 D5:1 C#5:4',
+  u7: '.:3 A4:1 A5!:5 G5:1 F5:1 G5:1 E5:1 D5:1 C5:2',
   u8: '.:2 D5:2 F5:2 A5:3 G5:1 E5:2 C#5:4',
-  v8: 'Bb4:2 D5:2 F5:2 E5:3 D5:1 C#5:2 E5:4',
+  // Con todos: la segunda mitad canta el motivo una cuarta más arriba.
+  r5: '.:2 D5:2 A5!:3 G5:1 F5:2 G5:2 D5:4',
+  r6: '-:2 .:1 C5:1 Bb5!:3 A5:1 G5:2 E5:2 C#5:4',
+  r8: 'Bb4:2 D5:2 F5:2 E5:3 D5:1 C#5:2 E5:4',
   // Despedida.
   o1: 'D5:6 .:10',
   o3: '.:2 A4:2 E5:3 D5:1 C#5:8',
+};
+
+/** Con todos, la ocarina canta y el vibráfono contesta: dos notas de acorde y un arpegio al final. */
+const VIBES = {
+  v1: '[C5 E5]:2 .:10 D5:1 F5:1 A5:2',
+  v2: '[F4 Bb4]:2 .:6 [E5 A5]:4 [E5 G5]:4',
+  v3: '[C5 E5]:2 .:6 [D4 A4]:6 .:2',
+  v4: '[Bb4 D5]:4 .:4 [G4 D5]:4 [E4 G4]:4',
+  v5: '[C5 E5]:2 .:10 F5:1 A5:1 C6:2',
+  v6: '[D5 F5]:3 .:13',
+  v8: '.:8 [G4 Bb4]:6 .:2',
+  o1: '[A4 C5]:6 .:10',
 };
 
 /** La parte central: arpegios que suben hasta una nota larga, común a los dos acordes. */
@@ -117,6 +151,15 @@ const BASS = {
   b7: 'E1:4 .:2 G1:2 Bb1:4 .:2 E2:2',
   b8: 'A1:14 C#2:2',
   pick: '.:12 A1:2 C#2:2',
+  // En la vuelta con todos, camina: una negra tras otra y, a veces, un empujón.
+  w1: 'D2:4 F2:4 Bb1:4 A1:4',
+  w2: 'G1:4 Bb1:4 A1:4 C#2:3 A1?:1',
+  w3: 'D2:4 C2:4 Bb1:4 F1:3 F#1?:1',
+  w4: 'G1:4 D2:4 A1:4 E2:3 C#2?:1',
+  w5: 'D2:4 A2:4 Bb2:4 F2:4',
+  w6: 'G2:4 F2:3 E2?:1 A1:4 C#2:4',
+  w7: 'D2:4 F2:3 A1?:1 Bb1:4 D2:4',
+  w8: 'G1:4 Bb1:4 A1:4 E2:3 C#2?:1',
   o1: 'D2:6 .:2 Bb1:6 .:2',
   o2: 'G1:6 .:2 A1:8',
   o3: 'Bb1:8 A1:8',
@@ -139,7 +182,8 @@ const STRING_PARTS = {
   c2: '[A4 D5 A5]:8 [G4 D5 A5]:4 [G4 C#5 G5]:4',
   c3: '[A4 C5 A5]:8 [A4 D5 C6]:8',
   c4: '[A4 D5 G5]:8 [G4 D5 A5]:4 [G4 C#5 A5]:4',
-  o1: '[F4 A4 D5]:8 [F4 A4 D5]:8',
+  c6: '[Bb4 D5 F5]:8 [A4 D5 E5]:4 [G4 C#5 E5]:4',
+  o1: '[A4 C5 D5]:8 [F4 A4 D5]:8',
   o2: '[F4 A4 D5]:8 [E4 G4 C#5]:8',
 };
 
@@ -181,6 +225,21 @@ const GROOVES: Readonly<Record<string, DrumBar>> = {
     ride: 'x...o.-.o...o-o.',
     brushSweep: '..-.....-.......',
   },
+  // Con todos: la escobilla y, encima, el plato grande.
+  e: {
+    kick: 'x......o..x.....',
+    brushTap: '....x..-....x.-.',
+    ride: 'x...o.-.o...o.-.',
+    hat: '....o.......o...',
+    shaker: '-.-.-.-.-.-.-.-.',
+  },
+  h: {
+    kick: 'x..o..o...x..o..',
+    brushTap: '....x..-.-..x..-',
+    ride: 'x...o.-.o...o-o.',
+    hat: '....o.......o...',
+    shaker: '-.-.-.-.-.-.-.-.',
+  },
   // Redobles que llevan de una parte a otra.
   f: {
     kick: 'x......o..x.....',
@@ -199,7 +258,7 @@ const drums = [
   ...groove('abababaf', THEME, -0.03),
   ...groove('cdcdcdcf', THEME_2),
   ...groove('rsrsrsrg', BRIDGE),
-  ...groove('cdcdcdcf', RETURN, 0.05),
+  ...groove('ehehehef', RETURN, 0.05),
   ...groove('z', OUTRO),
   hitAt('crash', BRIDGE * BAR, 0.36),
   hitAt('crash', RETURN * BAR, 0.5),
@@ -268,17 +327,24 @@ export const CANDIL: Song = {
         ...play(COMP, 'a1 a2 a3 a4 a1 a2 a3 a8', THEME, 0.52),
         ...play(COMP, 'a1 a2 a3 a4 a1 a2 a3 a8', THEME_2, 0.54),
         ...play(COMP, 'b1 b2 b3 b4 b1 b2 b7 b8', BRIDGE, 0.54),
-        ...play(COMP, 'a1 a2 a3 a4 a1 a2 a3 a8', RETURN, 0.58),
+        ...play(COMP, 'p1 p2 p3 p4 p1 p6 p7 a8', RETURN, 0.58),
         ...play(COMP, 'i1 a8 o3 end', OUTRO, 0.48),
       ],
       style: { loose: 0.007, uneven: 0.05, spread: 0.006, late: 0.004, swing: SWING },
-      channel: { db: 3, pan: -0.12, room: -13, chorus: 0.28, tremolo: [3.1, 0.22] },
+      channel: {
+        db: 3,
+        pan: -0.12,
+        room: -13,
+        chorus: 0.28,
+        tremolo: [3.1, 0.22],
+        eq: [['peak', 1500, 5, 0.7]],
+      },
     },
     {
       name: 'piano eléctrico, motivo',
       instrument: electricPiano(),
       notes: [
-        ...play(MELODY, 't1 t2 t3 t4', 0, 0.56),
+        ...play(MELODY, 'i1 i2 i3 i4', 0, 0.56),
         ...play(MELODY, 't2 o3', OUTRO + 1, 0.5),
         ...read('.:2 A4:2 D5 E5 A5:16', {
           unit: 0.25,
@@ -295,9 +361,9 @@ export const CANDIL: Song = {
       instrument: struckBars(VIBRAPHONE),
       notes: [
         ...shape(play(MELODY, 't1 t2 t3 t4 t1 t6 t7 t8', THEME, 0.6), arc(THEME, 0.08)),
-        ...shape(play(MELODY, 'u1 t2 t3 u4 u5 t6 u7 u8', THEME_2, 0.62), arc(THEME_2, 0.08)),
-        ...shape(play(MELODY, 'u1 t2 t3 u4 u5 t6 u7 v8', RETURN, 0.66), arc(RETURN, 0.1)),
-        ...play(MELODY, 'o1', OUTRO, 0.58),
+        ...shape(play(MELODY, 'u1 u2 u3 u4 u5 u6 u7 u8', THEME_2, 0.62), arc(THEME_2, 0.08)),
+        ...play(VIBES, 'v1 v2 v3 v4 v5 v6 v3 v8', RETURN, 0.6),
+        ...play(VIBES, 'o1', OUTRO, 0.54),
       ],
       style: { loose: 0.007, uneven: 0.04, late: 0.014, swing: SWING, length: 1.1, sing: 0.1 },
       channel: {
@@ -314,7 +380,7 @@ export const CANDIL: Song = {
       notes: [
         ...play(SONG, 'no r2 r3 no no r6 r7 no', THEME_2, 0.5),
         ...shape(play(SONG, 'b1 b2 b3 b4 b5 b6 b7 b8', BRIDGE, 0.6), arc(BRIDGE, 0.08)),
-        ...shape(play(MELODY, 't1 t2 t3 u4 t1 t6 t7 v8', RETURN, 0.56), arc(RETURN, 0.08)),
+        ...shape(play(MELODY, 't1 t2 t3 u4 r5 r6 t7 r8', RETURN, 0.66), arc(RETURN, 0.1)),
         ...play(MELODY, 'o1', OUTRO, 0.5),
       ],
       style: { loose: 0.009, uneven: 0.02, late: 0.02, swing: SWING, sing: 0.12 },
@@ -333,7 +399,7 @@ export const CANDIL: Song = {
         ...play(BASS, 'a1 a2 a3 a4 a1 a2 a3 a8', THEME, 0.68),
         ...play(BASS, 'a1 a2 a3 a4 a1 a2 a3 a8', THEME_2, 0.7),
         ...play(BASS, 'b1 b2 b3 b4 b5 b6 b7 b8', BRIDGE, 0.68),
-        ...play(BASS, 'a1 a2 a3 a4 a1 a2 a3 a8', RETURN, 0.74),
+        ...play(BASS, 'w1 w2 w3 w4 w5 w6 w7 w8', RETURN, 0.74),
         ...play(BASS, 'o1 o2 o3 end', OUTRO, 0.62),
       ],
       style: { loose: 0.006, uneven: 0.04, late: 0.006, swing: SWING, length: 0.96 },
@@ -346,7 +412,7 @@ export const CANDIL: Song = {
     {
       name: 'batería',
       instrument: kit({
-        kick: { pan: 0, db: 1 },
+        kick: { pan: 0, db: -3 },
         brushTap: { pan: 0.05, db: 0 },
         rim: { pan: 0.12, db: -4 },
         hat: { pan: 0.28, db: -5 },
@@ -371,7 +437,7 @@ export const CANDIL: Song = {
       notes: [
         ...play(STRING_PARTS, 'a1 a2 a1 a2 a1 a2 a1 a8', THEME_2, 0.36),
         ...shape(play(STRING_PARTS, 'b1 b2 b3 b4 b1 b2 b7 b8', BRIDGE, 0.42), arc(BRIDGE, 0.12)),
-        ...play(STRING_PARTS, 'c1 c2 c3 c4 c1 c2 c3 a8', RETURN, 0.48),
+        ...play(STRING_PARTS, 'c1 c2 c3 c4 c1 c6 c3 a8', RETURN, 0.48),
         ...play(STRING_PARTS, 'o1 o2', OUTRO, 0.36),
       ],
       style: { loose: 0, uneven: 0.02, length: 1.08 },

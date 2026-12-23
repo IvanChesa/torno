@@ -11,9 +11,9 @@ import { auditSong } from './test-harness';
  * la huella: se actualiza aquí a propósito, e Iván vuelve a escuchar esa canción.
  */
 const APPROVED: Readonly<Record<string, string>> = {
-  prelude: '89cd2045',
-  elise: 'a2ae36ca',
-  gymnopedie: 'a9101386',
+  prelude: '67a0ccc1',
+  elise: '48b89d8a',
+  gymnopedie: '81dba62f',
 };
 
 it.each([PRELUDE, ELISE, GYMNOPEDIE])(

@@ -1,7 +1,8 @@
 /**
  * Gymnopédie n.º 1, de Erik Satie (1888), con arreglo propio: un trío de madrugada. Empieza el piano
  * solo, como está escrita; la ocarina toma la melodía cuando se repite y entran el contrabajo y las
- * escobillas; la cuerda crece en la parte central y el piano cierra en menor.
+ * escobillas; en la parte central crece la cuerda, el piano pregunta y la ocarina llega a lo más
+ * alto; y el piano cierra en menor.
  *
  * Son los compases 1 a 31 y el segundo final (71 a 78) de la edición original: la pieza entera
  * repite casi lo mismo dos veces. La edición consultada, en docs/FUENTES.md.
@@ -37,35 +38,47 @@ const CHORDS = `
   .:1 [A3 C4 F4 A4]:2 | .:1 [B2 A3 D4]:1 [E3 B3 D4 G4]:1 | [G3 C4 E4 A4]:3 | [A2 D3 D4 F4 A4]:9 |`;
 
 /** La melodía, desde el compás 5. */
-const FIRST = '.:1 F#5 A5 | G5 F#5 C#5 | B4 C#5 D5 | A4:3, |';
+const FIRST = '.:1 F#5 A5 | G5 F#5 C#5 | B4 C#5 D5 | A4:2.5 .:0.5 |';
 const HELD = 'F#4:3 | - | - | - |';
 const RISING = 'C#5:3 | F#5 | E4 | - | - |';
-const MIDDLE = `
-  A4:1 B4 C5 | E5 D5 B4 | D5 C5 B4, | D5:3 | -:2, D5:1 |
-  E5 F5 G5 | A5 C5 D5 | E5 D5 B4, | D5:3 | -:2, D5:1 |`;
+const MIDDLE = 'A4:1 B4 C5 | E5 D5 B4 | D5 C5 B4, | D5:3 | -:2 .:1 |';
+/** La misma frase, que ahora sube hasta el la: entra con una nota de anacrusa. */
+const CLIMAX = '.:2 D5:1 | E5 F5 G5 | A5 C5 D5 | E5 D5 B4, | D5:3 | -:2, D5:1 |';
 const LAST = 'G5:3 | F5 | B4:1 C5 F5 | E5 D5 C5 | E5 D5 C5 | F4:3 | C5 | D5:9 |';
 
-/** Los arcos escritos en la partitura: crece hacia el centro de la frase y se recoge. */
+/** Cada frase crece hacia su nota más alta y se recoge al acabar. */
 const ARC = (bar: number): [number, number][] => [
-  [(bar - 1) * BAR, -0.03],
-  [(bar + 1.5) * BAR, 0.08],
-  [(bar + 3) * BAR, -0.04],
+  [(bar - 1) * BAR, -0.08],
+  [(bar + 0.4) * BAR, 0.12],
+  [(bar + 3) * BAR, -0.1],
 ];
 
 const melodyPiano = [
-  ...shape(voice(`${FIRST} ${HELD}`, 5, 0.6), ARC(5)),
-  ...shape(voice(MIDDLE, 22, 0.52), [
-    [21 * BAR, -0.02],
-    [24 * BAR, 0.05],
-    [27 * BAR, 0.14],
-    [31 * BAR, 0],
+  ...shape(voice(`${FIRST} ${HELD}`, 5, 0.62), ARC(5)),
+  ...shape(voice(MIDDLE, 22, 0.64), [
+    [21 * BAR, -0.08],
+    [22 * BAR, 0.1],
+    [24 * BAR, -0.08],
   ]),
-  ...shape(voice(LAST, 32, 0.6), [
-    [31 * BAR, 0.05],
-    [35 * BAR, 0],
-    [38 * BAR, -0.12],
+  ...shape(voice(LAST, 32, 0.65), [
+    [31 * BAR, 0.1],
+    [33 * BAR, -0.04],
+    [34 * BAR, 0.04],
+    [36 * BAR, -0.08],
+    [38 * BAR, -0.14],
   ]),
 ];
+
+/**
+ * En el punto más alto canta la ocarina y el piano la dobla una octava por encima, muy suave: al
+ * unísono, casi un seno contra otro, se restarían.
+ */
+const OCTAVE = 12;
+const melodyOctave = shape(voice(CLIMAX, 26, 0.44), [
+  [25 * BAR, -0.04],
+  [27 * BAR, 0.14],
+  [29 * BAR, -0.08],
+]).map((note) => ({ ...note, midi: note.midi + OCTAVE }));
 
 const melodyOcarina = [
   ...shape(voice(FIRST, 13, 0.62), ARC(13)),
@@ -74,11 +87,12 @@ const melodyOcarina = [
     [17.5 * BAR, 0.06],
     [20.5 * BAR, -0.1],
   ]),
-  ...shape(voice(MIDDLE, 22, 0.6), [
-    [21 * BAR, -0.04],
-    [24 * BAR, 0.02],
-    [27.3 * BAR, 0.16],
-    [31 * BAR, -0.02],
+  ...shape(voice(CLIMAX, 26, 0.62), [
+    [25 * BAR, -0.04],
+    [27 * BAR, 0.16],
+    [29 * BAR, -0.1],
+    // Las dos últimas notas llaman al piano.
+    [30.6 * BAR, 0],
   ]),
 ];
 
@@ -155,15 +169,17 @@ export const GYMNOPEDIE: Song = {
     {
       name: 'piano, mano izquierda',
       instrument: piano(),
-      notes: [
-        ...voice(BASS, 1, 0.5),
-        ...shape(voice(CHORDS, 1, 0.4), [
+      notes: shape(
+        [...voice(BASS, 1, 0.5), ...voice(CHORDS, 1, 0.4)],
+        [
           [0, -0.02],
           [21 * BAR, 0],
           [27 * BAR, 0.08],
-          [36 * BAR, -0.02],
-        ]),
-      ],
+          [31 * BAR, 0],
+          [35 * BAR, -0.03],
+          [38 * BAR, -0.12],
+        ],
+      ),
       style: { loose: 0.007, uneven: 0.03, spread: 0.009, meter: [0.03, 0, -0.02], pedal },
       channel: { db: 1, room: -9 },
     },
@@ -173,6 +189,13 @@ export const GYMNOPEDIE: Song = {
       notes: melodyPiano,
       style: { loose: 0.008, uneven: 0.03, late: -0.01, sing: 0.12, pedal },
       channel: { db: 1.5, room: -8 },
+    },
+    {
+      name: 'piano, octava',
+      instrument: piano({ hammer: 760 }),
+      notes: melodyOctave,
+      style: { loose: 0.008, uneven: 0.03, late: 0.004, pedal },
+      channel: { db: 0, pan: 0.1, room: -6 },
     },
     {
       name: 'ocarina',

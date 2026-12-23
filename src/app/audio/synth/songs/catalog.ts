@@ -6,7 +6,8 @@
  * El tempo y el tono van por parejas. Los bucles de la colección están en Re menor a 90 BPM y, como
  * en un disco, al cambiar el tempo cambia el tono: a 120 BPM suenan en Sol menor; a 101, en Mi
  * menor; a 75,7, en Si menor, y a 67,5, en La menor. Cada canción está en ese tono o en su relativo
- * mayor, así que cualquier bucle encaja encima sin afinar nada.
+ * mayor, así que ningún bucle suena desafinado encima. En las originales coinciden casi siempre los
+ * acordes; en los clásicos, que van por su cuenta, encajan mejor la batería y las texturas.
  */
 import { CANDIL } from './candil';
 import { ELISE } from './elise';
