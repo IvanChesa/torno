@@ -243,7 +243,7 @@ export class LoopCore {
         muted: channel.muted,
         pan: channel.pan,
         reversed: channel.reversed,
-        filter: channel.amountTarget,
+        filter: channel.filter,
       })),
     };
   }
