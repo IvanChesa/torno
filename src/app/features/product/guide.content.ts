@@ -42,7 +42,7 @@ export const GUIDE_CONTENT = {
   /** El rótulo de cada panel: dónde está el control en el aparato. */
   where: (index: number, place: string) =>
     `T—01 / ${String(index + 1).padStart(2, '0')} · ${place}`,
-  /** La imagen: un render del motor, recortado de la vista de tres cuartos (render-poster.mjs). */
+  /** La imagen: un render del motor en su vista de detalle (`scripts/render-poster.mjs`). */
   image: {
     src: '/img/detalle.webp',
     width: 1152,

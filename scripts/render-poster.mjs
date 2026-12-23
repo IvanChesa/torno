@@ -1,12 +1,13 @@
 // Las imágenes de la web, renderizadas con el propio motor (PLAN fase 7, tarea 5; fase 11): el
 // lienzo del escenario 3D en `?captura=1` (todo fijo) del build servido como en Cloudflare Pages.
-// El motor no pinta a más de 2 píxeles por píxel CSS, y a partir de 1,5 sin suavizado: aquí la caja
-// del escenario se agranda hasta el tamaño del render, a 1:1 y con su suavizado, y luego se reduce.
+// El motor pinta a 2 píxeles por píxel CSS como mucho, y a menos si no le cabe en la memoria de vídeo:
+// aquí la caja del escenario se agranda hasta el tamaño del render, a 1:1, y luego se reduce.
 // - Los pósteres del escenario: el del escritorio (5:4) y el del móvil (1:1), con la proporción y el
 //   encuadre de su lienzo, para que el fundido al primer fotograma no mueva nada.
 // - Las imágenes de las secciones de la portada (fase 11, «Marfil»): el aparato visto desde arriba
-//   (la banda azul), de cerca (la guía) y despiezado (la ficha técnica). Sustituyen a las de la
-//   maqueta, con el mismo nombre y tamaño.
+//   (la banda azul), de cerca (la guía; desde la fase 13, con su propio encuadre del motor, sin
+//   recortar) y despiezado (la ficha técnica). Sustituyen a las de la maqueta, con el mismo nombre
+//   y tamaño.
 // - Cada imagen lleva pintado el fondo sobre el que se ve (`ground`, leído de tokens.css): el de la
 //   página o el de su banda. El lienzo se captura transparente y el fondo se pone al pasarla a WebP:
 //   con el alfa dentro, el póster del escritorio pesaba un 50 % más (fase 10).
@@ -26,16 +27,15 @@ import { chromium } from '@playwright/test';
 import { startPagesServer } from './serve-pages.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-/** El tamaño del render: la caja del escenario en el escritorio (5:4), la del móvil (1:1) y de cerca. */
+/** El tamaño del render: la caja del escenario en el escritorio (5:4), la del móvil (1:1) y 4:3. */
 const WIDE = { width: 2400, height: 1920 };
 const SQUARE = { width: 1600, height: 1600 };
-const CLOSE = { width: 3840, height: 3072 };
+const CLOSE = { width: 2304, height: 1728 };
 
 /**
  * Cada imagen: su archivo y su tamaño, el del render (`box`), el fondo y, si hace falta:
  * - `params`: la vista o el encuadre de `?captura=1`;
  * - `mobile`: como en un móvil (el nivel de calidad);
- * - `crop`: el trozo del lienzo que se usa, en fracciones (x, y, ancho y alto);
  * - `fit`: el ancho que ocupa el lienzo en la imagen, en fracción, centrado (el resto, fondo).
  */
 const IMAGES = [
@@ -67,15 +67,13 @@ const IMAGES = [
   },
   {
     // La guía (product/guide.ts): de cerca, el panel de la derecha (el dial del tempo, la pantalla y
-    // las teclas), recortado de la vista de tres cuartos renderizada más grande.
+    // las teclas).
     file: 'public/img/detalle.webp',
     width: 1152,
     height: 864,
     box: CLOSE,
     ground: '--color-surface-2',
-    params: { vista: 'tres-cuartos' },
-    // 4:3 de un lienzo de 5:4.
-    crop: { x: 0.375, y: 0.37, width: 0.41, height: 0.41 * (5 / 4) * (3 / 4) },
+    params: { vista: 'detalle' },
   },
   {
     // La ficha técnica (product/spec-sheet.ts): el despiece, sobre el fondo de su banda. Se funde
@@ -153,14 +151,14 @@ async function token(name) {
 }
 
 /**
- * Una imagen llevada a un tamaño (con su recorte y su encaje), sobre el color `ground`, y pasada a
- * WebP, en una página en blanco (sin la CSP de Torno).
+ * Una imagen llevada a un tamaño (con su encaje), sobre el color `ground`, y pasada a WebP, en una
+ * página en blanco (sin la CSP de Torno).
  */
-async function toWebp(browser, png, { width, height, ground, crop, fit }) {
+async function toWebp(browser, png, { width, height, ground, fit }) {
   const page = await browser.newPage();
   await page.setContent('<!doctype html><title>póster</title>');
   const webp = await page.evaluate(
-    async ({ src, width, height, quality, ground, crop, fit }) => {
+    async ({ src, width, height, quality, ground, fit }) => {
       const image = new Image();
       image.src = src;
       await image.decode();
@@ -171,18 +169,12 @@ async function toWebp(browser, png, { width, height, ground, crop, fit }) {
       context.fillStyle = ground;
       context.fillRect(0, 0, width, height);
       context.imageSmoothingQuality = 'high';
-      const [w, h] = [image.naturalWidth, image.naturalHeight];
-      const from = crop ? [crop.x * w, crop.y * h, crop.width * w, crop.height * h] : [0, 0, w, h];
       // Encajado: el ancho que se pide, con la proporción del lienzo, en el centro.
-      const to = fit
-        ? [
-            (width * (1 - fit)) / 2,
-            (height - (width * fit * from[3]) / from[2]) / 2,
-            width * fit,
-            (width * fit * from[3]) / from[2],
-          ]
+      const fitted = (width * (fit ?? 1) * image.naturalHeight) / image.naturalWidth;
+      const box = fit
+        ? [(width * (1 - fit)) / 2, (height - fitted) / 2, width * fit, fitted]
         : [0, 0, width, height];
-      context.drawImage(image, ...from, ...to);
+      context.drawImage(image, ...box);
       return canvas.toDataURL('image/webp', quality).split(',')[1];
     },
     {
@@ -191,7 +183,6 @@ async function toWebp(browser, png, { width, height, ground, crop, fit }) {
       height,
       quality: WEBP_QUALITY,
       ground,
-      crop: crop ?? null,
       fit: fit ?? null,
     },
   );
