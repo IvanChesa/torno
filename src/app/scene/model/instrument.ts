@@ -633,9 +633,9 @@ function screenMesh(materials: InstrumentMaterials): Mesh {
 }
 
 /**
- * El disco: el plato grafito, el vinilo con sus surcos y su canto, la etiqueta marfil, el eje de
- * acero y la marca de la etiqueta, que da una vuelta por compás. El grupo está en el eje del
- * disco y gira sobre él.
+ * El disco: el plato grafito, el vinilo con sus surcos y su canto, la etiqueta (marfil o, con una
+ * canción puesta, cobalto), el eje de acero y la marca de la etiqueta, que da una vuelta por compás.
+ * El grupo está en el eje del disco y gira sobre él.
  */
 function discGroup(
   materials: InstrumentMaterials,
@@ -703,11 +703,11 @@ function discGroup(
   }
   disc.add(mesh(vinyl, materials.vinyl, 'vinilo'));
 
-  // La etiqueta: papel, una décima sobre el vinilo.
+  // La etiqueta: papel, una décima sobre el vinilo. Con su material, que cambia con la canción.
   const label = new CircleGeometry(DISC.labelRadius * MM, Math.max(32, roundSegments / 2));
   label.rotateX(-Math.PI / 2);
   label.translate(0, (VINYL_TOP + 0.1) * MM, 0);
-  disc.add(mesh(label, materials.label, 'etiqueta'));
+  disc.add(mesh(label, materials.discLabel, 'etiqueta'));
 
   // El eje de acero, con la punta redondeada.
   const s = DISC.spindleRadius;

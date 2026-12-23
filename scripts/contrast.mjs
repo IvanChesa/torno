@@ -36,11 +36,18 @@ export const WEB_PAIRS = [
   ['--color-accent', '--color-surface-soft', 3, 'Botón principal frente a los controles'],
   ['--color-accent', '--color-surface', 3, 'Botón principal frente a la ficha'],
   ['--color-cream', '--color-accent', 3, 'Botón crema del cierre frente al cobalto'],
-  ['--color-ink', '--color-cream', 7, 'Texto del botón crema del cierre'],
+  [
+    '--color-ink',
+    '--color-cream',
+    7,
+    'Texto del botón crema del cierre y de la lista de canciones',
+  ],
+  ['--color-ink-muted', '--color-cream', 4.5, 'Texto secundario de la lista de canciones'],
   ['--color-focus', '--color-bg', 3, 'Anillo de foco'],
   ['--color-focus', '--color-surface-soft', 3, 'Anillo de foco en los controles'],
   ['--color-focus', '--color-surface', 3, 'Anillo de foco en la ficha'],
   ['--color-focus', '--color-surface-2', 3, 'Anillo de foco en los detalles'],
+  ['--color-focus', '--color-cream', 3, 'Anillo de foco en la lista de canciones'],
   ['--color-focus-on-dark', '--color-accent', 3, 'Anillo de foco sobre el cobalto (el cierre)'],
   ['--color-focus-on-dark', '--color-deep', 3, 'Anillo de foco sobre la banda azul'],
   ['--color-focus-on-dark', '--color-night', 3, 'Anillo de foco sobre la noche'],
@@ -138,6 +145,14 @@ export const INSTRUMENT_PAIRS = [
     3,
     'Piloto de grabar, dentro del círculo crema del icono de su tecla (3D)',
   ],
+  // La etiqueta del disco (fase 12): con una canción, cobalto; sin ella, marfil.
+  [
+    '--instrument-label-song',
+    '--instrument-label',
+    3,
+    'La etiqueta del disco con una canción, frente a la de sin ella',
+  ],
+  ['--instrument-key-ink', '--instrument-label-song', 3, 'La marca de la etiqueta con una canción'],
 ];
 
 /** @type {Pair[]} */

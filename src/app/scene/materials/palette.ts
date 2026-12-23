@@ -17,6 +17,9 @@ export const PALETTE = {
   label: '#ece5d3',
   /** La marca de la etiqueta, que da una vuelta por compás: casi del color del papel. */
   labelMark: '#cfc6b2',
+  /** La etiqueta con una canción puesta (fase 12): cobalto, con su marca en crema. */
+  labelSong: '#2544db',
+  labelSongMark: '#f4f0e6',
   /** Aluminio torneado: diales, brazo, eje y rueda. */
   aluminium: '#c8cbcf',
   aluminiumRoughness: 0.3,
