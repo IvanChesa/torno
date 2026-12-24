@@ -191,15 +191,29 @@ describe('decodeInParts', () => {
     }
   });
 
-  it('si las primeras iban bien, es que el archivo está dañado', async () => {
-    const spoilers: ((channels: Float32Array[], index: number) => Float32Array[])[] = [
-      (channels, index) => (index === 2 ? channels.map((data) => data.slice(40)) : channels),
-      // Como Chrome con un M4A: se para en lo que no entiende y no dice nada.
-      (channels, index) => (index === 1 ? channels.map((d) => d.slice(0, 300_000)) : channels),
-      (channels, index) => (index === 2 ? channels.map((data) => data.slice(0, 0)) : channels),
+  it('si las primeras iban bien, es que el archivo está dañado, y no lee más', async () => {
+    type Spoil = (channels: Float32Array[], index: number) => Float32Array[];
+    const spoilers: [last: number, spoil: Spoil][] = [
+      [2, (channels, index) => (index === 2 ? channels.map((data) => data.slice(40)) : channels)],
+      [2, (channels, index) => (index === 2 ? channels.map((data) => data.slice(0, 0)) : channels)],
+      // Chrome, con un M4A, se para en lo que no entiende y no dice nada.
+      [1, (channels, i) => (i === 1 ? channels.map((data) => data.slice(0, 300_000)) : channels)],
+      // Faltan unos cuadros, y lo que viene detrás no es lo que toca: ni en su sitio ni más allá,
+      // aunque un silencio se parezca más que otra música.
+      [
+        2,
+        (channels, index) => {
+          if (index === 1) return channels.map((data) => data.slice(0, -4000));
+          if (index !== 2) return channels;
+          return channels.map((data) => data.map((x, i) => (i < 60_000 ? -x : 0)));
+        },
+      ],
     ];
-    for (const spoil of spoilers) {
+    for (const [last, spoiler] of spoilers) {
+      let asked = 0;
+      const spoil: Spoil = (channels, index) => spoiler(channels, (asked = index));
       await expect(run({ ...MP3, units: 3000, spoil })).rejects.toThrow('dañado');
+      expect(asked).toBe(last);
     }
   });
 

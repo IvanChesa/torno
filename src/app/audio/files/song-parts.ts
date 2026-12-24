@@ -7,8 +7,9 @@
  * acaba un poco después: en la junta, las dos dicen lo mismo. Se comprueba siempre. Si en algún
  * navegador no casan, se renuncia y el archivo se decodifica entero.
  *
- * Los cuadros estropeados se los salta el navegador, y lo de detrás llega antes: la junta está
- * entonces tantos cuadros más acá como falten en la parte, o más allá, si faltaban en la anterior.
+ * Los cuadros estropeados se los salta el navegador, y lo de detrás llega antes. Los que caen en las
+ * dos partes no estorban, porque faltan en las dos; los que solo están en la anterior dejan la junta
+ * tantos cuadros más allá.
  */
 import type { AudioPart, AudioParts } from './media';
 import { encodeFloatWav } from './wav';
@@ -64,7 +65,7 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
   };
 
   let before: Channels = [];
-  /** La unidad en la que tenía que acabar la parte anterior, y las que le faltaban. */
+  /** La unidad en la que tenía que acabar la parte anterior, y las que se saltó el navegador. */
   let joint = 0;
   let missing = 0;
   for (let from = 0; ; from += body) {
@@ -74,9 +75,6 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
     if (part.units === 0) return false;
     const channels = await decodePart(job, part);
     const length = channels[0]!.length;
-    /** Las unidades que se ha saltado el navegador. */
-    const absent = Math.round(part.units - (length * fileRate) / (unit * sampleRate));
-    const skipped = Math.min(lead, Math.max(0, absent));
     // Dónde cae el principio de esta parte en la canción.
     const offset = framesOf(start) - first;
     /** Lo que se usa de ella: desde la junta con la anterior hasta la siguiente. */
@@ -87,9 +85,8 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
     if (until < from + body - lead) return giveUp(from > 0);
     let begin = 0;
     if (from > 0) {
-      const due = joint - start;
-      const others = Array.from({ length: skipped + missing + 1 }, (_, i) => due - skipped + i);
-      begin = findJoin(before, channels, framesOf(due), others.map(framesOf));
+      const places = Array.from({ length: missing + 1 }, (_, i) => framesOf(joint - start + i));
+      begin = findJoin(before, channels, places);
       if (begin < 0) return giveUp(from > body);
       blend(before, channels, begin);
     }
@@ -97,7 +94,8 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
     await push(channels, Math.max(begin, -offset), Math.min(end, last - framesOf(start)));
     if (ended) return true;
     before = channels.map((data) => data.slice(end, end + JOIN_FRAMES));
-    [joint, missing] = [until, skipped];
+    joint = until;
+    missing = Math.max(0, Math.round(part.units - (length * fileRate) / (unit * sampleRate)));
   }
 }
 
@@ -115,8 +113,11 @@ async function decodePart(
   return fileRate === sampleRate ? cut : decode(encodeFloatWav(cut, fileRate), sampleRate);
 }
 
-/** Dónde está el final de la parte anterior: en su sitio o, si no casa, en otro. −1 si en ninguno. */
-function findJoin(before: Channels, after: Channels, due: number, others: number[]): number {
+/**
+ * En cuál de esos sitios está el final de la parte anterior: el primero es el suyo, y solo si no
+ * casa se miran los demás. −1 si no está en ninguno.
+ */
+function findJoin(before: Channels, after: Channels, [due = 0, ...others]: number[]): number {
   let best = -1;
   let least = mismatch(before, after, due);
   if (least <= MAX_JOIN_ERROR) return due;
@@ -130,8 +131,7 @@ function findJoin(before: Channels, after: Channels, due: number, others: number
 
 /** Cuánto difieren, sobre la energía que hay. */
 function mismatch(before: Channels, after: Channels, at: number): number {
-  if (before.length !== after.length || at < 0) return Infinity;
-  if (at + JOIN_FRAMES > after[0]!.length) return Infinity;
+  if (before.length !== after.length || at + JOIN_FRAMES > after[0]!.length) return Infinity;
   let error = 0;
   let energy = 0;
   before.forEach((old, channel) => {
