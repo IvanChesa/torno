@@ -1,6 +1,6 @@
 // Las texturas procedurales (ruido periódico, grano del lacado, surcos y moleteado), lo impreso en
 // la cubierta y las filas de la pantalla (PLAN §4.6; DISENO.md §7).
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   controlCenter,
   DECK,
@@ -31,9 +31,51 @@ import {
   laneGeometry,
   SCREEN_LAYOUT,
   screenAspect,
+  ScreenPainter,
   screenText,
   VISIBLE_MENU_ROWS,
 } from './screen';
+
+/** Un texto pintado: de dónde a dónde llega en la textura, su cuerpo y cuánto se ha estrechado. */
+interface DrawnText {
+  readonly text: string;
+  readonly from: number;
+  readonly to: number;
+  readonly size: number;
+  readonly stretch: number;
+}
+
+/** Un lienzo de mentira, con una fuente de paso fijo (0,6 em): apunta los textos que se pintan. */
+function fakeCanvas(): DrawnText[] {
+  const drawn: DrawnText[] = [];
+  let at = { x: 0, stretch: 1 };
+  const saved: (typeof at)[] = [];
+  const context = {
+    font: '',
+    textAlign: 'left',
+    fillRect: () => undefined,
+    save: () => saved.push(at),
+    restore: () => (at = saved.pop()!),
+    translate: (x: number) => (at = { ...at, x: at.x + x * at.stretch }),
+    scale: (x: number) => (at = { ...at, stretch: at.stretch * x }),
+    measureText: (text: string) => ({ width: 0.6 * size() * text.length }),
+    fillText(text: string, x: number) {
+      const width = context.measureText(text).width * at.stretch;
+      const edge = at.x + x * at.stretch;
+      const from = context.textAlign === 'right' ? edge - width : edge;
+      drawn.push({ text, from, to: from + width, size: size(), stretch: at.stretch });
+    },
+  };
+  const size = () => Number(/([\d.]+)px/.exec(context.font)![1]);
+  vi.stubGlobal('document', {
+    createElement: () => ({ width: 0, height: 0, getContext: () => context }),
+  });
+  return drawn;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('ruido periódico', () => {
   const size = 64;
@@ -282,6 +324,30 @@ describe('la pantalla', () => {
     for (const narrowest of [far!, near!]) {
       for (const needed of [110, 200]) expect(taken(needed, narrowest)).toBeCloseTo(100, 10);
     }
+  });
+
+  it('lo que pinta cabe: una fila larga acaba justo en el borde, estrechada, y no se pisa', () => {
+    const drawn = fakeCanvas();
+    const painter = new ScreenPainter();
+    const lines = ['120 BPM · EN MARCHA', 'CAPA 1 · BATERÍA · ALFAR'];
+    painter.paint(display({ lines, status: 'TOMA DE 2 COMPASES' }), [], true);
+    const { width, height } = painter.texture.image as HTMLCanvasElement;
+    const [from, to] = [SCREEN_LAYOUT.padX * width, (1 - SCREEN_LAYOUT.padX) * width];
+    expect(drawn.map((item) => item.text)).toEqual([
+      'CAPA 1 · ALFAR',
+      '120 BPM',
+      'EN MARCHA',
+      'TOMA DE 2 COMPASES',
+    ]);
+    for (const [left, right] of [drawn.slice(0, 2), drawn.slice(2)] as const) {
+      expect(left!.from).toBeCloseTo(from, 6);
+      expect(right!.to).toBeCloseTo(to, 6);
+      expect(right!.from).toBeGreaterThan(left!.to);
+      expect(left!.stretch).toBeLessThan(1);
+    }
+    // Lo que mide el motor es la fila que peor se lee: aquí, la de la toma.
+    expect(drawn[3]!.size).toBeLessThan(drawn[0]!.size);
+    expect(painter.smallestFont).toBeCloseTo(drawn[3]!.size / height, 10);
   });
 
   it('en reposo, «torno» en grande en una matriz gruesa: 5 letras de 7 puntos, centradas', () => {

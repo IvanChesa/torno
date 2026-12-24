@@ -157,8 +157,8 @@ export interface SceneStats {
   /** El control con el anillo de luz (el enfocado con el teclado o bajo el puntero), o `null`. */
   readonly highlight: ControlId | null;
   /**
-   * El cuerpo de la letra de la primera fila de la pantalla, en píxeles CSS (su alto en el centro
-   * de la pantalla, con esta cámara): si se lee (revisión del bloque C, hallazgo 1).
+   * El cuerpo de la letra más pequeña de la pantalla, en píxeles CSS (su alto en el centro de la
+   * pantalla, con esta cámara): si se lee (revisión del bloque C, hallazgo 1).
    */
   readonly screenFontPx: number;
 }
@@ -1001,7 +1001,7 @@ export class SceneEngine {
     this.#onEvent?.({ type: 'camera' });
   }
 
-  /** El cuerpo de la primera fila de la pantalla, en píxeles CSS, con la cámara de ahora. */
+  /** El cuerpo de la fila más pequeña de la pantalla, en píxeles CSS, con la cámara de ahora. */
   #screenFontPx(): number {
     const build = this.#build;
     if (!build || this.#height <= 0) return 0;
@@ -1014,7 +1014,7 @@ export class SceneEngine {
       ((top.x - bottom.x) / 2) * this.#width,
       ((top.y - bottom.y) / 2) * this.#height,
     );
-    return pixels * build.screen.firstRowFont;
+    return pixels * build.screen.smallestFont;
   }
 
   // --- Bucle bajo demanda --------------------------------------------------------------------------

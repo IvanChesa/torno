@@ -259,8 +259,8 @@ export class ScreenPainter {
   readonly #context: CanvasRenderingContext2D;
   #signature = '';
   #waveforms: readonly Waveform[] = [];
-  /** El cuerpo de la primera fila de lo último pintado, ya encogida si no cabía (fracción del alto). */
-  #firstFont = 0;
+  /** La letra más pequeña de lo último pintado, ya encogida si no cabía (fracción del alto). */
+  #smallestFont = 0;
   /** Lo último pintado lleva carriles. */
   #lanes = false;
   /** Lo último pintado es el rótulo de reposo. */
@@ -274,9 +274,9 @@ export class ScreenPainter {
     this.texture = canvasTexture(element, 'pantalla');
   }
 
-  /** El alto de la letra de la primera fila de lo que se ve, en fracción del alto. */
-  get firstRowFont(): number {
-    return this.#firstFont;
+  /** El alto de la letra de la fila más pequeña de lo que se ve, en fracción del alto. */
+  get smallestFont(): number {
+    return this.#smallestFont;
   }
 
   /** Lo que se ve lleva los carriles de las capas (la pantalla principal). */
@@ -312,7 +312,7 @@ export class ScreenPainter {
     context.fillRect(0, 0, width, height);
     if (banner) {
       this.#paintBanner();
-      this.#firstFont = GLYPH.height / BANNER.rows;
+      this.#smallestFont = GLYPH.height / BANNER.rows;
       this.texture.needsUpdate = true;
       return true;
     }
@@ -327,7 +327,7 @@ export class ScreenPainter {
       y += rowHeight;
       return size;
     });
-    this.#firstFont = (sizes[0] ?? 0) / height;
+    this.#smallestFont = sizes.length > 0 ? Math.min(...sizes) / height : 0;
     if (text.lanes) lanes.forEach((lane, i) => this.#lane(lane, i));
     this.texture.needsUpdate = true;
     return true;
