@@ -407,9 +407,16 @@ describe('openAudioFile: OGG', () => {
   it('con más páginas de las que caben en seis minutos, no sigue leyendo', async () => {
     const start = join(oggPage(9, 0, opus(0), 2), page(9, 0));
     const empty = oggPage(9, 0, zeros(0));
-    const pages = new Uint8Array(100_001 * empty.length);
+    const pages = new Uint8Array(150_001 * empty.length);
     for (let at = 0; at < pages.length; at += empty.length) pages.set(empty, at);
     expect(await info(join(start, pages, music(9, 480_000)))).toBe('damaged');
+  });
+
+  it('con marcas de página sueltas por todas partes, no lo relee en cada una', async () => {
+    const start = join(oggPage(9, 0, opus(0), 2), page(9, 0), music(9, 240_000));
+    const file = new MemoryFile(join(start, repeat(join('OggS', zeros(26)), 10_000)));
+    expect(await openAudioFile(file, ENOUGH)).toMatchObject({ seconds: 5, parts: null });
+    expect(file.readBytes).toBeLessThan(2 * file.size);
   });
 
   it('roto por el medio, cuenta también lo de detrás; cortado al final, hasta donde llega', async () => {
@@ -417,6 +424,11 @@ describe('openAudioFile: OGG', () => {
     const rest = music(9, 480_000, 240_000);
     const broken = await known(join(start, new Uint8Array(100_000).fill(0x4f), rest));
     expect(broken).toMatchObject({ seconds: 10, parts: null });
+    // Se busca de 4 KiB en 4 KiB: la página puede empezar justo entre dos.
+    for (let gap = 4090; gap < 4100; gap++) {
+      const last = await known(join(start, zeros(gap), page(9, 480_000)));
+      expect(last.seconds, String(gap)).toBe(10);
+    }
     const cut = await known(join(start, rest.slice(0, -10)));
     expect(cut.seconds).toBeCloseTo(475_000 / 48_000, 9);
     expect(cut.parts).not.toBeNull();

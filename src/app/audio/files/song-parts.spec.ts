@@ -257,6 +257,16 @@ describe('decodeInParts', () => {
     }
   });
 
+  it('a un OGG le faltan páginas, no cuadros: no prueba muestra a muestra', async () => {
+    // Sin una décima de segundo en medio de la segunda parte. Se mide en muestras: hay 4801 sitios.
+    const ogg = { fileRate: 48_000, sampleRate: 48_000, unit: 1, units: 50 * 48_000 };
+    const spoil = (channels: Float32Array[], index: number) =>
+      channels.map((data) =>
+        index === 1 ? data.filter((_, i) => i < 400_000 || i >= 404_800) : data,
+      );
+    await expect(run({ ...ogg, spoil })).rejects.toThrow('dañado');
+  });
+
   it('unas muestras que se redondean de otra forma no son un salto', async () => {
     const rounded = (channels: Float32Array[], index: number) =>
       channels.map((data) => data.map((x) => Math.round(x * 32_767 + 0.3 * (index % 2)) / 32_767));

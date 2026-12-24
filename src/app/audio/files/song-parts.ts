@@ -39,7 +39,8 @@ const JOIN_FRAMES = 1024;
 const BASS_HZ = 1500;
 /**
  * Cuánto pueden diferir, sobre toda la energía. El ruido inventado da cien veces menos; media
- * muestra de desfase, la que puede quedar si faltan cuadros, la mitad, y cuatro ya lo pasan.
+ * muestra de desfase, la que puede quedar si faltan cuadros, la mitad, y cuatro, en una canción
+ * corriente, ya lo pasan.
  */
 const MAX_JOIN_ERROR = 1e-3;
 /** Por debajo de esto (−90 dB) es silencio, y siempre casa. */
@@ -90,7 +91,10 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
     if (until < from + body - lead) return giveUp(from > 0);
     let begin = 0;
     if (from > 0) {
-      const places = Array.from({ length: missing + 1 }, (_, i) => framesOf(joint - start + i));
+      // Cuadros sueltos solo faltan en los MP3 y los M4A. A un OGG le faltan páginas enteras: son
+      // miles de muestras, y ni probando en todas saldría la buena.
+      const skipped = unit > 1 ? missing : 0;
+      const places = Array.from({ length: skipped + 1 }, (_, i) => framesOf(joint - start + i));
       begin = findJoin(before, channels, places, span);
       // Si a la anterior no le faltaba nada, no es cosa del archivo.
       if (begin < 0) return giveUp(from > body && missing > 0);

@@ -4,7 +4,6 @@ import {
   text,
   TWO_32,
   uint64,
-  WINDOW_BYTES,
   type AudioFile,
   type AudioFileError,
   type AudioPart,
@@ -23,8 +22,13 @@ const FIRST = 2;
 const MAX_PACKET_FRAMES = 5760;
 /** Una parte puede llevar de más, como mucho, lo que se ha pedido. */
 const MAX_STRETCH = 2;
-/** En seis minutos, una cada 3,6 ms. Lo corriente son de tres a cincuenta por segundo. */
-const MAX_PAGES = 100_000;
+/**
+ * En seis minutos, una cada 2,4 ms: menos de lo que dura el paquete más corto de Opus. Lo corriente
+ * son de tres a cincuenta por segundo.
+ */
+const MAX_PAGES = 150_000;
+/** Lo que se mira de una vez al buscar una página. Cabe en lo que ya se ha leído: no se relee. */
+const SEARCH_BYTES = 4096;
 
 /** Un sitio de una página, entre dos segmentos: los que quedan delante, y dónde siguen sus bytes. */
 interface Place {
@@ -212,8 +216,8 @@ async function readStream(reader: Reader, page: OggPage): Promise<OggStream | nu
 
 /** La primera página desde ahí, o −1. */
 async function findPage(reader: Reader, from: number): Promise<number> {
-  for (let start = from; start + HEADER_BYTES <= reader.size; start += WINDOW_BYTES - 3) {
-    const view = await reader.view(start, Math.min(WINDOW_BYTES, reader.size - start));
+  for (let start = from; start + HEADER_BYTES <= reader.size; start += SEARCH_BYTES - 3) {
+    const view = await reader.view(start, Math.min(SEARCH_BYTES, reader.size - start));
     if (!view) return -1;
     for (let i = 0; i + 4 <= view.byteLength; i++) {
       if (view.getUint8(i) === 0x4f && view.getUint32(i) === PAGE_MARK) return start + i;
