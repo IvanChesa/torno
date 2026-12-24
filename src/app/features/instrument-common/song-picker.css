@@ -251,4 +251,8 @@
     color: SelectedItemText;
     forced-color-adjust: none;
   }
+
+  .row[aria-current]:focus-visible {
+    outline-color: SelectedItemText;
+  }
 }
