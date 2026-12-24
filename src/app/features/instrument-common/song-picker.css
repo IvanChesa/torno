@@ -72,8 +72,8 @@
 }
 
 /*
- * Al abrir y al cerrar, un fundido corto (nada, con el movimiento en pausa). Las dos reglas, por
- * separado: un navegador sin `:popover-open` tira entera la que lo lleve.
+ * Al abrir y al cerrar, un fundido corto (nada, con el movimiento en pausa). Con `:is()`, porque un
+ * navegador sin `:popover-open` tira entera la regla que lo lleve suelto.
  */
 .list {
   opacity: 0;
@@ -86,13 +86,7 @@
   transition-behavior: allow-discrete;
 }
 
-.list:popover-open {
-  display: block;
-  opacity: 1;
-  translate: 0 0;
-}
-
-.list.is-open {
+.list:is(:popover-open, .is-open) {
   display: block;
   opacity: 1;
   translate: 0 0;
@@ -119,6 +113,16 @@
   list-style: none;
 }
 
+.row,
+.remove {
+  min-block-size: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
 /* Una canción: el título y lo que dura y, debajo, quién la compuso o a qué suena. */
 .row {
   display: grid;
@@ -126,14 +130,8 @@
   gap: 0 var(--space-3);
   align-items: baseline;
   inline-size: 100%;
-  min-block-size: var(--target-min);
-  padding: var(--space-1) var(--space-3);
-  border: 0;
-  background: transparent;
-  color: var(--color-ink);
   line-height: 1.35;
   text-align: start;
-  cursor: pointer;
   touch-action: manipulation;
 }
 
@@ -170,16 +168,10 @@
 }
 
 .remove {
-  min-block-size: var(--target-min);
   margin-block-start: var(--space-1);
-  padding: 0 var(--space-3);
-  border: 0;
-  background: none;
-  color: var(--color-ink);
   font-size: var(--text-s);
   text-decoration: underline var(--color-accent) 0.08em;
   text-underline-offset: 0.2em;
-  cursor: pointer;
 }
 
 .row:hover:not([aria-current]) {
@@ -200,37 +192,36 @@
   outline-color: var(--color-focus-on-dark);
 }
 
-/* En un móvil tumbado, a dos columnas: entera, sin desplazarse. */
-@media (orientation: landscape) and (max-height: 32rem) {
+/* Con sitio a lo ancho, a dos columnas: las de Torno y los clásicos. Así cabe entera. */
+@media (min-width: 48rem), (orientation: landscape) and (max-height: 32rem) {
   .songs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid: repeat(3, auto) / auto-flow minmax(0, 1fr);
   }
 
   .file {
-    grid-column: 1 / -1;
+    grid-area: 4 / 1 / auto / span 2;
   }
 }
 
-/* Con sitio, un panel estrecho: en el centro o, con anclas de CSS, pegado al botón. */
+/* Y, si no es un móvil tumbado, en un panel: en el centro o, con anclas de CSS, pegado al botón. */
 @media (min-width: 48rem) and (not ((orientation: landscape) and (max-height: 32rem))) {
   .list {
     inset: 0;
-    inline-size: 22rem;
+    inline-size: 36rem;
     block-size: fit-content;
     margin: auto;
   }
 
-  /* Encima del botón, sin llegar a la cabecera, que es fija; o debajo, si ahí hay más sitio. */
+  /* Encima del botón, centrado, sin llegar a la cabecera, que es fija; si no cabe, debajo. */
   @supports (position-area: block-end) {
     .list {
       position-anchor: --poner-una-cancion;
-      position-area: block-start span-inline-end;
-      position-try-fallbacks: --lista-debajo, flip-inline;
-      position-try-order: most-block-size;
+      position-area: block-start;
+      position-try-fallbacks: --lista-debajo, --lista-entera;
       inset: auto;
       inset-block: var(--header-height) 0;
-      max-block-size: calc(100% - var(--header-height) - 2 * var(--space-2));
+      max-block-size: none;
       margin: 0;
       margin-block: var(--space-2);
     }
@@ -238,9 +229,14 @@
 }
 
 @position-try --lista-debajo {
-  position-area: block-end span-inline-end;
+  position-area: block-end;
   inset: auto;
-  max-block-size: calc(100% - 2 * var(--space-2));
+}
+
+/* Y si tampoco (el botón, a media altura de una ventana baja), sobre él, con todo el alto. */
+@position-try --lista-entera {
+  position-area: span-all;
+  max-block-size: calc(100% - var(--header-height) - 2 * var(--space-2));
 }
 
 @media (forced-colors: active) {
@@ -248,9 +244,11 @@
     border: 1px solid;
   }
 
+  /* Sin `forced-color-adjust`, el navegador pone su placa detrás de cada texto y no se lee. */
   .row[aria-current],
   .row[aria-current] .row__note {
     background: SelectedItem;
     color: SelectedItemText;
+    forced-color-adjust: none;
   }
 }

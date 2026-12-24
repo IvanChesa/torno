@@ -12,6 +12,7 @@ import { InstrumentShell } from './instrument-shell';
   imports: [InstrumentShell],
   template: `
     <trn-instrument-shell>
+      <button type="button" data-control="main">Tempo y menú</button>
       <button type="button" data-control="play">Reproducir</button>
       <button type="button" data-sin-atajos class="fuera">Pantalla completa</button>
     </trn-instrument-shell>
@@ -100,12 +101,29 @@ describe('lo común a los dos instrumentos', () => {
     for (const extension of ['.mp3', '.wav', '.m4a', '.ogg']) {
       expect(song.accept).toContain(extension);
     }
+    // Se vacía al elegir: si no, el navegador no avisa al elegir otra vez el mismo archivo.
+    const emptied: string[] = [];
+    Object.defineProperty(song, 'value', { set: (value: string) => emptied.push(value) });
     choose(song, 'maqueta.mp3');
     choose(session, 'ayer.torno');
     expect(store.opened).toEqual(['canción: maqueta.mp3', 'sesión: ayer.torno']);
+    expect(emptied).toEqual(['']);
     // Al irse, el almacén no se queda con un selector que ya no está.
     fixture.destroy();
     expect(store.picker).toBeNull();
+  });
+
+  it('al elegir una canción, el foco pasa del botón de la lista a «Reproducir»', async () => {
+    const { root, song } = await setup();
+    const play = root.querySelector<HTMLElement>('[data-control="play"]')!;
+    // Desde el menú del aparato, sigue en el dial.
+    const main = root.querySelector<HTMLElement>('[data-control="main"]')!;
+    main.focus();
+    choose(song, 'maqueta.mp3');
+    expect(document.activeElement).toBe(main);
+    root.querySelector<HTMLElement>('.fuera')!.focus();
+    choose(song, 'maqueta.mp3');
+    expect(document.activeElement).toBe(play);
   });
 
   it('con el foco en el instrumento, `0` lleva el disco y el brazo a la canción', async () => {
@@ -168,7 +186,7 @@ describe('lo común a los dos instrumentos', () => {
 
     it('dice cuál es y, al elegir su archivo, el foco pasa a «Reproducir»', async () => {
       const { root, store, song, session, fixture, button } = await missing();
-      expect(root.textContent).toContain('«Mi tema» (3:41)');
+      expect(root.textContent).toContain('«Mi tema.mp3» (3:42)');
       const clicked: string[] = [];
       song.click = () => clicked.push('canción');
       session.click = () => clicked.push('sesión');

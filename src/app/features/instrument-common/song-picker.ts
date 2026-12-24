@@ -1,6 +1,7 @@
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { clock, songOn, SONGS, songTitle } from '../../instrument';
+import { songLength, songOn, SONGS } from '../../instrument';
 import { SessionStore } from '../../state';
+import { InstrumentShell } from './instrument-shell';
 import { SONG_PICKER_CONTENT } from './song-picker.content';
 
 /** La lista en la capa de arriba, sobre todo y sin recortes (en los navegadores que la tienen). */
@@ -15,15 +16,23 @@ const NATIVE_POPOVER =
  *
  * La lista es un `popover` del navegador: se abre y se cierra con el botón (sin JS), con Esc o
  * tocando fuera, va por encima de todo (también en pantalla completa) y devuelve el foco al botón.
+ * Con una canción puesta, el foco pasa a «Reproducir» (`InstrumentShell`): ahí Espacio la pausa y
+ * valen los demás atajos. Y si el tabulador sale de ella, se cierra, que taparía lo que viene detrás.
+ *
  * Son botones normales, que se recorren con el tabulador, y no un `role="menu"`: ese promete las
  * flechas y su foco. En un navegador sin `popover`, la enseñan y la esconden el botón y Esc.
  *
- * Al ancho del móvil sube desde abajo, a lo ancho de la pantalla; en el resto, se ancla al botón, en
- * el lado con más sitio (y al centro de la pantalla donde no haya anclas de CSS).
+ * Al ancho del móvil sube desde abajo, a lo ancho de la pantalla. En el resto va en dos columnas, las
+ * de Torno y los clásicos, encima de su botón; si no cabe, debajo, y si tampoco, sobre él (donde no
+ * haya anclas de CSS, en el centro de la pantalla).
  */
 @Component({
   selector: 'trn-song-picker',
-  host: { 'data-sin-atajos': '', '(keydown.escape)': 'onEscape()' },
+  host: {
+    'data-sin-atajos': '',
+    '(keydown.escape)': 'onEscape()',
+    '(focusout)': 'onFocusOut($event)',
+  },
   template: `
     <button
       #trigger
@@ -94,7 +103,7 @@ export class SongPicker {
     id,
     title,
     note: composer ?? SONG_PICKER_CONTENT.notes[id] ?? '',
-    time: clock(seconds),
+    time: songLength(seconds),
   }));
 
   protected readonly open = signal(false);
@@ -106,12 +115,14 @@ export class SongPicker {
     const current = this.current();
     return current?.source === 'library' ? current.id : null;
   });
-  /** El nombre del archivo propio que está puesto, o `null`. */
+  /** El nombre del archivo propio que está puesto, entero, o `null`. */
   protected readonly file = computed(() => {
     const current = this.current();
-    return current?.source === 'file' ? songTitle('file', current.id) : null;
+    return current?.source === 'file' ? current.id : null;
   });
 
+  private readonly shell = inject(InstrumentShell);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
 
@@ -124,12 +135,22 @@ export class SongPicker {
     if (!this.native && this.open()) this.close();
   }
 
+  /** El tabulador ha salido de la lista (si no se sabe adónde va el foco, nada). */
+  protected onFocusOut({ relatedTarget }: FocusEvent): void {
+    if (!this.open() || !(relatedTarget instanceof Node)) return;
+    if (!this.host.nativeElement.contains(relatedTarget)) this.hide();
+  }
+
   protected choose(song: string): void {
     this.close();
+    this.shell.focusPlay();
     this.store.input({ type: 'choose-song', song });
   }
 
-  /** Abre el selector de archivos (en el propio gesto: el navegador no lo abre después). */
+  /**
+   * Abre el selector de archivos (en el propio gesto: el navegador no lo abre después). El foco
+   * espera en el botón: si se elige uno, pasa a «Reproducir» (`InstrumentShell`).
+   */
   protected chooseFile(): void {
     this.close();
     this.store.input({ type: 'open-song' });
@@ -140,12 +161,14 @@ export class SongPicker {
     this.store.input({ type: 'remove-song' });
   }
 
+  /** Cierra la lista, y el foco vuelve al botón (con `popover`, lo devuelve el navegador). */
   private close(): void {
-    if (this.native) {
-      this.list().nativeElement.hidePopover();
-      return;
-    }
-    this.open.set(false);
-    this.trigger().nativeElement.focus();
+    this.hide();
+    if (!this.native) this.trigger().nativeElement.focus();
+  }
+
+  private hide(): void {
+    if (this.native) this.list().nativeElement.hidePopover();
+    else this.open.set(false);
   }
 }

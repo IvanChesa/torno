@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { SONGS, type InstrumentInput, type InstrumentStatus } from '../../instrument';
 import { SessionStore } from '../../state';
+import { InstrumentShell } from './instrument-shell';
 import { SongPicker } from './song-picker';
 import { SONG_PICKER_CONTENT } from './song-picker.content';
 
@@ -11,7 +12,7 @@ type SongState = Pick<InstrumentStatus, 'song' | 'songLoading'>;
 
 const NONE: SongState = { song: null, songLoading: null };
 const on = (source: 'library' | 'file', id: string): SongState => ({
-  song: { source, id, bpm: 90, position: 0, duration: 100, pending: false },
+  song: { source, id, bpm: 90, position: 0, duration: 100, pending: false, ended: false },
   songLoading: null,
 });
 
@@ -19,11 +20,18 @@ function setup(initial: SongState = NONE) {
   const audio = signal<SongState>(initial);
   const inputs: InstrumentInput[] = [];
   const store = { audio, input: (input: InstrumentInput) => inputs.push(input) };
-  TestBed.configureTestingModule({ providers: [{ provide: SessionStore, useValue: store }] });
+  // Lo que pone el instrumento alrededor: su «Reproducir».
+  const play = document.createElement('button');
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: SessionStore, useValue: store },
+      { provide: InstrumentShell, useValue: { focusPlay: () => play.focus() } },
+    ],
+  });
   const fixture = TestBed.createComponent(SongPicker);
   const root = fixture.nativeElement as HTMLElement;
-  document.body.append(root);
-  return { fixture, root, audio, inputs };
+  document.body.append(root, play);
+  return { fixture, root, play, audio, inputs };
 }
 
 const trigger = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[popovertarget]')!;
@@ -49,10 +57,10 @@ describe('«Poner una canción»', () => {
     expect(rows(root)).toHaveLength(SONGS.length + 1);
     // El título, quién la compuso o a qué suena, y lo que dura: con sus espacios, es su nombre.
     expect(rows(root).map((row) => row.textContent)).toEqual([
-      'Candil Jazz de madrugada 1:53',
+      'Candil Jazz de madrugada 1:54',
       'Ronda Electrónica de noche 1:40',
       'Ribera Guitarra y ocarina 1:52',
-      'Preludio en do mayor Johann Sebastian Bach 2:11',
+      'Preludio en do mayor Johann Sebastian Bach 2:12',
       'Para Elisa Ludwig van Beethoven 1:44',
       'Gymnopédie n.º 1 Erik Satie 1:39',
       `${SONG_PICKER_CONTENT.file.title} ${SONG_PICKER_CONTENT.file.hint}`,
@@ -93,15 +101,20 @@ describe('«Poner una canción»', () => {
     expect(inputs).toEqual([{ type: 'remove-song' }]);
   });
 
-  it('con un archivo propio, su fila lleva el nombre del archivo', async () => {
-    const { fixture, root } = setup(on('file', 'Mi maqueta.mp3'));
+  it('con un archivo propio, su fila lleva el nombre del archivo, entero', async () => {
+    const name = '01 - Grupo de prueba - Título de la canción (directo).mp3';
+    const { fixture, root, audio } = setup(on('file', name));
     await fixture.whenStable();
     expect(current(root)).toEqual(['Tu archivo']);
-    expect(rows(root).at(-1)?.querySelector('.row__note')?.textContent).toBe('Mi maqueta');
+    expect(rows(root).at(-1)?.querySelector('.row__note')?.textContent).toBe(name);
+    // Aunque se llame como una de las incluidas, no es ella.
+    audio.set(on('file', 'candil'));
+    await fixture.whenStable();
+    expect(current(root)).toEqual(['Tu archivo']);
   });
 
   it('sin `popover` en el navegador, el botón y Esc enseñan y esconden la lista', async () => {
-    const { fixture, root, inputs } = setup();
+    const { fixture, root, play, audio, inputs } = setup();
     await fixture.whenStable();
     const shown = () => list(root).classList.contains('is-open');
     const expanded = () => trigger(root).getAttribute('aria-expanded');
@@ -118,12 +131,41 @@ describe('«Poner una canción»', () => {
     expect(shown()).toBe(false);
     expect(document.activeElement).toBe(trigger(root));
 
-    // Elegir también la cierra, y el foco vuelve al botón.
+    // Elegir también la cierra, y el foco pasa a «Reproducir».
     await click(fixture, trigger(root));
     rows(root)[2]!.focus();
     await click(fixture, rows(root)[2]!);
     expect(shown()).toBe(false);
-    expect(document.activeElement).toBe(trigger(root));
+    expect(document.activeElement).toBe(play);
     expect(inputs).toEqual([{ type: 'choose-song', song: 'ribera' }]);
+
+    // Con «Tu archivo» o al quitarla, el foco se queda en el botón: aún no hay nada que tocar.
+    audio.set(on('library', 'ribera'));
+    await fixture.whenStable();
+    for (const row of [rows(root).at(-1)!, root.querySelector<HTMLButtonElement>('.remove')!]) {
+      await click(fixture, trigger(root));
+      expect(shown()).toBe(true);
+      row.focus();
+      await click(fixture, row);
+      expect(shown()).toBe(false);
+      expect(document.activeElement).toBe(trigger(root));
+    }
+  });
+
+  it('si el tabulador sale de la lista, se cierra sin quedarse con el foco', async () => {
+    const { fixture, root, play } = setup();
+    await fixture.whenStable();
+    const shown = () => list(root).classList.contains('is-open');
+    await click(fixture, trigger(root));
+    // Del botón a la lista, y de una fila a otra, sigue abierta.
+    trigger(root).focus();
+    rows(root)[0]!.focus();
+    rows(root)[1]!.focus();
+    await fixture.whenStable();
+    expect(shown()).toBe(true);
+    play.focus();
+    await fixture.whenStable();
+    expect(shown()).toBe(false);
+    expect(document.activeElement).toBe(play);
   });
 });

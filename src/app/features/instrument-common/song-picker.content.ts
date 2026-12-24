@@ -13,7 +13,7 @@ export const SONG_PICKER_CONTENT = {
   } as Readonly<Record<string, string>>,
   file: {
     title: 'Tu archivo',
-    hint: 'MP3, WAV, M4A u OGG, de hasta 6 minutos. No sale de tu dispositivo.',
+    hint: 'MP3, WAV, M4A u OGG, de hasta 6\u00a0minutos. No sale de tu dispositivo.',
   },
   remove: 'Quitar la canción',
 } as const;

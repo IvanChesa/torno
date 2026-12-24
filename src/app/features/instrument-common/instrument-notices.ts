@@ -1,5 +1,5 @@
 import { Component, computed, effect, ElementRef, inject, output, viewChild } from '@angular/core';
-import { clock, songTitle } from '../../instrument';
+import { songLength, songName } from '../../instrument';
 import { SESSION_CONTENT, SessionStore } from '../../state';
 import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 
@@ -176,6 +176,7 @@ import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
       display: grid;
       gap: var(--space-3);
       padding: var(--space-5);
+      overflow-wrap: anywhere;
       border-radius: var(--radius-panel);
       background: var(--color-surface);
     }
@@ -278,10 +279,10 @@ export class InstrumentNotices {
     };
   });
 
-  /** La canción que le falta a la sesión, dicha con su nombre y lo que dura. */
+  /** La canción que le falta a la sesión, con el nombre de su archivo, entero, y lo que dura. */
   protected readonly missingSong = computed(() => {
     const song = this.store.missingSong();
-    return song && this.missingText.text(songTitle(song.source, song.id), clock(song.seconds));
+    return song && this.missingText.text(songName(song.source, song.id), songLength(song.seconds));
   });
   protected readonly ownSong = computed(() => this.store.audio().song?.source === 'file');
 

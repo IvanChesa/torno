@@ -168,11 +168,16 @@ export class InstrumentShell {
       this.focusPlay();
     } else {
       this.store.openSong(file);
+      // Elegido desde «Poner una canción»; desde el menú del aparato, el foco sigue en el dial.
+      if (document.activeElement?.closest('[data-sin-atajos]')) this.focusPlay();
     }
   }
 
-  /** Al irse un aviso con el botón que tenía el foco, este pasa a «Reproducir»: lo que toca ahora. */
-  protected focusPlay(): void {
+  /**
+   * El foco, a «Reproducir», que es lo que toca ahora: al irse un aviso con el botón que lo tenía, o
+   * con una canción recién puesta (desde ahí valen los atajos, y Espacio la pausa).
+   */
+  focusPlay(): void {
     this.host.nativeElement.querySelector<HTMLElement>('[data-control="play"]')?.focus();
   }
 

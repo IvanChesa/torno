@@ -1,16 +1,22 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  audioEntry,
+  box,
+  FTYP,
   id3,
   join,
+  mdhd,
   mp3Frame,
   MP3_SECONDS,
+  mp4Track,
   repeat,
   wavChunk,
   wavFile,
   wavFormat,
   zeros,
 } from '../src/app/audio/files/media/test-files';
+import { oggFile } from '../src/app/audio/files/media/test-ogg';
 import { encodeWav, readWav } from '../src/app/audio/files/wav';
 import {
   audioCalls,
@@ -19,6 +25,7 @@ import {
   outputPeak,
   streamCount,
   workletCommands,
+  type InstrumentOptions,
 } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
 import { opusFile } from './support/opus';
@@ -35,8 +42,8 @@ async function songTime(driver: InstrumentDriver): Promise<number> {
   return Number(minutes) * 60 + Number(seconds);
 }
 
-async function open(page: Page): Promise<InstrumentDriver> {
-  await instrumentAudio(page);
+async function open(page: Page, options?: InstrumentOptions): Promise<InstrumentDriver> {
+  await instrumentAudio(page, options);
   const driver = new InstrumentDriver(page);
   await driver.open();
   return driver;
@@ -69,10 +76,14 @@ test.describe('las canciones incluidas', () => {
     await expect.poll(() => outputPeak(page, 200), { timeout: 20_000 }).toBeGreaterThan(0.02);
     await driver.expectScreen('CANCIÓN · CANDIL');
     await driver.expectScreen('EN MARCHA');
-    await driver.expectScreen('/ 1:53');
-    // La lista se ha cerrado y el foco sigue en su botón.
+    await driver.expectScreen('/ 1:54');
+    // La lista se ha cerrado y el foco está en «Reproducir»: Espacio la pausa y la sigue.
     await expect(driver.songList).toBeHidden();
-    await expect(driver.songButton).toBeFocused();
+    await expect(driver.control('play')).toBeFocused();
+    await page.keyboard.press(' ');
+    await driver.expectScreen('PAUSA');
+    await page.keyboard.press(' ');
+    await driver.expectScreen('EN MARCHA');
     // Todo se hace aquí: ni un archivo de audio, ni otro dominio, ni el micrófono.
     const origin = new URL(page.url()).origin;
     expect(asked.filter((url) => !url.startsWith(origin) && !url.startsWith('blob:'))).toEqual([]);
@@ -94,15 +105,29 @@ test.describe('las canciones incluidas', () => {
     await expect(driver.songButton).toBeFocused();
     expect(await workletCommands(page)).not.toContain('set-song');
 
+    // Si el foco sale de la lista, se cierra: no tapa lo que hay detrás (WCAG 2.2, 2.4.11).
     await keyboard.press('Enter');
+    await keyboard.press('Shift+Tab');
+    await expect(driver.songList).toBeHidden();
+    await expect(driver.songButton).not.toBeFocused();
+
+    await driver.songButton.press('Enter');
     for (let i = 0; i < 6; i++) await keyboard.press('Tab');
-    await keyboard.press('Enter');
-    await expect(driver.songButton).toBeFocused();
+    // Con Intro mantenido: el foco pasa a «Reproducir», y las repeticiones no la pausan.
+    for (let i = 0; i < 4; i++) await keyboard.down('Enter');
+    await keyboard.up('Enter');
+    await expect(driver.control('play')).toBeFocused();
     await expect(driver.screen).toContainText('/ 1:39', { timeout: 20_000 });
+    await driver.expectScreen('CANCIÓN · GYMNOPÉDIE');
+    await driver.expectScreen('EN MARCHA');
+    // Y los atajos van: el 1 elige la capa 1, y el 0, la canción.
+    await keyboard.press('1');
+    await driver.expectScreen('CAPA 1');
+    await keyboard.press('0');
     await driver.expectScreen('CANCIÓN · GYMNOPÉDIE');
 
     // Puesta, se marca en la lista y se puede quitar.
-    await keyboard.press('Enter');
+    await driver.songButton.press('Enter');
     await expect(driver.songList.locator('[aria-current="true"]')).toHaveAccessibleName(
       /^Gymnopédie/,
     );
@@ -173,7 +198,7 @@ test.describe('las canciones incluidas', () => {
     await driver.expectScreen('EN MARCHA');
     await expect.poll(() => outputPeak(page, 200), { timeout: 10_000 }).toBeGreaterThan(0.02);
     await driver.putSong('Candil');
-    await expect(driver.screen).toContainText('/ 1:53', { timeout: 20_000 });
+    await expect(driver.screen).toContainText('/ 1:54', { timeout: 20_000 });
     await driver.key('main', '1');
     await driver.expectScreen('CAPA 1 · BATERÍA · ALFAR');
     await driver.expectScreen('EN MARCHA');
@@ -227,10 +252,11 @@ test.describe('un archivo propio', () => {
     await page.waitForTimeout(500);
     expect(asked).toEqual([]);
 
-    // En la lista, su fila lleva el nombre.
+    // El foco, en «Reproducir»; y en la lista, su fila lleva el nombre.
+    await expect(driver.control('play')).toBeFocused();
     await driver.songButton.click();
     await expect(driver.songList.locator('[aria-current="true"]')).toHaveText(
-      /Tu archivo silencio/,
+      /Tu archivo silencio\.mp3/,
     );
   });
 
@@ -251,9 +277,12 @@ test.describe('un archivo propio', () => {
   test('lo que no se puede abrir se explica, y sigue sonando lo de antes', async ({ page }) => {
     const driver = await open(page);
     await driver.putSong('Candil');
-    await expect(driver.screen).toContainText('/ 1:53', { timeout: 20_000 });
+    await expect(driver.screen).toContainText('/ 1:54', { timeout: 20_000 });
     const alert = page.getByRole('alert');
     const seconds = 391;
+    // Lo que ocupa un segundo depende de la frecuencia del equipo.
+    const rate = await page.evaluate(() => window.__torno!.contexts[0]!.sampleRate);
+    const lossless = Math.round(9_960_000 / rate);
     const cases: readonly (readonly [name: string, bytes: Uint8Array, text: string])[] = [
       // Un texto con otro nombre.
       ['carta.mp3', new TextEncoder().encode('Hola: '.repeat(500)), 'no sabe leer ese archivo'],
@@ -270,6 +299,13 @@ test.describe('un archivo propio', () => {
         ),
         'pasa de 6 minutos',
       ],
+      // Unos tres minutos y medio de ALAC, que Chrome no lee. Entero cabe, pero no con CANDIL: no se
+      // quita por un archivo que no va a sonar.
+      [
+        'sin-perdida.m4a',
+        join(FTYP, box('moov', mp4Track('soun', mdhd(lossless), { entry: audioEntry('alac') }))),
+        'no sabe leer ese archivo',
+      ],
     ];
     for (const [name, bytes, text] of cases) {
       await driver.putFile(name, bytes);
@@ -280,6 +316,31 @@ test.describe('un archivo propio', () => {
     }
     await driver.expectScreen('EN MARCHA');
     expect(await outputPeak(page, 400)).toBeGreaterThan(0.01);
+  });
+
+  test('el que solo se puede abrir entero, si no cabe no se abre, tampoco recién llegado', async ({
+    page,
+  }) => {
+    // El audio aún no ha arrancado cuando se elige: nadie ha dicho todavía cuánto hay ocupado.
+    const driver = await open(page, { moduleDelayMs: 4000 });
+    // Dos emisiones de dos minutos en un OGG: 276 MB si se decodifica de una vez.
+    const packets = Array.from({ length: 120 * 50 }, () => 960);
+    const show = (serial: number) => oggFile({ codec: 'opus', packets, serial }).bytes;
+    await driver.putFile('radio.ogg', join(show(1), show(2)));
+    await expect(page.getByRole('alert')).toContainText('ocupa demasiada memoria');
+    expect(await page.evaluate(() => window.__torno!.decoded)).toEqual([]);
+  });
+
+  test('si se acaba con un bucle sonando, él sigue, y la pantalla lo dice', async ({ page }) => {
+    const driver = await open(page);
+    await driver.chooseSound(MENU.categories.drums);
+    await driver.control('play').click();
+    await driver.expectScreen('EN MARCHA');
+    await driver.putFile('corta.wav', toneWav(3));
+    await expect(driver.screen).toContainText('/ 0:03', { timeout: 20_000 });
+    await expect(driver.screen).toContainText('FIN DE LA CANCIÓN', { timeout: 15_000 });
+    await driver.expectScreen('EN MARCHA');
+    expect(await outputPeak(page, 1000)).toBeGreaterThan(0.02);
   });
 
   test('su tempo se marca con pulsaciones, y su compás, con «Marcar el 1»', async ({ page }) => {
@@ -351,7 +412,7 @@ test.describe('la canción en la sesión', () => {
     const other = await another(page);
     await openFile(other, 'sesion.torno', bytes);
     await other.expectScreen('FALTA LA CANCIÓN');
-    const panel = other.page.getByText('le falta su canción, «Mi maqueta» (0:20)');
+    const panel = other.page.getByText('le falta su canción, «Mi maqueta.wav» (0:20)');
     await expect(panel).toBeVisible();
     // Se elige con el teclado, aunque ahora se llame de otra manera; entra en su sitio, sin sonar.
     const chooser = other.page.waitForEvent('filechooser');
@@ -439,6 +500,16 @@ test.describe('la canción en la sesión', () => {
     const driver = await open(page);
     // Un navegador con poco sitio: 2 MB, y el archivo ocupa 3,5. `estimate()` sigue diciendo 10 GB
     // (Chrome da una cifra fija, por privacidad): quien dice que no cabe es la propia escritura.
+    // Cada vez que se intenta escribir el archivo, se apunta.
+    let copies = 0;
+    page.on('console', (message) => (copies += Number(message.text() === 'copia')));
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key) {
+        if (typeof value === 'object' && value && 'data' in value) console.debug('copia');
+        return put.call(this, value, key);
+      };
+    });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Storage.overrideQuotaForOrigin', {
       origin: new URL(page.url()).origin,
@@ -451,12 +522,14 @@ test.describe('la canción en la sesión', () => {
     });
     expect(await autosavedAt(page)).not.toBeNull();
     expect(await autosavedSong(page)).toBeNull();
-    // Se avisa una vez: con el siguiente cambio, no.
-    await expect(page.getByRole('alert')).toBeEmpty({ timeout: 10_000 });
+    // Se avisa una vez, y no se vuelve a escribir entero para nada: con el siguiente cambio, no.
+    expect(copies).toBe(1);
+    await expect(page.getByRole('alert')).toBeEmpty({ timeout: 15_000 });
     const before = await autosavedAt(page);
     await driver.key('arm', 'PageUp');
     await expect.poll(() => autosavedAt(page), { timeout: 10_000 }).not.toBe(before);
     await expect(page.getByRole('alert')).toBeEmpty();
+    expect(copies).toBe(1);
     // Al volver, la sesión está y pide el archivo.
     await driver.open();
     await page.getByRole('button', { name: 'Recuperar la sesión anterior' }).click();
@@ -487,9 +560,15 @@ test.describe('la canción en la sesión', () => {
       return (2 * Math.hypot(re, im)) / sampleRate;
     };
     const driver = await open(page);
-    await driver.chooseSound(MENU.categories.drums);
     await driver.putFile('Mi maqueta.wav', toneWav(12));
     await expect(driver.screen).toContainText('/ 0:12', { timeout: 20_000 });
+    // Sin bucles y sin pedir la canción no hay mezcla: dice cómo se pide.
+    await driver.menu(MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.export);
+    await expect(page.getByRole('alert')).toContainText('pon CANCIÓN en ENTERA');
+    await driver.key('main', '1');
+    await driver.chooseSound(MENU.categories.drums);
+    // La canción está sonando: el bucle entra en el compás siguiente.
+    await driver.expectScreen('CAPA 1 · BATERÍA');
     const loops = await exportMix();
     // Cuatro vueltas de ocho pulsos a 90 BPM: 21,3 s, sin rastro del tono de la canción.
     expect(loops.channels[0]!.length / loops.sampleRate).toBeCloseTo(21.333, 2);
@@ -515,6 +594,10 @@ test.describe('la lista de canciones, accesible', () => {
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
+    // Ventanas bajas, de portátil: con el botón a media altura, a una columna no salía entera.
+    [1536, 730],
+    [1280, 593],
+    [768, 600],
     [412, 839],
     [320, 640],
     [844, 390],
@@ -533,12 +616,23 @@ test.describe('la lista de canciones, accesible', () => {
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       expect(box.y + box.height).toBeLessThanOrEqual(height);
-      if (height >= 700) {
-        // Con sitio, pegada a su botón, encima o debajo; en un móvil, abajo del todo y a lo ancho.
+      // Entera, sin desplazarse por dentro.
+      const hidden = await driver.songList.evaluate(
+        (list) => list.scrollHeight - list.clientHeight,
+      );
+      expect(hidden).toBeLessThanOrEqual(0);
+      if (width < 768) {
+        // En un móvil, abajo del todo y a lo ancho.
+        expect([box.x, box.width, box.y + box.height]).toEqual([0, width, height]);
+      } else if (height > 400) {
+        // Pegada a su botón, encima o debajo, si en uno de los dos lados cabe; si no, sobre él.
         const button = (await driver.songButton.boundingBox())!;
+        const header = (await page.locator('header').first().boundingBox())!;
+        const above = button.y - header.y - header.height;
+        const below = height - button.y - button.height;
         const gap = Math.max(button.y - box.y - box.height, box.y - button.y - button.height);
-        if (width >= 768) expect(Math.abs(gap - 8)).toBeLessThan(1);
-        else expect([box.x, box.width, box.y + box.height]).toEqual([0, width, height]);
+        if (Math.max(above, below) >= box.height + 17) expect(Math.abs(gap - 8)).toBeLessThan(1);
+        else expect(gap).toBeLessThan(0);
       }
       const buttons = await driver.songList.getByRole('button').all();
       expect(buttons).toHaveLength(8);
@@ -573,8 +667,8 @@ test.describe('la lista de canciones, accesible', () => {
     await expect(driver.songList).toBeHidden();
     await driver.putSong('Candil');
     await expect(driver.songList).toBeHidden();
-    await expect(driver.songButton).toBeFocused();
-    await expect(driver.screen).toContainText('/ 1:53', { timeout: 20_000 });
+    await expect(driver.control('play')).toBeFocused();
+    await expect(driver.screen).toContainText('/ 1:54', { timeout: 20_000 });
     await driver.songButton.click();
     await expect(driver.songList).toBeVisible();
     await page.keyboard.press('Escape');
