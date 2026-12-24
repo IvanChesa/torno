@@ -581,9 +581,56 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE G (fase 11, rediseño «Mar
 - Para la sesión de estrategia: **la ficha de Torno en ivanchesa.com** sigue con el aparato y la paleta de antes.
 
 - 22-12-2026 · Publicada con el OK de Iván («Publícalo»): la versión 1.2.0 con su entrada del CHANGELOG (`f0ff483`), las 14 referencias visuales de Linux del CI de la rama (`a7a6c5d`), la fusión con `--no-ff` (`44081ae`) y la etiqueta `v1.2.0`. El primer CI de la rama, el primero de «Marfil» en Linux, destapó dos sitios sin margen para una letra algo más ancha, corregidos antes de fusionar (`d71e18d`; informe, D-11.28). Antes de etiquetar, el póster, la imagen para compartir y el favicon pasaron a llevar la versión en la dirección (`55e8b76`, D-11.29): si no, la caché de Cloudflare del dominio podía servir un día más los del aparato anterior. El LCP de `/` en el CI, 2,03 s (2,32 en la primera vuelta), con 2,5 de límite. Al backlog, un fallo pequeño que ya estaba en la 1.1.1: «Grabar» se pierde si se pulsa nada más salir del reposo (informe, §10). Siguen para Iván: la frase de los créditos, los textos nuevos, la ficha técnica y las pruebas 15 y 17 en su móvil.
-
 - 22-12-2026 · Arreglados con el OK de Iván («Arréglalos») los dos fallos pequeños que salieron al publicar la 1.2.0, y fusionados en `main` con su OK («Publícala») para la **1.2.1** (`ba553cd`, fusión `319a2ca`): «Grabar» nada más salir del reposo espera al audio en vez de perderse (`bff5511`), y la comprobación del despliegue se repite mientras termina de llegar, en vez de dar la alarma (`c1ec356`). La revisión independiente encontró otro, desde la 1.0.0: con el audio aún cargando, el micrófono podía abrirse con la pestaña oculta (`5ba1e67`). `npm run check` en verde (665 tests en Node, 98 en Angular, los mismos pesos). Detalle en el informe de la fase 11, «Arreglos tras publicar». El CI de la rama, en verde (run 51177973849: 230 e2e y 10 comparaciones visuales). Las fases 12 y 13 tocan los mismos archivos (`engine.ts` y `verify-pages.mjs`): conviene que traigan `main` a su rama cuanto antes.
 - 23-12-2026 · Publicada la **1.2.1** en torno.ivanchesa.com (etiqueta `v1.2.1` sobre `319a2ca`), con el CI de `main` (run 51180754427), staging (run 51182529687) y producción (run 51285557354) en verde. La publicación se quedó a medias la noche del 22, al cerrarse la app, y se retomó por la mañana. En la web de verdad, «Grabar» ya no se pierde al salir del reposo (30 intentos), y la comprobación nueva del despliegue hizo falta en los dos: faltaban archivos por llegar en la primera vuelta y la segunda salió entera. Detalle en el informe de la fase 11, «Arreglos tras publicar».
+
+### Fase 12, canciones: entrega 12.a (bloque H) · 2026-12-23 · parada prevista: Iván escucha las canciones
+
+Encargo de la sesión de estrategia: «Haz la entrega 12.a del BLOQUE H (fase 12, canciones) en modo autónomo […] Para al terminarla: Iván tiene que escuchar las canciones.» Rama `fase-12-canciones`, solo en local: sin fusionar, sin push y sin etiqueta. Informe: `docs/informes/fase-12.md`.
+
+**Hecho.**
+- **Seis canciones** de 1:39 a 2:12, por síntesis propia y deterministas (`src/app/audio/synth/songs/`): CANDIL, RONDA y RIBERA, originales; y el Preludio en do mayor de Bach, «Para Elisa» de Beethoven y la «Gymnopédie n.º 1» de Satie, con arreglo propio y las ediciones consultadas en `docs/FUENTES.md`.
+- **El motor que las toca:** partitura en texto, interpretación, 22 instrumentos nuevos, batería, ambientes, sala, mesa de mezclas y acabado con la sonoridad y el pico medidos.
+- **Los WAV,** con `npm run export:songs`, en `torno-canciones\`, fuera del repo, con un `LEEME.md`.
+- En la web no cambia nada todavía: conectarlas al instrumento es la 12.b.
+
+**Métricas:** de −15,3 a −18,0 LUFS y −1,2 dBTP de pico como mucho · 880 tests de Node, las seis canciones enteras y 98 tests de Angular, con el 98,68 % de sentencias y el 95,09 % de ramas cubiertas · la misma huella en Windows, Linux, Chromium y WebKit · 85,3 kB de código, fuera de la web por ahora (JS inicial, sin cambios) · un render a 48 kHz, de 5,0 a 12,6 s de procesador
+
+**Desviaciones** (informe, §4): el render en `synth.worker` y el aviso de carga pasan a la 12.b, con los mensajes nuevos del protocolo; el Preludio dura 2:12, doce segundos más de los dos minutos, porque va entero; a «Para Elisa» le falta el segundo episodio y la Gymnopédie no repite; y `npm test` tiene una parte nueva, `test:songs`, sin cobertura.
+
+**Segunda opinión sobre la música** (otro subagente, como si fuera un productor): de sus dos primeras rondas salen los arreglos nuevos de RONDA, RIBERA, «Para Elisa» y la Gymnopédie. En la tercera da por resueltos sus ocho puntos y dice que sí a las seis. Trabaja con medidas, como yo: oírlas de verdad le toca a Iván.
+
+**Revisión del subagente** (`docs/revisiones/fase-12.md`): CAMBIOS NECESARIOS, sin Bloqueantes. El Importante (el vibrato de la ocarina y la flauta se aceleraba según avanzaba la canción), los ocho Menores y las tres Sugerencias, corregidos (informe, «Respuesta a la revisión»). Segunda pasada: APROBADA CON CAMBIOS MENORES, con un Menor (el volumen no seguía los finales estirados) y una Sugerencia, también corregidos.
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 12»):
+- **Escuchar las seis** y decir cuáles se quedan y qué cambiarías.
+- **El Preludio:** ¿entero o recortado?
+
+**Para la sesión de estrategia, antes de la 12.b:** en un móvil, una canción tardaría entre 19 y 46 s en estar lista (medido con la CPU frenada ×4). La propuesta es que empiece a sonar en cuanto estén los primeros segundos (informe, §10). Y traer `main` a la rama, que ya va por la 1.2.1 y cambia `audio/engine/engine.ts`.
+
+### Bloque H, fase 12 (canciones): entregas 12.b a 12.h · 2026-12-24 · terminado, parada antes de fusionar
+
+Encargo de la sesión de estrategia, con las canciones ya elegidas por Iván («Se quedan todas»): «Sigue con el resto del bloque H y para antes de fusionar.» Rama `fase-12-canciones`, solo en local: sin fusionar, sin push y sin etiqueta. Lleva dentro la 1.2.1 (`548cf0a`). Informe: `docs/informes/fase-12.md`; cómo funciona por dentro, `docs/AUDIO.md` §9.
+
+**Hecho.**
+- **«Poner una canción»,** junto a la barra de vistas, y el menú CANCIÓN, el primero: las seis incluidas y «Tu archivo». Con dos toques suena; el disco la arrastra, el brazo la filtra y el dial del tempo la mueve con los bucles. También con el teclado, en el plato HTML y sin WebGL.
+- **El motor:** una pista aparte de las capas, sin reloj propio (en diez minutos girando el tempo no se separa de los bucles ni una muestra). Las incluidas se renderizan por orden y suenan mientras tanto.
+- **El archivo propio:** MP3, WAV, M4A u OGG de hasta seis minutos, leído en el equipo, sin una petición de red y decodificado por partes para no agotar la memoria. El tempo se marca con pulsaciones, y «MARCAR EL 1» lo cuadra y lo afina.
+- **Las sesiones:** la canción va en el `.torno` (de un archivo, solo sus datos), en el autoguardado y, si se pide, en la mezcla exportada, que ahora sale por trozos. Los `.torno` de la 1.1 y la 1.2 se abren igual.
+- **Los textos,** la guía, las preguntas, la ficha técnica y el README, con `reviewed: false`.
+
+**Métricas:** una incluida se oye a los 0,32 s del toque · un archivo de seis minutos, abierto en 1,0–2,4 s con 126–188 MB más en la página en el peor momento · CPU del núcleo con cuatro capas y canción, 168–182× (sin ella, 204–233×) · JS inicial de `/`, 329,1 kB (avisa en 330) · primera visita, 540 kB sin el 3D y 1,43 MB con él (límite, 1,5) · 1170 tests en Node (seis, con las canciones enteras) + 166 en Angular · los 295 e2e en verde (11 saltados a propósito)
+
+**Desviaciones** (informe, §4): el archivo se decodifica por partes, no entero; «MARCAR TEMPO» sale también en CANCIÓN; la mezcla con canción, 8 minutos como mucho; y un caso extremo, abrir un archivo de seis minutos con las cuatro capas y su deshacer llenos, pasa un momento del pico de memoria de PLAN §5 (hasta +362 MB, medidos; autoguardar esas mismas capas ya llegaba a +436 en la 1.2.1). No se ha subido ningún presupuesto.
+
+**Revisión independiente** (`docs/revisiones/fase-12.md`): dos revisores, cada uno con su parte. 0 Bloqueantes, 5 Importantes, 16 Menores y 11 Sugerencias: 31 corregidos y uno que decide Iván, el de la licencia de la música. Un tercero ha mirado los arreglos en dos vueltas y ha encontrado otros 2 Importantes, 4 Menores y 8 Sugerencias, también resueltos. Veredicto final: APROBADA CON CAMBIOS MENORES, y los cambios, hechos.
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 12»):
+- **El OK para fusionar.** Sale junto con la fase 13, como 1.3.0 (lo decidió Iván el 23-12).
+- **Probarla en un iPhone o un Mac con Safari y en un Android:** es lo único que aquí no se puede comprobar.
+- **Los textos nuevos,** si los créditos de las tres originales, «de Torno», le valen, y con qué licencia va la música: hoy, con la MIT del código.
+
+**Para la sesión de estrategia:** las propuestas del informe (§10). Y el primer CI de la rama fallará a propósito: las ocho referencias visuales que cambian las tiene que escribir él.
 
 ### Fase 13, mejoras (bloque I) · 2026-12-24 · lista, sin fusionar (sale junto con la fase 12)
 

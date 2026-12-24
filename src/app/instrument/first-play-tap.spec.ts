@@ -30,6 +30,8 @@ const status = (change: Partial<InstrumentStatus> = {}): InstrumentStatus => ({
   recordLayer: -1,
   standby: false,
   layers: [EMPTY, EMPTY, EMPTY, EMPTY],
+  song: null,
+  songLoading: null,
   ...change,
 });
 
@@ -54,9 +56,11 @@ const CONTEXT: DisplayContext = {
   mic: 'off',
   autoLatencyMs: 0,
   message: '',
+  task: '',
 };
 
-/** Índices del menú: BUCLE y su «MARCAR TEMPO». */
+/** Índices del menú: SONIDO, BUCLE y su «MARCAR TEMPO». */
+const SOUND = MENU.items.findIndex((item) => item.label === 'SONIDO');
 const LOOP = MENU.items.findIndex((item) => item.label === 'BUCLE');
 const loopList = MENU.items[LOOP];
 const TAP =
@@ -97,6 +101,7 @@ describe('primera reproducción', () => {
     // Elegir un sonido (o grabar) antes de que llegue el estado del audio también la consume.
     const chosen = run([
       { type: 'press', control: 'main' },
+      { type: 'turn', control: 'main', steps: SOUND },
       { type: 'press', control: 'main' },
       { type: 'press', control: 'main' },
       { type: 'press', control: 'main' },

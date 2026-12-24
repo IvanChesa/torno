@@ -6,7 +6,7 @@ import { readWav } from '../src/app/audio/files/wav';
 import { readZip } from '../src/app/audio/files/zip';
 import { downloadBytes, instrumentAudio } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
-import { autosavedAt, saveSession } from './support/torno';
+import { autosavedAt, openFile, saveSession } from './support/torno';
 
 // Archivos y persistencia (PLAN §4.8, fase 2): .torno de ida y vuelta, archivos que no valen,
 // remuestreo, WAV de la mezcla y de las pistas con el mismo núcleo, autoguardado y privacidad.
@@ -20,20 +20,6 @@ async function twoLayers(driver: InstrumentDriver): Promise<void> {
   await driver.chooseSound(MENU.categories.bass);
   await driver.adjust([MENU.loop, MENU.loopItems.pan], -8);
   await driver.expectScreen('CAPA 2 · BAJO · RAÍZ');
-}
-
-/** Abre un archivo con SESIÓN → CARGAR. */
-async function openFile(driver: InstrumentDriver, name: string, bytes: Uint8Array): Promise<void> {
-  const chooser = driver.page.waitForEvent('filechooser');
-  await driver.menu(MENU.session, MENU.sessionItems.open);
-  await (
-    await chooser
-  ).setFiles({
-    name,
-    mimeType: 'application/octet-stream',
-    buffer: Buffer.from(bytes),
-  });
-  await driver.closeMenu();
 }
 
 const contextRate = (page: Page) =>
@@ -172,10 +158,10 @@ test.describe('archivos', () => {
     await twoLayers(driver);
     const { file } = await saveSession(driver);
     // EXPORTAR MEZCLA: 2 vueltas (de 4 a 2) y sin fundido.
-    await driver.adjust([MENU.session, MENU.sessionItems.exportMix, 0], -2);
-    await driver.adjust([MENU.session, MENU.sessionItems.exportMix, 1], -1);
+    await driver.adjust([MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.repeats], -2);
+    await driver.adjust([MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.fadeOut], -1);
     const mixDownload = page.waitForEvent('download');
-    await driver.menu(MENU.session, MENU.sessionItems.exportMix, 2);
+    await driver.menu(MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.export);
     const mixFile = await mixDownload;
     expect(mixFile.suggestedFilename()).toMatch(/^torno-mezcla-[\d-]+\.wav$/);
     const mixBytes = await downloadBytes(mixFile);
@@ -408,6 +394,40 @@ test.describe('archivos', () => {
     expect(Buffer.from(after.bytes).equals(Buffer.from(before.bytes))).toBe(true);
   });
 
+  test('«Recuperar» a media toma no la cambia ni pierde lo guardado; al acabarla, sí recupera', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await instrumentAudio(page);
+    const driver = new InstrumentDriver(page);
+    await driver.open();
+    await twoLayers(driver);
+    const before = await saveSession(driver);
+    await page.waitForTimeout(2500);
+    const previousAt = await autosavedAt(page);
+
+    await driver.open();
+    const recover = page.getByRole('button', { name: 'Recuperar la sesión anterior' });
+    await driver.adjust([MENU.loop, MENU.loopItems.countIn], -1);
+    await driver.control('record').click();
+    await driver.expectScreen('GRABANDO');
+    await recover.click();
+    await expect(page.getByRole('alert')).toContainText('Mientras grabas no se puede cambiar');
+    await driver.expectScreen('BLOQUEADO EN LA TOMA');
+    await expect(recover).toBeVisible();
+    await page.waitForTimeout(500);
+    await driver.control('record').click();
+    await driver.expectScreen('CAPA 1 · GRABACIÓN');
+    // La toma se autoguarda en el otro hueco: la sesión de antes sigue como estaba.
+    await expect.poll(() => autosavedAt(page, 'pending'), { timeout: 10_000 }).not.toBeNull();
+    expect(await autosavedAt(page)).toBe(previousAt);
+    await recover.click();
+    await page.getByRole('button', { name: 'Recuperar', exact: true }).click();
+    await driver.expectScreen('SESIÓN RECUPERADA');
+    const after = await saveSession(driver);
+    expect(Buffer.from(after.bytes).equals(Buffer.from(before.bytes))).toBe(true);
+  });
+
   test('privacidad: grabar, guardar y exportar no hacen ninguna petición de red', async ({
     page,
   }) => {
@@ -431,7 +451,7 @@ test.describe('archivos', () => {
     // Guardar y exportar la mezcla y las pistas.
     await saveSession(driver);
     const mix = page.waitForEvent('download');
-    await driver.menu(MENU.session, MENU.sessionItems.exportMix, 2);
+    await driver.menu(MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.export);
     await mix;
     await driver.closeMenu();
     const stems = page.waitForEvent('download');

@@ -25,6 +25,36 @@ export const MIN_FREE_TAKE_SECONDS = 0.25;
 /** La cuenta previa dura al menos 4 pulsos y acaba en un límite de compás. */
 export const COUNT_IN_BEATS = 4;
 
+/**
+ * La pista de la canción va aparte de las capas. En los comandos que valen para una capa o para ella
+ * (volumen, filtro y disco), es el número que sigue a la última capa.
+ */
+export const SONG_TRACK = LAYER_COUNT;
+/** Una canción dura como mucho 6 minutos. */
+export const MAX_SONG_SECONDS = 360;
+/** Letras de su nombre: lo más que puede medir el de un archivo en cualquier sistema. */
+export const MAX_SONG_NAME = 255;
+/**
+ * Tempo propio de una canción. El de un archivo se marca a mano sobre lo que se oye, así que puede
+ * salirse del dial; con 30 BPM como poco, la canción nunca se lee a más de 8 veces su velocidad.
+ */
+export const MIN_SONG_BPM = 30;
+export const MAX_SONG_BPM = 480;
+/**
+ * La canción se guarda en páginas de 65 536 muestras estéreo de 16 bits (256 KiB, 1,37 s a 48 kHz):
+ * llega a trozos según se renderiza o se lee, sin una reserva de decenas de MB de una vez.
+ */
+export const SONG_PAGE_FRAMES = 65_536;
+/**
+ * Lo más que dura una mezcla exportada con la canción: 8 minutos, 138 MB a 48 kHz. Solo se pasa una
+ * muy larga con el tempo muy por debajo del suyo.
+ */
+export const MAX_SONG_MIX_SECONDS = 480;
+/** Ganancia fija máxima con la que se iguala el volumen de un archivo propio. */
+export const MAX_SONG_GAIN = 4;
+/** Volumen de la canción al ponerla: deja sitio a los bucles que se tocan encima. */
+export const DEFAULT_SONG_LEVEL = 0.8;
+
 /** Estados que se pueden deshacer por capa (más el actual). */
 export const UNDO_DEPTH = 3;
 

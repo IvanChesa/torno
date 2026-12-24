@@ -12,7 +12,7 @@ import {
 import { GUIDE_CONTENT } from './guide.content';
 
 /**
- * «Conoce tu instrumento» (PLAN fase 7; «Marfil», fase 11): los 9 controles, en pestañas como en la
+ * «Conoce tu instrumento» (PLAN fase 7; «Marfil», fase 11): los controles, en pestañas como en la
  * maqueta. A la izquierda, el titular y la lista; a la derecha, el aparato de cerca y el panel del
  * control elegido, con sus gestos, sus teclas y «Ver en el instrumento». Ese botón lleva la página
  * al instrumento y le pide que señale el control (`InstrumentSpotlight`): la cámara viaja hasta él y
@@ -271,7 +271,8 @@ import { GUIDE_CONTENT } from './guide.content';
     .guide:has(.tab__input[data-n='5']:checked) .panel[data-n='5'],
     .guide:has(.tab__input[data-n='6']:checked) .panel[data-n='6'],
     .guide:has(.tab__input[data-n='7']:checked) .panel[data-n='7'],
-    .guide:has(.tab__input[data-n='8']:checked) .panel[data-n='8'] {
+    .guide:has(.tab__input[data-n='8']:checked) .panel[data-n='8'],
+    .guide:has(.tab__input[data-n='9']:checked) .panel[data-n='9'] {
       display: grid;
     }
 

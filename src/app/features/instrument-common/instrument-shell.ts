@@ -30,7 +30,7 @@ export function controlHintId(id: ControlId): string {
  *   texto es la descripción del grupo: un lector de pantalla lo dice al entrar);
  * - los atajos con el foco dentro (las teclas que no ha usado el control);
  * - los avisos y la región viva;
- * - el selector de archivos, que tiene que abrirse en el gesto;
+ * - los selectores de archivos (una sesión o una canción), que tienen que abrirse en el gesto;
  * - recuperar el autoguardado;
  * - guardar la web en este navegador en cuanto se toca, para poder tocar sin conexión (`OfflineApp`);
  * - preparar la primera reproducción en silencio al acercarse el puntero, el foco o la vista.
@@ -59,18 +59,28 @@ export function controlHintId(id: ControlId): string {
       }
     </div>
 
-    <trn-instrument-notices />
+    <trn-instrument-notices (songSkipped)="focusPlay()" />
 
     <p class="visually-hidden" aria-live="polite">{{ store.announcement() }}</p>
     <input
-      #file
+      #session
       type="file"
       accept=".torno,application/x-torno"
       class="visually-hidden"
       tabindex="-1"
       aria-hidden="true"
       [attr.aria-label]="text.fileInputLabel"
-      (change)="onFile($event)"
+      (change)="onFile('session', $event)"
+    />
+    <input
+      #song
+      type="file"
+      accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus"
+      class="visually-hidden"
+      tabindex="-1"
+      aria-hidden="true"
+      [attr.aria-label]="text.songInputLabel"
+      (change)="onFile('song', $event)"
     />
   `,
   styles: `
@@ -113,12 +123,19 @@ export class InstrumentShell {
 
   private readonly offline = inject(OfflineApp);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('file');
+  /** Lo que se está eligiendo es el archivo de la canción que le falta a la sesión. */
+  private missingSong = false;
+  private readonly sessionInput = viewChild.required<ElementRef<HTMLInputElement>>('session');
+  private readonly songInput = viewChild.required<ElementRef<HTMLInputElement>>('song');
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
-      this.store.setFilePicker(() => this.fileInput().nativeElement.click());
+      this.store.setFilePicker((kind) => {
+        this.missingSong = kind === 'missing-song';
+        const input = kind === 'session' ? this.sessionInput() : this.songInput();
+        input.nativeElement.click();
+      });
       void this.store.checkAutosave();
       void this.offline.resume();
       this.watchApproach(destroyRef);
@@ -156,11 +173,29 @@ export class InstrumentShell {
     destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  protected onFile(event: Event): void {
+  protected onFile(kind: 'session' | 'song', event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (file) void this.store.openFile(file);
+    if (!file) return;
+    if (kind === 'session') {
+      void this.store.openFile(file);
+    } else if (this.missingSong) {
+      this.store.findMissingSong(file);
+      this.focusPlay();
+    } else {
+      this.store.openSong(file);
+      // Elegido desde «Poner una canción»; desde el menú del aparato, el foco sigue en el dial.
+      if (document.activeElement?.closest('[data-sin-atajos]')) this.focusPlay();
+    }
+  }
+
+  /**
+   * El foco, a «Reproducir», que es lo que toca ahora: al irse un aviso con el botón que lo tenía, o
+   * con una canción recién puesta (desde ahí valen los atajos, y Espacio la pausa).
+   */
+  focusPlay(): void {
+    this.host.nativeElement.querySelector<HTMLElement>('[data-control="play"]')?.focus();
   }
 
   /**
@@ -185,6 +220,9 @@ export class InstrumentShell {
         return;
       case 'select':
         this.store.input({ type: 'select', layer: shortcut.layer });
+        return;
+      case 'select-song':
+        this.store.input({ type: 'select-song' });
         return;
       case 'help':
         this.store.input({ type: 'toggle-help' });

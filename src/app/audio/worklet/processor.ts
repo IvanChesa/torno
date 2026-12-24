@@ -38,12 +38,12 @@ class TornoProcessor extends AudioWorkletProcessor {
       case 'copy-session':
         // Se reserva aquí y se copia por tramos en `process()` (de golpe, serían milisegundos sin
         // audio). Lo que suena se toma ahora: el contenido de una capa no cambia nunca.
-        if (typeof message.id !== 'number') return;
+        if (typeof message.id !== 'number' || !Array.isArray(message.songPages)) return;
         if (this.#copyHead === this.#copies.length) {
           this.#copies.length = 0;
           this.#copyHead = 0;
         }
-        this.#copies.push(new SessionCopy(message.id, this.#core.snapshot()));
+        this.#copies.push(new SessionCopy(message.id, this.#core.snapshot(), message.songPages));
         return;
       case 'dispose':
         this.#alive = false;

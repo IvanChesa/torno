@@ -42,7 +42,7 @@ import { HOME_CONTENT } from './home.content';
 
 /**
  * La portada (PLAN fase 7; «Marfil», fase 11): el titular junto al instrumento y, debajo, la web de
- * producto de la maqueta: la franja de rasgos, la idea, la banda azul, la guía de los 9 controles,
+ * producto de la maqueta: la franja de rasgos, la idea, la banda azul, la guía de los controles,
  * los detalles con la vista despiezada, la noche, la anatomía de un bucle, la ficha técnica, las
  * preguntas y el cierre.
  *
@@ -373,10 +373,11 @@ import { HOME_CONTENT } from './home.content';
     }
 
     /*
-     * La caja del instrumento es un contenedor: si su columna no da para la barra del 3D en una fila
-     * (entre 860 y unos 1200 px de ancho, o con zum), la barra va en tres filas, como en el móvil, y
-     * el marcador reserva lo mismo (revisión de la fase 8, #1). El umbral es el ancho de la barra de
-     * fichas de «Marfil», medido (StageToolbar).
+     * La caja del instrumento es un contenedor: si su columna no da para la lectura en una línea
+     * (entre 860 y unos 1150 px de ancho, o con zum) o para las cinco vistas de la barra en una fila
+     * (por debajo de unos 920), van en dos líneas y en tres filas, como en el móvil, y el marcador
+     * reserva lo mismo (revisión de la fase 8, #1). Los umbrales son anchos medidos (InstrumentScreen
+     * y StageToolbar).
      */
     .stage {
       container: instrumento / inline-size;
@@ -388,6 +389,13 @@ import { HOME_CONTENT } from './home.content';
       trn-html-instrument {
         --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
         --stage-guide-height: calc(var(--target-min) + 3 * 1.5 * var(--text-body) + var(--space-1));
+      }
+    }
+
+    @container instrumento (max-width: 29.99rem) {
+      trn-stage-placeholder,
+      trn-instrument-stage,
+      trn-html-instrument {
         --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
       }
     }

@@ -3,6 +3,7 @@
  * tempo y, por capa, el PCM, la duración, la fase, el origen y la mezcla. No guarda el historial de
  * deshacer. Todo lo que llega de fuera se valida entero antes de tocar nada.
  */
+import { isNumberIn, isObject } from './checks';
 import { LAYER_COUNT, MAX_BPM, MAX_LAYER_SECONDS, MIN_BPM } from './constants';
 import type { LayerSource } from './content';
 
@@ -63,7 +64,7 @@ export function validateSessionState(
   value: unknown,
   options: SessionCheckOptions = {},
 ): SessionState | SessionError {
-  if (typeof value !== 'object' || value === null) return 'not-an-object';
+  if (!isObject(value)) return 'not-an-object';
   const state = value as Partial<SessionState>;
   const rate = state.sampleRate;
   if (typeof rate !== 'number' || !Number.isInteger(rate) || rate < 8000 || rate > 384_000) {
@@ -84,7 +85,7 @@ function validateLayer(
   sampleRate: number,
   checkSamples: boolean,
 ): SessionError | undefined {
-  if (typeof value !== 'object' || value === null) return 'layer';
+  if (!isObject(value)) return 'layer';
   const layer = value as Partial<LayerState>;
   if (
     !isNumberIn(layer.level, 0, 1) ||
@@ -120,12 +121,8 @@ function validateLayer(
 }
 
 function isValidSource(source: unknown): boolean {
-  if (typeof source !== 'object' || source === null) return false;
+  if (!isObject(source)) return false;
   const value = source as { kind?: unknown; id?: unknown };
   if (value.kind === 'recording') return true;
   return value.kind === 'library' && typeof value.id === 'string' && value.id.length <= 64;
-}
-
-function isNumberIn(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && value >= min && value <= max;
 }

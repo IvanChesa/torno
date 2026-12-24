@@ -124,6 +124,7 @@ function statusLetter(camera: PerspectiveCamera, width: number, height: number):
       status: 'TOMA LIBRE',
       pilots: [],
       summary: '',
+      song: false,
     },
     true,
   );

@@ -28,7 +28,7 @@ async function resampleLoop(pcm: Float32Array, from: number, to: number): Promis
   const ratio = to / from;
   const frames = Math.max(1, Math.round(pcm.length * ratio));
   const offline = new OfflineAudioContext(1, 1, to);
-  const decoded = await offline.decodeAudioData(encodeFloatWav(pcm, from, 3));
+  const decoded = await offline.decodeAudioData(encodeFloatWav([pcm], from, 3).buffer);
   const out = new Float32Array(frames);
   decoded.copyFromChannel(out, 0, Math.round(pcm.length * ratio));
   return out;

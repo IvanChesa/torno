@@ -1,8 +1,9 @@
 /**
- * Las preguntas frecuentes (PLAN fase 7). Las siete de entonces, revisadas por Iván (05-11); en la
- * fase 11 («Marfil») llegan el titular y tres preguntas de la maqueta (instalar, el tocadiscos y el
- * código abierto), y en la 13, instalarlo como aplicación y tocar sin conexión. Las cuatro, pendientes
- * de revisar.
+ * Las preguntas frecuentes (PLAN fase 7). Las siete de entonces, revisadas por Iván (05-11).
+ * Pendientes de revisar: de la fase 11 («Marfil»), el titular y tres preguntas de la maqueta
+ * (instalar, el tocadiscos y el código abierto); de la 12, «¿Puedo poner mi música?» y lo que dicen
+ * de las canciones las del tocadiscos, lo que se sube, guardar y de dónde salen los sonidos; y de la
+ * 13, instalarlo como aplicación y tocar sin conexión.
  */
 export const FAQ_CONTENT = {
   reviewed: false,
@@ -22,12 +23,17 @@ export const FAQ_CONTENT = {
     {
       question: '¿Es un tocadiscos?',
       answer:
-        'Se le parece, pero no lee discos: el disco agarra el tiempo de una capa y el brazo filtra su sonido. Es un instrumento de bucles.',
+        'Se le parece, pero no lee discos: el disco agarra el tiempo de una capa o de una canción y el brazo filtra su sonido. Es un instrumento de bucles.',
+    },
+    {
+      question: '¿Puedo poner mi música?',
+      answer:
+        'Sí. En «Poner una canción», elige «Tu archivo»: un MP3, WAV, M4A u OGG de hasta 6\u00a0minutos que tu navegador sepa leer. Suena con tus capas, y se abre aquí mismo, sin subirse a ningún sitio. Si vas a publicar la mezcla, que esa música sea tuya o tengas permiso.',
     },
     {
       question: '¿Se sube mi audio a algún sitio?',
       answer:
-        'No. Todo pasa en tu navegador: ni el micrófono, ni lo que grabas, ni tus proyectos salen de él. La página no usa cookies ni analítica, y no hace peticiones a nadie más.',
+        'No. Todo pasa en tu navegador: ni el micrófono, ni lo que grabas, ni tus canciones, ni tus proyectos salen de él. El autoguardado se queda en este navegador, con una copia del archivo de tu canción, y se quita con «Borrar autoguardado». La página no usa cookies ni analítica, y no hace peticiones a nadie más.',
     },
     {
       question: '¿Necesito auriculares?',
@@ -47,12 +53,12 @@ export const FAQ_CONTENT = {
     {
       question: '¿Puedo guardar lo que hago?',
       answer:
-        'Sí. La sesión se guarda sola en este navegador, y en el menú SESIÓN puedes guardarla en un archivo .torno, exportar la mezcla en WAV de 24\u00a0bits o una pista por capa.',
+        'Sí. La sesión se guarda sola en este navegador, y en el menú SESIÓN puedes guardarla en un archivo .torno, exportar la mezcla en WAV de 24\u00a0bits o una pista por capa. La mezcla lleva los bucles y, si quieres, la canción entera. El .torno no lleva dentro el archivo de tu canción: te lo pide al abrirlo.',
     },
     {
       question: '¿De dónde salen los sonidos?',
       answer:
-        'Del propio código: los doce bucles se sintetizan en tu navegador, siempre igual, en re menor y a 90\u00a0BPM. No hay muestras de nadie ni audio generado por inteligencia artificial.',
+        'Del propio código: los doce bucles, en re menor y a 90\u00a0BPM, y las seis canciones se sintetizan en tu navegador, siempre igual. Candil, Ronda y Ribera son de Torno; las otras tres son arreglos propios de obras de dominio público, de Bach, Beethoven y Satie. No hay muestras de nadie ni audio generado por inteligencia artificial.',
     },
     {
       question: '¿Por qué cambia el tono al cambiar el tempo?',

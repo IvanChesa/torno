@@ -21,6 +21,24 @@ export async function saveSession(
   return { bytes, file };
 }
 
+/** Abre un archivo con SESIÓN → CARGAR. */
+export async function openFile(
+  driver: InstrumentDriver,
+  name: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  const chooser = driver.page.waitForEvent('filechooser');
+  await driver.menu(MENU.session, MENU.sessionItems.open);
+  await (
+    await chooser
+  ).setFiles({
+    name,
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(bytes),
+  });
+  await driver.closeMenu();
+}
+
 /**
  * Ataques de una señal: la primera muestra que llega al 30 % del pico de su entorno, tras al menos
  * `quietMs` por debajo de `floor`. Así se fecha igual un clic grabado que el de referencia.
@@ -72,10 +90,30 @@ export function clickOnsetOffset(sampleRate: number, frequency: number, gain: nu
  * de `src/app/audio/engine/autosave.ts`. Si la base no existe, no la crea. Borrar es asíncrono:
  * los tests esperan con esto a que termine antes de recargar.
  */
-export function autosavedAt(page: Page, slot: 'main' | 'pending' = 'main'): Promise<number | null> {
+export async function autosavedAt(
+  page: Page,
+  slot: 'main' | 'pending' = 'main',
+): Promise<number | null> {
+  const date = await stored(page, slot === 'main' ? 'fecha' : 'fecha-nueva');
+  return typeof date === 'number' ? date : null;
+}
+
+/** El archivo de la canción de un hueco del autoguardado: su nombre y lo que ocupa (o `null`). */
+export async function autosavedSong(
+  page: Page,
+  slot: 'main' | 'pending' = 'main',
+): Promise<{ name: string; size: number } | null> {
+  return stored(page, slot === 'main' ? 'cancion' : 'cancion-nueva') as Promise<{
+    name: string;
+    size: number;
+  } | null>;
+}
+
+/** Lo que hay en una clave del autoguardado: un número o, de una canción, sus datos (o `null`). */
+function stored(page: Page, key: string): Promise<unknown> {
   return page.evaluate(
     (key) =>
-      new Promise<number | null>((resolve) => {
+      new Promise<unknown>((resolve) => {
         const request = indexedDB.open('torno');
         request.onupgradeneeded = () => request.transaction?.abort();
         request.onerror = () => resolve(null);
@@ -83,7 +121,12 @@ export function autosavedAt(page: Page, slot: 'main' | 'pending' = 'main'): Prom
           const database = request.result;
           try {
             const get = database.transaction('autoguardado').objectStore('autoguardado').get(key);
-            get.onsuccess = () => resolve(typeof get.result === 'number' ? get.result : null);
+            get.onsuccess = () => {
+              const value = get.result as { name: string; data: Blob } | number | undefined;
+              // El archivo se queda aquí: a Node solo van su nombre y lo que ocupa.
+              if (typeof value !== 'object') resolve(value ?? null);
+              else resolve({ name: value.name, size: value.data.size });
+            };
             get.onerror = () => resolve(null);
           } catch {
             resolve(null);
@@ -92,7 +135,7 @@ export function autosavedAt(page: Page, slot: 'main' | 'pending' = 'main'): Prom
           }
         };
       }),
-    slot === 'main' ? 'fecha' : 'fecha-nueva',
+    key,
   );
 }
 

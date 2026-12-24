@@ -6,10 +6,17 @@
 /** Devuelve números en [0, 1). */
 export type Random = () => number;
 
-export function createRandom(seed: number): Random {
-  let state = seed >>> 0;
+/** Lo que avanza el estado con cada número. */
+const STEP = 0x6d2b79f5;
+
+/**
+ * `skip` empieza la serie tantos números más adelante, sin calcular los de en medio: el estado solo
+ * avanza sumando.
+ */
+export function createRandom(seed: number, skip = 0): Random {
+  let state = (seed + Math.imul(skip, STEP)) >>> 0;
   return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
+    state = (state + STEP) >>> 0;
     let t = state;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);

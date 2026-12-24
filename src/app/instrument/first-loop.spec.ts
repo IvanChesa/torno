@@ -62,6 +62,8 @@ class Visit {
     recordLayer: -1,
     standby: false,
     layers: [EMPTY, EMPTY, EMPTY, EMPTY],
+    song: null,
+    songLoading: null,
   };
   loop: FirstLoop = startFirstLoop(this.state, this.status);
 

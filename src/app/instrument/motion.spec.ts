@@ -3,7 +3,7 @@
 // medidores, los cabezales y el destello de la cuenta previa.
 import { describe, expect, it } from 'vitest';
 import { BEATS_PER_TURN, LAYER_COUNT } from './constants';
-import { InstrumentMotion, meterLevel, type MotionStatus } from './motion';
+import { heldBeat, InstrumentMotion, meterLevel, type MotionStatus } from './motion';
 
 const layer = (change: Partial<MotionStatus['layers'][number]> = {}) => ({
   hasContent: true,
@@ -149,5 +149,21 @@ describe('el movimiento con el audio', () => {
     motion.update(status({ beat: 1, bpm: 60 }), 50);
     expect(motion.frame(0, null).disc).toBeCloseTo(0.95 / BEATS_PER_TURN, 10);
     expect(motion.frame(1050, null).disc).toBeCloseTo(2 / BEATS_PER_TURN, 10);
+  });
+});
+
+describe('la marca del disco agarrado (el plato HTML)', () => {
+  const layers = [{ positionBeats: 1 }, { positionBeats: 3.5 }];
+  const song = { discHeld: false, position: 10, bpm: 90, startBeat: 4 };
+
+  it('de una capa, por dónde va en su bucle', () => {
+    expect(heldBeat({ bpm: 120, layers, song }, 1)).toBe(3.5);
+    expect(heldBeat({ bpm: 120, layers, song }, 7)).toBe(0);
+  });
+
+  it('de la canción, su pulso: con su tempo y, si no se sabe, con el del transporte', () => {
+    const held = { ...song, discHeld: true };
+    expect(heldBeat({ bpm: 120, layers, song: held }, 1)).toBe(4 + 15);
+    expect(heldBeat({ bpm: 120, layers, song: { ...held, bpm: 0 } }, 1)).toBe(4 + 20);
   });
 });

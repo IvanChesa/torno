@@ -3,6 +3,7 @@
  * filtro y la mezcla (nivel, silencio y panorama de igual potencia). Todo lo que suena pasa por
  * aquí; `process`/`render` no reservan memoria.
  */
+import { ArmFilter } from './arm-filter';
 import {
   CHANGE_FADE_SECONDS,
   DISC_BEATS_PER_TURN,
@@ -12,10 +13,9 @@ import {
   SMOOTHING_SECONDS,
 } from './constants';
 import type { LayerContent } from './content';
-import { fadeTable, framesOf, onePoleCoefficient, Ramp } from './dsp';
+import { fadeTable, framesOf, onePoleCoefficient } from './dsp';
 import { LayerHistory } from './history';
 import type { LayerStatus } from './protocol';
-import { cutoffForAmount, LowpassSvf } from './svf';
 import type { Clock } from './transport';
 import { Voice } from './voice';
 
@@ -24,14 +24,8 @@ import { Voice } from './voice';
  * muestras y fundidos de 10–15 ms, no suenan más de 7 a la vez: no hace falta robar ninguna.
  */
 export const VOICES_PER_LAYER = 8;
-/** El corte del filtro se recalcula cada 32 muestras (con el valor suavizado). */
-export const FILTER_BLOCK = 32;
-/** Por debajo de este brazo (y con el objetivo en 0), el filtro se retira y pasa a *bypass*. */
-const FILTER_RELEASE_AMOUNT = 1e-3;
 /** Por debajo de esta distancia, un parámetro suavizado llega a su objetivo exacto. */
 const SNAP = 1e-6;
-
-type FilterState = 'bypass' | 'on';
 
 export class LayerChannel {
   readonly history = new LayerHistory();
@@ -63,15 +57,7 @@ export class LayerChannel {
   #gainR = Math.SQRT1_2;
   readonly #smoothing: number;
 
-  // Filtro.
-  amountTarget = 0;
-  #amount = 0;
-  #filterState: FilterState = 'bypass';
-  #settlePending = false;
-  #coefficientCountdown = 0;
-  readonly #amountStep: number;
-  readonly #svf: LowpassSvf;
-  readonly #wet: Ramp;
+  readonly #filter: ArmFilter;
 
   // Medidor: suma de cuadrados antes del nivel.
   #meterSum = 0;
@@ -80,16 +66,11 @@ export class LayerChannel {
   // Espacio de trabajo.
   readonly #buffer: Float32Array;
   readonly #gains: Float32Array;
-  readonly #dry: Float32Array;
-  readonly #wetGains: Float32Array;
 
   readonly changeFade: Float32Array;
   readonly releaseFade: Float32Array;
 
-  readonly #sampleRate: number;
-
   constructor(sampleRate: number, maxFrames: number) {
-    this.#sampleRate = sampleRate;
     this.changeFade = fadeTable(framesOf(CHANGE_FADE_SECONDS, sampleRate));
     this.releaseFade = fadeTable(framesOf(DISC_RELEASE_FADE_SECONDS, sampleRate));
     this.#discFollow = onePoleCoefficient(DISC_FOLLOW_SECONDS, sampleRate);
@@ -100,13 +81,14 @@ export class LayerChannel {
       );
     }
     this.#smoothing = onePoleCoefficient(SMOOTHING_SECONDS, sampleRate);
-    this.#amountStep = 1 - Math.exp(-FILTER_BLOCK / (SMOOTHING_SECONDS * sampleRate));
-    this.#svf = new LowpassSvf(sampleRate);
-    this.#wet = new Ramp(0, this.changeFade);
+    this.#filter = new ArmFilter(sampleRate, maxFrames, this.changeFade);
     this.#buffer = new Float32Array(maxFrames);
     this.#gains = new Float32Array(maxFrames);
-    this.#dry = new Float32Array(maxFrames);
-    this.#wetGains = new Float32Array(maxFrames);
+  }
+
+  /** Posición del brazo de la capa (0 = sin filtro). */
+  get filter(): number {
+    return this.#filter.target;
   }
 
   /** Contenido actual (el del historial). */
@@ -133,7 +115,7 @@ export class LayerChannel {
     layer.muted = this.muted;
     layer.pan = this.pan;
     layer.reversed = this.reversed;
-    layer.filter = this.amountTarget;
+    layer.filter = this.#filter.target;
     // RMS desde el último estado, después del nivel y el silencio.
     const frames = this.#meterFrames;
     layer.rms =
@@ -148,6 +130,12 @@ export class LayerChannel {
     layer.redo = this.history.redoCount;
     layer.discHeld = this.discHeld;
     layer.contentVersion = this.history.version;
+  }
+
+  /** Olvida el cambio que esperaba su compás. */
+  dropPending(): void {
+    this.pendingActive = false;
+    this.pendingContent = null;
   }
 
   // --- Lo que suena -----------------------------------------------------------------------------
@@ -184,8 +172,18 @@ export class LayerChannel {
   syncTimeline(clock: Clock): void {
     for (let i = 0; i < VOICES_PER_LAYER; i++) {
       const voice = this.voices[i]!;
-      if (voice.active && !voice.disc) voice.sync(clock);
+      if (voice.active && !voice.disc && !voice.detached) voice.sync(clock);
     }
+  }
+
+  /**
+   * La línea de tiempo salta al pulso `beat` mientras suena: el bucle pasa a su sitio nuevo con un
+   * fundido, y lo que sonaba se apaga por donde iba. Con el disco mantenido no hay nada que mover.
+   */
+  jump(beat: number, beatsPerFrame: number): void {
+    if (this.discHeld) return;
+    for (let i = 0; i < VOICES_PER_LAYER; i++) this.voices[i]!.detached = true;
+    this.show(this.content, beat, beatsPerFrame);
   }
 
   setReversed(reversed: boolean, beat: number, beatsPerFrame: number): void {
@@ -251,33 +249,12 @@ export class LayerChannel {
   }
 
   setFilter(amount: number): void {
-    this.amountTarget = amount;
-    if (amount > 0 && this.#filterState === 'bypass') {
-      this.#filterState = 'on';
-      this.#amount = 0;
-      this.#coefficientCountdown = 0;
-      this.#settlePending = true;
-      this.#wet.set(0);
-      this.#wet.start(1);
-    } else if (amount > 0 && this.#wet.target === 0) {
-      this.#wet.start(1);
-    }
+    this.#filter.set(amount);
   }
 
   /** Salta al estado final del filtro sin fundidos (al cargar una sesión con la salida parada). */
   settleFilter(): void {
-    this.#coefficientCountdown = 0;
-    if (this.amountTarget > 0) {
-      this.#filterState = 'on';
-      this.#amount = this.amountTarget;
-      this.#settlePending = true;
-      this.#wet.set(1);
-    } else {
-      this.#filterState = 'bypass';
-      this.#amount = 0;
-      this.#wet.set(0);
-      this.#svf.reset();
-    }
+    this.#filter.settle();
   }
 
   // --- Render -------------------------------------------------------------------------------------
@@ -311,8 +288,8 @@ export class LayerChannel {
       }
       if (!voice.active && this.#current === i) this.#current = -1;
     }
-    if (this.#filterState !== 'bypass') {
-      this.#renderFilter(buffer, frames);
+    if (this.#filter.active) {
+      this.#filter.process(buffer, frames);
       sounding = true;
     }
     if (!sounding) {
@@ -356,56 +333,6 @@ export class LayerChannel {
     this.#gainR = gainR;
     this.#meterSum += sum;
     this.#meterFrames += frames;
-  }
-
-  /** Filtro con el corte recalculado cada `FILTER_BLOCK` muestras y fundido con la señal seca. */
-  #renderFilter(buffer: Float32Array, frames: number): void {
-    if (this.#settlePending) {
-      this.#svf.settle(buffer[0]!);
-      this.#settlePending = false;
-    }
-    const wetMixing = this.#wet.ramping || this.#wet.value < 1;
-    if (wetMixing) {
-      const dry = this.#dry;
-      for (let j = 0; j < frames; j++) dry[j] = buffer[j]!;
-      this.#wet.renderInto(this.#wetGains, frames);
-    }
-    let i = 0;
-    while (i < frames) {
-      if (this.#coefficientCountdown === 0) {
-        this.#amount += (this.amountTarget - this.#amount) * this.#amountStep;
-        if (Math.abs(this.amountTarget - this.#amount) < SNAP) this.#amount = this.amountTarget;
-        this.#svf.setCutoff(cutoffForAmount(this.#amount, this.#sampleRate));
-        this.#coefficientCountdown = FILTER_BLOCK;
-        // Con el brazo de vuelta al extremo exterior, el filtro se retira (en un instante que no
-        // depende del tamaño de bloque) y, al terminar el fundido, pasa a bypass.
-        if (
-          this.amountTarget === 0 &&
-          this.#amount < FILTER_RELEASE_AMOUNT &&
-          this.#wet.target === 1
-        ) {
-          this.#wet.start(0);
-        }
-      }
-      const n = Math.min(frames - i, this.#coefficientCountdown);
-      this.#svf.processInPlace(buffer, i, n);
-      this.#coefficientCountdown -= n;
-      i += n;
-    }
-    if (wetMixing) {
-      const dry = this.#dry;
-      const wet = this.#wetGains;
-      for (let j = 0; j < frames; j++) {
-        const d = dry[j]!;
-        buffer[j] = d + wet[j]! * (buffer[j]! - d);
-      }
-    }
-    this.#svf.sanitize();
-    if (this.amountTarget === 0 && this.#wet.target === 0 && !this.#wet.ramping) {
-      this.#filterState = 'bypass';
-      this.#amount = 0;
-      this.#svf.reset();
-    }
   }
 
   #acquire(): number {

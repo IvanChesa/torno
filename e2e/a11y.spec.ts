@@ -155,7 +155,8 @@ test.describe('accesibilidad (fase 8)', () => {
     for (const width of [320, 344, 360, 375, 560, 600, 800, 980, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       const where = `a ${width} px`;
-      // Nada va fijo sobre la página: solo la cabecera, que es `sticky`.
+      // Nada va fijo sobre la página: solo la cabecera, que es `sticky`. (La lista de canciones,
+      // cerrada, no se pinta.)
       const { fixed, clashes, size } = await page.evaluate(() => {
         const boxes = [...document.querySelectorAll('.site-header a, .site-header button')]
           .map((element) => ({
@@ -167,6 +168,7 @@ test.describe('accesibilidad (fase 8)', () => {
         return {
           fixed: [...document.querySelectorAll('body *')]
             .filter((element) => getComputedStyle(element).position === 'fixed')
+            .filter((element) => element.getClientRects().length > 0)
             .map((element) => element.className),
           clashes: boxes.flatMap((a, i) =>
             boxes

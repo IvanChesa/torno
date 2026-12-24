@@ -2,11 +2,15 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Elementos del menú (índices desde la raíz), como los define src/app/instrument/menu.ts. */
 export const MENU = {
-  sound: 0,
-  loop: 1,
-  input: 2,
-  session: 3,
-  help: 4,
+  song: 0,
+  sound: 1,
+  loop: 2,
+  input: 3,
+  session: 4,
+  help: 5,
+  /** Las seis canciones y, detrás, lo demás de su menú. */
+  songs: { candil: 0, ronda: 1, ribera: 2, prelude: 3, elise: 4, gymnopedie: 5 },
+  songItems: { ownFile: 6, volume: 7, repeat: 8, tapTempo: 9, markBar: 10, remove: 11 },
   categories: { drums: 0, bass: 1, chords: 2, texture: 3 },
   loopItems: {
     takeLength: 0,
@@ -28,6 +32,7 @@ export const MENU = {
     newSession: 5,
     clearAutosave: 6,
   },
+  exportItems: { repeats: 0, fadeOut: 1, song: 2, export: 3 },
 } as const;
 
 /** Maneja el instrumento HTML con el teclado, como lo haría una persona. */
@@ -66,7 +71,9 @@ export class InstrumentDriver {
     const main = this.control('main');
     await this.closeMenu();
     await main.press('Enter');
-    for (const index of path) {
+    for (const [level, index] of path.entries()) {
+      // La lista de canciones se abre por la que está puesta: antes, de vuelta a la primera.
+      if (level === 1 && path[0] === MENU.song) await main.press('PageDown');
       for (let i = 0; i < index; i++) await main.press('ArrowDown');
       await main.press('Enter');
     }
@@ -83,6 +90,38 @@ export class InstrumentDriver {
   async chooseSound(category = 0): Promise<void> {
     await this.menu(MENU.sound, category, 0);
     await this.closeMenu();
+  }
+
+  /** «Poner una canción»: el botón y su lista. */
+  get songButton(): Locator {
+    return this.page.getByRole('button', { name: 'Poner una canción' });
+  }
+
+  get songList(): Locator {
+    return this.page.getByRole('group', { name: 'Canciones' });
+  }
+
+  /** Abre la lista de canciones y espera a que se quede quieta. */
+  async openSongs(): Promise<void> {
+    await this.songButton.click();
+    await this.songList.evaluate((list) =>
+      Promise.all(list.getAnimations().map((animation) => animation.finished)),
+    );
+  }
+
+  /** Pone una canción desde la lista: dos toques. */
+  async putSong(name: string | RegExp): Promise<void> {
+    await this.openSongs();
+    await this.songList.getByRole('button', { name }).click();
+  }
+
+  /** Pone un archivo propio desde la lista. */
+  async putFile(name: string, bytes: Uint8Array): Promise<void> {
+    const chooser = this.page.waitForEvent('filechooser');
+    await this.putSong('Tu archivo');
+    await (
+      await chooser
+    ).setFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
   }
 
   /** Ajusta un elemento del menú: entra a editarlo, gira `steps` y lo deja. */

@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import {
   BEATS_PER_TURN,
+  heldBeat,
   PLATE,
   type ControlId,
   type PlateLabel,
@@ -26,6 +27,7 @@ import { InstrumentScreen } from '../instrument-common/instrument-screen';
 import { controlHintId, InstrumentShell } from '../instrument-common/instrument-shell';
 import { focusControl, InstrumentSpotlight } from '../instrument-common/spotlight';
 import { InstrumentTools } from '../instrument-common/instrument-tools';
+import { SongPicker } from '../instrument-common/song-picker';
 import { HTML_INSTRUMENT_CONTENT } from './html-instrument.content';
 import { InstrumentFront } from './instrument-front';
 import { InstrumentTracks } from './instrument-tracks';
@@ -56,6 +58,7 @@ import { InstrumentTracks } from './instrument-tracks';
     InstrumentShell,
     InstrumentTools,
     InstrumentTracks,
+    SongPicker,
   ],
   // Ya tiene sus datos: `@defer` lo inserta un tic antes (la reserva de la portada, HomePage).
   host: { '[attr.data-llegado]': "''" },
@@ -153,7 +156,7 @@ export class HtmlInstrument {
     if (!status) return;
     const state = this.store.state();
     if (still && !state.discHeld) return;
-    const beat = state.discHeld ? (status.layers[state.selected]?.positionBeats ?? 0) : status.beat;
+    const beat = state.discHeld ? heldBeat(status, state.selected) : status.beat;
     this.disc().nativeElement.style.setProperty('--turn', ((beat / BEATS_PER_TURN) % 1).toFixed(4));
   }
 }

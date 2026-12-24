@@ -23,9 +23,11 @@ export interface InstrumentMaterials {
   readonly vinyl: MeshPhysicalMaterial;
   /** Grafito: el plato del disco, el zócalo y las patas. */
   readonly graphite: MeshStandardMaterial;
-  /** Papel marfil: la etiqueta del disco y la arandela del brazo. */
+  /** Papel marfil: la arandela del brazo. */
   readonly label: MeshStandardMaterial;
-  /** La marca de la etiqueta, casi del color del papel. */
+  /** La etiqueta del disco: del mismo papel y, con una canción puesta, cobalto (la pose). */
+  readonly discLabel: MeshStandardMaterial;
+  /** La marca de la etiqueta, casi del color del papel; sobre el cobalto, crema. */
   readonly labelMark: MeshStandardMaterial;
   /**
    * Aluminio torneado (cepillado en círculo, con colores por vértice): las tapas de los diales, el
@@ -112,7 +114,12 @@ export function createMaterials({ grainSize }: MaterialOptions): InstrumentMater
       color: PALETTE.graphite,
       roughness: 0.62,
     }),
-    label: new MeshStandardMaterial({ name: 'etiqueta', color: PALETTE.label, roughness: 0.8 }),
+    label: new MeshStandardMaterial({ name: 'papel', color: PALETTE.label, roughness: 0.8 }),
+    discLabel: new MeshStandardMaterial({
+      name: 'etiqueta',
+      color: PALETTE.label,
+      roughness: 0.8,
+    }),
     labelMark: new MeshStandardMaterial({
       name: 'marca de la etiqueta',
       color: PALETTE.labelMark,

@@ -8,12 +8,14 @@ import {
   initialScripts,
   LIMITS,
   PAGES_LIMITS,
+  staticFiles,
 } from './check-bundles.mjs';
 
 interface Output {
   bytes: number;
   entryPoint?: string;
   inputs: Record<string, { bytesInOutput: number }>;
+  imports?: { path: string; kind: string }[];
 }
 
 const PAGE = `<html><head>
@@ -126,6 +128,45 @@ describe('check-bundles', () => {
       },
     );
     expect(errors).toHaveLength(4);
+  });
+
+  it('un worker carga con sus trozos estáticos, y lo que pide después tiene su propio límite', () => {
+    const outputs = healthy();
+    const worker = outputs['worker-ABCD1234.js']!;
+    worker.bytes = 50_000;
+    worker.imports = [
+      { path: 'worker-chunk-COMUN.js', kind: 'import-statement' },
+      { path: 'worker-chunk-CANCIONES.js', kind: 'dynamic-import' },
+    ];
+    outputs['worker-chunk-COMUN.js'] = {
+      bytes: 10_000,
+      inputs: {},
+      // Los ciclos entre trozos existen: no se cuentan dos veces.
+      imports: [{ path: 'worker-chunk-COMUN.js', kind: 'import-statement' }],
+    };
+    outputs['worker-chunk-CANCIONES.js'] = {
+      bytes: LIMITS.workerChunk.error,
+      entryPoint: 'src/app/audio/synth/songs/index.ts',
+      inputs: {},
+      imports: [{ path: 'worker-chunk-COMUN.js', kind: 'import-statement' }],
+    };
+    expect(staticFiles(outputs, 'worker-ABCD1234.js')).toEqual([
+      'worker-ABCD1234.js',
+      'worker-chunk-COMUN.js',
+    ]);
+    const run = () => checkBundles(metafile(outputs), { '/': PAGE }, WORKLET);
+    const atLimit = run();
+    expect(atLimit.errors).toEqual([]);
+    const bytes = (label: string) => atLimit.rows.find((row) => row.label === label)?.bytes;
+    expect(bytes('Worker synth.worker.ts')).toBe(60_000);
+    expect(bytes('Trozo de worker (synth/songs/index.ts)')).toBe(100_000);
+
+    outputs['worker-chunk-COMUN.js'].bytes++;
+    outputs['worker-chunk-CANCIONES.js'].bytes++;
+    const { errors } = run();
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain('Worker synth.worker.ts');
+    expect(errors[1]).toContain('synth/songs/index.ts');
   });
 
   it('límites de Pages: falla con un archivo de más de 25 MiB o con más de 20 000 archivos', () => {

@@ -7,6 +7,7 @@ import {
   Harness,
   loopFrames,
   maxJump,
+  peak,
   rampSound,
   sound,
   type InputSource,
@@ -201,6 +202,25 @@ describe('cola y grabación', () => {
     expect(h.noticesOf('sound-applied').at(-1)?.value).toBe(51_280);
     expect(h.noticesOf('take-started')[0]?.value).toBe(51_280);
     expect(h.status().layers[1]!.pending).toBe(false);
+  });
+
+  it('si lo que estaba en cola era quitar el único bucle, es una primera toma', () => {
+    const h = playing();
+    h.render(BEAT);
+    h.send({ type: 'set-sound', layer: 0, sound: null });
+    h.render(BEAT / 2);
+    h.send({ type: 'record', layer: 0, bars: 0, countIn: false, fitTempo: true });
+    h.render(BAR, tone(100));
+    expect(h.status().recording).toBe('recording');
+    h.send({ type: 'record', layer: 0, bars: 0, countIn: false, fitTempo: true });
+    h.render(BAR);
+    const content = h.core.layerContent(0)!;
+    expect(content).toMatchObject({ frames: BAR, lengthBeats: 4 });
+    // Y suena, con lo que haya en las demás capas.
+    h.send({ type: 'set-sound', layer: 1, sound: constantSound(RATE, 0.1) });
+    h.render(2 * BAR);
+    expect(maxJump(h.render(BAR).left)).toBeGreaterThan(1e-3);
+    expect(h.core.layerContent(1)).not.toBeNull();
   });
 });
 
@@ -522,6 +542,35 @@ describe('juntas, bloqueos y estados', () => {
     // El reposo conserva las capas.
     expect(h.core.layerContent(0)).not.toBeNull();
     expect(h.core.layerContent(1)).not.toBeNull();
+  });
+
+  it('parar otra vez mientras la toma llega (un Bluetooth) no la acorta ni la deja grabando', () => {
+    const latency = 14_400;
+    for (const again of ['stop', 'pause'] as const) {
+      for (const [bars, loop] of [
+        [0, false],
+        [0, true],
+        [1, true],
+      ] as const) {
+        const h = new Harness({ sampleRate: RATE });
+        h.send({ type: 'set-latency', frames: latency });
+        if (loop) h.send({ type: 'set-sound', layer: 1, sound: constantSound(RATE, 0) });
+        h.send({ type: 'play' });
+        h.send({ type: 'record', layer: 0, bars, countIn: false, fitTempo: false });
+        h.render(50_000, () => 0.25);
+        h.send({ type: 'stop' });
+        h.render(7200, () => 0.25);
+        h.send({ type: again });
+        h.render(latency, () => 0.25);
+        expect(h.status().recording).toBe('idle');
+        expect(h.noticesOf('take-cancelled')).toHaveLength(0);
+        const { data, frames } = h.core.layerContent(0)!;
+        if (!loop) expect(frames).toBe(50_000);
+        // Entera hasta donde se paró, y sin un corte seco.
+        expect(peak(data, 49_000, 50_000)).toBeCloseTo(0.25, 6);
+        expect(maxJump(data.subarray(0, frames))).toBeLessThan(0.002);
+      }
+    }
   });
 
   it('pulsar grabar en la cuenta previa la cancela; cancelar descarta la toma', () => {

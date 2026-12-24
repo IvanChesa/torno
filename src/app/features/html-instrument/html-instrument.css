@@ -83,7 +83,7 @@
   display: block;
 }
 
-/* «Pausar movimiento» y los atajos, debajo del plato. */
+/* «Poner una canción», «Pausar movimiento» y los atajos, debajo del plato. */
 .tools {
   display: flex;
   flex-wrap: wrap;
@@ -123,9 +123,12 @@
 
 /*
  * El disco: vinilo negro con surcos, sobre su plato grafito, con la etiqueta marfil y el eje. La
- * marca cobalto, en la etiqueta hacia quien toca como en el aparato, da una vuelta por compás.
+ * marca cobalto, en la etiqueta hacia quien toca como en el aparato, da una vuelta por compás. Con
+ * una canción puesta, al revés: la etiqueta cobalto y la marca en crema (como en el 3D).
  */
 .disc {
+  --disc-label: var(--instrument-label);
+  --disc-mark: var(--instrument-key);
   position: relative;
   box-sizing: border-box;
   inline-size: calc(var(--size) * 100cqi);
@@ -135,12 +138,17 @@
     radial-gradient(
       circle,
       #c8cbcf 0 1.6%,
-      var(--instrument-label) 1.7% calc(var(--label) * 50%),
+      var(--disc-label) 1.7% calc(var(--label) * 50%),
       transparent calc(var(--label) * 50% + 0.2%)
     ),
     repeating-radial-gradient(circle, var(--instrument-vinyl) 0 0.9%, #1d1d1b 0.9% 1.1%);
   box-shadow: 0 0 0 calc(2 * var(--mm)) var(--instrument-graphite);
   cursor: grab;
+}
+
+.disc.has-song {
+  --disc-label: var(--instrument-label-song);
+  --disc-mark: var(--instrument-key-ink);
 }
 
 /*
@@ -164,7 +172,7 @@
   inline-size: 0.625rem;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--instrument-key);
+  background: var(--disc-mark);
 }
 
 /* La base del brazo: su arandela marfil, que no se toca. */

@@ -1,8 +1,9 @@
 /**
  * Textos de /sobre-el-proyecto (PLAN fase 7): el caso de estudio y los créditos. Cada cifra es una
- * medición con su informe (docs/ESTILO.md §5). Revisados por Iván (05-11). En la fase 11 cambian el
- * rótulo de arriba, la decisión del 3D (los materiales del aparato nuevo), las tipografías y las
- * imágenes de los créditos: pendientes de revisar.
+ * medición con su informe (docs/ESTILO.md §5). Revisados por Iván (05-11). Pendientes de revisar: de
+ * la fase 11, el rótulo de arriba, la decisión del 3D (los materiales del aparato nuevo), las
+ * tipografías y las imágenes de los créditos; de la 12, lo que la canción cambia en la arquitectura
+ * y en «Nada sale del navegador», y los créditos de los sonidos y las canciones.
  */
 export const ABOUT_CONTENT = {
   reviewed: false,
@@ -16,12 +17,12 @@ export const ABOUT_CONTENT = {
   architecture: {
     title: 'Cuatro hilos y un solo reloj',
     text: [
-      'El sonido no se hace en la página, sino en el hilo de audio del navegador (un AudioWorklet). Allí vive el núcleo, que guarda las cuatro capas, cuenta las muestras y mezcla. Es la única fuente de verdad: el disco del 3D, la pantalla y los medidores leen su reloj, nunca al revés.',
-      'La página le manda órdenes con mensajes tipados y recibe su estado agrupado, como mucho 30\u00a0veces por segundo. Los sonidos de la biblioteca se sintetizan en un hilo aparte (un worker), y la exportación a WAV usa otra copia del mismo núcleo, así que lo que se exporta es lo que suena.',
+      'El sonido no se hace en la página, sino en el hilo de audio del navegador (un AudioWorklet). Allí vive el núcleo, que guarda las cuatro capas y la canción, cuenta las muestras y mezcla. Es la única fuente de verdad: el disco del 3D, la pantalla y los medidores leen su reloj, nunca al revés.',
+      'La página le manda órdenes con mensajes tipados y recibe su estado agrupado, como mucho 30\u00a0veces por segundo. Los bucles y las canciones se sintetizan en un hilo aparte (un worker); de una canción llega primero el principio, y el resto mientras suena. La exportación a WAV usa otra copia del mismo núcleo, así que lo que se exporta es lo que suena.',
       'El núcleo es TypeScript puro: sin navegador, sin Angular y sin reservar memoria mientras suena. Por eso se prueba en Node, muestra a muestra.',
     ],
     diagram:
-      'Diagrama de hilos. El hilo principal lleva la web en Angular, el motor 3D y el motor de audio. Envía órdenes por un canal de mensajes al hilo de audio, donde el núcleo mezcla las capas y las manda a los altavoces, y recibe su estado. El micrófono entra al hilo de audio. Aparte, un hilo sintetiza los sonidos y otro exporta los WAV con el mismo núcleo.',
+      'Diagrama de hilos. El hilo principal lleva la web en Angular, el motor 3D y el motor de audio. Envía órdenes por un canal de mensajes al hilo de audio, donde el núcleo mezcla las capas y la canción y las manda a los altavoces, y recibe su estado. El micrófono entra al hilo de audio. Aparte, un hilo sintetiza los bucles y las canciones y otro exporta los WAV con el mismo núcleo.',
     labels: {
       main: 'Hilo principal',
       mainItems: ['Web en Angular (signals)', 'Motor 3D (Three.js)', 'Motor de audio'],
@@ -56,7 +57,7 @@ export const ABOUT_CONTENT = {
       },
       {
         title: 'Nada sale del navegador',
-        text: 'Sin cookies, sin analítica y sin peticiones a terceros; las fuentes y todo lo demás se sirven desde aquí. El micrófono y lo que grabas no salen de tu equipo.',
+        text: 'Sin cookies, sin analítica y sin peticiones a terceros; las fuentes y todo lo demás se sirven desde aquí. El micrófono, lo que grabas y las canciones que pones no salen de tu equipo.',
       },
     ],
   },
@@ -91,7 +92,11 @@ export const ABOUT_CONTENT = {
     title: 'Créditos',
     sounds: {
       title: 'Sonidos',
-      text: 'Síntesis propia en código: osciladores, ruido, envolventes y filtros, siempre con el mismo resultado. Sin muestras de nadie, sin audio de terceros y sin audio generado por inteligencia artificial. No hay nada que atribuir.',
+      text: 'Síntesis propia en código: osciladores, ruido, envolventes y filtros, siempre con el mismo resultado. Sin muestras de nadie, sin audio de terceros y sin audio generado por inteligencia artificial.',
+    },
+    songs: {
+      title: 'Canciones',
+      text: 'Candil, Ronda y Ribera son de Torno, escritas en código nota a nota. El Preludio en do mayor, de Johann Sebastian Bach, Para Elisa, de Ludwig van Beethoven, y la Gymnopédie n.º\u00a01, de Erik Satie, son obras de dominio público: de ellas vienen las notas, y el arreglo y el sonido son propios.',
     },
     fonts: {
       title: 'Tipografías',

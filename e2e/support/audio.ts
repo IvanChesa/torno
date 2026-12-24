@@ -36,6 +36,14 @@ export interface AudioLog {
   frame: number;
   /** Esa muestra cuando se envió cada `set-sound` (el último estado llega con ≤ 33 ms de retraso). */
   setSoundFrames: number[];
+  /** Segundos de cada audio que ha decodificado la página. */
+  decoded: number[];
+  /**
+   * Bytes de más que dice ocupar el núcleo, en deshacer (hasta que se le pide que lo suelte) o en
+   * capas: llenarlo de verdad son muchos minutos de tomas.
+   */
+  extraHistory: number;
+  extraLayers: number;
 }
 
 declare global {
@@ -80,6 +88,9 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
         notices: [],
         frame: 0,
         setSoundFrames: [],
+        decoded: [],
+        extraHistory: 0,
+        extraLayers: 0,
       };
       window.__torno = log;
       const currentEvent = () => window.event?.type ?? 'ninguno';
@@ -95,6 +106,13 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
         if (type === 'pointerup' && capture) log.unlockReady = true;
         return addListener.call(this, type, listener, options);
       } as typeof Document.prototype.addEventListener;
+
+      const decode = BaseAudioContext.prototype.decodeAudioData;
+      BaseAudioContext.prototype.decodeAudioData = async function (this: BaseAudioContext, bytes) {
+        const buffer = await decode.call(this, bytes);
+        log.decoded.push(buffer.duration);
+        return buffer;
+      };
 
       const taps = new WeakMap<BaseAudioContext, { analyser: AnalyserNode; back: GainNode }>();
       const Native = window.AudioContext;
@@ -137,6 +155,7 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
         const message = args[0] as { type?: unknown } | null;
         if (message && typeof message.type === 'string') log.commands.push(message.type);
         if (message?.type === 'set-sound') log.setSoundFrames.push(log.frame);
+        if (message?.type === 'trim-history') log.extraHistory = 0;
         return (post as (...a: unknown[]) => void).apply(this, args);
       } as typeof MessagePort.prototype.postMessage;
 
@@ -154,11 +173,15 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
             const data = event.data as {
               type?: string;
               frame?: number;
+              memoryBytes?: number;
+              historyBytes?: number;
               noticeCount?: number;
               notices?: { code: string; layer: number; value: number }[];
             };
             if (data?.type !== 'status' || !data.notices) return;
             log.frame = data.frame ?? log.frame;
+            data.memoryBytes! += log.extraHistory + log.extraLayers;
+            data.historyBytes! += log.extraHistory;
             for (let i = 0; i < (data.noticeCount ?? 0); i++) {
               const { code, layer, value } = data.notices[i]!;
               log.notices.push({ code, layer, value });

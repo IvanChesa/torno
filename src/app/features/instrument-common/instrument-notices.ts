@@ -1,5 +1,6 @@
-import { Component, computed, effect, ElementRef, inject, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, output, viewChild } from '@angular/core';
 import { OfflineApp } from '../../core/offline-app';
+import { songLength, songName } from '../../instrument';
 import { SESSION_CONTENT, SessionStore } from '../../state';
 import { FIRST_LOOP_CONTENT } from './first-loop.content';
 import { FirstLoopProgress } from './first-loop-progress';
@@ -9,9 +10,11 @@ import { UPDATE_CONTENT } from './update.content';
 
 /**
  * Avisos alrededor del instrumento: el estado del audio («Toca para activar el sonido», reposo…),
- * los errores (en una región `role="alert"` que siempre está), recuperar el autoguardado, la chuleta
- * de atajos (con el botón que relanza la guía «Tu primer bucle»), la versión nueva que se ha
- * publicado con la página abierta (`OfflineApp`) y el aviso de que la sesión se autoguarda en este
+ * los auriculares mientras se graba con una canción puesta, los errores (en una región
+ * `role="alert"` que siempre está), recuperar el autoguardado, elegir el archivo de la canción que
+ * le falta a la sesión, la chuleta de atajos (con el botón que relanza la guía «Tu primer bucle»),
+ * la versión nueva que se ha publicado con la página abierta (`OfflineApp`) y el aviso de que la
+ * sesión se autoguarda en este
  * navegador.
  */
 @Component({
@@ -32,8 +35,8 @@ import { UPDATE_CONTENT } from './update.content';
         }
       </p>
     }
-    <p class="notice" role="status">
-      @if (engineNotice(); as notice) {
+    <p class="notice" [class.notice--strong]="store.headphones()" role="status">
+      @if (statusNotice(); as notice) {
         {{ notice }}
       }
     </p>
@@ -92,6 +95,24 @@ import { UPDATE_CONTENT } from './update.content';
         }
       </div>
     }
+    @if (missingSong(); as missing) {
+      <div class="panel">
+        <p>{{ missing }}</p>
+        <div class="actions">
+          <button
+            type="button"
+            class="button"
+            data-audio-unlock
+            (click)="store.askForMissingSong()"
+          >
+            {{ missingText.choose }}
+          </button>
+          <button type="button" class="button button--secondary" (click)="skipSong()">
+            {{ missingText.skip }}
+          </button>
+        </div>
+      </div>
+    }
     @if (store.state().help) {
       <section class="panel" aria-labelledby="trn-atajos">
         <h2 id="trn-atajos">{{ text.help.title }}</h2>
@@ -133,6 +154,9 @@ import { UPDATE_CONTENT } from './update.content';
     </div>
     <p class="autosave">
       {{ text.autosave.note }}
+      @if (ownSong()) {
+        {{ autosaveSong }}
+      }
       <button type="button" class="link-button" (click)="store.clearAutosave()">
         {{ text.autosave.clear }}
       </button>
@@ -166,6 +190,11 @@ import { UPDATE_CONTENT } from './update.content';
       clip-path: inset(50%);
     }
 
+    .notice--strong {
+      color: var(--color-ink);
+      font-weight: var(--weight-strong);
+    }
+
     .notice--error {
       color: var(--color-error);
     }
@@ -174,6 +203,7 @@ import { UPDATE_CONTENT } from './update.content';
       display: grid;
       gap: var(--space-3);
       padding: var(--space-5);
+      overflow-wrap: anywhere;
       border-radius: var(--radius-panel);
       background: var(--color-surface);
     }
@@ -249,22 +279,30 @@ import { UPDATE_CONTENT } from './update.content';
   `,
 })
 export class InstrumentNotices {
+  /** Se ha ido el panel de la canción que falta, y con él, el botón que tenía el foco. */
+  readonly songSkipped = output<void>();
+
   protected readonly store = inject(SessionStore);
   protected readonly text = INSTRUMENT_COMMON_CONTENT;
   protected readonly guideText = FIRST_LOOP_CONTENT;
   protected readonly engineText = SESSION_CONTENT.engine;
   protected readonly recoveryText = SESSION_CONTENT.recovery;
   protected readonly updateText = UPDATE_CONTENT;
+  protected readonly missingText = SESSION_CONTENT.missingSong;
+  protected readonly autosaveSong = SESSION_CONTENT.autosaveSong;
   protected readonly shortcuts = [...this.text.help.shortcuts, ...this.text.help.controls];
 
-  /** Aviso del estado del audio (o `null` si suena con normalidad). */
-  protected readonly engineNotice = computed(() => {
+  /**
+   * El estado del audio, si no suena con normalidad; si no, los auriculares, mientras se graba con
+   * una canción puesta; o nada.
+   */
+  protected readonly statusNotice = computed(() => {
     const state = this.store.engineState();
     if (this.store.needsGesture()) return this.engineText.needsGesture;
     if (state === 'loading') return this.engineText.loading;
     if (state === 'interrupted') return this.engineText.interrupted;
     if (state === 'standby') return this.engineText.standby;
-    return null;
+    return this.store.headphones() ? SESSION_CONTENT.headphones : null;
   });
 
   protected readonly fatalError = computed(() => {
@@ -281,6 +319,13 @@ export class InstrumentNotices {
       pending: recovery.pending === null ? null : format.format(recovery.pending),
     };
   });
+
+  /** La canción que le falta a la sesión, con el nombre de su archivo, entero, y lo que dura. */
+  protected readonly missingSong = computed(() => {
+    const song = this.store.missingSong();
+    return song && this.missingText.text(songName(song.source, song.id), songLength(song.seconds));
+  });
+  protected readonly ownSong = computed(() => this.store.audio().song?.source === 'file');
 
   /**
    * Hay una versión nueva, y se puede decir: nunca mientras se graba o se guarda, ni con la pregunta
@@ -302,6 +347,11 @@ export class InstrumentNotices {
 
   constructor() {
     effect(() => this.cancelRecoverButton()?.nativeElement.focus());
+  }
+
+  protected skipSong(): void {
+    this.store.forgetMissingSong();
+    this.songSkipped.emit();
   }
 
   protected closeHelp(): void {

@@ -35,6 +35,8 @@ describe('«Tu primer bucle»', () => {
     recordLayer: -1,
     standby: false,
     layers: [EMPTY, EMPTY, EMPTY, EMPTY],
+    song: null,
+    songLoading: null,
   });
   const stopped = audio();
 

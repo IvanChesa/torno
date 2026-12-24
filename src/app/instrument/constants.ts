@@ -5,6 +5,8 @@
  */
 
 export const LAYER_COUNT = 4;
+/** La canción, donde el disco, el brazo o el volumen esperan una capa: va detrás de las cuatro. */
+export const SONG_TARGET = 4;
 export const MIN_BPM = 40;
 export const MAX_BPM = 240;
 export const DEFAULT_BPM = 90;

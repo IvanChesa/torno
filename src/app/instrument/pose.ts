@@ -8,7 +8,7 @@
  */
 import { LAYER_COUNT, MAX_BPM, MIN_BPM } from './constants';
 import type { DisplayModel, LayerPilot } from './display';
-import type { InstrumentState, InstrumentStatus } from './instrument';
+import { armFilter, type InstrumentState, type InstrumentStatus } from './instrument';
 
 /** Lo que enseña el piloto de una capa (el color: fósforo, aviso o grabación; apagado si vacía). */
 export type PilotLight = 'off' | 'content' | 'pending' | 'recording';
@@ -26,8 +26,10 @@ export interface InstrumentPose {
   readonly selected: number;
   /** El dial principal: el tempo en su rango (40–240 BPM). */
   readonly main: number;
-  /** El brazo: el filtro de la capa elegida, de 0 (sin filtro) a 1. */
+  /** El brazo: el filtro de la capa elegida o de la canción, de 0 (sin filtro) a 1. */
   readonly arm: number;
+  /** Hay una canción puesta: la etiqueta del disco cambia de color. */
+  readonly song: boolean;
   readonly volume: number;
   /** Teclas que se quedan hundidas mientras dura lo que hacen. */
   readonly pressed: {
@@ -77,6 +79,7 @@ export function samePose(a: InstrumentPose, b: InstrumentPose): boolean {
     a.selected === b.selected &&
     a.main === b.main &&
     a.arm === b.arm &&
+    a.song === b.song &&
     a.volume === b.volume &&
     a.pressed.play === b.pressed.play &&
     a.pressed.record === b.pressed.record &&
@@ -116,7 +119,8 @@ export function instrumentPose(
     layers,
     selected: state.selected,
     main: clamp01((controls.bpm - MIN_BPM) / (MAX_BPM - MIN_BPM)),
-    arm: clamp01(controls.layers[state.selected]?.filter ?? 0),
+    arm: clamp01(armFilter(state, status)),
+    song: display.song,
     volume: clamp01(controls.volume),
     pressed: {
       play: status.transport === 'playing',

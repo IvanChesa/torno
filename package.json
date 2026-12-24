@@ -14,9 +14,10 @@
     "prebuild": "node scripts/build-worklet.mjs",
     "postbuild": "node scripts/publish-licenses.mjs && node scripts/pages.mjs && node scripts/service-worker.mjs",
     "watch": "ng build --watch --configuration development",
-    "test": "npm run test:node && npm run test:ng",
+    "test": "npm run test:node && npm run test:songs && npm run test:ng",
     "pretest": "node scripts/build-worklet.mjs",
-    "test:node": "vitest run --config vitest.node.config.mts --coverage --exclude \"**/*.bench.spec.ts\"",
+    "test:node": "vitest run --config vitest.node.config.mts --coverage --exclude \"**/*.bench.spec.ts\" --exclude \"**/*.render.spec.ts\"",
+    "test:songs": "vitest run --config vitest.node.config.mts .render.spec",
     "test:bench": "vitest run --config vitest.node.config.mts bench.spec && node scripts/bench-synth.mjs",
     "test:ng": "ng test --watch=false",
     "typecheck": "tsc -p tsconfig.pure.json && tsc -p tsconfig.worklet.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
@@ -28,6 +29,7 @@
     "capturas": "node scripts/capture.mjs",
     "lighthouse": "lhci autorun",
     "demo:sounds": "node scripts/demo-sounds.mjs",
+    "export:songs": "node scripts/export-songs.mjs",
     "check": "npm run lint && npm test && npm run build && node scripts/check-bundles.mjs"
   },
   "dependencies": {

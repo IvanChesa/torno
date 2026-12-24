@@ -199,7 +199,7 @@ test.describe('instalable y sin conexión', () => {
     await expect(updateNotice(page)).toBeVisible({ timeout: 60_000 });
     // Lo que aún no había usado (el worker de exportar) ya no está publicado, pero lo tiene guardado.
     const download = page.waitForEvent('download');
-    await driver.menu(MENU.session, MENU.sessionItems.exportMix, 2);
+    await driver.menu(MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.export);
     expect((await download).suggestedFilename()).toMatch(/\.wav$/);
     await driver.closeMenu();
     // «Ahora no»: el aviso se va, el foco no se pierde y de esa versión no se vuelve a hablar.

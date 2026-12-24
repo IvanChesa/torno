@@ -2,7 +2,7 @@
  * Utilidades de los tests del núcleo (solo las usan los `*.spec.ts`): un arnés que envía comandos y
  * renderiza por bloques como el worklet, y señales sintéticas con propiedades conocidas.
  */
-import { DEFAULT_BPM } from './constants';
+import { DEFAULT_BPM, SONG_PAGE_FRAMES } from './constants';
 import { LoopCore, type LoopCoreOptions } from './loop-core';
 import type { SessionState } from './session';
 import {
@@ -11,7 +11,9 @@ import {
   type CoreStatus,
   type LibrarySound,
   type Notice,
+  type SongData,
 } from './protocol';
+import { songPageCount, songPageFrames } from './song-pages';
 
 type Body<C> = C extends unknown ? Omit<C, 'v'> : never;
 /** Un comando sin la versión (el arnés la pone). */
@@ -102,7 +104,6 @@ export class Harness {
   }
 }
 
-/** Muestras de un bucle de `beats` pulsos a `bpm` (redondeado). */
 /**
  * Copia de golpe de la sesión que suena (lo que hacía el manejador del worklet antes de copiar por
  * tramos con `SessionCopy`): la referencia de los tests.
@@ -126,6 +127,7 @@ export function exportState(core: LoopCore): SessionState {
   };
 }
 
+/** Muestras de un bucle de `beats` pulsos a `bpm` (redondeado). */
 export function loopFrames(beats: number, sampleRate: number, bpm = DEFAULT_BPM): number {
   return Math.round((beats * 60 * sampleRate) / bpm);
 }
@@ -208,5 +210,49 @@ export function seededRandom(seed: number): () => number {
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Las páginas de una canción a partir de una función de la muestra (en escala ±1, por canal). */
+export function songPages(
+  frames: number,
+  sample: (frame: number, channel: 0 | 1) => number,
+): Int16Array[] {
+  const pages: Int16Array[] = [];
+  for (let p = 0; p < songPageCount(frames); p++) {
+    const count = songPageFrames(frames, p);
+    const page = new Int16Array(2 * count);
+    for (let i = 0; i < count; i++) {
+      const frame = p * SONG_PAGE_FRAMES + i;
+      page[2 * i] = Math.round(sample(frame, 0) * 32_767);
+      page[2 * i + 1] = Math.round(sample(frame, 1) * 32_767);
+    }
+    pages.push(page);
+  }
+  return pages;
+}
+
+let serial = 0;
+
+/** Una canción de prueba: a volumen pleno, sin filtro y entera, salvo lo que se cambie. */
+export function songData(
+  frames: number,
+  sample: (frame: number, channel: 0 | 1) => number,
+  change: Partial<SongData> = {},
+): SongData {
+  return {
+    id: 'prueba',
+    source: 'library',
+    serial: ++serial,
+    frames,
+    bpm: 0,
+    barFrame: 0,
+    gain: 1,
+    level: 1,
+    filter: 0,
+    repeat: false,
+    startBeat: null,
+    pages: songPages(frames, sample),
+    ...change,
   };
 }
