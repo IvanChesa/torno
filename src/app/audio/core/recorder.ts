@@ -110,6 +110,11 @@ export class Recorder {
     this.closedFrames = -1;
   }
 
+  /** Una primera toma ya cerrada, a falta de que llegue su final: quién pone el tempo está decidido. */
+  get settling(): boolean {
+    return this.kind === 'first' && this.closedFrames >= 0;
+  }
+
   /**
    * Empieza a grabar en la muestra `startFrame` del transporte. `writeStart` es la posición del
    * PCM que suena en ese momento, `direction` el sentido de la cabeza y `speed` las muestras del PCM

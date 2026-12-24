@@ -208,6 +208,26 @@ describe('grabar sobre un archivo sin tempo', () => {
     expect(h.status().song.position).toBeCloseTo(8.5, 6);
   });
 
+  it('si el archivo se acaba durante la toma, pausar y seguir antes de que llegue no lo rebobina', () => {
+    const h = new Harness({ sampleRate: RATE });
+    const song = songData(5 * RATE, tone(220, 0.3), { source: 'file' });
+    h.send({ type: 'set-latency', frames: 14_400 });
+    h.send({ type: 'set-song', song }).send({ type: 'play' });
+    h.render(3 * RATE);
+    h.send(record);
+    h.render(3 * RATE);
+    expect(h.status().song.ended).toBe(true);
+    const { beat } = h.core;
+    h.send({ type: 'pause' });
+    h.render(2000);
+    h.send({ type: 'play' });
+    h.render(2000);
+    expect(h.status().recording).toBe('recording');
+    expect(h.core.beat).toBeGreaterThan(beat);
+    h.render(RATE);
+    expect(h.noticesOf('take-committed')).toHaveLength(1);
+  });
+
   it('y donde empezó la toma cuenta como un «1»: con otro más adelante, se afina el tempo', () => {
     const h = new Harness({ sampleRate: RATE });
     h.send({ type: 'set-song', song: songData(100 * RATE, () => 0, { source: 'file' }) });
@@ -309,6 +329,59 @@ describe('durante una toma', () => {
     h.render(61 * RATE, clock);
     expect(h.core.layerContent(0)!.lengthBeats).toBe(88);
     expect(h.core.layerContent(0)!.frames).toBe(22 * BAR);
+  });
+
+  it('la que esperaba no se cuela entre el cierre de la toma y su entrada: va detrás, en su compás', () => {
+    // Lo que dura la toma, en segundos, y lo que tarda en llegar por la latencia.
+    for (const [seconds, latency] of [
+      [1.1, 0],
+      [1.3, 4800],
+      [2.2, 14_400],
+    ] as const) {
+      for (const type of ['record', 'pause', 'stop'] as const) {
+        const h = new Harness({ sampleRate: RATE });
+        h.send({ type: 'set-latency', frames: latency });
+        h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0) });
+        h.send({ type: 'play' });
+        h.render(BEAT / 2);
+        h.send({ type: 'set-song', song: songData(100 * RATE, () => 0, { bpm: 120 }) });
+        // Entraría en el pulso 8, justo después de cerrar.
+        const take = Math.round(seconds * RATE);
+        h.renderUntil(8 * BEAT - 128 - take);
+        h.send({ type: 'clear-layer', layer: 0 }).send(record);
+        h.render(take, () => 0.25);
+        expect(h.status().song.pending).toBe(true);
+        h.send(type === 'record' ? record : { type });
+        h.render(latency + 1000, () => 0.25);
+        const content = h.core.layerContent(0)!;
+        // Manda la toma: dura lo que se ha tocado, y suena a su velocidad.
+        expect(content.frames).toBe(take);
+        expect(content.lengthBeats).toBeGreaterThanOrEqual(4);
+        expect(h.core.bpm).toBeCloseTo((content.lengthBeats * 60) / seconds, 6);
+        // La canción se queda con ese tempo y entra en su compás. Con todo parado, ya está puesta, y
+        // «Reproducir» la empieza con el bucle.
+        if (type === 'record') h.render(2 * content.lengthBeats * RATE);
+        const { song } = h.status();
+        expect(song).toMatchObject({ present: true, pending: false, bpm: 120 });
+        expect(song.startBeat % 4).toBeCloseTo(0, 6);
+        expect(song.speed).toBeCloseTo(h.core.bpm / 120, 6);
+        if (type !== 'record') expect(h.core.beat).toBeCloseTo(song.startBeat, 9);
+      }
+    }
+  });
+
+  it('sobre un bucle, la que esperaba entra a su hora aunque la toma se acabe de cerrar', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-latency', frames: 14_400 });
+    h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0) }).send({ type: 'play' });
+    h.render(BEAT);
+    h.send({ type: 'set-song', song: songData(100 * RATE, () => 0, { bpm: 120 }) });
+    h.send({ ...record, layer: 1 });
+    h.renderUntil(8 * BEAT - 1000);
+    h.send({ ...record, layer: 1 });
+    h.render(2000);
+    expect(h.status().recording).toBe('recording');
+    expect(h.status().song).toMatchObject({ pending: false, startBeat: 8 });
   });
 
   it('si la canción acaba antes, la toma sigue y el transporte no se para', () => {

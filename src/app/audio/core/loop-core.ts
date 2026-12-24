@@ -544,7 +544,6 @@ export class LoopCore {
       channel.pendingActive = true;
       channel.pendingContent = content;
       channel.pendingBeat = nextBarAfter(this.#transport.beat);
-      channel.pendingFrame = this.#transport.frameAtBeat(channel.pendingBeat);
       this.#loopsChanged();
       return;
     }
@@ -873,7 +872,7 @@ export class LoopCore {
   /** ¿Se ha dejado la canción en su final (con el disco), sin nada más que suene? */
   #atSongEnd(): boolean {
     const { content, pending } = this.#song;
-    if (!content || pending || this.#loopBeats() > 0) return false;
+    if (!content || pending || this.#recorder.active || this.#loopBeats() > 0) return false;
     const left = content.frames - this.#song.positionAt(this.#transport.beat);
     return left <= END_TOLERANCE_SECONDS * this.sampleRate;
   }
@@ -900,7 +899,7 @@ export class LoopCore {
     for (let i = 0; i < LAYER_COUNT; i++) {
       if (this.#channels[i]!.pendingActive) this.#applyPending(i);
     }
-    if (this.#song.pending) this.#startPendingSong();
+    if (this.#song.pending && !this.#recorder.settling) this.#startPendingSong();
     if (this.#stopAfterFade) {
       this.#stopAfterFade = false;
       this.#rewind();
@@ -1173,8 +1172,10 @@ export class LoopCore {
     const frame = this.#transport.frame;
     const elapsed = frame - recorder.startFrame;
     if (recorder.closedFrames >= 0) {
-      // Ya cerrada, seguía grabando hasta completar su compás: al pausar, acaba aquí.
-      if (pausing && elapsed < recorder.closedFrames) recorder.closedFrames = elapsed;
+      // Ya cerrada, seguía grabando hasta completar su compás: al pausar, acaba aquí. Si ya se había
+      // parado, acabó entonces, y el reloj ha vuelto al principio.
+      const own = this.#takeGeneration === this.#generation;
+      if (pausing && own && elapsed < recorder.closedFrames) recorder.closedFrames = elapsed;
       return;
     }
     if (recorder.kind !== 'first' || !this.#songSetsTempo()) {
@@ -1554,14 +1555,15 @@ export class LoopCore {
       this.#startTransport();
       this.#scheduleTakeStart(false);
     }
+    const song = this.#song;
     if (this.#transportStateValue === 'playing') {
       const frame = transport.frame;
       for (let i = 0; i < LAYER_COUNT; i++) {
         const channel = this.#channels[i]!;
         if (channel.pendingActive && frame >= channel.pendingFrame) this.#applyPending(i);
       }
-      const song = this.#song;
-      if (song.pending && frame >= song.pendingFrame) {
+      // Detrás de una primera toma ya cerrada: si entrase antes que ella, le cambiaría el tempo.
+      if (song.pending && frame >= song.pendingFrame && !recorder.settling) {
         this.#startPendingSong();
         this.#reschedule();
       } else if (this.#songEndFrame >= 0 && frame >= this.#songEndFrame) {
@@ -1585,6 +1587,9 @@ export class LoopCore {
       ) {
         this.#closeTake(false);
       }
+    } else if (this.#transportStateValue === 'stopped' && song.pending && !recorder.active) {
+      // La que esperaba a esa toma, con todo ya parado: empiezan juntas.
+      this.#startSong(song.pending);
     }
     if (recorder.complete) this.#commitTake();
   }
