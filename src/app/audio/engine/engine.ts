@@ -922,7 +922,7 @@ export class AudioEngine {
     const read = (alive: () => boolean) => {
       return readSongFile(file, rate, {
         alive,
-        reserve: async (bytes, insist) => alive() && this.#makeRoom(bytes, rate, insist),
+        reserve: async (bytes, insist) => alive() && this.#makeRoom(bytes, rate, insist, alive),
       });
     };
     this.#songs.loadFile(file, rate, read, options);
@@ -939,9 +939,14 @@ export class AudioEngine {
   /**
    * ¿Caben esos bytes un momento, dentro del pico de §5? Con `insist`, hace sitio: la canción puesta,
    * que se iba a ir de todos modos, y el deshacer más antiguo, si no basta. Si ni así caben, no quita
-   * nada.
+   * nada. Y si mientras tanto se ha pedido otra (`alive`), tampoco.
    */
-  async #makeRoom(bytes: number, sampleRate: number, insist: boolean): Promise<boolean> {
+  async #makeRoom(
+    bytes: number,
+    sampleRate: number,
+    insist: boolean,
+    alive: () => boolean,
+  ): Promise<boolean> {
     const most = TRANSIENT_BUDGET_BYTES - bytes;
     const status = this.#status;
     // Sin noticias del núcleo todavía, está vacío.
@@ -953,7 +958,7 @@ export class AudioEngine {
       this.#post({ type: 'trim-history', bytes: most + songs });
       const trimmed = ({ memoryBytes }: CoreStatus) => memoryBytes - songs <= most;
       const done = await this.#until(trimmed, TRIM_WAIT_MS).catch(() => null);
-      if (!done) return false;
+      if (!done || !alive()) return false;
     }
     if (songs > 0) this.#songs.eject();
     return true;
