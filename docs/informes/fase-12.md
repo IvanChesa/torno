@@ -22,7 +22,7 @@
 **Skills consultadas:** en la 12.a, `dataviz`, para la figura de §7. En la 12.e, y para el panel de la 12.f y los textos de la 12.g: `modern-web-guidance`, `frontend-design`, `design:ux-copy`, `design:accessibility-review`, `taste-skill` y `web-design-guidelines`. Qué ha salido de cada una, en §5 (D-12.14). No hay skill de audio.
 
 **Plan de las entregas 12.b a 12.h** (desde el 23-12, con el OK de Iván a las canciones y con la 1.2.1 ya en la rama):
-1. **12.b, el motor.** Una pista estéreo aparte de las capas (`audio/core/song*.ts`), en Int16 y por páginas, con sus voces, su filtro y su volumen; el protocolo sube a la versión 5. El render pasa a ir por orden de tiempo, para que la canción empiece a sonar sin esperar a que esté entera, y se comprueba que salen los mismos bytes que escuchó Iván. Medir la memoria antes de seguir.
+1. **12.b, el motor.** Una pista estéreo aparte de las capas (`audio/core/song*.ts`), en Int16 y por páginas, con sus voces, su filtro y su volumen; el protocolo sube a la versión 5. El render pasa a ir por orden de tiempo, para que la canción empiece a sonar sin esperar a que esté entera, y se comprueba que salen los mismos bytes que en los WAV exportados el 23-12 a las 13:21. Medir la memoria antes de seguir.
 2. **12.c, el tempo.** La canción se ata a los pulsos del transporte, con su BPM si lo tiene y a velocidad normal si no. «Tempo por pulsaciones» y «Marcar el 1» para un archivo propio.
 3. **12.d, el archivo propio** (`audio/engine/`): la duración antes de decodificar, los errores a la vista y nada por la red.
 4. **12.e, el instrumento:** el menú CANCIÓN, el destino del disco y del brazo, la pantalla, la etiqueta del disco, el plato HTML y «Poner una canción».
@@ -41,7 +41,7 @@ Junto a la barra de vistas hay un botón nuevo, «Poner una canción». Abre una
 - **Se guarda con la sesión** y, si se pide, va entera en la mezcla exportada. Los `.torno` de la 1.1 y la 1.2 se abren igual.
 
 **Lo que no he podido comprobar:**
-- **Cómo suena.** Yo no oigo. Las seis las ha escuchado Iván en los WAV, y el código que las toca en la web da esos mismos bytes. Lo demás (el filtro, el arrastre, los cruces) está medido.
+- **Cómo suena.** Yo no oigo. Las seis las ha escuchado Iván en los WAV exportados el 23-12 a las 13:21, y el código que las toca en la web da esos mismos bytes. Lo demás (el filtro, el arrastre, los cruces) está medido.
 - **Safari, Firefox y un móvil de verdad.** En este PC, el WebKit de Playwright no tiene Web Audio y Firefox no está. Los móviles son emulados.
 
 ## 2. Criterios de aceptación
@@ -50,7 +50,7 @@ Los de la fase (`docs/PLAN.md` §6). Los e2e son de `e2e/songs.spec.ts` si no se
 
 | Criterio | ✅/❌ | Evidencia |
 |---|---|---|
-| Iván ha elegido las canciones tras escucharlas | ✅ | El 23-12, después de escuchar los seis WAV: «Se quedan todas», sin pedir cambios |
+| Iván ha elegido las canciones tras escucharlas | ✅ | El 24-12, sobre los WAV exportados el 23-12 a las 13:21: «Todas las nuevas». Exportadas otra vez ese día con el código final, son idénticas byte a byte. El 23-12 había dicho «Se quedan todas» de la primera versión (`aaf2c7b`), antes de que la revisión y la segunda opinión cambiaran parte de la música (`f15bfc6`, `d769eb3`, `02e7ebb` y `3d2c6db`) |
 | Poner una incluida cuesta dos pulsaciones como mucho desde la portada, y nada suena antes | ✅ | E2e «con dos toques desde la portada suena una canción, y antes no ha sonado nada»: al llegar no hay ni `AudioContext`; el primer toque abre la lista y no suena nada, y con el segundo suena. Sin micrófono en ningún momento. Con el teclado, en «con el teclado: abrir, elegir, cerrar con Esc y quitar» |
 | Disco, brazo y tempo, sin clics | ✅ | El criterio de §5 (el salto no pasa del de la propia señal + 0,01), en `loop-core.song.spec.ts`: cambiar de canción, quitarla, girar el tempo, soltar el disco, volumen y filtro, repetirse con bucles y sin ellos, y una canción que se queda sin datos. Además, 1200 sesiones de 50 órdenes al azar con el banco del revisor: ni un salto. El tercer revisor pasó otras 2800, con más casos: solo salen los de §10, 7, y dos que a mano no se pueden hacer |
 | Sin deriva frente a los bucles en 10 min | ✅ | El mismo archivo, «en diez minutos, girando el tempo, no se separa de los bucles ni una muestra» |
@@ -177,7 +177,7 @@ Errores que salieron midiendo y ya están corregidos:
 **Del motor (12.b a 12.d):**
 
 - **D-12.8 · La canción no lleva reloj.** Guarda en qué pulso empieza, y su posición sale siempre del pulso del transporte. Con un cabezal propio, dos relojes se separarían y habría que corregirlos; así no puede pasar.
-- **D-12.9 · El render va por orden de tiempo, y suena con ventaja.** Antes tocaba la canción pista a pista: había que esperar entre 19 y 46 s con la CPU frenada ×4. Ahora empieza con dos segundos hechos o, si el render va lento, con la ventaja justa para que no se quede corta. El volumen final depende de la canción entera, así que cada partitura lleva apuntada su sonoridad y un test la vigila. Salen los mismos bytes que escuchó Iván.
+- **D-12.9 · El render va por orden de tiempo, y suena con ventaja.** Antes tocaba la canción pista a pista: había que esperar entre 19 y 46 s con la CPU frenada ×4. Ahora empieza con dos segundos hechos o, si el render va lento, con la ventaja justa para que no se quede corta. El volumen final depende de la canción entera, así que cada partitura lleva apuntada su sonoridad y un test la vigila. Salen los mismos bytes que en los WAV que aprobó Iván el 24-12.
 - **D-12.10 · Cada canción, en su copia del worker de síntesis.** Cambiar de idea es cerrarla, y con ella se va su memoria (de 37 a 101 MB mientras trabaja).
 - **D-12.11 · Un archivo propio se corta en partes que se decodifican solas.** Los cuatro formatos se cortan de forma distinta (`AUDIO.md` §9.6), y la junta entre dos partes se comprueba siempre: si no casan, se decodifica entero. Es también el plan B para los navegadores que no he podido probar.
 - **D-12.12 · Dos «1» afinan el tempo.** A mano se queda a un 1 o 2 % del de verdad, y en un minuto los bucles se irían más de medio segundo. Entre dos marcas de compás hay un número entero de compases: de ahí sale el exacto.
@@ -299,7 +299,6 @@ También en `docs/PENDIENTES.md`, «Fase 12».
 - **Probarlo en un iPhone o un Mac con Safari y en un Android:** poner una incluida, poner un MP3 y un M4A, arrastrar el disco y grabar encima con auriculares. Es lo único de la fase que no he podido comprobar.
 - **Los textos nuevos** (`reviewed: false`): la lista y los avisos, el menú CANCIÓN, la guía, las preguntas, los créditos y la ficha técnica.
 - **Los créditos de las tres originales** dicen «de Torno», sin nombre de compositor. Si Iván prefiere otra fórmula, es una frase en `about.content.ts`, otra en `faq.content.ts` y otra en el README.
-- **Con qué licencia van las canciones originales y los bucles.** Hoy no se dice, y va con la MIT del código: cualquiera puede usarlos, también para vender. Si Iván los quiere reservar, es una frase en el README y en `NOTICE`, mejor antes de publicar.
 - **El primer CI de la rama fallará a propósito.** He borrado las ocho referencias visuales que cambian (`instrumento3d-*`, `portada-plato-escritorio`, `seccion-guia-*`, `seccion-ficha-*` y `sobre-el-proyecto-escritorio`), porque solo valen las que escribe el CI en Linux. Las deja en el artefacto «referencias-visuales»: se miran y se suben.
 - **Juntar las dos fases.** La sesión de la fase 13 ya lo probó en una copia con esta rama a medias (su informe, §6): ocho conflictos y seis retoques en pruebas. Repetido el 24-12 con esta rama terminada: chocan los mismos y uno más, `instrument-stage.ts` (la lista de `imports`; vale la de la fase 13, que ya los lleva todos). Los retoques son los mismos, y con ellos pasan los tipos, las 481 pruebas de Node del instrumento, la escena y los scripts y las 185 de Angular. El navegador y los presupuestos, con las dos juntas, los vuelve a pasar ella.
 
@@ -336,7 +335,7 @@ Los WAV de las canciones: `npm run export:songs` (otra carpeta: `-- --out <ruta>
 
 ## Respuesta a la revisión (12.b a 12.h)
 
-Dos revisores independientes, cada uno con su parte (`docs/revisiones/fase-12.md`). El A, el audio, los archivos y las sesiones: **CAMBIOS NECESARIOS (sin Bloqueantes)**, con cinco Importantes, ocho Menores y tres Sugerencias. El B, el instrumento, la web, los textos y los documentos: **APROBADA CON CAMBIOS MENORES**, con ocho Menores y ocho Sugerencias. De los 32 hallazgos, 31 están corregidos y uno (B16) lo decide Iván.
+Dos revisores independientes, cada uno con su parte (`docs/revisiones/fase-12.md`). El A, el audio, los archivos y las sesiones: **CAMBIOS NECESARIOS (sin Bloqueantes)**, con cinco Importantes, ocho Menores y tres Sugerencias. El B, el instrumento, la web, los textos y los documentos: **APROBADA CON CAMBIOS MENORES**, con ocho Menores y ocho Sugerencias. Los 32 hallazgos están resueltos; el último (B16, la licencia de la música), con la decisión de Iván del 24-12.
 
 | # | Hallazgo | Acción | Commit |
 |---|---|---|---|
@@ -371,7 +370,7 @@ Dos revisores independientes, cada uno con su parte (`docs/revisiones/fase-12.md
 | B13 | La lista no se cerraba al salir con el tabulador | Se cierra. En Chrome y en Edge de verdad, a veces no, si se salía nada más abrirla: también corregido | `c3973b5`, `4d2b928` |
 | B14 | Textos que faltaban y tres espacios duros | Puestos | `121b946`, `3a88d93`, `c3973b5` |
 | B15 | Lo que ningún test rápido veía | Un test para cada cosa | `3a88d93`, `c3973b5` |
-| B16 | No se dice con qué licencia van las canciones y los bucles | **Lo decide Iván.** Apuntado en `PENDIENTES.md` | `956b652` |
+| B16 | No se dice con qué licencia van las canciones y los bucles | Con la MIT, como el código: «Déjalos libres» (Iván, 24-12). El README y `NOTICE` ya lo dicen | `956b652`, `4bba2e3` |
 
 **Las dudas del revisor B, que se quedan como están.** Con una capa elegida, la pantalla no dice nada de la canción que suena. En el móvil, «Poner una canción» queda a 1,7 pantallas del principio. Al tocar fuera de la lista en el móvil se pulsa también lo que hay debajo, que es lo que hace un `popover`. A 1280 × 720, el panel que pide el archivo sale por debajo de la ventana.
 
