@@ -8,8 +8,14 @@
  * cualquier capa. Lo que ya estaba así al empezar el paso no cuenta (`from`).
  */
 import { layerControl, type ControlId } from './catalog';
-import { DISC_TURNS_PER_STEP } from './constants';
-import type { InstrumentLayerStatus, InstrumentState, InstrumentStatus } from './instrument';
+import { DISC_TURNS_PER_STEP, SONG_TARGET } from './constants';
+import {
+  discTarget,
+  songOn,
+  type InstrumentLayerStatus,
+  type InstrumentState,
+  type InstrumentStatus,
+} from './instrument';
 import { INSTRUMENT_CONTENT } from './instrument.content';
 import { listAt } from './menu';
 import { FIRST_PLAY_SOUND } from './sounds';
@@ -54,6 +60,8 @@ export interface FirstLoop {
   /** La capa a la que se le ha puesto un sonido, de la que habla el paso del nivel (0–3). */
   readonly layer: number;
   readonly from: readonly LayerBefore[];
+  /** El filtro de la canción al empezar el paso: con ella puesta, es lo que mueve el brazo. */
+  readonly songFilter: number;
   /** El disco se ha movido con la mano y aún no se ha soltado. */
   readonly scrubbing: boolean;
 }
@@ -81,6 +89,7 @@ export type FirstLoopCueId =
   // 4 · El brazo o el disco.
   | 'pick-sounding'
   | 'shape'
+  | 'shape-song'
   // 5 · Grabar, opcional.
   | 'record-pick'
   | 'record'
@@ -125,6 +134,12 @@ export function watchFirstLoop(
         : loop;
     case 'shape': {
       if (layers.some((now, i) => moved(now.filter, loop.from[i]!.filter, FILTER_CHANGE))) {
+        return done();
+      }
+      if (
+        discTarget(state, status) === SONG_TARGET &&
+        moved(state.controls.song.filter, loop.songFilter, FILTER_CHANGE)
+      ) {
         return done();
       }
       // El disco cuenta al soltarlo, si se ha movido: el paso no cambia con él en la mano.
@@ -172,11 +187,11 @@ export function firstLoopCue(
   switch (FIRST_LOOP_STEPS[loop.index]) {
     case 'play': {
       // La primera vez, la capa 1 arranca con la batería: lo dice también entre pulsar y que suene,
-      // con ella ya puesta. Con una sesión recuperada, no.
+      // con ella ya puesta. Con una sesión recuperada, no; y con una canción, suena ella.
       const drums = status.layers.every(
         (now, i) => !now.hasContent || (i === 0 && now.soundId === FIRST_PLAY_SOUND),
       );
-      return cue(loop.first && drums ? 'play-first' : 'play', 'play', 0);
+      return cue(loop.first && drums && !songOn(status) ? 'play-first' : 'play', 'play', 0);
     }
     case 'sound':
       return soundCue(state, status, cue);
@@ -185,6 +200,7 @@ export function firstLoopCue(
       return cue(state.menu.open ? 'level-menu' : 'level', control, loop.layer);
     }
     case 'shape': {
+      if (discTarget(state, status) === SONG_TARGET) return cue('shape-song', 'arm');
       // El brazo filtra la capa elegida: si está vacía, no se oye nada.
       const sounding = all.find(has);
       if (has(state.selected) || sounding === undefined) return cue('shape', 'arm');
@@ -218,7 +234,8 @@ function at(
     filter: controls.filter,
   }));
   const first = state.firstPlay && !status.layers.some((now) => now.hasContent);
-  return { index, done: false, first, layer, from, scrubbing: false };
+  const songFilter = state.controls.song.filter;
+  return { index, done: false, first, layer, from, songFilter, scrubbing: false };
 }
 
 /** Lo que identifica el sonido de una capa: el mismo sonido puesto otra vez también es un cambio. */

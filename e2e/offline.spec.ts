@@ -127,7 +127,10 @@ test.describe('instalable y sin conexión', () => {
     expect(site.requests.filter((url) => !checks.includes(url))).toEqual([]);
   });
 
-  test('sin red: la portada, el 3D, tocar, grabar y la otra página', async ({ page, context }) => {
+  test('sin red: la portada, el 3D, tocar, grabar, una canción y la otra página', async ({
+    page,
+    context,
+  }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const finished = await record(await playPlate(page, site), 2);
@@ -161,6 +164,12 @@ test.describe('instalable y sin conexión', () => {
     await driver.key('play', 'Enter');
     await driver.expectScreen('EN MARCHA');
     await record(driver, 3);
+    // Y una canción que no se había puesto nunca: su código también está guardado.
+    await driver.songButton.click();
+    await driver.songList.getByRole('button', { name: 'Ronda' }).click();
+    await driver.expectScreen('CANCIÓN · RONDA');
+    // Con bucles sonando, entra cuando dan la vuelta.
+    await expect(driver.screen).toContainText('/ 1:40', { timeout: 20_000 });
 
     // Cualquier otra dirección, también: la pinta el navegador.
     await page.goto(`${site.url}/sobre-el-proyecto`);

@@ -16,6 +16,7 @@ import {
   reduce,
   type InstrumentInput,
   type InstrumentLayerStatus,
+  type InstrumentSongStatus,
   type InstrumentState,
   type InstrumentStatus,
 } from './instrument';
@@ -43,6 +44,15 @@ const sound = (soundId: string, undo = 1): InstrumentLayerStatus => ({
   undo,
   lengthBeats: 8,
 });
+const CANDIL: InstrumentSongStatus = {
+  source: 'library',
+  id: 'candil',
+  bpm: 90,
+  position: 0,
+  duration: 114,
+  pending: false,
+  ended: false,
+};
 const take = (undo = 1): InstrumentLayerStatus => ({ ...sound('', undo), source: 'recording' });
 
 const press = (control: ControlId): InstrumentInput => ({ type: 'press', control });
@@ -305,6 +315,38 @@ describe('el nivel, el brazo y el disco', () => {
     expect(visit.loop).toMatchObject({ done: false, scrubbing: true });
     visit.do(turn('disc', -1), { type: 'drop' });
     expect(visit.loop.done).toBe(true);
+  });
+});
+
+describe('con una canción puesta (fase 12)', () => {
+  const candil: InstrumentInput = { type: 'choose-song', song: 'candil' };
+
+  it('no promete la batería: reproducir la sigue a ella, y ponerla ya cumple el primer paso', () => {
+    const visit = new Visit().do(candil).audio({ song: CANDIL });
+    expect(visit.says).toBe('play play 1');
+    visit.audio({ transport: 'playing' });
+    expect(visit.loop.done).toBe(true);
+    visit.next();
+    expect(visit.says).toBe('open-menu main 1');
+  });
+
+  it('el brazo filtra la canción, y también cuenta; con una capa elegida, la capa', () => {
+    const visit = playing().do(candil).audio({ song: CANDIL }).skipTo('shape');
+    expect(visit.says).toBe('shape-song arm 2');
+    visit.do(turn('arm', 4));
+    expect(visit.loop.done).toBe(false);
+    visit.do(turn('arm', 1));
+    expect(visit.loop.done).toBe(true);
+
+    visit.restart().skipTo('shape').do(press('layer-0'));
+    expect(visit.says).toBe('shape arm 1');
+  });
+
+  it('quitarla con el brazo movido no lo cumple', () => {
+    const visit = playing().do(candil).audio({ song: CANDIL }).do(turn('arm', 20)).skipTo('shape');
+    visit.do({ type: 'remove-song' }).audio({ song: null });
+    expect(visit.loop.done).toBe(false);
+    expect(visit.says).toBe('pick-sounding layer-0 1');
   });
 });
 

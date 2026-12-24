@@ -88,6 +88,11 @@ export const FIRST_LOOP_CUES: Readonly<Record<FirstLoopCueId, (layer: number) =>
     'brazo',
     ' hacia el centro del disco: la capa suena más apagada. O arrastra el disco y mueve su tiempo.',
   ],
+  'shape-song': () => [
+    'Desliza el ',
+    'brazo',
+    ' hacia el centro del disco: la canción suena más apagada. O arrastra el disco y mueve su tiempo.',
+  ],
 
   'record-pick': (layer) => [
     `Y si quieres, graba algo tuyo. Elige la capa ${layer}, que está vacía: pulsa `,
