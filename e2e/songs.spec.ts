@@ -35,6 +35,9 @@ import { autosavedAt, autosavedSong, openFile, saveSession } from './support/tor
 // archivo propio entra sin una sola petición de red, y si no se puede, se dice por qué. Y con ella se
 // guarda, se recupera y se exporta.
 
+// Varios recorren una sesión entera: unos 15 s, y con el equipo ocupado, el doble.
+test.describe.configure({ timeout: 60_000 });
+
 /** El tiempo de la canción en la pantalla, en segundos. */
 async function songTime(driver: InstrumentDriver): Promise<number> {
   const text = (await driver.screen.textContent()) ?? '';
@@ -290,11 +293,19 @@ test.describe('un archivo propio', () => {
     // Lo que ocupa un segundo depende de la frecuencia del equipo.
     const rate = await page.evaluate(() => window.__torno!.contexts[0]!.sampleRate);
     const lossless = Math.round(9_960_000 / rate);
+    // Dos seguidos nunca dicen lo mismo: así se sabe que el aviso es el de este, y no el de antes.
     const cases: readonly (readonly [name: string, bytes: Uint8Array, text: string])[] = [
       // Un texto con otro nombre.
       ['carta.mp3', new TextEncoder().encode('Hola: '.repeat(500)), 'no sabe leer ese archivo'],
       // Un WAV sin su música.
       ['cortado.wav', wavFile(wavChunk('fmt ', wavFormat(1))), 'está dañado o incompleto'],
+      // Unos tres minutos y medio de ALAC, que Chrome no lee. Entero cabe, pero no con CANDIL: no se
+      // quita por un archivo que no va a sonar.
+      [
+        'sin-perdida.m4a',
+        join(FTYP, box('moov', mp4Track('soun', mdhd(lossless), { entry: audioEntry('alac') }))),
+        'no sabe leer ese archivo',
+      ],
       // Un MP3 que se quedó en su carátula: la descarga se cortó antes de la música.
       ['roto.mp3', join(id3(60_000), zeros(5000)), 'está dañado o incompleto'],
       // Seis minutos y medio, a 8 kHz y 8 bits: 3 MB.
@@ -306,20 +317,11 @@ test.describe('un archivo propio', () => {
         ),
         'pasa de 6 minutos',
       ],
-      // Unos tres minutos y medio de ALAC, que Chrome no lee. Entero cabe, pero no con CANDIL: no se
-      // quita por un archivo que no va a sonar.
-      [
-        'sin-perdida.m4a',
-        join(FTYP, box('moov', mp4Track('soun', mdhd(lossless), { entry: audioEntry('alac') }))),
-        'no sabe leer ese archivo',
-      ],
     ];
     for (const [name, bytes, text] of cases) {
       await driver.putFile(name, bytes);
       await expect(alert, name).toContainText(text);
       await driver.expectScreen('CANCIÓN · CANDIL');
-      // Hasta que el aviso se va, para no confundirlo con el siguiente.
-      await expect(alert).toBeEmpty({ timeout: 10_000 });
     }
     await driver.expectScreen('EN MARCHA');
     expect(await outputPeak(page, 400)).toBeGreaterThan(0.01);
@@ -494,7 +496,6 @@ test.describe('la canción en la sesión', () => {
   test('el autoguardado se queda con el archivo: vuelve sin pedirlo, y se puede borrar', async ({
     page,
   }) => {
-    test.setTimeout(60_000);
     const wav = toneWav(20);
     const driver = await open(page);
     await driver.putFile('Mi maqueta.wav', wav);
@@ -534,7 +535,6 @@ test.describe('la canción en la sesión', () => {
   test('si el archivo no cabe en el autoguardado, se dice, y la sesión se guarda sin él', async ({
     page,
   }) => {
-    test.setTimeout(60_000);
     const driver = await open(page);
     // Un navegador con poco sitio: 2 MB, y el archivo ocupa 3,5. `estimate()` sigue diciendo 10 GB
     // (Chrome da una cifra fija, por privacidad): quien dice que no cabe es la propia escritura.
