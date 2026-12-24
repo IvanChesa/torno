@@ -4,8 +4,9 @@
  * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez. En la fase 11
  * («Marfil») llegan el titular, el enlace al repositorio y la imagen despiezada (pendientes de
  * revisar), y se miden otra vez, con el aparato, las fuentes y las imágenes nuevas, los FPS y el
- * peso de la primera visita (informe de la fase 11, §6). En la fase 12, con las canciones, se mide
- * otra vez el peso, se aclara que la memoria de las capas va sin canción y se añade la CPU con ella.
+ * peso de la primera visita (informe de la fase 11, §6). En la fase 12, con las canciones, se miden
+ * otra vez el peso y la CPU, sin canción y con ella, y se aclara que la memoria de las capas va sin
+ * canción.
  */
 export interface SpecRow {
   readonly name: string;
@@ -60,10 +61,12 @@ const ROWS: readonly SpecRow[] = [
     phase: 2,
   },
   {
+    // Medida otra vez en la fase 12, con la pista de la canción en el núcleo (en la 7, 218–232× y 35×
+    // en el peor caso, que entonces no la llevaba).
     name: 'CPU del audio',
-    value: '218–232×',
-    how: 'El núcleo con 4\u00a0capas, filtros y limitador, frente al tiempo real: 60\u00a0s de audio a 48\u00a0kHz en 259–275\u00a0ms (cuatro ejecuciones), en el PC de desarrollo. A 240\u00a0BPM, con el filtro contra el solapamiento de frecuencias, 35× en el peor caso. Con una canción encima, 168–182× (informe de la fase 12).',
-    phase: 7,
+    value: '204–233×',
+    how: 'El núcleo con 4\u00a0capas, filtros y limitador, frente al tiempo real: 60\u00a0s de audio a 48\u00a0kHz, en tres ejecuciones, en el PC de desarrollo. Con una canción encima, 168–182×. En el peor caso, a 240\u00a0BPM y con la canción a ocho veces su velocidad, 31–33×.',
+    phase: 12,
   },
   {
     name: 'Fotogramas por segundo',

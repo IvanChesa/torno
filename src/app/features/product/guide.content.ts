@@ -99,7 +99,7 @@ export const GUIDE_CONTENT = {
     {
       title: 'El disco',
       place: 'El disco',
-      text: 'Mantén el disco para congelar la capa elegida y arrástralo hacia delante o hacia atrás: una vuelta es un compás. Al soltarlo, la capa vuelve a su sitio en el tiempo. Una canción, en cambio, sigue desde donde la sueltes.',
+      text: 'Mantén el disco para congelar la capa elegida y arrástralo hacia delante o hacia atrás: una vuelta es un compás. Al soltarlo, la capa vuelve a su sitio en el tiempo. Una canción, en cambio, sigue desde donde la sueltes; si suenan bucles, salta a compases enteros para ir con ellos.',
       keys: [{ keys: ['Espacio'], text: 'en el disco, mantenerlo' }],
       control: 'disc',
     },
@@ -130,7 +130,7 @@ export const GUIDE_CONTENT = {
     {
       title: 'Canciones',
       place: 'El dial principal · Canción',
-      text: 'En CANCIÓN, o con «Poner una canción», elige una de las seis o un archivo tuyo. Suena con tus capas, y el disco y el brazo pasan a moverla. Un archivo tuyo va a su velocidad; para que siga el tempo, márcalo con pulsaciones en MARCAR TEMPO.',
+      text: 'En CANCIÓN, o con «Poner una canción», elige una de las seis o un archivo tuyo. Suena con tus capas, y el disco y el brazo pasan a moverla. Cuando acabe, elígela otra vez o pon REPETIR en SÍ. Un archivo tuyo va a su velocidad. Para que siga el tempo, márcalo con pulsaciones en MARCAR TEMPO; después, pulsa MARCAR EL 1 justo al empezar un compás.',
       keys: [
         { keys: ['0'], text: 'elige la canción' },
         { keys: ['1–4'], text: 'vuelven a una capa' },
