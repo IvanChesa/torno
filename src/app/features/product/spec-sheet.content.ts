@@ -78,10 +78,11 @@ const ROWS: readonly SpecRow[] = [
     phase: 11,
   },
   {
-    // Medida otra vez en la fase 13, con la guía de la primera visita y lo que hace falta para
-    // instalarlo (en la fase 11, 536 kB · 1,36 MB; en la 10, 579 kB · 1,39 MB).
+    // Medida otra vez en la fase 13, con las dos fases juntas: el motor de las canciones, la guía de
+    // la primera visita y lo que hace falta para instalarlo (en la fase 11, 536 kB · 1,36 MB; en la
+    // 10, 579 kB · 1,39 MB).
     name: 'Peso de la primera visita',
-    value: '542\u00a0kB · 1,39\u00a0MB',
+    value: '546\u00a0kB · 1,47\u00a0MB',
     how: 'Todo lo que se descarga para ver la portada, en bruto: sin el 3D y con él. El 3D se genera con código, sin modelos ni texturas que descargar.',
     phase: 13,
   },
