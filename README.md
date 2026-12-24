@@ -136,7 +136,7 @@ Quedan **fuera** de la licencia MIT, con todos los derechos reservados (lo resum
 
 Los textos de la interfaz del instrumento (las etiquetas de los controles, la pantalla, los avisos y el diagnóstico, en el resto de los `*.content.ts`) son parte del código y van con la MIT: sin ellos, el instrumento no funciona.
 
-Las fuentes (Barlow Condensed, DM Sans e IBM Plex Mono) son de sus autores, con la licencia SIL Open Font License 1.1 ([`docs/FUENTES.md`](docs/FUENTES.md)). Los sonidos y las canciones se generan con el propio código; las notas de los tres clásicos son de obras de dominio público (también en `docs/FUENTES.md`).
+Las fuentes (Barlow Condensed, DM Sans e IBM Plex Mono) son de sus autores, con la licencia SIL Open Font License 1.1 ([`docs/FUENTES.md`](docs/FUENTES.md)). **La música va con la licencia MIT, como el código que la genera:** las tres canciones originales (Candil, Ronda y Ribera) y los doce bucles de la biblioteca. Las obras de los tres clásicos son de dominio público (también en `docs/FUENTES.md`).
 
 ## Inspiración
 
