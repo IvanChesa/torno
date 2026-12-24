@@ -1,7 +1,7 @@
 # Informe: Fase 13 (mejoras)
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
-- **Fecha:** 2026-12-22 y 2026-12-23
+- **Fecha:** del 2026-12-22 al 2026-12-24
 - **Estado:** revisada y corregida. Sale junto con la fase 12 (Iván, 23-12; §9); hasta entonces, sin fusionar
 
 ## 0. Plan de la fase
@@ -52,7 +52,7 @@
 Cinco mejoras, sin tocar el audio:
 
 - **Quien llega por primera vez tiene una guía de cinco pasos,** «Tu primer bucle». Señala el control de cada paso, avanza sola con el gesto, se salta y se cierra, y no vuelve a salir.
-- **El aparato se ve más nítido.** Los cantos, lisos a cualquier densidad y también a pantalla completa; el vinilo, igual de negro en el móvil que en el escritorio; y en «Controles», el estado se lee en la propia pantalla del aparato.
+- **El aparato se ve más nítido.** Los cantos, lisos a cualquier densidad y también a pantalla completa; el vinilo, igual de negro en el móvil que en el escritorio; y en «Controles», el estado se lee en la propia pantalla del aparato, que en el escritorio se ve entero.
 - **Torno se instala y se toca sin conexión,** y avisa cuando hay una versión nueva. La condición de parada del plan **no se ha dado**: una publicación llega siempre a quien ya lo tenía, comprobado con cuatro publicaciones seguidas de builds de verdad (§6).
 - **Se puede usar con los temas de contraste de Windows,** donde antes desaparecían los botones, el disco y las teclas del plato, y las etiquetas de los iconos se cierran con Escape.
 - **Las imágenes de la web llevan el hash en el nombre:** al volver a renderizarlas ya no hay que acordarse de cambiar nada.
@@ -69,14 +69,14 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 | El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5 | ✅ | `antes/` y `despues/`, `aparato-*-1,5x.jpg` y `aparato-*-2x.jpg`, y los cantos ampliados en `cantos-1,5x.png` y, a pantalla completa, en `cantos-completa.png`. A 1,5× y 2×, 68,5 y 94,5 MB en el nivel alto (≤ 96) y 34,5 MB en el bajo (≤ 48), a la frecuencia de la pantalla (144 Hz) en los tres niveles. A pantalla completa, 95,9 MB como mucho en el nivel alto, también en un 4K y en un 5K; en el bajo solo se pasa un 4K al 100 % (50,6, para 48): §6. Lo vigilan «el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo» y «a pantalla completa, a 2×» |
 | Instalado y sin red: la portada carga, el 3D sale y se puede tocar y grabar (e2e sin conexión). Tras un build nuevo, la versión instalada se actualiza | ✅ | `e2e/offline.spec.ts`: «sin red: la portada, el 3D, tocar, grabar y la otra página» y «una versión nueva llega a la primera a quien ya lo tenía, y también sin red». Además, cuatro publicaciones seguidas con builds de verdad, incluida la vuelta atrás a la 1.2: §6 |
 | 0 cookies y 0 peticiones a terceros; los presupuestos de §5, sin cambios | ✅ | «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas (`e2e/static.spec.ts`). Los límites de §5 y de `check-bundles` son los mismos, y se cumplen. Con un matiz: en este equipo, el LCP de `/` en Lighthouse está justo en el límite, igual con `main` que con la rama (2,50 s, para 2,5): §6 |
-| `npm run check` y el e2e entero, en verde | ✅ | 708 pruebas en Node, 118 en Angular y 275 e2e: §6 |
+| `npm run check` y el e2e entero, en verde | ✅ | 731 pruebas en Node, 118 en Angular y 276 e2e: §6 |
 
 ## 3. Tareas del plan
 
 | Tarea | Estado | Notas |
 |---|---|---|
 | 13.a · «Tu primer bucle» | hecha | los pasos, `90aa7e6`; el 3D y el plato, `707807b`; las pruebas, `9ec023e` |
-| 13.b · El aparato, más nítido | hecha | el suavizado, `7c192d5` y, a pantalla completa, `06b82cf` y `9793e84`; el vinilo, la pantalla y «Controles», `b9845fa` y `24c0ea4`; las imágenes, `338b89d` |
+| 13.b · El aparato, más nítido | hecha | el suavizado, `7c192d5` y, a pantalla completa, `06b82cf` y `9793e84`; el vinilo, la pantalla y «Controles», `b9845fa`, `24c0ea4` y `2126c12`; las imágenes, `338b89d` |
 | 13.c · Instalable y sin conexión | hecha | el build, `123f3af`; la aplicación, `d804fcd`; las pruebas, `43607f9` y `9996ef0` |
 | 13.d · Accesibilidad pendiente | hecha | las etiquetas, `c3705ab`; los colores forzados, `785cbe9`; las pruebas, `d17e61d`. El diagrama de las capas no necesita cambios (§4) y la franja de lectura ya no pisaba nada: ahora lo vigila un e2e |
 | 13.e · Cabos sueltos | hecha | los puertos, `9cdbfb3`; las imágenes con hash y `verify-pages`, `82bf3ce`; §9, `70b88b1` |
@@ -84,7 +84,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 
 ## 4. Desviaciones del plan y motivo
 
-- **«Controles» ya no enseña el aparato entero en el móvil.** Para que el estado se lea en su pantalla, la cámara se acerca: fuera quedan los diales de las capas 1 y 2 y el botón de reposo, que siguen en «Completo» (y los diales, en «Capas»). En el escritorio se ven los doce controles, como antes.
+- **«Controles» ya no enseña el aparato entero en el móvil.** Para que el estado se lea en su pantalla, la cámara se acerca: fuera quedan los diales de las capas 1 y 2 y el botón de reposo, que siguen en «Completo» (y los diales, en «Capas»). Ahí lo que lo corta es el borde de la pantalla. En el escritorio, y en cualquier ventana donde el lienzo no llegue de lado a lado, el aparato sale entero, con los doce controles (D-13.9).
 - **A pantalla completa, en una pantalla grande, el aparato se pinta por franjas** (D-13.7). El MSAA de la página no cabe de una vez en §5; por franjas sí, con todos los píxeles y la misma imagen. Frente a la 1.2.1 (§6):
   - a 1,5× y a 2×, donde no se suavizaba nada, los cantos salen lisos, hasta en un 5K;
   - en un monitor de 1440p o 4K al 100 o al 125 %, se ve igual y gasta menos: de 81,5 a 94,3 MB, y antes de 101,5 a 207,1.
@@ -122,7 +122,11 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 
   `three` trata ese destino como la pantalla gracias a una marca que usa con WebXR, así que los materiales no cambian. Si una versión futura la quitara, el aparato saldría de otros colores: lo vigila un e2e que los compara con los del póster, celda a celda. También caza una franja fuera de su sitio y una junta mal cosida. *Alternativas,* las dos hechas y medidas en esta fase: bajar la densidad hasta que quepa el MSAA (`7c192d5`), que se veía más borroso que sin suavizar; o un filtro que suaviza los cantos de la imagen ya pintada (FXAA, `30bc923`), que ocupa la tercera parte y emborrona los detalles finos.
 - **D-13.8 · El vinilo, en el material y no por pantalla.** Desde arriba, el encuadre del móvil recogía el techo del estudio en el barniz y el disco se veía gris. Ahora refleja poco (`specularIntensity` 0,15 y `clearcoat` 0,1) y la luz que da la pone su color. La pantalla, igual: casi sin reflejos. Las luces no cambian.
-- **D-13.9 · De cerca, la pantalla enseña otra cosa.** En «Controles» el pintor escribe dos filas cortas a todo el alto, sin los carriles: la capa con el tempo, y el estado con la toma. La cámara se acerca (de 14° y 46° a 12° y 50°).
+- **D-13.9 · De cerca, la pantalla enseña otra cosa.** En «Controles» el pintor escribe dos filas cortas a todo el alto, sin los carriles: la capa con el tempo, y el estado con la toma. Una fila que no cabe se estrecha antes de encogerse (hasta 0,8): la cámara mira la pantalla inclinada y la letra salía más ancha que alta. La cámara, según el sitio:
+  - **donde el lienzo no llega a los lados de la pantalla** (el escritorio, también a pantalla completa y en una ventana estrecha; una tableta de 768 px, y el móvil tumbado), el aparato entero con su sombra, de frente y desde arriba (0° y 60°; en la 1.2.1, 14° y 46°). El texto queda horizontal y todo lo alto que cabe;
+  - **en el móvil de pie,** de cerca: el panel, el brazo y medio disco.
+
+  Hasta el 24-12, el escritorio también iba de cerca (12° y 50°), y el lienzo cortaba la carcasa en una línea vertical, al lado del titular. Lo vio la sesión de estrategia. *Alternativa:* fundir ese borde con el fondo. No ha hecho falta: con el aparato entero, la letra es más alta que con el corte (a 1440, 11,7 px y 9,6).
 - **D-13.10 · Las imágenes de detalle, con su propia vista** (`?captura=1&vista=detalle`), que solo existe para los guiones de imágenes. `noche.webp` no la pinta el motor y no cambia.
 - **D-13.11 · Las imágenes de la web se importan desde el código** (`src/images/`, con `with { loader: 'file' }`): el build les pone el hash y las deja en `/media/`, que ya era inmutable. *Alternativas:* la opción `loader` de `angular.json`, que vale para toda una extensión y no se ve en el código; o revalidarlas siempre, que añade una petición por imagen en cada visita. Las direcciones viejas `/img/…` dejan de existir, menos `/img/og.jpg`: la piden las vistas previas ya compartidas, y `_redirects` la lleva a la imagen de ahora (revisión, #7).
 
@@ -149,24 +153,24 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 
 ```
 ✔ lint         ng lint y Prettier, sin avisos
-✔ test         Node: 50 archivos, 708 pruebas · Angular: 17 archivos, 118 pruebas
+✔ test         Node: 50 archivos, 731 pruebas · Angular: 17 archivos, 118 pruebas
 ✔ build        4 páginas (CSP con 4 hashes) · 8 @font-face · caché comprobada en 53 archivos
                39 archivos en ngsw.json (1,63 MB)
 ✔ presupuestos JS inicial 328,7 (/) · 326,3 (/sobre-el-proyecto) · 308,7 kB (/404)
-               primera visita 541,6 · 460,8 · 425,7 kB · chunk 3D 673,8 kB · fuentes 74,3 kB
+               primera visita 541,6 · 460,8 · 425,7 kB · chunk 3D 674 kB · fuentes 74,3 kB
 ```
 
-**El e2e entero**, por proyectos y con los puertos de esta fase. El 3D, con la tarjeta gráfica; en el CI va por software:
+**El e2e entero**, por proyectos y con los puertos de esta fase. El 3D, por software, como en el CI:
 
 | Proyecto | Pasan | Se saltan a propósito | Fallan |
 |---|---|---|---|
 | `estatico` y `webkit` | 118 | 0 | 0 |
 | `dev` | 69 | 0 | 0 |
-| `escena-estatico` (con `offline.spec.ts`) | 54 | 4 | 0 |
-| `escena-dev` | 34 | 13 | 0 |
-| **Total** | **275** | **17** | **0** |
+| `escena-estatico` (con `offline.spec.ts`) | 55 | 4 | 0 |
+| `escena-dev` | 34 | 14 | 0 |
+| **Total** | **276** | **18** | **0** |
 
-Las 17 que se saltan en un servidor corren en el otro. Una de `estatico` falló a la primera, y era la prueba, de la fase 11: cambiaba el ancho de la ventana con la página abierta y contaba con que el tabulador siguiera las filas de la cabecera. Chrome 156 a veces deja de hacerlo ahí y va por el orden del HTML, que ya se aceptaba; al cargar la página las sigue siempre (576 recorridos de 576). Ahora carga en cada ancho: 90 de 90 (`a06014e`). La regresión visual se ha pasado aparte, comparando los builds de antes y de ahora: §9.
+Las 18 que se saltan en un servidor corren en el otro. Una de `estatico` falló a la primera, y era la prueba, de la fase 11: cambiaba el ancho de la ventana con la página abierta y contaba con que el tabulador siguiera las filas de la cabecera. Chrome 156 a veces deja de hacerlo ahí y va por el orden del HTML, que ya se aceptaba; al cargar la página las sigue siempre (576 recorridos de 576). Ahora carga en cada ancho: 90 de 90 (`a06014e`). La regresión visual se ha pasado aparte, comparando los builds de antes y de ahora: §9.
 
 ### Los presupuestos de §5
 
@@ -174,7 +178,7 @@ Las 17 que se saltan en un servidor corren en el otro. Una de `estatico` falló 
 |---|---|---|---|
 | JS inicial de `/` · `/sobre-el-proyecto` · `/404` | aviso > 330 kB | 328,6 · 325,6 · 308,1 kB | 328,7 · 326,3 · 308,7 kB |
 | Desbloqueo de audio en el inicial | < 2 kB | 1,9 kB | 1,9 kB |
-| Chunk 3D | aviso > 800 kB | 669,1 kB | 673,8 kB |
+| Chunk 3D | aviso > 800 kB | 669,1 kB | 674 kB |
 | Motor de audio | ≤ 60 kB | 25,4 kB | 25,6 kB |
 | Worklet · exportación · síntesis | ≤ 60 kB cada uno | 41,0 · 41,9 · 17,4 kB | 41,0 · 41,9 · 17,4 kB |
 | Fuentes | ≤ 150 kB | 74,3 kB | 74,3 kB |
@@ -240,14 +244,29 @@ El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. La memoria cu
 
 | Encuadre | Antes | Ahora |
 |---|---|---|
-| «Completo», 1440 px | 22 | 23 |
-| «Completo», 375 px | **85** | 33 |
-| «Controles», 1440 px | 36 | 24 |
+| «Completo», 1440 px | 22 | 19 |
+| «Completo», 375 px | **85** | 31 |
+| «Controles», 1440 px | 36 | 28 |
 | «Controles», 375 px | **84** | 34 |
 
-**La pantalla en «Controles».** La letra del estado mide 11,5 px como poco a 1440 (antes, de 4,5 a 5) y 8,4–8,8 a 375. Las teclas crecen: de 54 × 44 a 59 × 49 px a 1440, y de 32 × 29 a 44 × 40 a 375.
+**La pantalla en «Controles»,** sonando. El alto de la letra del estado, en px CSS (`screenFontPx`, del panel del motor):
 
-**La lectura, en ventanas bajas,** no pisa ninguna pieza: a 1280 × 515, 1024 × 515 y 1366 × 600 quedan 107 px libres en «Completo», 95 en «Capas» y 54 en «Controles».
+| Ventana | Lienzo | La 1.2.1 | Ahora |
+|---|---|---|---|
+| 1024 × 768 | 531 × 425 | 3,7 | 9,8 |
+| 1440 × 900 | 637 × 509 | 4,5 | 11,7 |
+| 1920 × 1080 | 615 × 492 | 4,3 | 11,3 |
+| Pantalla completa, 1440 × 900 | 946 × 757 | 6,6 | 17,4 |
+| Pantalla completa, 1920 × 1080 | 1171 × 937 | 8,2 | 21,5 |
+| Móvil tumbado, 844 × 390 | 448 × 358 | 3,2 | 8,2 |
+| Móvil, 360 · 375 · 390 | cuadrado | 3,1 · 3,2 · 3,4 | 9,5 · 9,9 · 10,3 |
+
+- Hasta el 24-12, este informe decía 11,5 px a 1440 y de 8,4 a 8,8 a 375: era el ancho de la letra. De alto eran 9,6 y 7,9.
+- Una fila larga se encoge, pero no se corta: con «TOMA DE 2 COMPASES», 11,2 px a 1440 y 9,4 a 375. Con la capa en silencio, la fila de la capa baja a unos 7 y 6; la del estado no cambia.
+- **Las teclas,** a 1440, algo más bajas que en la 1.2.1 (52 × 39 px, y antes 54 × 44), porque desde arriba no se les ve el frente. El dial, algo mayor (73 × 63, y antes 73 × 53). A 375, las teclas crecen: de 32 × 29 a 44 × 40. Las zonas de toque siguen siendo de 44 px como poco.
+- **La carcasa cabe en el lienzo** en las 25 ventanas y pantallas completas probadas donde no llega de lado a lado, de 568 × 320 a 2560 × 1440. Lo vigilan una prueba de geometría (`projection.spec.ts`: todos los vértices del aparato y su sombra, en 13 lienzos) y otra en el navegador, que mira los bordes de la captura (`stage.spec.ts`: 700 × 600, 1024, 1440, 1920 y pantalla completa). La del navegador falla con el build de antes.
+
+**La lectura, en ventanas bajas,** no pisa ninguna pieza: a 1280 × 515, 1024 × 515 y 1366 × 600 quedan 107 px libres en «Completo», 95 en «Capas» y 65 en «Controles».
 
 ### Cuatro publicaciones seguidas
 
@@ -333,6 +352,7 @@ En `docs/informes/img/fase-13/`:
   - el aparato en «Completo» y en «Controles», a 1440 px con densidad 1, 1,5 y 2, y a 375 px;
   - la portada y el plato HTML, a 1440 y a 375 px;
   - la portada y el plato, con los colores forzados de Windows (tema oscuro).
+- **«Controles» en la página,** sonando: `pagina-controles-1440.jpg`, `pagina-controles-1024.jpg`, `pagina-controles-1920.jpg` y, a pantalla completa, `pagina-controles-completa-1920.jpg`.
 - `cantos-1,5x.png`: los cantos a 1,5×, ampliados cuatro veces. Y `cantos-completa.png`: a pantalla completa, la 1.2.1 y ahora, en un portátil a 2× y en un monitor de 1440p.
 - `guia-pasos-1440.jpg`, `guia-pasos-375.jpg` y `guia-pasos-plato.jpg`: la guía, paso a paso.
 - `aviso-version-1440.jpg` y `aviso-version-375.jpg`: «Hay una versión nueva».
@@ -361,6 +381,7 @@ También en `docs/PENDIENTES.md`.
   - Según el código de WebKit, el fallo es de la parte que usan Windows y Linux, y se corrigió el 1 de octubre. Safari usa otra que no lo tiene. Pero eso es leerlo, no verlo: por eso la prueba 30.
   - Si en el iPhone saliera en blanco, hay un arreglo de una línea: `preserveDrawingBuffer: true` al crear el contexto (`scene/engine.ts`). En ese WebKit lo arregla, y en este equipo no cuesta FPS.
 - **A pantalla completa no se ven la chuleta de «Atajos» ni los avisos.** Ya pasaba en la versión publicada. No se ha tocado: §10.
+- **«Capas», en el escritorio, sigue siendo un primer plano que el lienzo corta** por la izquierda, por la derecha y por abajo. El encuadre es el de la 1.2.1, sin ningún cambio. Se vio al arreglar «Controles» y no se ha tocado: si también ahí parece un fallo, es otra decisión.
 
 ## 10. Propuestas de cambio al plan
 
@@ -380,7 +401,7 @@ Una guía para la primera visita, el aparato más nítido, y Torno instalable y 
 - Los cantos del aparato, lisos también en pantallas a 1,5× y 2×, en la página y a pantalla completa.
 - A pantalla completa en un monitor 4K al 100 o al 125 %, el aparato gasta menos de la mitad de memoria de vídeo.
 - El vinilo, igual de negro en el móvil que en el escritorio.
-- En «Controles», la cámara se acerca y el estado se lee en la pantalla del aparato. En el móvil quedan fuera los diales de las capas 1 y 2 y el reposo, que siguen en «Completo».
+- En «Controles», el estado se lee en la pantalla del aparato. En el escritorio, con el aparato entero, visto desde arriba. En el móvil, de cerca: quedan fuera los diales de las capas 1 y 2 y el reposo, que siguen en «Completo».
 - Las etiquetas de los botones de icono se cierran con Escape y no se van al pasar el puntero por encima.
 - Las imágenes de detalle, renderizadas de cerca con el propio motor.
 
@@ -401,7 +422,7 @@ node scripts/serve-pages.mjs --port 4418
 
 Abre `http://localhost:4418` en una ventana de incógnito:
 1. **La guía:** sale debajo de la lectura. Sigue los cinco pasos, o ciérrala y recarga: no vuelve. Se relanza en «Atajos» (la tecla `?`).
-2. **El aparato:** pon Windows al 150 % y mira los cantos, en la página y a pantalla completa. Pulsa «Controles» y reproduce: el estado se lee en la pantalla ámbar.
+2. **El aparato:** pon Windows al 150 % y mira los cantos, en la página y a pantalla completa. Pulsa «Controles» y reproduce: el aparato sale entero y el estado se lee en la pantalla ámbar.
 3. **Instalarlo** (en una ventana normal, no de incógnito): el icono de instalar está en la barra de direcciones de Chrome. Ábrelo desde su icono, pulsa reproducir, espera medio minuto, para el servidor y vuelve a abrirlo: sigue funcionando.
 4. **El contraste forzado:** Windows, Configuración → Accesibilidad → Temas de contraste.
 5. **Las etiquetas:** pasa el ratón por el icono de pantalla completa y pulsa Escape.
