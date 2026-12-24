@@ -61,7 +61,7 @@ Más capturas, deterministas (`?captura=1`) y por fase, en [`docs/informes/img/`
 
 - **Un solo reloj**: el contador de muestras del worklet. La animación del 3D lee la posición del transporte; nunca al revés. El disco da una vuelta por compás.
 - **Capas vigiladas por el lint** (`no-restricted-imports`): `audio/core`, `audio/synth`, `audio/files` e `instrument` son TS puro (sin DOM, sin Web Audio y sin Angular) y se prueban en Node; `three` solo se importa en `scene/`; los componentes llegan al audio y al 3D por una API diminuta que carga la implementación con `import()`.
-- **Una canción empieza a sonar antes de estar entera**: el worker la sintetiza por páginas y se las manda al hilo de audio, el principio primero. Un MP3, un WAV o un AAC propios se decodifican a trozos de 15 s, unidos sin costura, para no tener nunca el archivo entero en coma flotante.
+- **Una canción empieza a sonar antes de estar entera**: el worker la sintetiza por páginas y se las manda al hilo de audio, el principio primero. Un MP3, un WAV, un AAC o un OGG propios se decodifican a trozos de unos 15 s, unidos sin costura, para no tener nunca el archivo entero en coma flotante.
 - **Un único modelo del instrumento** (`instrument/`) alimenta el 3D, el plato HTML y la guía.
 - **Controles HTML proyectados**: cada pieza del 3D lleva encima un `button` o un `role="slider"` en su posición de pantalla. Puntero, dedo, teclado y lector de pantalla usan el mismo elemento.
 - **Hilo de audio sin asignaciones**: `process()` no reserva memoria, no usa `async` ni crea cierres; todo parámetro que cambia en directo se suaviza (ni clics ni chasquidos).
@@ -75,7 +75,7 @@ Solo cifras medidas, cada una con su informe (donde está cómo se midió).
 
 | Qué | Medido | Dónde |
 |---|---|---|
-| CPU del núcleo de audio (4 capas, filtros y limitador) | **218–232×** el tiempo real en Node (60 s de audio a 48 kHz en 259–275 ms); 35× en el peor caso a 240 BPM. Con una canción encima, **168–182×** | [fase 7](docs/informes/fase-7.md) §6 · [fase 12](docs/informes/fase-12.md) §6 |
+| CPU del núcleo de audio (4 capas, filtros y limitador) | **204–233×** el tiempo real en Node (60 s de audio a 48 kHz) y **168–182×** con una canción encima; 31–33× en el peor caso, a 240 BPM y con la canción a ocho veces su velocidad | [fase 12](docs/informes/fase-12.md) §6 |
 | Del gesto al cambio en el audio | mediana de **0,4 ms** (tecla) y **3,9 ms** (dial), con el 3D pintando | [fase 6](docs/informes/fase-6.md) |
 | Primer sonido con el motor cargado | **10–15 ms** hasta la primera muestra en la salida (20 medidas, sin la latencia del dispositivo) | [fase 2](docs/informes/fase-2.md) |
 | Primer toque de una visita nueva, por red | **205–225 ms** hasta los altavoces (escritorio, con la latencia de salida) | [fase 8](docs/informes/fase-8.md) §6 |

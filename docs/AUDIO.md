@@ -68,7 +68,15 @@ El núcleo cuenta los bytes de los búferes de PCM vivos sin contar dos veces el
 
 **Cargar una sesión** (o empezar de cero). El deshacer y el rehacer de todas las capas se sueltan al recibir el comando. Si la salida estaba sonando, la sesión que llega espera al fundido y se cuenta en la memoria. El pico es el estado actual más la sesión nueva: con 8 capas de 60 s, 92,16 MB a 48 kHz, por debajo del peor caso (una carga no puede coincidir con una toma: está bloqueada). La copia que hace el hilo principal para leer el archivo es memoria suya, no del núcleo.
 
-**Con una canción puesta** (§9), sus páginas cuentan desde que se pone hasta que deja de sonar: 25 MB el Preludio, que es la más larga de las incluidas, y 69 un archivo de 6 minutos. En el peor caso de la tabla, a 48 kHz, el presupuesto se come uno de los 12 estados de deshacer con el Preludio y cuatro con el archivo. Con una sesión típica no se pierde ninguno.
+**Con una canción puesta** (§9), sus páginas cuentan desde que se pone hasta que deja de sonar: 25 MB el Preludio, que es la más larga de las incluidas, y 69 un archivo de 6 minutos. Mientras se graba no se ponen canciones, así que al ponerla no hay búfer de toma. Medido a 48 kHz, con 4 capas de 60 s y 3 pasos de deshacer cada una (184,4 MB, 12 pasos):
+
+| Se pone | Pasos que se olvidan | Núcleo | Y si después se graba otra toma de 60 s |
+|---|---|---|---|
+| El Preludio | Ninguno | 209,7 MB | Uno |
+| Un archivo de 6 minutos | 3 | 218,9 MB | Otro más |
+| El mismo, en OGG, que pide más sitio para abrirse (§9.6) | 4 | 207,4 MB | Ninguno más |
+
+Con una sesión típica no se pierde ninguno. El hilo principal sabe cuánto de esa memoria es solo deshacer (`historyBytes` en el estado) y puede pedir que se suelte lo más antiguo (`trim-history`) para que quepa un archivo.
 
 **Copias de la sesión** (guardar, autoguardar y exportar). El worklet reserva la copia al pedirla, en el manejador del mensaje; la llena por tramos en `process()` y la transfiere al hilo principal al terminar (§7). Es memoria transitoria y no cuenta en el presupuesto del núcleo: si contara, guardar con 4 capas de 60 s y el historial lleno a 48 kHz olvidaría un deshacer. Ocupa lo que el estado actual de la sesión (46,08 MB en el peor caso a 48 kHz) durante menos de un segundo. Durante una toma no se puede guardar ni exportar y el autoguardado espera, pero una copia empezada justo antes de grabar coincide con la reserva de la toma: el pico transitorio sería 195,84 + 46,08 = 241,92 MB, por encima de los 220 MB de §5 durante menos de un segundo. Queda como propuesta en el informe de la fase 2.
 
@@ -212,9 +220,9 @@ Renderizar una canción entera antes de empezar suponía esperar de 3,7 a 8,5 s 
 | Posición | Sin reloj propio: guarda en qué pulso empieza y su posición sale siempre de `(pulso − inicio) × 60 × fs / bpm`. Por eso no se separa de los bucles: en diez minutos girando el tempo, ni una muestra |
 | Lectura | A su velocidad cae en muestras enteras y sale tal cual, bit a bit. A otra, Hermite, y por encima de su velocidad, el mismo filtro contra el *aliasing* que las capas (§8) |
 | Cambios | Ponerla, cambiarla, quitarla y soltar el disco son siempre una voz nueva que entra mientras la de antes se apaga (10 ms; 15 al soltar el disco) |
-| Disco | Una vuelta son cuatro pulsos de la canción. Al soltarlo sin bucles sonando, la línea de tiempo va a donde está la canción: sigue justo desde ahí. Con bucles sonando, salta compases enteros hasta el más cercano, para no descuadrarse |
+| Disco | Una vuelta son cuatro pulsos de la canción, a la velocidad que llevaba al agarrarlo: girar el tempo no la mueve. Al soltarlo sin bucles sonando, la línea de tiempo va a donde está la canción: sigue justo desde ahí. Con bucles sonando, se mueve de dos en dos compases (de uno en uno, si los bucles son de uno) hasta el sitio más cercano: sus acordes siguen cayendo con los de ellos |
 | Brazo y volumen | Un filtro por canal y el mismo suavizado de 10 ms que las capas. Se suma a la mezcla antes del limitador |
-| Final | Se para el transporte o, si hay bucles, siguen ellos. Con REPETIR vuelve a entrar en el compás siguiente (en cuanto acaba, si no tiene tempo) |
+| Final | Se para el transporte o, si hay bucles, siguen ellos, y la pantalla dice que ha terminado. Con REPETIR vuelve a entrar por el principio: en el compás siguiente o, si hay bucles, cuando den la vuelta (dos compases como mucho); si no tiene tempo, en cuanto acaba. Se recalcula cada vez que cambian los bucles. Parada en el final, «Reproducir» empieza por el principio |
 | Durante una toma | No se pone, ni se cambia, ni se quita: rompería la toma, como el tempo |
 
 **Al ponerla.** Con las capas vacías, el transporte toma su tempo y su primer compás es el pulso 0. Con bucles sonando, se adapta al tempo que hay y espera a que den la vuelta (dos compases como mucho): sus acordes empiezan con los de ellos.
@@ -236,12 +244,14 @@ Prepara una canción a la vez. Las incluidas salen de una copia del worker de s�
 Todo pasa en la página, con lo que ya está cargado: ni una petición de red (e2e).
 
 1. **Cuánto dura, antes de decodificar.** Se leen solo las cabeceras (MP3, WAV, M4A y OGG), por ventanas de 64 KiB. Si pasa de 6 minutos o no es de un formato conocido, se dice sin haber gastado memoria.
-2. **Por partes de 15 s.** De una vez, seis minutos ocupan medio giga un momento en Chromium, que hace varias copias en coma flotante. Los cuatro formatos se parten en trozos que son, cada uno, un archivo que se decodifica solo. Cada parte empieza un segundo antes de donde toca, para que el decodificador llegue ya lanzado, y acaba 60 ms después. Se descuenta el relleno del codificador (`LAME` en MP3; `elst` o `iTunSMPB` en M4A).
+2. **¿Cabe?** Lo que ocupará la canción, lo que pide el decodificador y lo que ya hay en el núcleo no pueden pasar de los 250 MB de pico de §5. Seis minutos cuentan 88 MB por partes (106 en OGG). Si no caben, se hace sitio: se va la canción que suena y, si no basta, el deshacer más antiguo. Pero solo si el navegador dice que conoce el formato (`canPlayType`): por un archivo que quizá no se pueda leer no se quita nada.
+3. **Por partes de 15 s.** De una vez, seis minutos ocupan medio giga un momento en Chromium, que hace varias copias en coma flotante. Los cuatro formatos se parten en trozos que son, cada uno, un archivo que se decodifica solo. Cada parte empieza un segundo antes de donde toca, para que el decodificador llegue ya lanzado, y acaba 60 ms después. Se descuenta el relleno del codificador (`LAME` en MP3; `elst` o `iTunSMPB` en M4A).
+   - **Entra lo mismo que daría el navegador con el archivo entero.** En un MP3 con otro pegado detrás, la etiqueta del primero no vale para los dos: si no casa con el tamaño del archivo (con 1/16 de margen), se cuentan los cuadros. En un M4A recortado sin recodificar, entra solo el trozo que dice su lista de montaje (`elst`).
    - **Un OGG solo se puede cortar entre dos páginas,** que no caen donde se pide. Una parte son sus cabeceras y unas páginas seguidas, con el número, la cuenta de muestras y la suma de control puestos de nuevo. En Vorbis va delante el último paquete de la página anterior, porque uno solo no suena. Esa parte se decodifica a la frecuencia del archivo, se recorta en las muestras justas (la cuenta de cada página dice cuáles son) y, si el contexto va a otra, lo recortado se remuestrea como un WAV.
-3. **La junta se comprueba siempre.** En 1024 muestras, las dos partes tienen que decir lo mismo (diferencia de energía ≤ 10⁻⁴: una muestra de desfase ya da más). Si casan, se funden. Si no, se descarta lo hecho y se decodifica el archivo entero.
-4. **Entero, solo si cabe:** los que no se pueden partir (ALAC, HE-AAC, WAV comprimidos, el sonido de un vídeo en OGG), contando tres copias en coma flotante dentro de los 250 MB de pico de §5. En estéreo a 48 kHz son unos tres minutos y medio. Si no cabe, se dice.
-5. **Al volumen de las incluidas:** se mide su sonoridad y se lleva a −16 LUFS con una ganancia fija, sin subir más de 6 dB ni pasar de fondo de escala. Los picos que un MP3 saca por encima no se recortan: se guarda la canción entera algo más baja. Con 2 ms de fundido en los extremos.
-6. **A ratos de 8 ms:** la página sigue atendiendo a los gestos.
+4. **La junta se comprueba siempre.** En 1024 muestras, las dos partes tienen que decir lo mismo (diferencia de energía ≤ 10⁻⁴: una muestra de desfase ya da más). Si casan, se funden. Si no, se descarta lo hecho y se decodifica el archivo entero.
+5. **Entero, solo si cabe:** los que no se pueden partir (ALAC, HE-AAC, WAV comprimidos, el sonido de un vídeo en OGG) y los que por partes darían otra música: varios OGG seguidos, como los que graba una radio por internet, un OGG que empieza a mitad de una emisión o un M4A montado con varios tramos. Se cuentan tres copias en coma flotante y el propio archivo: en estéreo a 48 kHz caben unos tres minutos y medio. Si no cabe, se dice.
+6. **Al volumen de las incluidas:** se mide su sonoridad y se lleva a −16 LUFS con una ganancia fija, sin subir más de 6 dB ni pasar de fondo de escala. Los picos que un MP3 saca por encima no se recortan: se guarda la canción entera algo más baja. Con 2 ms de fundido en los extremos.
+7. **A ratos de 8 ms:** la página sigue atendiendo a los gestos.
 
 Cada parte se remuestrea por su cuenta, así que empiezan en puntos en los que las muestras de todas caen en los mismos instantes. A la frecuencia del contexto, el resultado es el mismo que con el archivo entero (≤ 1,2 × 10⁻⁷ en MP3 y AAC, en Chrome y en Edge 159; muestra a muestra en OGG, con dos Vorbis de verdad, tres Opus codificados por Chromium 156 y otros siete con esos paquetes repartidos de otra forma en las páginas). A otra frecuencia, el OGG se queda a −144 dB. En los M4A de iTunes a otra frecuencia cambia solo la fase del remuestreo (de 2 × 10⁻³ a 1,4 × 10⁻²).
 
@@ -255,15 +265,26 @@ Cada parte se remuestrea por su cuenta, así que empiezan en puntos en los que l
 | MP3, 48 kHz | +479 MB | +132 MB |
 | OGG (Opus), 48 kHz | no cabe: se dice | +143 a +146 MB |
 
-Se abre en 1,0–1,5 s, y el OGG, en 2,0–2,4 s. Después, la página se queda en unos 86 MB más, de los que 69 son la canción en el núcleo. Si se pone otro archivo justo después, el peor momento es de unos 213 MB más que con la página vacía. Con la pantalla de un móvil emulado, lo mismo (+126 MB). Abrir el archivo no para la página más de 19 ms seguidos.
+Se abre en 1,0–1,5 s, y el OGG, en 2,0–2,4 s. Después, la página se queda en unos 86 MB más, de los que 69 son la canción en el núcleo. Si se pone otro archivo justo después, el peor momento es de unos 213 MB más que con la página vacía. Con la pantalla de un móvil emulado, lo mismo (+126 MB). Abrirlo no para la página: con la CPU frenada ×4, como en un móvil modesto, ninguna tarea pasa de 50 ms; sin frenar, alguna suelta llega a unos 60.
+
+**El caso extremo:** cuatro capas de 60 s con 3 pasos de deshacer cada una, un archivo de 6 minutos y otro encima. La página ya parte de 201 MB más que vacía. El núcleo no pasa en ningún momento de los 219 MB, pero lo que va soltando el navegador tarda en recogerlo:
+
+| Sobre la página vacía | Hasta que suena | Al autoguardarse, justo después (medio segundo) |
+|---|---|---|
+| El primer archivo: MP3 · WAV · OGG | +314 · +341 · +314 MB | +420 · +439 · +373 MB |
+| Otro encima: MP3 · WAV · OGG | +339 · +362 · +332 MB | +405 · +403 · +404 MB |
+
+Tarda unos 2 s en sonar (el OGG, 3). El pico del autoguardado no es de la canción: con esas mismas capas y sin ninguna, llega a +434 MB, y en la 1.2.1 ya llegaba a +436.
 
 **Sin comprobar en este equipo:** Safari y Firefox. El WebKit de Playwright no tiene Web Audio en Windows. Ahí mandan la comprobación de las juntas y el plan B del archivo entero.
+
+**Un archivo roto, o hecho a mala idea, no puede parar la página:** lo que dicen sus cabeceras se compara con lo que mide antes de reservar nada. Un M4A de 1,5 kB que dice llevar 200 millones de paquetes se mira en 1 ms, sin reservar nada, y se le deja entero al navegador, que decide si lo entiende.
 
 ### 9.7 Las sesiones y la exportación
 
 - **`.torno`:** una clave más en la cabecera, `song`, opcional. De una incluida, su id; de un archivo, el nombre y la duración; de las dos, el volumen, el brazo, si se repite, el tempo y su sitio. El audio de un archivo no va dentro: es de otros y las sesiones se comparten. La versión sigue siendo la 1: sin canción sale el mismo archivo de siempre, byte a byte, y los de la 1.1 y la 1.2 se abren igual (`torno-format.spec.ts` los reconstruye con el SHA-256 de los originales).
 - **Al abrir una sesión sin su archivo,** se pide. Si el que se elige dura lo mismo (±0,5 s), vuelve a su sitio con sus ajustes; si no, se avisa y entra como una canción nueva.
-- **Autoguardado:** el archivo original va también en IndexedDB, en la misma transacción que la sesión, y solo se escribe cuando cambia. Ocupa como mucho la mitad del sitio libre; si no cabe, la sesión se guarda sin él y se avisa una vez. Chrome no dice cuánto sitio queda (da una cifra fija: lo usado más 10 GB, por privacidad), así que ahí quien decide es la escritura, que falla si no cabe. «Borrar autoguardado» lo borra con lo demás.
+- **Autoguardado:** el archivo original va también en IndexedDB, en la misma transacción que la sesión, y solo se escribe cuando cambia. Ocupa como mucho la mitad del sitio libre; si no cabe, la sesión se guarda sin él y se avisa una vez. Chrome no dice cuánto sitio queda (da una cifra fija: lo usado más 10 GB, por privacidad), así que ahí quien decide es la escritura, que falla si no cabe; con ese archivo no se vuelve a intentar. Durante una toma no se puede recuperar la sesión de antes: se avisa, y se queda guardada hasta que se conteste. «Borrar autoguardado» lo borra con lo demás.
 - **Exportar la mezcla con la canción:** ella entera, de principio a fin, con los bucles encima, y 20 ms de fundido al cortar si no se pide el largo. Como mucho 8 minutos: solo se pasa una canción muy larga con el tempo muy por debajo del suyo. En las pistas sueltas no va.
 - **La mezcla sale por trozos** de 6 MB (22 s a 48 kHz), y cada uno pasa a un `Blob` según llega: el navegador los guarda fuera de la página. Antes se escribía entera en el worker y se copiaba entera al terminar, y un archivo de seis minutos subía la página 241 MB; ahora, 86 (§9.8).
 
@@ -313,4 +334,4 @@ Exportar la mezcla, en Chromium sin ventana: lo que sube la página y lo que sub
 
 Con la pantalla de un móvil emulada, lo mismo: +38 MB el Preludio y +82 el archivo.
 
-**Código, minificado:** 89,1 kB las canciones, en su propio trozo del worker de síntesis, que solo se descarga al poner la primera (límite, 100). El worklet, 58,8 kB; el worker de exportación, 59,3; el motor, 53,8, y el worker de síntesis, 19,0 (límite de cada uno, 60). En el JS inicial no hay nada de la canción salvo el botón: 329,0 kB en la portada.
+**Código, minificado:** 89,1 kB las canciones, en su propio trozo del worker de síntesis, que solo se descarga al poner la primera (límite, 100). El worklet, 59,3 kB; el worker de exportación, 59,7; el motor, 54,8, y el worker de síntesis, 19,0 (límite de cada uno, 60). En el JS inicial no hay nada de la canción salvo el botón: 329,1 kB en la portada. **El núcleo llena casi todo su límite:** lo siguiente que se le añada tendrá que quitarle algo, o subir el límite con su motivo.
