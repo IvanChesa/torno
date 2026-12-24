@@ -32,6 +32,8 @@ export const COUNT_IN_BEATS = 4;
 export const SONG_TRACK = LAYER_COUNT;
 /** Una canción dura como mucho 6 minutos. */
 export const MAX_SONG_SECONDS = 360;
+/** Letras de su nombre: lo más que puede medir el de un archivo en cualquier sistema. */
+export const MAX_SONG_NAME = 255;
 /**
  * Tempo propio de una canción. El de un archivo se marca a mano sobre lo que se oye, así que puede
  * salirse del dial; con 30 BPM como poco, la canción nunca se lee a más de 8 veces su velocidad.

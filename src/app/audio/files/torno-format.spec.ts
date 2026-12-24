@@ -149,9 +149,9 @@ describe('la canción', () => {
     const extra = { ...SONG, path: 'C:\\Musica' } as SavedSong;
     const text = new TextDecoder().decode(writeTorno(session(), SETTINGS, extra).subarray(0, 2000));
     expect(text).not.toContain('path');
-    const ascii = { ...extra, id: 'tema.mp3' };
+    const ascii = { ...extra, id: 'x'.repeat(255) };
     const read = readTorno(withHeader((h) => ({ ...h, song: ascii })));
-    expect(isTornoError(read) ? read : read.song).toEqual({ ...SONG, id: 'tema.mp3' });
+    expect(isTornoError(read) ? read : read.song).toEqual({ ...SONG, id: ascii.id });
   });
 
   it('si no vale, el archivo se rechaza entero', () => {
@@ -161,7 +161,7 @@ describe('la canción', () => {
       [],
       { source: 'web' },
       { id: 3 },
-      { id: 'x'.repeat(65) },
+      { id: 'x'.repeat(256) },
       { seconds: 400 },
       { seconds: -1 },
       { level: 1.1 },

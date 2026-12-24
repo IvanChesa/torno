@@ -513,15 +513,18 @@ describe('un archivo del equipo', () => {
     expect(missing).toEqual(['uno.mp3', null, 'uno.mp3', null, 'uno.mp3', null]);
   });
 
-  it('el nombre, con las tildes en una letra y no más largo de lo que admite el núcleo', async () => {
+  it('el nombre, entero y con las tildes en una letra', async () => {
     const { deck, take } = setup();
-    // Como lo da un Mac: la tilde, aparte.
-    const file = new File([], `${'canción '.normalize('NFD').repeat(20)}.mp3`);
+    // Como lo da un Mac: la tilde, aparte. Y tan largo como deja un disco: 255 letras.
+    const name = `${'canción '.repeat(31)}fin.mp3`;
+    expect(name).toHaveLength(255);
+    const file = new File([], name.normalize('NFD'));
     deck.loadFile(file, RATE, () => Promise.resolve(ready()), options);
     await Promise.resolve();
-    const { id } = songOf(take()[0]);
-    expect(id).toBe('canción '.repeat(8));
-    expect(songName(file)).toBe(id);
+    expect(songOf(take()[0]).id).toBe(name);
+    expect(songName(file)).toBe(name);
+    // Uno más largo no viene de un disco: se corta donde acaba lo que admite el núcleo.
+    expect(songName(new File([], `x${name}`))).toHaveLength(255);
   });
 
   it('si no caben las dos, la que hay puesta se quita antes y la nueva sigue su curso', async () => {

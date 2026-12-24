@@ -25,6 +25,7 @@ import {
   MAX_INPUT_GAIN,
   MAX_LAYER_SECONDS,
   MAX_SONG_BPM,
+  MAX_SONG_NAME,
   MAX_SONG_SECONDS,
   MIN_BPM,
   MIN_SONG_BPM,
@@ -312,7 +313,7 @@ function isSong(value: unknown): value is SavedSong {
   return (
     (source === 'library' || source === 'file') &&
     typeof id === 'string' &&
-    id.length <= 64 &&
+    id.length <= MAX_SONG_NAME &&
     isNumber(seconds, 0, longest) &&
     isNumber(level, 0, 1) &&
     isNumber(filter, 0, 1) &&

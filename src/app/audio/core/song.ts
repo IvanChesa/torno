@@ -7,6 +7,7 @@ import { isNumberIn, isObject } from './checks';
 import {
   MAX_SONG_BPM,
   MAX_SONG_GAIN,
+  MAX_SONG_NAME,
   MAX_SONG_SECONDS,
   MIN_SONG_BPM,
   SONG_PAGE_FRAMES,
@@ -87,7 +88,7 @@ export function isValidSong(song: unknown, sampleRate: number): song is SongData
   const { id, source, serial, frames, bpm, barFrame, startBeat } = data;
   return (
     typeof id === 'string' &&
-    id.length <= 64 &&
+    id.length <= MAX_SONG_NAME &&
     (source === 'library' || source === 'file') &&
     Number.isInteger(serial) &&
     Number.isInteger(frames) &&

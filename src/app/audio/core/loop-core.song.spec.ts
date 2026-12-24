@@ -298,7 +298,7 @@ describe('poner una canción', () => {
       { ...good, level: 2 },
       { ...good, filter: -1 },
       { ...good, source: 'web' as 'file' },
-      { ...good, id: 'x'.repeat(65) },
+      { ...good, id: 'x'.repeat(256) },
       { ...good, repeat: 1 as unknown as boolean },
       { ...good, startBeat: Number.NaN },
       { ...good, serial: 0.5 },

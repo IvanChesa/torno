@@ -12,7 +12,7 @@
  * Una sesión guardada con un archivo del equipo no lo lleva dentro: hasta que se vuelve a elegir, aquí
  * queda apuntado cuál falta (`missing`).
  */
-import { SONG_TRACK } from '../core/constants';
+import { MAX_SONG_NAME, SONG_TRACK } from '../core/constants';
 import {
   PROTOCOL_VERSION,
   isCurrentMessage,
@@ -30,7 +30,7 @@ import { createSynthWorker } from './synth-worker';
 /** Una canción que se está preparando. */
 export interface SongLoading {
   readonly source: SongSource;
-  /** El id de la canción incluida o el nombre del archivo (como mucho, `MAX_NAME` letras). */
+  /** El id de la canción incluida o el nombre del archivo. */
   readonly id: string;
   /** Lo que lleva de lo que necesita para empezar a sonar, de 0 a 1; `null` si no se puede saber. */
   readonly progress: number | null;
@@ -113,14 +113,12 @@ const MIN_LEAD_SECONDS = 2;
 const RENDER_PACE = 0.7;
 /** Sin noticias del worker en este tiempo, se da por perdido. */
 const WORKER_TIMEOUT_MS = 20_000;
-/** Lo que puede medir el nombre de una canción en el núcleo. */
-const MAX_NAME = 64;
 /** La misma canción puede salir algo más corta o más larga según el navegador que la abre. */
 const SAME_SONG_SECONDS = 0.5;
 
 /** El nombre con el que se conoce un archivo: las tildes, siempre en una sola letra (en un Mac, no). */
 export function songName(file: File): string {
-  return file.name.normalize().slice(0, MAX_NAME);
+  return file.name.normalize().slice(0, MAX_SONG_NAME);
 }
 
 /**
