@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { maxJump, seededRandom } from '../core/test-harness';
 import type { AudioParts } from './media';
 import { decodeInParts, LEAD_SECONDS, PART_SECONDS, type Channels } from './song-parts';
 
@@ -178,13 +179,53 @@ describe('decodeInParts', () => {
     }
   });
 
+  it('si casa en varios sitios, la junta va donde mejor casa', async () => {
+    // Un tono con las vueltas justas en un cuadro y un vaivén lento: un cuadro más allá, casi casa.
+    const rate = { fileRate: 48_000, sampleRate: 48_000, unit: 1152, units: 1300 };
+    const at = (t: number) => (0.3 + 0.1 * Math.sin(t)) * Math.sin(2 * Math.PI * 250 * t);
+    const options = { ...rate, at, broken: [100] };
+    const { done, song } = await run(options);
+    expect(done).toBe(true);
+    expect(song).toHaveLength(1299 * 1152);
+    expect(song.findIndex((x, i) => Math.abs(x - at(instant(options, 0, i))) > 1e-6)).toBe(-1);
+  });
+
+  it('el ruido que inventa el decodificador en los agudos no es un salto ni un daño', async () => {
+    // De 4 a 5 kHz, con otra fase en cada parte y más fuerte que la música, como en una «s».
+    const hiss = (rate: number) => (channels: Float32Array[], index: number) => {
+      const random = seededRandom(20 + index);
+      const waves = [4000, 4330, 4660, 4990].map((hz) => [(2 * Math.PI * hz) / rate, 6 * random()]);
+      return channels.map((data) =>
+        data.map((x, i) =>
+          waves.reduce((sum, [w, phase]) => sum + 0.25 * Math.sin(w! * i + phase!), x),
+        ),
+      );
+    };
+    for (const kind of [MP3, { fileRate: 44_100, sampleRate: 96_000, unit: 1024 }]) {
+      const spoil = hiss(kind.sampleRate);
+      const { done, song, reads } = await run({ ...kind, units: 2500, spoil });
+      expect(done).toBe(true);
+      expect(reads.length).toBeGreaterThan(3);
+      const seconds = (2500 * kind.unit) / kind.fileRate;
+      expect(Math.abs(song.length - seconds * kind.sampleRate)).toBeLessThanOrEqual(1);
+      // De un siseo a otro se pasa con un fundido: ni un salto mayor que los suyos.
+      expect(maxJump(song)).toBeLessThan((2 * Math.PI * 5200) / kind.sampleRate);
+      // Y con él, un desfase se sigue viendo.
+      const late = (channels: Float32Array[], index: number) =>
+        spoil(channels, index).map((data) => (index === 2 ? data.slice(16) : data));
+      expect((await run({ ...kind, units: 2500, spoil: late })).done).toBe(false);
+    }
+  });
+
   it('si las partes no casan, renuncia', async () => {
     const spoilers: ((channels: Float32Array[], index: number) => Float32Array[])[] = [
       // Se come unas muestras del principio, otro volumen, otros canales, menos música de la que toca.
-      (channels, index) => (index === 1 ? channels.map((data) => data.slice(40)) : channels),
+      (channels, index) => (index === 1 ? channels.map((data) => data.slice(4)) : channels),
       (channels, index) => (index === 1 ? channels.map((d) => d.map((x) => 0.9 * x)) : channels),
       (channels, index) => (index === 1 ? channels.slice(0, 1) : channels),
       (channels) => channels.map((data) => data.slice(0, 200_000)),
+      // Aunque las primeras fueran bien: si no falta nada, no es que esté dañado.
+      (channels, index) => (index === 2 ? channels.map((data) => data.slice(40)) : channels),
     ];
     for (const spoil of spoilers) {
       expect((await run({ ...MP3, units: 3000, spoil })).done).toBe(false);
@@ -194,7 +235,6 @@ describe('decodeInParts', () => {
   it('si las primeras iban bien, es que el archivo está dañado, y no lee más', async () => {
     type Spoil = (channels: Float32Array[], index: number) => Float32Array[];
     const spoilers: [last: number, spoil: Spoil][] = [
-      [2, (channels, index) => (index === 2 ? channels.map((data) => data.slice(40)) : channels)],
       [2, (channels, index) => (index === 2 ? channels.map((data) => data.slice(0, 0)) : channels)],
       // Chrome, con un M4A, se para en lo que no entiende y no dice nada.
       [1, (channels, i) => (i === 1 ? channels.map((data) => data.slice(0, 300_000)) : channels)],

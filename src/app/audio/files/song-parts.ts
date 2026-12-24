@@ -4,8 +4,9 @@
  * coma flotante. Así solo hay unos segundos a la vez.
  *
  * Cada parte empieza un segundo antes de donde toca, para que el decodificador llegue ya lanzado, y
- * acaba un poco después: en la junta, las dos dicen lo mismo. Se comprueba siempre. Si en algún
- * navegador no casan, se renuncia y el archivo se decodifica entero.
+ * acaba un poco después: en la junta, las dos dicen lo mismo. Se comprueba siempre, pero solo en los
+ * graves: en muchos AAC, los agudos son un ruido que el decodificador inventa cada vez. Si no casan,
+ * se renuncia y el archivo se decodifica entero.
  *
  * Los cuadros estropeados se los salta el navegador, y lo de detrás llega antes. Los que caen en las
  * dos partes no estorban, porque faltan en las dos; los que solo están en la anterior dejan la junta
@@ -34,10 +35,13 @@ export const LEAD_SECONDS = 1;
 const TAIL_SECONDS = 0.06;
 /** Muestras de una junta: donde se comprueba que las dos partes casan, y se funden. */
 const JOIN_FRAMES = 1024;
-/** Cuánto pueden diferir, en energía. Una muestra de desfase ya da más que esto. */
-const MAX_JOIN_ERROR = 1e-4;
-/** Y si faltan cuadros: no duran muestras de salida justas, y queda hasta media de desfase. */
-const MAX_SKIP_ERROR = 0.5;
+/** Los graves: lo que queda al hacer, dos veces, la media de lo que dura una onda de estos hercios. */
+const BASS_HZ = 1500;
+/**
+ * Cuánto pueden diferir, sobre toda la energía. El ruido inventado da cien veces menos; media
+ * muestra de desfase, la que puede quedar si faltan cuadros, la mitad, y cuatro ya lo pasan.
+ */
+const MAX_JOIN_ERROR = 1e-3;
 /** Por debajo de esto (−90 dB) es silencio, y siempre casa. */
 const SILENCE_ENERGY = 1e-9;
 
@@ -57,6 +61,7 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
   /** La música, en muestras de salida: lo de antes y lo de después lo mete el codificador. */
   const first = Math.round((parts.skip * sampleRate) / fileRate);
   const last = first + Math.round((parts.frames * sampleRate) / fileRate);
+  const span = Math.round(sampleRate / BASS_HZ);
 
   /** Si las anteriores estaban bien, lo que está mal es el archivo; si no, no se sabe. */
   const giveUp = (damaged: boolean) => {
@@ -86,8 +91,9 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
     let begin = 0;
     if (from > 0) {
       const places = Array.from({ length: missing + 1 }, (_, i) => framesOf(joint - start + i));
-      begin = findJoin(before, channels, places);
-      if (begin < 0) return giveUp(from > body);
+      begin = findJoin(before, channels, places, span);
+      // Si a la anterior no le faltaba nada, no es cosa del archivo.
+      if (begin < 0) return giveUp(from > body && missing > 0);
       blend(before, channels, begin);
     }
     const end = ended ? length : framesOf(until - start);
@@ -113,36 +119,37 @@ async function decodePart(
   return fileRate === sampleRate ? cut : decode(encodeFloatWav(cut, fileRate), sampleRate);
 }
 
-/**
- * En cuál de esos sitios está el final de la parte anterior: el primero es el suyo, y solo si no
- * casa se miran los demás. −1 si no está en ninguno.
- */
-function findJoin(before: Channels, after: Channels, [due = 0, ...others]: number[]): number {
+/** En cuál de esos sitios está el final de la parte anterior: donde mejor case. −1 si en ninguno. */
+function findJoin(before: Channels, after: Channels, places: number[], span: number): number {
   let best = -1;
-  let least = mismatch(before, after, due);
-  if (least <= MAX_JOIN_ERROR) return due;
-  least = Math.min(least, MAX_SKIP_ERROR);
-  for (const at of others) {
-    const error = mismatch(before, after, at);
+  let least = MAX_JOIN_ERROR;
+  for (const at of places) {
+    const error = mismatch(before, after, at, span);
     if (error < least) [best, least] = [at, error];
   }
   return best;
 }
 
-/** Cuánto difieren, sobre la energía que hay. */
-function mismatch(before: Channels, after: Channels, at: number): number {
+/** Cuánto difieren los graves, sobre toda la energía que hay. */
+function mismatch(before: Channels, after: Channels, at: number, span: number): number {
   if (before.length !== after.length || at + JOIN_FRAMES > after[0]!.length) return Infinity;
   let error = 0;
-  let energy = 0;
+  let energy = (SILENCE_ENERGY * JOIN_FRAMES * before.length) / MAX_JOIN_ERROR;
   before.forEach((old, channel) => {
     const data = after[channel]!;
-    for (let i = 0; i < JOIN_FRAMES; i++) {
-      error += (old[i]! - data[at + i]!) ** 2;
-      energy += old[i]! ** 2;
-    }
+    const apart = old.map((x, i) => x - data[at + i]!);
+    // Al principio, las medias aún no están completas y se cuela algún agudo.
+    const bass = average(average(apart, span), span).subarray(2 * span);
+    for (const x of bass) error += x ** 2;
+    for (const x of old) energy += x ** 2;
   });
-  const silence = SILENCE_ENERGY * JOIN_FRAMES * before.length;
-  return error / (energy + silence / MAX_JOIN_ERROR);
+  return error / energy;
+}
+
+/** En cada muestra, la media de las `span` que acaban en ella. */
+function average(data: Float32Array, span: number): Float32Array {
+  let sum = 0;
+  return data.map((x, i) => (sum += x - (data[i - span] ?? 0)) / span);
 }
 
 /** Funde el final de una parte con el sitio de la siguiente en el que cae. */
