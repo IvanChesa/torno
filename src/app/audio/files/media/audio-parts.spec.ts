@@ -23,7 +23,7 @@ import {
   oggPage,
   zeros,
 } from './test-files';
-import { decodeOgg, oggFile, type OggMusic } from './test-ogg';
+import { decodeOgg, isMark, oggFile, type OggMusic } from './test-ogg';
 
 async function open(bytes: Uint8Array, enoughSeconds = 360) {
   const file = await openAudioFile(new MemoryFile(bytes), enoughSeconds);
@@ -218,8 +218,9 @@ describe('un M4A por partes', () => {
   );
   const seconds = (PACKETS * 1024) / 44_100;
 
+  /** Grupos sin nada, uno en el primer sitio y otro en el último: cada uno los recorre todos. */
   const emptyGroups = (count: number) => {
-    const groups = new Uint32Array(3 * count).map((_, i) => (i % 3 === 0 ? 1 : 0));
+    const groups = new Uint32Array(3 * count).map((_, i) => [1, 0, 0, count, 0, 0][i % 6]!);
     const view = new DataView(groups.buffer);
     groups.slice().forEach((value, i) => view.setUint32(4 * i, value));
     return box('stsc', be32(0), be32(count), new Uint8Array(groups.buffer));
@@ -506,6 +507,3 @@ describe('un OGG por partes', () => {
     expect((await open(join(bytes.slice(0, first), video, bytes.slice(first)))).parts).toBeNull();
   });
 });
-
-const isMark = (bytes: Uint8Array, at: number) =>
-  String.fromCharCode(...bytes.subarray(at, at + 4)) === 'OggS';

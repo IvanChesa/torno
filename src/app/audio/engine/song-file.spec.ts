@@ -1,7 +1,7 @@
 // Del archivo a la canción, con un navegador de mentira que solo entiende WAV y los OGG de los tests:
 // por partes, entero cuando no se puede, y qué dice cuando no vale. Con los decodificadores de verdad
 // se prueba en el e2e.
-import { encodeWav } from '../files/wav';
+import { encodeFloatWav, encodeWav } from '../files/wav';
 import { join, le16, le32, zeros } from '../files/media/test-files';
 import { decodeOgg, oggFile } from '../files/media/test-ogg';
 import { SongError } from './song-deck';
@@ -21,14 +21,21 @@ class FakeOfflineAudioContext {
     this.sampleRate = sampleRate;
   }
 
-  /** Un OGG de los tests, o un WAV de 24 bits y dos canales, a la frecuencia del contexto. */
+  /** Un OGG de los tests, o un WAV de dos canales, a la frecuencia del contexto. */
   decodeAudioData(bytes: ArrayBuffer): Promise<AudioBuffer> {
     const view = new DataView(bytes);
     const mark = view.getUint32(0);
     const heard = mark === 0x4f67_6753 ? decodeOgg(new Uint8Array(bytes)).map(toneAt) : null;
-    const length = heard?.length ?? (mark === 0x5249_4646 ? (bytes.byteLength - 44) / 6 : 0);
-    const read = (i: number, channel: number) =>
-      (view.getInt16(44 + 6 * i + 3 * channel + 1, true) * 256) / 8_388_608;
+    // De 24 bits o en coma flotante, detrás de sus cabeceras.
+    const float = view.getUint16(20, true) === 3;
+    const size = float ? 4 : 3;
+    const start = 28 + view.getUint32(16, true);
+    const length =
+      heard?.length ?? (mark === 0x5249_4646 ? (bytes.byteLength - start) / (2 * size) : 0);
+    const read = (i: number, channel: number) => {
+      const at = start + size * (2 * i + channel);
+      return float ? view.getFloat32(at, true) : (view.getInt16(at + 1, true) * 256) / 8_388_608;
+    };
     const channels = [0, 1].map(
       (c) => heard ?? Float32Array.from({ length }, (_, i) => read(i, c)),
     );
@@ -203,6 +210,16 @@ describe('un archivo del equipo', () => {
     const whole = await read(wav(40), { room: 40e6 });
     expect(whole.asked.map(([, insist]) => insist)).toEqual([true, true]);
     expect(whole.code).toBe('song-too-big');
+  });
+
+  it('un WAV en coma flotante lo leen todos, aunque Chrome no lo diga: se le hace sitio', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((type) =>
+      type === 'audio/wav; codecs="3"' ? '' : 'maybe',
+    );
+    const float = new Blob([encodeFloatWav([tone(20), tone(20)], RATE)]);
+    const { song, asked } = await read(float);
+    expect(song?.frames).toBe(20 * RATE);
+    expect(asked.map(([, insist]) => insist)).toEqual([true]);
   });
 
   it('si deja de hacer falta, no sigue', async () => {

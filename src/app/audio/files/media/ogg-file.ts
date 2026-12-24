@@ -23,6 +23,8 @@ const FIRST = 2;
 const MAX_PACKET_FRAMES = 5760;
 /** Una parte puede llevar de más, como mucho, lo que se ha pedido. */
 const MAX_STRETCH = 2;
+/** En seis minutos, una cada 3,6 ms. Lo corriente son de tres a cincuenta por segundo. */
+const MAX_PAGES = 100_000;
 
 /** Un sitio de una página, entre dos segmentos: los que quedan delante, y dónde siguen sus bytes. */
 interface Place {
@@ -114,6 +116,8 @@ interface OggLink {
   /** Donde empieza su cuenta de muestras y por dónde va (0: aún no ha empezado). */
   start: number;
   end: number;
+  /** Los paquetes de su primera página con cuenta. */
+  packets: number;
 }
 
 const secondsOf = ({ stream, start, end }: OggLink) =>
@@ -150,7 +154,8 @@ export async function openOgg(
       const stream = await readStream(reader, page);
       if (stream && (!link || link.end > 0)) {
         if (link) before += secondsOf(link);
-        link = { stream, serial: page.serial, headers: stream.headers, start: 0, end: 0 };
+        const { headers } = stream;
+        link = { stream, serial: page.serial, headers, start: 0, end: 0, packets: 0 };
         first ??= link;
       }
       // Otra pista a la vez (la de un vídeo, por ejemplo), u otra música detrás.
@@ -169,11 +174,18 @@ export async function openOgg(
       // La música empieza siempre en una página nueva.
       if (link.headers < 0 || page.granule > 0) plain = false;
     } else {
-      pages.push(page);
+      if (pages.push(page) > MAX_PAGES) return 'damaged';
     }
     if (page.granule <= 0) continue;
     if (link.end === 0) {
+      // Grabado a media emisión, la cuenta no empieza de cero sino, como mucho, esto antes.
       link.start = Math.max(0, page.granule - page.packets * MAX_PACKET_FRAMES);
+      link.packets = page.packets;
+    } else if (link.start > 0 && link.packets > 0) {
+      // Con la segunda página ya se sabe cuánto da un paquete.
+      const packet = Math.max(0, page.granule - link.end) / page.packets;
+      link.start = Math.max(link.start, link.end - link.packets * packet);
+      link.packets = 0;
     }
     if (link.start > 0) plain = false;
     link.end = page.granule;

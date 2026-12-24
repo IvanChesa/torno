@@ -162,3 +162,7 @@ export function decodeOgg(file: Uint8Array): Float32Array {
   // En Opus, la cuenta lleva de más lo que se quita al principio.
   return Float32Array.from(opus ? heard.slice(OPUS_SKIP).map((x) => x - OPUS_SKIP) : heard);
 }
+
+/** ¿Empieza ahí una página? */
+export const isMark = (bytes: Uint8Array, at: number) =>
+  String.fromCharCode(...bytes.subarray(at, at + 4)) === 'OggS';

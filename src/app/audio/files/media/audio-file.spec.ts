@@ -27,6 +27,7 @@ import {
   wavFormat,
   zeros,
 } from './test-files';
+import { isMark, oggFile } from './test-ogg';
 
 const ENOUGH = 360;
 
@@ -44,14 +45,14 @@ describe('openAudioFile: WAV', () => {
   it('lee los que escribe Torno: enteros de 24 bits y coma flotante', async () => {
     expect(await known(encodeWav([tone, tone], 48_000))).toMatchObject({
       format: 'wav',
-      mime: 'audio/wav; codecs="1"',
+      mime: 'audio/wav',
       seconds: 1,
       sampleRate: 48_000,
       channels: 2,
     });
     const float = await known(encodeFloatWav([tone], 24_000));
     expect(float.seconds).toBe(2);
-    expect(float.mime).toBe('audio/wav; codecs="3"');
+    expect(float.mime).toBe('audio/wav');
   });
 
   const second = zeros(4 * 44_100);
@@ -95,7 +96,7 @@ describe('openAudioFile: WAV', () => {
     expect(
       await known(wavFile(wavChunk('fmt ', extended), wavChunk('data', second))),
     ).toMatchObject({
-      mime: 'audio/wav; codecs="3"',
+      mime: 'audio/wav',
       seconds: 1,
     });
   });
@@ -388,9 +389,27 @@ describe('openAudioFile: OGG', () => {
     const file = await known(
       join(oggPage(9, 0, opus(312), 2), page(9, 0), music(9, hour + 480_000, hour)),
     );
-    // Lo que dura la primera página no se sabe: algo menos de una décima de más.
-    expect(Math.abs(file.seconds - 10)).toBeLessThan(0.1);
+    // El decodificador se come siempre las primeras.
+    expect(file.seconds).toBeCloseTo(10 - 312 / 48_000, 9);
     expect(file.parts).toBeNull();
+    // Con una sola página no se sabe cuánto dura: como mucho, 120 ms por paquete.
+    const short = await known(join(oggPage(9, 0, opus(0), 2), page(9, 0), page(9, hour)));
+    expect(short.seconds).toBeCloseTo(0.12, 9);
+    // Lo corriente son muchos paquetes en cada página: aquí, 50 de 20 ms.
+    const packets = Array.from({ length: 3000 }, () => 960);
+    const { bytes } = oggFile({ codec: 'opus', packets, packetBytes: 80, pageBytes: 4000 });
+    const marks = [...bytes.keys()].filter((i) => isMark(bytes, i));
+    // Las dos de cabecera, y desde el segundo 20.
+    const later = join(bytes.slice(0, marks[2]), bytes.slice(marks[22]));
+    expect((await known(later)).seconds).toBeCloseTo(40, 1);
+  });
+
+  it('con más páginas de las que caben en seis minutos, no sigue leyendo', async () => {
+    const start = join(oggPage(9, 0, opus(0), 2), page(9, 0));
+    const empty = oggPage(9, 0, zeros(0));
+    const pages = new Uint8Array(100_001 * empty.length);
+    for (let at = 0; at < pages.length; at += empty.length) pages.set(empty, at);
+    expect(await info(join(start, pages, music(9, 480_000)))).toBe('damaged');
   });
 
   it('roto por el medio, cuenta también lo de detrás; cortado al final, hasta donde llega', async () => {

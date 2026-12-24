@@ -54,7 +54,9 @@ export async function openWav(reader: Reader): Promise<AudioFile | AudioFileErro
       const { tag, channels, sampleRate, bytesPerSecond, frameBytes } = format;
       return {
         format: 'wav',
-        mime: `audio/wav; codecs="${tag}"`,
+        // Enteros y coma flotante los leen todos, pero Chrome no lo dice si se le pregunta por el
+        // segundo.
+        mime: tag === 1 || tag === 3 ? 'audio/wav' : `audio/wav; codecs="${tag}"`,
         seconds: bytes / bytesPerSecond,
         sampleRate,
         channels,
