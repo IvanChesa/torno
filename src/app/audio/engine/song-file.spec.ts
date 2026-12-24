@@ -190,6 +190,13 @@ describe('un archivo del equipo', () => {
     const broken = await read(wav(40), { room: 40e6 });
     expect(broken.asked.map(([, insist]) => insist)).toEqual([true, false]);
     expect(broken.code).toBe('song-damaged');
+    // Chrome, con un M4A, no falla: se para ahí y entrega menos.
+    decoded = [];
+    answer = (channels) =>
+      decoded.length === 1 ? channels : channels.map((data) => data.slice(0, RATE));
+    const cut = await read(wav(40), { room: 40e6 });
+    expect(cut.asked.map(([, insist]) => insist)).toEqual([true, false]);
+    expect(cut.code).toBe('song-damaged');
     // Si no se entiende ni el primero, puede que solo se pueda entero.
     decoded = [];
     answer = () => null;

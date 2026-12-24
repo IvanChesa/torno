@@ -6,6 +6,9 @@
  * Cada parte empieza un segundo antes de donde toca, para que el decodificador llegue ya lanzado, y
  * acaba un poco después: en la junta, las dos dicen lo mismo. Se comprueba siempre. Si en algún
  * navegador no casan, se renuncia y el archivo se decodifica entero.
+ *
+ * Los cuadros estropeados se los salta el navegador, y lo de detrás llega antes: la junta está
+ * entonces tantos cuadros más acá como falten en la parte, o más allá, si faltaban en la anterior.
  */
 import type { AudioPart, AudioParts } from './media';
 import { encodeFloatWav } from './wav';
@@ -32,10 +35,12 @@ const TAIL_SECONDS = 0.06;
 const JOIN_FRAMES = 1024;
 /** Cuánto pueden diferir, en energía. Una muestra de desfase ya da más que esto. */
 const MAX_JOIN_ERROR = 1e-4;
+/** Y si faltan cuadros: no duran muestras de salida justas, y queda hasta media de desfase. */
+const MAX_SKIP_ERROR = 0.5;
 /** Por debajo de esto (−90 dB) es silencio, y siempre casa. */
 const SILENCE_ENERGY = 1e-9;
 
-/** `false` si las partes no casan: lo que haya recibido `push` no vale. */
+/** `false` si las partes no casan, y falla si el archivo está dañado: lo de `push` no vale. */
 export async function decodeInParts(job: PartsJob): Promise<boolean> {
   const { parts, fileRate, sampleRate, push } = job;
   const { unit } = parts;
@@ -52,7 +57,16 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
   const first = Math.round((parts.skip * sampleRate) / fileRate);
   const last = first + Math.round((parts.frames * sampleRate) / fileRate);
 
+  /** Si las anteriores estaban bien, lo que está mal es el archivo; si no, no se sabe. */
+  const giveUp = (damaged: boolean) => {
+    if (damaged) throw new Error('El archivo está dañado');
+    return false;
+  };
+
   let before: Channels = [];
+  /** La unidad en la que tenía que acabar la parte anterior, y las que le faltaban. */
+  let joint = 0;
+  let missing = 0;
   for (let from = 0; ; from += body) {
     const start = Math.max(0, from - lead);
     const to = from + body + tail;
@@ -60,17 +74,30 @@ export async function decodeInParts(job: PartsJob): Promise<boolean> {
     if (part.units === 0) return false;
     const channels = await decodePart(job, part);
     const length = channels[0]!.length;
-    /** Lo que se usa de esta parte: desde la junta con la anterior hasta la siguiente. */
-    const begin = framesOf(from - start);
-    const ended = part.units < to - start;
-    const end = ended ? length : framesOf(from + body - start);
-    if (from > 0 && !join(before, channels, begin)) return false;
-    if (!ended && end + JOIN_FRAMES > length) return false;
+    /** Las unidades que se ha saltado el navegador. */
+    const absent = Math.round(part.units - (length * fileRate) / (unit * sampleRate));
+    const skipped = Math.min(lead, Math.max(0, absent));
     // Dónde cae el principio de esta parte en la canción.
     const offset = framesOf(start) - first;
+    /** Lo que se usa de ella: desde la junta con la anterior hasta la siguiente. */
+    let until = from + body;
+    const ended = part.units < to - start || offset + framesOf(until - start) >= last - first;
+    // Si faltan cuadros, hay que acabar antes; como mucho, lo que repite la parte siguiente.
+    while (!ended && framesOf(until - start) + JOIN_FRAMES > length) until--;
+    if (until < from + body - lead) return giveUp(from > 0);
+    let begin = 0;
+    if (from > 0) {
+      const due = joint - start;
+      const others = Array.from({ length: skipped + missing + 1 }, (_, i) => due - skipped + i);
+      begin = findJoin(before, channels, framesOf(due), others.map(framesOf));
+      if (begin < 0) return giveUp(from > body);
+      blend(before, channels, begin);
+    }
+    const end = ended ? length : framesOf(until - start);
     await push(channels, Math.max(begin, -offset), Math.min(end, last - framesOf(start)));
-    if (ended || offset + end >= last - first) return true;
+    if (ended) return true;
     before = channels.map((data) => data.slice(end, end + JOIN_FRAMES));
+    [joint, missing] = [until, skipped];
   }
 }
 
@@ -88,9 +115,23 @@ async function decodePart(
   return fileRate === sampleRate ? cut : decode(encodeFloatWav(cut, fileRate), sampleRate);
 }
 
-/** Funde el final de una parte con el sitio de la siguiente en el que cae, si dicen lo mismo. */
-function join(before: Channels, after: Channels, at: number): boolean {
-  if (before.length !== after.length || at + JOIN_FRAMES > after[0]!.length) return false;
+/** Dónde está el final de la parte anterior: en su sitio o, si no casa, en otro. −1 si en ninguno. */
+function findJoin(before: Channels, after: Channels, due: number, others: number[]): number {
+  let best = -1;
+  let least = mismatch(before, after, due);
+  if (least <= MAX_JOIN_ERROR) return due;
+  least = Math.min(least, MAX_SKIP_ERROR);
+  for (const at of others) {
+    const error = mismatch(before, after, at);
+    if (error < least) [best, least] = [at, error];
+  }
+  return best;
+}
+
+/** Cuánto difieren, sobre la energía que hay. */
+function mismatch(before: Channels, after: Channels, at: number): number {
+  if (before.length !== after.length || at < 0) return Infinity;
+  if (at + JOIN_FRAMES > after[0]!.length) return Infinity;
   let error = 0;
   let energy = 0;
   before.forEach((old, channel) => {
@@ -101,7 +142,11 @@ function join(before: Channels, after: Channels, at: number): boolean {
     }
   });
   const silence = SILENCE_ENERGY * JOIN_FRAMES * before.length;
-  if (error > MAX_JOIN_ERROR * energy + silence) return false;
+  return error / (energy + silence / MAX_JOIN_ERROR);
+}
+
+/** Funde el final de una parte con el sitio de la siguiente en el que cae. */
+function blend(before: Channels, after: Channels, at: number): void {
   before.forEach((old, channel) => {
     const data = after[channel]!;
     for (let i = 0; i < JOIN_FRAMES; i++) {
@@ -109,7 +154,6 @@ function join(before: Channels, after: Channels, at: number): boolean {
       data[at + i] = old[i]! + mix * (data[at + i]! - old[i]!);
     }
   });
-  return true;
 }
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));

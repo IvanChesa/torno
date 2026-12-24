@@ -14,9 +14,18 @@ interface Options {
   readonly units: number;
   readonly skip?: number;
   readonly frames?: number;
+  /** Unidades estropeadas, por orden: el decodificador se las salta. */
+  readonly broken?: readonly number[];
   /** Cambia lo que sale del decodificador en la parte número `index`. */
   readonly spoil?: (channels: Float32Array[], index: number) => Float32Array[];
   readonly at?: (t: number) => number;
+}
+
+/** De qué instante del archivo es la muestra `i` de lo que empieza en `from`, si faltan `broken`. */
+function instant({ fileRate, sampleRate, unit, broken = [] }: Options, from: number, i: number) {
+  let at = from + (i * fileRate) / (sampleRate * unit);
+  for (const skipped of broken) if (skipped >= from && at >= skipped) at++;
+  return (at * unit) / fileRate;
 }
 
 /**
@@ -26,7 +35,7 @@ interface Options {
  */
 async function run(options: Options) {
   const { fileRate, sampleRate, unit, units, skip = 0, frames = Infinity } = options;
-  const { spoil = (channels) => channels, at = music } = options;
+  const { spoil = (channels) => channels, at = music, broken = [] } = options;
   const parts: AudioParts = {
     unit,
     skip,
@@ -48,12 +57,12 @@ async function run(options: Options) {
     decode: (bytes) => {
       const [from = 0, count = 0] = new Float64Array(bytes.buffer);
       reads.push([from, count]);
-      const length = Math.floor((count * unit * sampleRate) / fileRate);
+      const kept = count - broken.filter((unit) => unit >= from && unit < from + count).length;
+      const length = Math.floor((kept * unit * sampleRate) / fileRate);
       longest = Math.max(longest, length);
-      const start = (from * unit) / fileRate;
       const lost = from > 0 && unit > 1 ? (2 * unit * sampleRate) / fileRate : 0;
       const data = Float32Array.from({ length }, (_, i) =>
-        i < lost ? 0 : at(start + i / sampleRate),
+        i < lost ? 0 : at(instant(options, from, i)),
       );
       const other = data.map((x) => -0.5 * x);
       return Promise.resolve(spoil([data, other], reads.length - 1));
@@ -136,18 +145,61 @@ describe('decodeInParts', () => {
     expect(worstError(song, 48_000, 529 / 48_000)).toBeLessThan(1e-6);
   });
 
+  it('un cuadro que el navegador se salta no deja un salto en la junta', async () => {
+    const units = 1300;
+    const healthy = await run({ ...MP3, units });
+    const body = healthy.reads[2]![0] - healthy.reads[1]![0];
+    const cases: number[][] = [
+      // En medio de una parte, y en lo que llevan las dos: antes de cada junta, en ella y después.
+      [body - 200, 2 * body - 1],
+      [body - 20, 2 * body],
+      [body, 2 * body + 1],
+      [body + 2, 2 * body + 3],
+      // Varios a cada lado, diez seguidos y más de los que lleva cada parte de más.
+      [body - 2, body - 1, body + 1, body + 2, ...Array.from({ length: 10 }, (_, i) => 1171 + i)],
+      [100, 200, 300, 400, body - 1, body + 4, 2 * body - 30, units - 2],
+    ];
+    for (const broken of cases) {
+      const options = { ...MP3, units, broken };
+      const { done, song } = await run(options);
+      expect(done).toBe(true);
+      // Queda como entero: lo que hay, seguido, sin los que faltan y sin repetir nada.
+      const whole = Float32Array.from({ length: song.length }, (_, i) =>
+        music(instant(options, 0, i)),
+      );
+      const seconds = ((units - broken.length) * MP3.unit) / MP3.fileRate;
+      expect(Math.abs(song.length - seconds * MP3.sampleRate)).toBeLessThan(4);
+      // En cada junta se puede correr media muestra.
+      const near = [-3, -2, -1, 0, 1, 2, 3];
+      const wrong = song.findIndex((x, i) =>
+        near.every((d) => Math.abs(x - (whole[i + d] ?? x)) > 0.01),
+      );
+      expect(wrong, String(broken)).toBe(-1);
+    }
+  });
+
   it('si las partes no casan, renuncia', async () => {
     const spoilers: ((channels: Float32Array[], index: number) => Float32Array[])[] = [
-      // Se come el principio solo de algunas.
-      (channels, index) => (index === 2 ? channels.map((data) => data.slice(40)) : channels),
-      // Otro volumen, otros canales, menos música de la que toca.
+      // Se come unas muestras del principio, otro volumen, otros canales, menos música de la que toca.
+      (channels, index) => (index === 1 ? channels.map((data) => data.slice(40)) : channels),
       (channels, index) => (index === 1 ? channels.map((d) => d.map((x) => 0.9 * x)) : channels),
       (channels, index) => (index === 1 ? channels.slice(0, 1) : channels),
-      (channels, index) => (index === 1 ? channels.map((data) => data.slice(0, 5000)) : channels),
-      (channels) => channels.map((data) => data.slice(0, -4000)),
+      (channels) => channels.map((data) => data.slice(0, 200_000)),
     ];
     for (const spoil of spoilers) {
       expect((await run({ ...MP3, units: 3000, spoil })).done).toBe(false);
+    }
+  });
+
+  it('si las primeras iban bien, es que el archivo está dañado', async () => {
+    const spoilers: ((channels: Float32Array[], index: number) => Float32Array[])[] = [
+      (channels, index) => (index === 2 ? channels.map((data) => data.slice(40)) : channels),
+      // Como Chrome con un M4A: se para en lo que no entiende y no dice nada.
+      (channels, index) => (index === 1 ? channels.map((d) => d.slice(0, 300_000)) : channels),
+      (channels, index) => (index === 2 ? channels.map((data) => data.slice(0, 0)) : channels),
+    ];
+    for (const spoil of spoilers) {
+      await expect(run({ ...MP3, units: 3000, spoil })).rejects.toThrow('dañado');
     }
   });
 
