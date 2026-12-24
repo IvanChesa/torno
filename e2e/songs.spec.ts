@@ -110,6 +110,13 @@ test.describe('las canciones incluidas', () => {
     await keyboard.press('Shift+Tab');
     await expect(driver.songList).toBeHidden();
     await expect(driver.songButton).not.toBeFocused();
+    // También en el mismo instante, antes de que el navegador avise de que se ha abierto.
+    await driver.songButton.evaluate((button: HTMLElement) => {
+      button.focus();
+      button.click();
+      document.querySelector<HTMLElement>('header a')!.focus();
+    });
+    await expect(driver.songList).toBeHidden();
 
     await driver.songButton.press('Enter');
     for (let i = 0; i < 6; i++) await keyboard.press('Tab');

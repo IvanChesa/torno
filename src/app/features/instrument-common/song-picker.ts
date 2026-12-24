@@ -137,7 +137,7 @@ export class SongPicker {
 
   /** El tabulador ha salido de la lista (si no se sabe adónde va el foco, nada). */
   protected onFocusOut({ relatedTarget }: FocusEvent): void {
-    if (!this.open() || !(relatedTarget instanceof Node)) return;
+    if (!(relatedTarget instanceof Node) || !this.isOpen()) return;
     if (!this.host.nativeElement.contains(relatedTarget)) this.hide();
   }
 
@@ -159,6 +159,11 @@ export class SongPicker {
   protected remove(): void {
     this.close();
     this.store.input({ type: 'remove-song' });
+  }
+
+  /** Se le pregunta al navegador: su aviso (`toggle`) llega un instante después de abrirla. */
+  private isOpen(): boolean {
+    return this.native ? this.list().nativeElement.matches(':popover-open') : this.open();
   }
 
   /** Cierra la lista, y el foco vuelve al botón (con `popover`, lo devuelve el navegador). */
