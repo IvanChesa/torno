@@ -20,7 +20,7 @@ Canciones: se pone un disco, suena entero y se tocan los bucles encima.
 ### Cambiado
 - La barra de vistas va en dos filas en el escritorio: arriba, la canción, la pantalla completa y los atajos; debajo, las vistas.
 - El motor y los *workers* que pesan más por las canciones siguen fuera de la carga inicial, y las canciones van aparte: solo se descargan al poner una.
-- Los avisos largos se quedan más tiempo a la vista, según lo que midan (antes, 3 segundos todos), y «EXPORTANDO» dura lo que la exportación.
+- Los errores largos se quedan más tiempo a la vista, según lo que midan (antes, 3 segundos todos). En la pantalla del aparato siguen siendo 3, para que no tapen la cuenta de una toma. «EXPORTANDO» dura lo que la exportación.
 
 ### Arreglado
 - La pantalla decía «GUARDADO» aunque el archivo no se hubiera podido guardar.

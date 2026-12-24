@@ -607,3 +607,27 @@ Encargo de la sesión de estrategia: «Haz la entrega 12.a del BLOQUE H (fase 12
 - **El Preludio:** ¿entero o recortado?
 
 **Para la sesión de estrategia, antes de la 12.b:** en un móvil, una canción tardaría entre 19 y 46 s en estar lista (medido con la CPU frenada ×4). La propuesta es que empiece a sonar en cuanto estén los primeros segundos (informe, §10). Y traer `main` a la rama, que ya va por la 1.2.1 y cambia `audio/engine/engine.ts`.
+
+### Bloque H, fase 12 (canciones): entregas 12.b a 12.h · 2026-12-24 · terminado, parada antes de fusionar
+
+Encargo de la sesión de estrategia, con las canciones ya elegidas por Iván («Se quedan todas»): «Sigue con el resto del bloque H y para antes de fusionar.» Rama `fase-12-canciones`, solo en local: sin fusionar, sin push y sin etiqueta. Lleva dentro la 1.2.1 (`548cf0a`). Informe: `docs/informes/fase-12.md`; cómo funciona por dentro, `docs/AUDIO.md` §9.
+
+**Hecho.**
+- **«Poner una canción»,** junto a la barra de vistas, y el menú CANCIÓN, el primero: las seis incluidas y «Tu archivo». Con dos toques suena; el disco la arrastra, el brazo la filtra y el dial del tempo la mueve con los bucles. También con el teclado, en el plato HTML y sin WebGL.
+- **El motor:** una pista aparte de las capas, sin reloj propio (en diez minutos girando el tempo no se separa de los bucles ni una muestra). Las incluidas se renderizan por orden y suenan mientras tanto.
+- **El archivo propio:** MP3, WAV, M4A u OGG de hasta seis minutos, leído en el equipo, sin una petición de red y decodificado por partes para no agotar la memoria. El tempo se marca con pulsaciones, y «MARCAR EL 1» lo cuadra y lo afina.
+- **Las sesiones:** la canción va en el `.torno` (de un archivo, solo sus datos), en el autoguardado y, si se pide, en la mezcla exportada, que ahora sale por trozos. Los `.torno` de la 1.1 y la 1.2 se abren igual.
+- **Los textos,** la guía, las preguntas, la ficha técnica y el README, con `reviewed: false`.
+
+**Métricas:** una incluida se oye a los 0,32 s del toque · un archivo de seis minutos, abierto en 1,0–2,4 s con 126–188 MB más en la página en el peor momento · CPU del núcleo con cuatro capas y canción, 168–182× (sin ella, 204–233×) · JS inicial de `/`, 329,1 kB (avisa en 330) · primera visita, 540 kB sin el 3D y 1,43 MB con él (límite, 1,5) · 1170 tests en Node (seis, con las canciones enteras) + 166 en Angular · los 295 e2e en verde (11 saltados a propósito)
+
+**Desviaciones** (informe, §4): el archivo se decodifica por partes, no entero; «MARCAR TEMPO» sale también en CANCIÓN; la mezcla con canción, 8 minutos como mucho; y un caso extremo, abrir un archivo de seis minutos con las cuatro capas y su deshacer llenos, pasa un momento del pico de memoria de PLAN §5 (hasta +362 MB, medidos; autoguardar esas mismas capas ya llegaba a +436 en la 1.2.1). No se ha subido ningún presupuesto.
+
+**Revisión independiente** (`docs/revisiones/fase-12.md`): dos revisores, cada uno con su parte. 0 Bloqueantes, 5 Importantes, 16 Menores y 11 Sugerencias: 31 corregidos y uno que decide Iván, el de la licencia de la música. Un tercero ha mirado los arreglos en dos vueltas y ha encontrado otros 2 Importantes, 4 Menores y 8 Sugerencias, también resueltos. Veredicto final: APROBADA CON CAMBIOS MENORES, y los cambios, hechos.
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 12»):
+- **El OK para fusionar.** Sale junto con la fase 13, como 1.3.0 (lo decidió Iván el 23-12).
+- **Probarla en un iPhone o un Mac con Safari y en un Android:** es lo único que aquí no se puede comprobar.
+- **Los textos nuevos,** si los créditos de las tres originales, «de Torno», le valen, y con qué licencia va la música: hoy, con la MIT del código.
+
+**Para la sesión de estrategia:** las propuestas del informe (§10). Y el primer CI de la rama fallará a propósito: las ocho referencias visuales que cambian las tiene que escribir él.
