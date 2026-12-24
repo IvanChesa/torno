@@ -93,15 +93,16 @@ export async function saveAutosave(
   slot: AutosaveSlot,
   song: File | null,
 ): Promise<AutosaveResult> {
-  if (song) {
-    try {
-      return (await write(bytes, slot, song)) ? 'saved' : 'saved-without-song';
-    } catch {
-      // Sin sitio, o sin poder guardar o leer el archivo: al menos, la sesión.
-    }
-  }
+  // Sin sitio, o sin poder guardar o leer el archivo, falla sin haber cambiado nada.
+  const withSong = async () => {
+    const written = song && write(bytes, slot, song);
+    return !!written && written.then(() => true).catch(() => false);
+  };
+  if (await withSong()) return 'saved';
   try {
-    await write(bytes, slot, null);
+    // Al menos, la sesión. Si así se va otro archivo, puede que ahora quepa este.
+    const freed = await write(bytes, slot, null);
+    if (freed && (await withSong())) return 'saved';
     return song ? 'saved-without-song' : 'saved';
   } catch (error) {
     return error instanceof DOMException && error.name === 'QuotaExceededError'
@@ -111,35 +112,34 @@ export async function saveAutosave(
 }
 
 /**
- * Todo en una transacción: la sesión y el archivo que quedan guardados son siempre de la misma. Dice
- * si el archivo está: si ya estaba, no se vuelve a escribir; si no cabe, no entra.
+ * Todo en una transacción: la sesión y el archivo que quedan guardados son siempre de la misma. Si el
+ * archivo ya estaba, no se vuelve a escribir; si no cabe, no se guarda nada. Dice si había otro.
  */
 async function write(bytes: ArrayBuffer, slot: AutosaveSlot, song: File | null): Promise<boolean> {
   const keys = KEYS[slot];
   const room = song ? await roomForSong() : 0;
   return transaction('readwrite', (store) => {
-    let kept = true;
     store.put(bytes, keys.bytes);
     store.put(Date.now(), keys.date);
-    if (!song) {
-      store.delete(keys.song);
-      return () => kept;
-    }
-    const { name, size, lastModified: modified } = song;
+    let stored: StoredSong | undefined;
     const request = store.get(keys.song);
     request.onsuccess = () => {
-      const stored = request.result as StoredSong | undefined;
+      stored = request.result as StoredSong | undefined;
+      if (!song) {
+        store.delete(keys.song);
+        return;
+      }
+      const { name, size, lastModified: modified } = song;
       if (stored?.name === name && stored.size === size && stored.modified === modified) return;
-      kept = size <= room;
       try {
-        if (kept) store.put({ name, size, modified, data: song } satisfies StoredSong, keys.song);
-        else store.delete(keys.song);
+        if (size > room) throw new Error('no cabe');
+        store.put({ name, size, modified, data: song } satisfies StoredSong, keys.song);
       } catch {
-        // Un navegador que no guarda archivos: no se guarda nada, y se vuelve a intentar sin él.
+        // Tampoco si es un navegador que no guarda archivos.
         store.transaction.abort();
       }
     };
-    return () => kept;
+    return () => stored !== undefined;
   });
 }
 

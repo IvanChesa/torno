@@ -17,7 +17,7 @@ import {
   zeros,
 } from '../src/app/audio/files/media/test-files';
 import { oggFile } from '../src/app/audio/files/media/test-ogg';
-import { encodeWav, readWav } from '../src/app/audio/files/wav';
+import { encodeFloatWav, encodeWav, readWav } from '../src/app/audio/files/wav';
 import {
   audioCalls,
   downloadBytes,
@@ -338,6 +338,37 @@ test.describe('un archivo propio', () => {
     expect(await page.evaluate(() => window.__torno!.decoded)).toEqual([]);
   });
 
+  test('con el núcleo lleno, se va el deshacer; si no hay bastante, no se quita nada', async ({
+    page,
+  }) => {
+    const driver = await open(page);
+    await driver.chooseSound(MENU.categories.drums);
+    await driver.putSong('Candil');
+    await driver.expectScreen('EN MARCHA');
+    const sent = async (type: string) =>
+      (await workletCommands(page)).filter((command) => command === type).length;
+    const songs = await sent('set-song');
+    // En coma flotante, como los que saca un programa de música.
+    const tone = Float32Array.from({ length: 20 * 48_000 }, (_, i) => 0.4 * Math.sin(i / 35));
+    const file = encodeFloatWav([tone, tone], 48_000);
+    // Lleno de capas: ni quitando la canción cabe.
+    await page.evaluate(() => (window.__torno!.extraLayers = 235e6));
+    await driver.putFile('mezcla.wav', file);
+    await expect(page.getByRole('alert')).toContainText('No queda memoria', { timeout: 15_000 });
+    await driver.expectScreen('CANCIÓN · CANDIL');
+    expect([await sent('trim-history'), await sent('set-song')]).toEqual([0, songs]);
+    // Lleno de deshacer: se suelta, se va la canción que sonaba y entra la nueva. El bucle sigue.
+    await page.evaluate(() => {
+      window.__torno!.extraLayers = 0;
+      window.__torno!.extraHistory = 235e6;
+    });
+    await driver.putFile('mezcla.wav', file);
+    await expect(driver.screen).toContainText('/ 0:20', { timeout: 20_000 });
+    await driver.expectScreen('CANCIÓN · MEZCLA');
+    await driver.expectScreen('EN MARCHA');
+    expect([await sent('trim-history'), await sent('set-song')]).toEqual([1, songs + 2]);
+  });
+
   test('si se acaba con un bucle sonando, él sigue, y la pantalla lo dice', async ({ page }) => {
     const driver = await open(page);
     await driver.chooseSound(MENU.categories.drums);
@@ -544,6 +575,28 @@ test.describe('la canción en la sesión', () => {
     await expect(page.getByRole('button', { name: 'Elegir el archivo' })).toBeVisible();
   });
 
+  test('con sitio para un archivo y no para dos, el nuevo ocupa el del anterior', async ({
+    page,
+  }) => {
+    const driver = await open(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Storage.overrideQuotaForOrigin', {
+      origin: new URL(page.url()).origin,
+      quotaSize: 6_000_000,
+    });
+    for (const [name, seconds] of [
+      ['uno.wav', 20],
+      ['dos.wav', 21],
+    ] as const) {
+      await driver.putFile(name, toneWav(seconds));
+      await expect(driver.screen).toContainText(`/ 0:${seconds}`, { timeout: 20_000 });
+      await expect
+        .poll(async () => (await autosavedSong(page))?.name, { timeout: 15_000 })
+        .toBe(name);
+    }
+    await expect(page.getByRole('alert')).toBeEmpty();
+  });
+
   test('exportar: solo los bucles si no se pide; con la canción, entera y con ellos encima', async ({
     page,
   }) => {
@@ -659,6 +712,42 @@ test.describe('la lista de canciones, accesible', () => {
       await expect(driver.songList).toBeHidden();
     });
   }
+
+  test('con un tema de contraste, la fila puesta se lee y su foco se ve', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    const driver = await open(page);
+    await driver.putSong('Candil');
+    await driver.expectScreen('EN MARCHA');
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme });
+      await driver.openSongs();
+      // Con el tabulador: el primero de la lista es el que está puesto.
+      await page.keyboard.press('Tab');
+      const row = driver.songList.getByRole('button', { name: 'Candil' });
+      await expect(row).toBeFocused();
+      // Todo, con la pareja de colores del tema para lo elegido.
+      const colors = await row.evaluate((element) => {
+        const theme = document.createElement('p');
+        theme.style.cssText = 'forced-color-adjust: none; color: SelectedItemText';
+        theme.style.backgroundColor = 'SelectedItem';
+        document.body.append(theme);
+        const pair = ({ backgroundColor, color }: CSSStyleDeclaration) => [backgroundColor, color];
+        const style = getComputedStyle(element);
+        const result = {
+          theme: pair(getComputedStyle(theme)),
+          row: pair(style),
+          note: pair(getComputedStyle(element.querySelector('.row__note')!)),
+          focus: [style.backgroundColor, style.outlineColor],
+          outline: style.outlineStyle,
+        };
+        theme.remove();
+        return result;
+      });
+      const { theme } = colors;
+      expect(colors).toEqual({ theme, row: theme, note: theme, focus: theme, outline: 'solid' });
+      await page.keyboard.press('Escape');
+    }
+  });
 
   test('sin `popover` en el navegador, la lista se abre y se cierra igual', async ({ page }) => {
     await page.addInitScript(() => {

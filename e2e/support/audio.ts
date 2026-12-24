@@ -38,6 +38,12 @@ export interface AudioLog {
   setSoundFrames: number[];
   /** Segundos de cada audio que ha decodificado la página. */
   decoded: number[];
+  /**
+   * Bytes de más que dice ocupar el núcleo, en deshacer (hasta que se le pide que lo suelte) o en
+   * capas: llenarlo de verdad son muchos minutos de tomas.
+   */
+  extraHistory: number;
+  extraLayers: number;
 }
 
 declare global {
@@ -83,6 +89,8 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
         frame: 0,
         setSoundFrames: [],
         decoded: [],
+        extraHistory: 0,
+        extraLayers: 0,
       };
       window.__torno = log;
       const currentEvent = () => window.event?.type ?? 'ninguno';
@@ -147,6 +155,7 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
         const message = args[0] as { type?: unknown } | null;
         if (message && typeof message.type === 'string') log.commands.push(message.type);
         if (message?.type === 'set-sound') log.setSoundFrames.push(log.frame);
+        if (message?.type === 'trim-history') log.extraHistory = 0;
         return (post as (...a: unknown[]) => void).apply(this, args);
       } as typeof MessagePort.prototype.postMessage;
 
@@ -164,11 +173,15 @@ export async function instrumentAudio(page: Page, options: InstrumentOptions = {
             const data = event.data as {
               type?: string;
               frame?: number;
+              memoryBytes?: number;
+              historyBytes?: number;
               noticeCount?: number;
               notices?: { code: string; layer: number; value: number }[];
             };
             if (data?.type !== 'status' || !data.notices) return;
             log.frame = data.frame ?? log.frame;
+            data.memoryBytes! += log.extraHistory + log.extraLayers;
+            data.historyBytes! += log.extraHistory;
             for (let i = 0; i < (data.noticeCount ?? 0); i++) {
               const { code, layer, value } = data.notices[i]!;
               log.notices.push({ code, layer, value });
