@@ -1,6 +1,5 @@
 /** Los OGG, con Vorbis o con Opus: páginas con paquetes dentro, y en cada una, cuántas muestras van. */
 import {
-  MAX_PARTS,
   NO_PART,
   text,
   TWO_32,
@@ -20,8 +19,8 @@ const SEGMENT_BYTES = 255;
 /** Marcas de una página: empieza con lo que falta de un paquete, y es la primera de su pista. */
 const CONTINUED = 1;
 const FIRST = 2;
-/** Ventanas que se buscan desde el final: la última página está siempre cerca. */
-const TAIL_WINDOWS = 64;
+/** Las muestras que da un paquete, como mucho: 120 ms de Opus. En Vorbis son menos. */
+const MAX_PACKET_FRAMES = 5760;
 /** Una parte puede llevar de más, como mucho, lo que se ha pedido. */
 const MAX_STRETCH = 2;
 
@@ -106,80 +105,115 @@ function oggStream(packet: DataView): OggStream | null {
   return null;
 }
 
-export async function openOgg(reader: Reader): Promise<AudioFile | AudioFileError> {
-  let at = 0;
-  // Las pistas (una, salvo en los vídeos) se presentan en las primeras páginas.
-  for (let part = 0; part < MAX_PARTS; part++) {
+/** Una música, con sus cabeceras. Los archivos que graba una radio llevan varias, una tras otra. */
+interface OggLink {
+  readonly stream: OggStream;
+  readonly serial: number;
+  /** Paquetes de cabecera que faltan por pasar. */
+  headers: number;
+  /** Donde empieza su cuenta de muestras y por dónde va (0: aún no ha empezado). */
+  start: number;
+  end: number;
+}
+
+const secondsOf = ({ stream, start, end }: OggLink) =>
+  Math.max(0, end - start - stream.skip) / stream.sampleRate;
+
+/**
+ * Recorre las páginas: es la única forma de saber cuánto dura y si se puede partir. Al pasar de
+ * `enoughSeconds` lo deja, porque ya se sabe que no cabe.
+ */
+export async function openOgg(
+  reader: Reader,
+  enoughSeconds: number,
+): Promise<AudioFile | AudioFileError> {
+  const pages: OggPage[] = [];
+  const headers = { pages: 0, bytes: 0 };
+  /** ¿Es una sola música, entera, sin nada por medio y con la cuenta empezada de cero? */
+  let plain = true;
+  let first: OggLink | null = null;
+  let link: OggLink | null = null;
+  /** Lo que duran las músicas anteriores a la de ahora. */
+  let before = 0;
+  for (let at = 0; !link || before + secondsOf(link) <= enoughSeconds;) {
     const page = await readPage(reader, at);
-    if (!page) return 'damaged';
-    if ((page.flags & FIRST) === 0) return 'format';
-    const { byte } = bodyOf(page);
-    const packet = await reader.view(at + byte, page.bytes - byte);
-    if (!packet) return 'damaged';
-    const stream = oggStream(packet);
-    if (stream) {
-      const { codec, channels, sampleRate, skip } = stream;
-      const frames = (await lastGranule(reader, page.serial)) - skip;
-      if (!(frames > 0) || sampleRate === 0 || channels === 0) return 'damaged';
-      const headers = await readHeaders(reader, stream, page.serial);
-      return {
-        format: 'ogg',
-        mime: `audio/ogg; codecs="${codec}"`,
-        seconds: frames / sampleRate,
-        sampleRate,
-        channels,
-        parts: headers && new OggParts(reader, stream, headers, page.serial, frames),
-      };
+    if (!page) {
+      // Se acaba, o está roto. Si hay más páginas detrás, el navegador sabrá qué hacer con él.
+      const next = at > 0 ? await findPage(reader, at + 1) : -1;
+      if (next < 0) break;
+      plain = false;
+      at = next;
+      continue;
     }
     at += page.bytes;
-  }
-  return 'damaged';
-}
-
-/** La cuenta de muestras de la última página de una pista (0 si no la hay). */
-async function lastGranule(reader: Reader, serial: number): Promise<number> {
-  let end = reader.size;
-  for (let i = 0; i < TAIL_WINDOWS && end >= HEADER_BYTES; i++) {
-    const from = Math.max(0, end - WINDOW_BYTES);
-    const view = await reader.view(from, end - from);
-    if (!view) return 0;
-    for (let at = view.byteLength - HEADER_BYTES; at >= 0; at--) {
-      if (view.getUint8(at) !== 0x4f || view.getUint32(at) !== PAGE_MARK) continue;
-      if (view.getUint8(at + 4) !== 0 || view.getUint32(at + 14) !== serial) continue;
-      const granule = granuleAt(view, at + 6);
-      if (granule >= 0) return granule;
+    if ((page.flags & FIRST) !== 0) {
+      const stream = await readStream(reader, page);
+      if (stream && (!link || link.end > 0)) {
+        if (link) before += secondsOf(link);
+        link = { stream, serial: page.serial, headers: stream.headers, start: 0, end: 0 };
+        first ??= link;
+      }
+      // Otra pista a la vez (la de un vídeo, por ejemplo), u otra música detrás.
+      if (link !== first || !stream) plain = false;
+    } else if (!link) {
+      return 'format';
     }
-    if (from === 0) return 0;
-    // Una cabecera puede haber quedado partida entre dos ventanas.
-    end = from + HEADER_BYTES - 1;
+    if (page.serial !== link?.serial) {
+      plain = false;
+      continue;
+    }
+    if (link.headers > 0) {
+      link.headers -= page.packets;
+      headers.pages++;
+      headers.bytes = at;
+      // La música empieza siempre en una página nueva.
+      if (link.headers < 0 || page.granule > 0) plain = false;
+    } else {
+      pages.push(page);
+    }
+    if (page.granule <= 0) continue;
+    if (link.end === 0) {
+      link.start = Math.max(0, page.granule - page.packets * MAX_PACKET_FRAMES);
+    }
+    if (link.start > 0) plain = false;
+    link.end = page.granule;
   }
-  return 0;
+  const seconds = link ? before + secondsOf(link) : 0;
+  if (!first || !(seconds > 0 && seconds < Infinity)) return 'damaged';
+  const { stream, end } = first;
+  return {
+    format: 'ogg',
+    mime: `audio/ogg; codecs="${stream.codec}"`,
+    seconds,
+    sampleRate: stream.sampleRate,
+    channels: stream.channels,
+    parts: plain ? new OggParts(reader, stream, headers, pages, end - stream.skip) : null,
+  };
 }
 
+/** Lo que lleva una pista, si es de sonido y se entiende. */
+async function readStream(reader: Reader, page: OggPage): Promise<OggStream | null> {
+  const { byte } = bodyOf(page);
+  const packet = await reader.view(page.at + byte, page.bytes - byte);
+  return packet && oggStream(packet);
+}
+
+/** La primera página desde ahí, o −1. */
+async function findPage(reader: Reader, from: number): Promise<number> {
+  for (let start = from; start + HEADER_BYTES <= reader.size; start += WINDOW_BYTES - 3) {
+    const view = await reader.view(start, Math.min(WINDOW_BYTES, reader.size - start));
+    if (!view) return -1;
+    for (let i = 0; i + 4 <= view.byteLength; i++) {
+      if (view.getUint8(i) === 0x4f && view.getUint32(i) === PAGE_MARK) return start + i;
+    }
+  }
+  return -1;
+}
+
+/** Lo que ocupan las cabeceras. */
 interface OggHeaders {
   readonly pages: number;
   readonly bytes: number;
-}
-
-/**
- * Lo que ocupan las cabeceras: la música empieza siempre en una página nueva. `null` si no están como
- * toca, o si por medio va otra pista: ese archivo solo se puede entero.
- */
-async function readHeaders(
-  reader: Reader,
-  stream: OggStream,
-  serial: number,
-): Promise<OggHeaders | null> {
-  let left = stream.headers;
-  let bytes = 0;
-  for (let pages = 1; pages < MAX_PARTS; pages++) {
-    const page = await readPage(reader, bytes);
-    if (page?.serial !== serial) return null;
-    bytes += page.bytes;
-    left -= page.packets;
-    if (left <= 0) return left === 0 ? { pages, bytes } : null;
-  }
-  return null;
 }
 
 /**
@@ -194,30 +228,28 @@ class OggParts implements AudioParts {
   readonly #reader: Reader;
   readonly #stream: OggStream;
   readonly #headers: OggHeaders;
-  readonly #serial: number;
-  /** Las páginas con música que se han encontrado, y dónde empieza la siguiente. */
-  readonly #pages: OggPage[] = [];
-  #next: number;
+  /** Las que llevan música. */
+  readonly #pages: readonly OggPage[];
 
   constructor(
     reader: Reader,
     stream: OggStream,
     headers: OggHeaders,
-    serial: number,
+    pages: readonly OggPage[],
     frames: number,
   ) {
     this.#reader = reader;
     this.#stream = stream;
     this.#headers = headers;
-    this.#serial = serial;
-    this.#next = headers.bytes;
+    this.#pages = pages;
     this.frames = frames;
   }
 
   async read(from: number, to: number): Promise<AudioPart> {
     const units = Math.min(to, this.frames) - from;
-    const last = units > 0 ? await this.#reach(from + units) : -1;
-    if (last < 0) return NO_PART;
+    if (units <= 0) return NO_PART;
+    const end = from + units + this.#stream.skip;
+    const last = this.#pages.findIndex(({ granule }) => granule >= end);
     let first = last;
     while (first > 0 && !this.#canCut(first, from)) first--;
     // Lo que suena detrás de una página empieza en su cuenta. En Opus también: lo que quita el
@@ -225,19 +257,6 @@ class OggParts implements AudioParts {
     const start = first > 0 ? this.#pages[first - 1]!.granule : 0;
     if (this.#pages[last]!.granule - start > MAX_STRETCH * (to - from)) return NO_PART;
     return { bytes: await this.#cut(first, last, start), units, early: from - start };
-  }
-
-  /** La página en la que acaba esa muestra, o −1 si no se llega: algo está roto. */
-  async #reach(frame: number): Promise<number> {
-    for (let i = 0; ; i++) {
-      if (i === this.#pages.length) {
-        const page = await readPage(this.#reader, this.#next);
-        if (page?.serial !== this.#serial) return -1;
-        this.#pages.push(page);
-        this.#next += page.bytes;
-      }
-      if (this.#pages[i]!.granule - this.#stream.skip >= frame) return i;
-    }
   }
 
   /** ¿Se puede empezar en esta página? Hay que saber qué muestra es, y que no sea después de `from`. */

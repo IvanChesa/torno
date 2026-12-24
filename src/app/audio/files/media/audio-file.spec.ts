@@ -146,12 +146,9 @@ describe('openAudioFile: MP3', () => {
     async (mark) => {
       // Un cuadro de 32 kbit/s cada uno: el tamaño cuadra con la cuenta.
       const count = 9000;
-      const tag = join(mark, be32(1), be32(count));
-      const bytes = join(
-        id3(300_000),
-        mp3Frame(0xfffb_9000, tag),
-        repeat(mp3Frame(0xfffb_1000), count),
-      );
+      const frames = repeat(mp3Frame(0xfffb_1000), count);
+      const tag = join(mark, be32(3), be32(count), be32(frames.length + 417));
+      const bytes = join(id3(300_000), mp3Frame(0xfffb_9000, tag), frames);
       const file = new MemoryFile(bytes);
       const result = await openAudioFile(file, ENOUGH);
       expect(result).toMatchObject({ seconds: (count * 1152) / 44_100 });
@@ -160,15 +157,35 @@ describe('openAudioFile: MP3', () => {
   );
 
   it('y la de VBRI', async () => {
-    const vbri = join('VBRI', zeros(10), be32(100));
-    const bytes = join(mp3Frame(0xfffb_9000, vbri), repeat(mp3Frame(), 100));
-    expect((await known(bytes)).seconds).toBeCloseTo(100 * MP3_SECONDS, 9);
+    const vbri = join('VBRI', zeros(6), be32(101 * 417), be32(100));
+    const file = new MemoryFile(
+      join(mp3Frame(0xfffb_9000, vbri), repeat(mp3Frame(), 100), zeros(500)),
+    );
+    const result = (await openAudioFile(file, ENOUGH)) as AudioFile;
+    expect(result.seconds).toBeCloseTo(100 * MP3_SECONDS, 9);
   });
 
   it('no se cree una cuenta que no cuadra con el tamaño', async () => {
-    const tag = join('Xing', be32(1), be32(10));
-    const bytes = join(mp3Frame(0xfffb_e000, tag), repeat(mp3Frame(0xfffb_e000), 499));
-    expect((await known(bytes)).seconds).toBeCloseTo(499 * MP3_SECONDS, 9);
+    const real = 499;
+    const bytes = (real + 1) * 417;
+    for (const [has, count, told] of [
+      // No dice lo que mide.
+      [1, real, bytes],
+      // Dice menos (hay otro archivo pegado) o más (se cortó al bajarlo).
+      [3, 300, 301 * 417],
+      [3, 900, 901 * 417],
+      // Tan pocos cuadros no pueden ocupar eso.
+      [3, 10, bytes],
+      [3, 0, bytes],
+    ] as const) {
+      for (const tag of [
+        join('Xing', be32(has), be32(count), be32(told)),
+        ...(has === 3 ? [join('VBRI', zeros(6), be32(told), be32(count))] : []),
+      ]) {
+        const file = join(mp3Frame(0xfffb_9000, tag), repeat(mp3Frame(), real));
+        expect((await known(file)).seconds).toBeCloseTo(real * MP3_SECONDS, 9);
+      }
+    }
   });
 
   it('se salta las etiquetas del principio, aunque haya varias o lleven pie', async () => {
@@ -309,14 +326,23 @@ const opus = (skip: number) =>
   join('OpusHead', Uint8Array.of(1, 2), le16(skip), le32(44_100), zeros(3));
 
 describe('openAudioFile: OGG', () => {
-  const music = (serial: number, granule: number | null) => oggPage(serial, granule, zeros(4000));
+  const page = (serial: number, granule: number | null) => oggPage(serial, granule, zeros(400));
+  /** Páginas de un paquete, hasta que la cuenta de muestras llega a `granule`. */
+  const music = (serial: number, granule: number, from = 0) => {
+    const count = Math.ceil((granule - from) / 5000);
+    const pages = Array.from({ length: count }, (_, i) =>
+      page(serial, Math.min(granule, from + 5000 * (i + 1))),
+    );
+    return join(...pages);
+  };
 
-  it('cuenta las muestras de la última página: Vorbis y Opus', async () => {
+  it('cuenta las muestras hasta la última página: Vorbis y Opus', async () => {
     const vorbisFile = join(
       oggPage(7, 0, vorbis(44_100), 2),
-      music(7, 44_100),
+      page(7, 0),
+      page(7, 0),
       music(7, 441_000),
-      music(7, null),
+      page(7, null),
     );
     expect(await info(vorbisFile)).toMatchObject({
       format: 'ogg',
@@ -325,7 +351,7 @@ describe('openAudioFile: OGG', () => {
       sampleRate: 44_100,
       channels: 2,
     });
-    const opusFile = join(oggPage(9, 0, opus(312), 2), music(9, 48_000), music(9, 480_312));
+    const opusFile = join(oggPage(9, 0, opus(312), 2), page(9, 0), music(9, 480_312));
     expect(await info(opusFile)).toMatchObject({
       mime: 'audio/ogg; codecs="opus"',
       seconds: 10,
@@ -337,19 +363,60 @@ describe('openAudioFile: OGG', () => {
     const file = join(
       oggPage(1, 0, join('\u0080theora', zeros(35)), 2),
       oggPage(2, 0, vorbis(48_000), 2),
-      music(1, 100),
+      page(1, 0),
+      page(2, 0),
+      page(2, 0),
+      page(1, 100),
       music(2, 96_000),
-      // Más de una ventana de vídeo detrás.
-      ...Array.from({ length: 40 }, (_, i) => music(1, 101 + i)),
+      ...Array.from({ length: 40 }, (_, i) => oggPage(1, 101 + i, zeros(4000))),
     );
     expect(await info(file)).toMatchObject({ seconds: 2 });
   });
 
+  it.each([
+    ['de otra pista', 8],
+    ['de una pista con el mismo número', 7],
+  ])('con otra música pegada detrás, %s, cuenta las dos', async (_, serial) => {
+    const one = (id: number, seconds: number, rate: number) =>
+      join(oggPage(id, 0, vorbis(rate), 2), page(id, 0), page(id, 0), music(id, seconds * rate));
+    const file = await known(join(one(7, 20, 44_100), one(serial, 5, 48_000), one(9, 7, 48_000)));
+    expect(file).toMatchObject({ seconds: 32, sampleRate: 44_100, parts: null });
+  });
+
+  it('si se empezó a grabar a media emisión, cuenta desde donde empieza', async () => {
+    const hour = 3600 * 48_000;
+    const file = await known(
+      join(oggPage(9, 0, opus(312), 2), page(9, 0), music(9, hour + 480_000, hour)),
+    );
+    // Lo que dura la primera página no se sabe: algo menos de una décima de más.
+    expect(Math.abs(file.seconds - 10)).toBeLessThan(0.1);
+    expect(file.parts).toBeNull();
+  });
+
+  it('roto por el medio, cuenta también lo de detrás; cortado al final, hasta donde llega', async () => {
+    const start = join(oggPage(9, 0, opus(0), 2), page(9, 0), music(9, 240_000));
+    const rest = music(9, 480_000, 240_000);
+    const broken = await known(join(start, new Uint8Array(100_000).fill(0x4f), rest));
+    expect(broken).toMatchObject({ seconds: 10, parts: null });
+    const cut = await known(join(start, rest.slice(0, -10)));
+    expect(cut.seconds).toBeCloseTo(475_000 / 48_000, 9);
+    expect(cut.parts).not.toBeNull();
+  });
+
+  it('al pasar de lo que cabe, deja de contar', async () => {
+    const file = new MemoryFile(
+      join(oggPage(9, 0, opus(0), 2), page(9, 0), music(9, 4 * 60 * 48_000)),
+    );
+    const result = await openAudioFile(file, 60);
+    expect((result as AudioFile).seconds).toBeGreaterThan(60);
+    expect(file.readBytes).toBeLessThan(file.size / 2);
+  });
+
   it('distingue lo dañado de lo que no conoce', async () => {
-    const speex = join(oggPage(3, 0, join('Speex   ', zeros(72)), 2), music(3, 8000));
+    const speex = join(oggPage(3, 0, join('Speex   ', zeros(72)), 2), page(3, 8000));
     expect(await info(speex)).toBe('format');
     expect(await info(oggPage(7, 0, vorbis(44_100), 2))).toBe('damaged');
     expect(await info(oggPage(7, 0, vorbis(44_100), 2).slice(0, 40))).toBe('damaged');
-    expect(await info(join(oggPage(7, 0, vorbis(0), 2), music(7, 100)))).toBe('damaged');
+    expect(await info(join(oggPage(7, 0, vorbis(0), 2), page(7, 100)))).toBe('damaged');
   });
 });

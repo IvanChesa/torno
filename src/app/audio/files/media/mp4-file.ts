@@ -1,7 +1,6 @@
 /** Los M4A: la música va en paquetes, y un índice dice dónde está cada uno. */
 import {
   MAX_PARTS,
-  NO_PART,
   text,
   TWO_32,
   uint64,
@@ -101,16 +100,17 @@ export async function openMp4(
     const codec = CODECS.get(text(about, 12));
     if (!codec) return 'format';
     const told = readDuration(header);
-    const seconds = told || (await fragmentedSeconds(reader, file, movie));
-    if (!(seconds > 0)) return 'damaged';
-    const whole = told > 0 && seconds <= enoughSeconds;
+    const length = told || (await fragmentedSeconds(reader, file, movie));
+    if (!(length > 0)) return 'damaged';
+    const edits = await readEdits(reader, movie, track, timescale(header), length);
+    const indexed = told > 0 && told <= enoughSeconds && edits.length < 2;
     return {
       format: 'm4a',
       mime: `audio/mp4; codecs="${codec}"`,
-      seconds,
+      seconds: edits.length > 0 ? edits.reduce((sum, edit) => sum + edit.seconds, 0) : length,
       sampleRate: about.getUint16(8 + 32),
       channels: about.getUint16(8 + 24),
-      parts: whole ? await openAac(reader, movie, track, about, header) : null,
+      parts: indexed ? await openAac(reader, movie, track, about, told, edits[0]) : null,
     };
   }
   return 'format';
@@ -149,10 +149,12 @@ async function fragmentedSeconds(reader: Reader, file: Box, movie: Box): Promise
 // --- AAC por partes --------------------------------------------------------------------------------
 
 const AAC_FRAME = 1024;
+/** Lo que puede apartarse lo que dura la pista de lo que suman sus paquetes, en segundos. */
+const LENGTH_TOLERANCE = 0.25;
 const AAC_RATES = [96, 88.2, 64, 48, 44.1, 32, 24, 22.05, 16, 12, 11.025, 8, 7.35];
-/** La cabecera que lleva delante cada paquete cuando va suelto (ADTS), y lo que cabe con ella. */
+/** La cabecera que lleva delante cada paquete cuando va suelto (ADTS), y lo que cabe detrás. */
 const ADTS_BYTES = 7;
-const MAX_ADTS_BYTES = 8191;
+const MAX_PACKET_BYTES = 8191 - ADTS_BYTES;
 
 interface AacConfig {
   readonly rateIndex: number;
@@ -165,18 +167,27 @@ async function openAac(
   movie: Box,
   track: Box,
   about: DataView,
-  header: DataView,
+  seconds: number,
+  edit: Edit | undefined,
 ): Promise<AudioParts | null> {
   const config = aacConfig(about);
-  const packets = config && (await readPackets(reader, track));
-  if (!packets) return null;
+  if (!config) return null;
   const sampleRate = 1000 * AAC_RATES[config.rateIndex]!;
   // Con otra cuenta (la mitad de paquetes, por ejemplo), es un AAC de los que se estiran.
-  const seconds = (packets.sizes.length * AAC_FRAME) / sampleRate;
-  if (Math.abs(seconds - readDuration(header)) > 0.25) return null;
-  const music =
-    (await readEdit(reader, movie, track, timescale(header), sampleRate)) ??
-    (await readAppleTag(reader, movie));
+  const packetsIn = (time: number) => (time * sampleRate) / AAC_FRAME;
+  const packets = await readPackets(
+    reader,
+    track,
+    packetsIn(seconds - LENGTH_TOLERANCE),
+    packetsIn(seconds + LENGTH_TOLERANCE),
+  );
+  if (!packets) return null;
+  const music = edit
+    ? {
+        skip: Math.round(edit.start * sampleRate),
+        frames: Math.round(edit.seconds * sampleRate),
+      }
+    : await readAppleTag(reader, movie);
   return {
     unit: AAC_FRAME,
     skip: music?.skip ?? 0,
@@ -221,8 +232,16 @@ interface Packets {
   readonly sizes: Uint32Array;
 }
 
-/** Dónde está cada paquete y cuánto mide: van en grupos, y hay una tabla para cada cosa. */
-async function readPackets(reader: Reader, track: Box): Promise<Packets | null> {
+/**
+ * Dónde está cada paquete y cuánto mide: van en grupos, y hay una tabla para cada cosa. `null` si no
+ * cuadran, o si los paquetes no son entre `least` y `most`: se mira antes de reservar nada.
+ */
+async function readPackets(
+  reader: Reader,
+  track: Box,
+  least: number,
+  most: number,
+): Promise<Packets | null> {
   const table = 'mdia/minf/stbl';
   const sizesView = await contentAt(reader, track, `${table}/stsz`, 12);
   const groupsView = await contentAt(reader, track, `${table}/stsc`, 8);
@@ -231,6 +250,7 @@ async function readPackets(reader: Reader, track: Box): Promise<Packets | null> 
   if (!sizesView || !groupsView || !placesView) return null;
   const same = sizesView.getUint32(4);
   const count = sizesView.getUint32(8);
+  if (count < least || count > most) return null;
   const groups = groupsView.getUint32(4);
   const places = placesView.getUint32(4);
   if (same === 0 && 12 + 4 * count > sizesView.byteLength) return null;
@@ -243,11 +263,13 @@ async function readPackets(reader: Reader, track: Box): Promise<Packets | null> 
     const entry = 8 + 12 * group;
     const last = group + 1 < groups ? groupsView.getUint32(entry + 12) - 1 : places;
     const inside = groupsView.getUint32(entry + 4);
+    if (inside === 0) return null;
     for (let place = groupsView.getUint32(entry); place <= last && packet < count; place++) {
       if (place < 1 || place > places) return null;
       let at = long ? uint64(long, 8 * place) : placesView.getUint32(4 + 4 * place);
       for (let i = 0; i < inside && packet < count; i++, packet++) {
         const size = same || sizesView.getUint32(12 + 4 * packet);
+        if (size > MAX_PACKET_BYTES) return null;
         offsets[packet] = at;
         sizes[packet] = size;
         at += size;
@@ -257,33 +279,45 @@ async function readPackets(reader: Reader, track: Box): Promise<Packets | null> 
   return packet === count && count > 0 ? { offsets, sizes } : null;
 }
 
-/** Las muestras que son música, sin lo que mete el codificador delante y detrás. */
-interface Music {
-  readonly skip: number;
-  readonly frames: number;
+/** Un tramo de la pista, en segundos. */
+interface Edit {
+  readonly start: number;
+  readonly seconds: number;
 }
 
-/** Lo suele decir el montaje de la pista (`elst`). */
-async function readEdit(
+/**
+ * El montaje de la pista (`elst`): los tramos que suenan. Lo normal es que haya uno y que solo quite
+ * lo que mete el codificador, pero también es la forma de recortar un archivo sin recodificarlo.
+ */
+async function readEdits(
   reader: Reader,
   movie: Box,
   track: Box,
   scale: number,
-  sampleRate: number,
-): Promise<Music | null> {
-  const edit = await contentAt(reader, track, 'edts/elst', 20);
+  length: number,
+): Promise<readonly Edit[]> {
+  const view = await contentAt(reader, track, 'edts/elst', 8);
   const header = await contentAt(reader, movie, 'mvhd', 24);
-  if (!edit || !header || edit.getUint32(4) !== 1 || scale === 0) return null;
-  const long = edit.getUint8(0) === 1;
-  if (long && edit.byteLength < 28) return null;
-  const duration = (long ? uint64(edit, 8) : edit.getUint32(8)) / timescale(header);
-  const start = (long ? uint64(edit, 16) : edit.getInt32(12)) / scale;
-  // Más de un segundo no es cosa del codificador: es otro tipo de montaje.
-  if (!(start >= 0 && start < 1)) return null;
-  return {
-    skip: Math.round(start * sampleRate),
-    frames: duration > 0 ? Math.round(duration * sampleRate) : Infinity,
-  };
+  const edits: Edit[] = [];
+  if (!view || !header) return edits;
+  const long = view.getUint8(0) === 1;
+  const size = long ? 20 : 12;
+  const count = Math.min(view.getUint32(4), MAX_PARTS, Math.floor((view.byteLength - 8) / size));
+  for (let i = 0; i < count; i++) {
+    const at = 8 + i * size;
+    // Los tramos vacíos dicen que empiezan en −1: aquí, mucho después del final.
+    const start = (long ? uint64(view, at + 8) : view.getUint32(at + 4)) / scale;
+    const told = (long ? uint64(view, at) : view.getUint32(at)) / timescale(header);
+    const seconds = Math.min(told || Infinity, length - start);
+    if (seconds > 0) edits.push({ start, seconds });
+  }
+  return edits;
+}
+
+/** Las muestras que son música, sin lo que mete el codificador delante y detrás. */
+interface Music {
+  readonly skip: number;
+  readonly frames: number;
 }
 
 /** Los programas de Apple lo apuntan en una etiqueta: tras unos ceros, lo de delante y la música. */
@@ -319,7 +353,6 @@ async function readAdts(
   let at = 0;
   for (let i = from; i < end; i++) {
     const size = ADTS_BYTES + sizes[i]!;
-    if (size > MAX_ADTS_BYTES) return NO_PART;
     bytes[at] = 0xff;
     bytes[at + 1] = 0xf1; // MPEG-4, sin suma de control
     bytes[at + 2] = (1 << 6) | (rateIndex << 2) | (channels >> 2); // perfil LC

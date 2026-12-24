@@ -115,8 +115,9 @@ describe('un MP3 por partes', () => {
     const count = 300;
     const lame = (name: string, delay: number, padding: number) =>
       join(name, zeros(21 - name.length), be32((delay << 20) | (padding << 8)));
+    const size = be32((count + 1) * mp3Frame().length);
     // Con los cuatro campos que puede haber antes: cuadros, bytes, índice y calidad.
-    const full = join('Xing', be32(15), be32(count), be32(0), zeros(100), be32(0));
+    const full = join('Xing', be32(15), be32(count), size, zeros(100), be32(0));
     const frames = numbered(count);
     const parts = await partsOf(
       join(mp3Frame(0xfffb_9000, join(full, lame('LAME3.100', 576, 1000))), ...frames),
@@ -126,13 +127,34 @@ describe('un MP3 por partes', () => {
     // El cuadro de la etiqueta no lleva música: no cuenta.
     expect((await parts.read(0, 2)).bytes).toEqual(join(...frames.slice(0, 2)));
 
-    const short = join('Info', be32(1), be32(count), lame('Lavc60.3', 1105, 47));
+    const short = join('Info', be32(3), be32(count), size, lame('Lavc60.3', 1105, 47));
     const other = await partsOf(join(mp3Frame(0xfffb_9000, short), ...frames));
     expect(other).toMatchObject({ skip: 1634, frames: count * MP3_SAMPLES - 1152 });
     // Sin decirlo, o con otra etiqueta, se queda como está.
-    const unknown = join('Info', be32(1), be32(count), lame('Otro', 1105, 47));
+    const unknown = join('Info', be32(3), be32(count), size, lame('Otro', 1105, 47));
     const plain = await partsOf(join(mp3Frame(0xfffb_9000, unknown), ...frames));
     expect(plain).toMatchObject({ skip: 0, frames: Infinity });
+  });
+
+  it('con otro archivo pegado detrás, da la música de los dos, tenga la carátula que tenga', async () => {
+    const one = (count: number) => {
+      const size = be32((count + 1) * mp3Frame().length);
+      const gaps = join('LAME3.100', zeros(12), be32((576 << 20) | (1000 << 8)));
+      const tag = join('Info', be32(15), be32(count), size, zeros(100), be32(0), gaps);
+      return { first: mp3Frame(0xfffb_9000, tag), frames: numbered(count) };
+    };
+    const [a, b] = [one(300), one(200)];
+    // Una carátula grande, con bytes que parecen principios de cuadro.
+    const cover = Uint8Array.from({ length: 600_000 }, (_, i) => [255, 251, 144, i % 251][i % 4]!);
+    cover.set(id3(cover.length - 10).slice(0, 10));
+    const bytes = join(id3(5000), a.first, ...a.frames, 'TAG', zeros(125), cover, b.first);
+    const file = await open(join(bytes, ...b.frames, 'TAG', zeros(125)));
+    // El cuadro de la etiqueta del segundo no lleva música, pero nadie más lo sabe: suena en silencio.
+    expect(file.seconds).toBeCloseTo((501 * MP3_SAMPLES) / 44_100, 9);
+    expect(file.parts).toMatchObject({ skip: 576 + 529, frames: Infinity });
+    const { bytes: heard, units } = await file.parts!.read(290, 520);
+    expect(units).toBe(211);
+    expect(heard).toEqual(join(...a.frames.slice(290), b.first, ...b.frames));
   });
 });
 
@@ -160,7 +182,17 @@ describe('un M4A por partes', () => {
   );
   const seconds = (PACKETS * 1024) / 44_100;
 
-  /** Un M4A con sus paquetes en grupos de 10 (y uno de 5 al final), con basura entre grupos. */
+  const emptyGroups = (count: number) => {
+    const groups = new Uint32Array(3 * count).map((_, i) => (i % 3 === 0 ? 1 : 0));
+    const view = new DataView(groups.buffer);
+    groups.slice().forEach((value, i) => view.setUint32(4 * i, value));
+    return box('stsc', be32(0), be32(count), new Uint8Array(groups.buffer));
+  };
+
+  /**
+   * Un M4A con sus paquetes en grupos de 10 (y uno de 5 al final), con basura entre grupos. `places`:
+   * sitios de más que dice tener.
+   */
   function m4a({
     config = STEREO_44,
     long = false,
@@ -176,6 +208,7 @@ describe('un M4A por partes', () => {
       join(be32(4), be32(13), be32(1)),
       join(be32(9), be32(5), be32(1)),
     ),
+    places: extra = 0,
   } = {}): Uint8Array {
     const counts = [10, 10, 10, 13, 13, 13, 13, 13, 5];
     const start = FTYP.length + 8;
@@ -193,9 +226,10 @@ describe('un M4A por partes', () => {
       }
       next += count;
     }
+    const count = be32(places.length + extra);
     const table = long
-      ? box('co64', be32(0), be32(places.length), ...places.map(be64))
-      : box('stco', be32(0), be32(places.length), ...places.map(be32));
+      ? box('co64', be32(0), count, ...places.map(be64), zeros(8 * extra))
+      : box('stco', be32(0), count, ...places.map(be32), zeros(4 * extra));
     const entry = audioEntry('mp4a', esds(config, long));
     const track = mp4Track('soun', header, { entry, tables: [sizes, groups, table], edit });
     const movie = box('moov', box('mvhd', zeros(12), be32(1000), zeros(84)), track, tags);
@@ -240,11 +274,47 @@ describe('un M4A por partes', () => {
       skip: 1024,
       frames: 88_200,
     });
-    // Un montaje de otra cosa (un trozo de una grabación, o varios) no se toca.
-    const far = box('edts', box('elst', be32(0), be32(1), be32(2000), be32(99_999), be32(65_536)));
-    expect(await partsOf(m4a({ edit: far }))).toMatchObject({ skip: 0, frames: Infinity });
-    const two = box('edts', box('elst', be32(0), be32(2), zeros(24)));
-    expect(await partsOf(m4a({ edit: two }))).toMatchObject({ skip: 0, frames: Infinity });
+  });
+
+  it('recortado sin recodificar, solo suena lo que dice el montaje', async () => {
+    /** Los tramos: lo que dura cada uno, en milésimas, y la muestra en la que empieza. */
+    const list = (...edits: [number, number][]) =>
+      box(
+        'edts',
+        box(
+          'elst',
+          be32(0),
+          be32(edits.length),
+          ...edits.map(([ms, start]) => join(be32(ms), be32(start), be32(65_536))),
+        ),
+      );
+    const cut = await open(m4a({ edit: list([800, 44_100]) }));
+    expect(cut.seconds).toBeCloseTo(0.8, 9);
+    expect(cut.parts).toMatchObject({ skip: 44_100, frames: 0.8 * 44_100 });
+    // Sin duración, o con más de lo que hay, va hasta el final.
+    for (const ms of [0, 9000]) {
+      const rest = await open(m4a({ edit: list([ms, 44_100]) }));
+      expect(rest.seconds).toBeCloseTo(seconds - 1, 4);
+      expect(rest.parts).toMatchObject({ skip: 44_100, frames: Math.round(rest.seconds * 44_100) });
+    }
+    // Un tramo vacío delante no es música.
+    const late = await open(m4a({ edit: list([5000, 0xffff_ffff], [800, 44_100]) }));
+    expect(late.seconds).toBeCloseTo(0.8, 9);
+    expect(late.parts).toMatchObject({ skip: 44_100 });
+    // Varios tramos: solo se puede entero, y dura lo que suman.
+    const two = await open(m4a({ edit: list([300, 0], [500, 66_150]) }));
+    expect(two.seconds).toBeCloseTo(0.8, 9);
+    expect(two.parts).toBeNull();
+    // Dice que son dos, pero solo está uno.
+    const short = box('edts', box('elst', be32(0), be32(2), be32(800), be32(1024), be32(65_536)));
+    expect(await partsOf(m4a({ edit: short }))).toMatchObject({ skip: 1024 });
+  });
+
+  it('de una grabación más larga que el límite, recortada, cuenta lo que suena', async () => {
+    const edit = box('edts', box('elst', be32(0), be32(1), be32(500), be32(44_100), be32(65_536)));
+    const file = await open(m4a({ edit }), 1);
+    expect(file.seconds).toBeCloseTo(0.5, 9);
+    expect(file.parts).toBeNull();
   });
 
   it('y en los de Apple, si lo dice su etiqueta', async () => {
@@ -278,18 +348,23 @@ describe('un M4A por partes', () => {
       { groups: box('stsc', be32(0), be32(1), be32(1), be32(1), be32(1)) },
     ],
     ['los grupos cortados', { groups: box('stsc', be32(0), be32(9), zeros(12)) }],
+    [
+      'un paquete que no cabe en su cabecera',
+      { sizes: box('stsz', be32(0), be32(9000), be32(100)) },
+    ],
+    // Los que siguen, hechos a mala idea: si se les cree, no hay memoria o tiempo que baste.
+    ['miles de millones de paquetes', { sizes: box('stsz', be32(0), be32(1), be32(0xffff_ffff)) }],
+    ['muchísimos grupos vacíos', { groups: emptyGroups(200_000), places: 200_000 }],
   ])('solo se puede entero con %s', async (_, options) => {
     expect((await open(m4a(options))).parts).toBeNull();
   });
 
-  it('todos los paquetes pueden medir lo mismo, y uno enorme no cabe en su cabecera', async () => {
-    const sizes = (size: number) => box('stsz', be32(0), be32(size), be32(PACKETS));
-    const parts = await partsOf(m4a({ sizes: sizes(150) }));
+  it('todos los paquetes pueden medir lo mismo', async () => {
+    const sizes = box('stsz', be32(0), be32(150), be32(PACKETS));
+    const parts = await partsOf(m4a({ sizes }));
     expect(unwrap((await parts.read(0, 3)).bytes).map((packet) => packet.length)).toEqual([
       150, 150, 150,
     ]);
-    const huge = await partsOf(m4a({ sizes: sizes(9000) }));
-    expect((await huge.read(0, 3)).units).toBe(0);
   });
 
   it('si ya se sabe que no cabe, no se lee su índice', async () => {
@@ -346,17 +421,37 @@ describe('un OGG por partes', () => {
     expect((await parts.read(200_000, 250_000)).units).toBe(0);
   });
 
-  it('se para donde se rompe, o donde se mete otra pista', async () => {
-    const { bytes } = oggFile({ codec: 'opus', packets: opus });
+  it('roto por el medio, o con otra pista o con otra música detrás, solo se puede entero', async () => {
+    const { bytes, frames } = oggFile({ codec: 'opus', packets: opus });
     const broken = bytes.slice();
     const middle = broken.findIndex((_, i) => i > 20_000 && isMark(broken, i));
     broken[middle] = 0;
     const other = join(bytes.slice(0, middle), oggPage(5, 100, zeros(10)), bytes.slice(middle));
     for (const file of [broken, other]) {
-      const parts = await partsOf(file);
-      expect((await parts.read(0, 90_000)).units).toBe(90_000);
-      expect((await parts.read(150_000, 400_000)).units).toBe(0);
+      const { parts, seconds } = await open(file);
+      expect(parts).toBeNull();
+      expect(seconds).toBeCloseTo(frames / 48_000, 9);
     }
+    for (const serial of [77, 78]) {
+      const radio = await open(
+        join(bytes, oggFile({ codec: 'opus', packets: opus, serial }).bytes),
+      );
+      expect(radio.parts).toBeNull();
+      expect(radio.seconds).toBeCloseTo((2 * frames) / 48_000, 9);
+    }
+  });
+
+  it('con la cuenta empezada, también; y si se cortó al bajarlo, da lo que hay', async () => {
+    const origin = 3600 * 48_000;
+    expect((await open(oggFile({ codec: 'opus', packets: opus, origin }).bytes)).parts).toBeNull();
+    const music = oggFile({ codec: 'vorbis', packets: vorbis });
+    const parts = await partsOf(music.bytes.slice(0, -100));
+    expect(parts.frames).toBeLessThan(music.frames);
+    expect(parts.frames).toBeGreaterThan(0.9 * music.frames);
+    const { bytes, units, early } = await parts.read(300_000, 1e9);
+    expect(units).toBe(parts.frames - 300_000);
+    const heard = decodeOgg(bytes).subarray(early, early + units);
+    expect(heard.findIndex((frame, i) => frame !== 300_000 + i)).toBe(-1);
   });
 
   it.each<[string, readonly Uint8Array[]]>([

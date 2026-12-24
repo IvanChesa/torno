@@ -9,18 +9,19 @@ import {
   type Reader,
 } from './audio-file';
 
-/** Hasta dónde se busca el primer cuadro después de las etiquetas. */
+/** Lo que se lee de una vez al buscar un cuadro: el primero no puede estar más lejos. */
 const SEARCH_BYTES = 262_144;
-/** Cuadros seguidos que tienen que casar para creer que esto es un MP3. */
+/** Cuadros seguidos que tienen que casar para creer que esto es un MP3, y lo que mide el mayor. */
 const FRAMES_TO_TRUST = 3;
+const MAX_FRAME_BYTES = 1441;
 const SAMPLE_RATES = [44_100, 48_000, 32_000];
 /** kbit/s de la capa III, en MPEG 1 y en MPEG 2 y 2.5. */
 const BITRATES_1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const BITRATES_2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 /** Lo que no cambia de un cuadro a otro: la versión, la capa y la frecuencia. */
 const SAME_STREAM = 0xfffe_0c00;
-/** Un MP3 no pasa de 320 kbit/s: con su tamaño se sabe cuánto dura como poco. */
-const MAX_BYTES_PER_SECOND = 40_000;
+/** Cuánto puede apartarse el archivo de lo que dice medir: detrás suelen ir otras etiquetas. */
+const SIZE_TOLERANCE = 1 / 16;
 /** Lo que tarda en salir una muestra de cualquier decodificador de MP3. */
 const DECODER_DELAY = 529;
 
@@ -70,19 +71,15 @@ export async function openMp3(
   if (first < 0) return tagsEnd > 0 ? 'damaged' : 'format';
   const frame = mp3Frame((await reader.view(first, 4))!.getUint32(0))!;
   const { samples, sampleRate, channels } = frame;
-  const seconds = (count: number) => (count * samples) / sampleRate;
   const told = await readCount(reader, first, frame);
   const parts = new Mp3Parts(reader, frame, told ? first + frame.bytes : first, told);
-  // Una cuenta que no cuadra con el tamaño (dos archivos pegados, por ejemplo) no vale.
-  const atLeast = (reader.size - first) / MAX_BYTES_PER_SECOND;
-  const trusted = told !== null && told.count > 0 && atLeast <= 1.25 * seconds(told.count);
-  const count = trusted
-    ? told.count
-    : await parts.find(Math.ceil((enoughSeconds * sampleRate) / samples) + 1);
+  // Si no dice cuántos cuadros hay, o no casa con el tamaño, se cuentan.
+  const count =
+    told?.count ?? (await parts.find(Math.ceil((enoughSeconds * sampleRate) / samples) + 1));
   return {
     format: 'mp3',
     mime: 'audio/mpeg',
-    seconds: seconds(count),
+    seconds: (count * samples) / sampleRate,
     sampleRate,
     channels,
     parts,
@@ -103,23 +100,32 @@ async function skipTags(reader: Reader): Promise<number> {
   return at;
 }
 
-/** El primer cuadro desde `from`, o −1: el que va seguido de otros que casan con él. */
-async function findFrame(reader: Reader, from: number): Promise<number> {
+/** De qué música es un cuadro. */
+const streamOf = (header: number) => (header & SAME_STREAM) >>> 0;
+
+/**
+ * El primer cuadro desde `from`, en lo que se lee de una vez: el que va seguido de otros que casan
+ * con él. −1 si no hay ninguno, o ninguno de esa música.
+ */
+async function findFrame(reader: Reader, from: number, stream?: number): Promise<number> {
   const length = Math.min(SEARCH_BYTES, reader.size - from);
   const view = length >= 4 ? await reader.view(from, length) : null;
   if (!view) return -1;
   for (let i = 0; i + 4 <= length; i++) {
     if (view.getUint8(i) !== 0xff) continue;
-    const first = mp3Frame(view.getUint32(i));
-    if (!first) continue;
-    let at = i;
-    let frame: Mp3Frame | null = first;
-    for (let count = 0; frame && count < FRAMES_TO_TRUST; count++) {
+    let frame = mp3Frame(view.getUint32(i));
+    if (!frame) continue;
+    const found = streamOf(frame.header);
+    if (stream !== undefined && found !== stream) continue;
+    for (let at = i, count = 0; frame && count < FRAMES_TO_TRUST; count++) {
       at += frame.bytes;
-      // Se acaba el archivo (o lo leído): con lo que ya casa, basta.
-      if (at + 4 > length) return from + i;
+      if (at + 4 > length) {
+        // Si se acaba el archivo, con lo que ya casa basta. Si solo se acaba lo leído, no.
+        if (from + length < reader.size) frame = null;
+        break;
+      }
       const next = view.getUint32(at);
-      frame = (next & SAME_STREAM) === (first.header & SAME_STREAM) ? mp3Frame(next) : null;
+      frame = streamOf(next) === found ? mp3Frame(next) : null;
     }
     if (frame) return from + i;
   }
@@ -128,8 +134,11 @@ async function findFrame(reader: Reader, from: number): Promise<number> {
 
 /** Lo que dice el primer cuadro cuando no lleva música, sino la cuenta de los demás. */
 interface Mp3Count {
-  /** Cuadros de música, o 0 si no lo dice. */
-  readonly count: number;
+  /**
+   * Cuadros de música, o `null` si no lo dice o no casa con el tamaño del archivo: detrás hay otro
+   * pegado, o se cortó al bajarlo.
+   */
+  readonly count: number | null;
   /** Muestras que mete el codificador delante y detrás, o −1 si no lo dice. */
   readonly delay: number;
   readonly padding: number;
@@ -140,9 +149,14 @@ async function readCount(
   first: number,
   { bytes, sideInfo }: Mp3Frame,
 ): Promise<Mp3Count | null> {
-  const view = await reader.view(first, Math.min(bytes, reader.size - first));
+  const size = reader.size - first;
+  const view = await reader.view(first, Math.min(bytes, size));
   if (!view) return null;
   const at32 = (at: number) => (at + 4 <= view.byteLength ? view.getUint32(at) : 0);
+  const countOf = (frames: number, told: number) => {
+    const fits = Math.abs(size - told) <= SIZE_TOLERANCE * told;
+    return fits && size <= MAX_FRAME_BYTES * frames ? frames : null;
+  };
   // La etiqueta de Xing y LAME va detrás de la información lateral (y de la suma de control, si hay).
   for (const at of [4 + sideInfo, 6 + sideInfo]) {
     const mark = text(view, at);
@@ -150,15 +164,16 @@ async function readCount(
     const has = at32(at + 4);
     // Cuatro campos que pueden estar o no: cuadros, bytes, índice y calidad.
     let lame = at + 8;
-    [4, 4, 100, 4].forEach((size, bit) => (lame += has & (1 << bit) ? size : 0));
+    [4, 4, 100, 4].forEach((length, bit) => (lame += has & (1 << bit) ? length : 0));
     const gaps = /^(LAME|Lav[cf])/.test(text(view, lame)) ? at32(lame + 21) >>> 8 : -1;
     return {
-      count: has & 1 ? at32(at + 8) : 0,
+      count: (has & 3) === 3 ? countOf(at32(at + 8), at32(at + 12)) : null,
       delay: gaps < 0 ? -1 : gaps >>> 12,
       padding: gaps < 0 ? -1 : gaps & 0xfff,
     };
   }
-  return text(view, 36) === 'VBRI' ? { count: at32(36 + 14), delay: -1, padding: -1 } : null;
+  if (text(view, 36) !== 'VBRI') return null;
+  return { count: countOf(at32(36 + 14), at32(36 + 10)), delay: -1, padding: -1 };
 }
 
 /** Cada parte, unos cuantos cuadros seguidos. Se van buscando a medida que se piden. */
@@ -178,13 +193,14 @@ class Mp3Parts implements AudioParts {
   constructor(reader: Reader, frame: Mp3Frame, start: number, told: Mp3Count | null) {
     this.#reader = reader;
     this.unit = frame.samples;
-    this.#stream = (frame.header & SAME_STREAM) >>> 0;
+    this.#stream = streamOf(frame.header);
     this.#next = start;
-    const gapless = told !== null && told.count > 0 && told.delay >= 0;
+    const gapless = told !== null && told.delay >= 0;
     this.skip = gapless ? told.delay + DECODER_DELAY : 0;
-    this.frames = gapless
-      ? Math.max(1, told.count * frame.samples - told.delay - told.padding)
-      : Infinity;
+    this.frames =
+      gapless && told.count !== null
+        ? Math.max(1, told.count * frame.samples - told.delay - told.padding)
+        : Infinity;
   }
 
   /** Busca cuadros hasta tener `count`, y dice cuántos hay. */
@@ -197,8 +213,13 @@ class Mp3Parts implements AudioParts {
         this.#sizes.push(size);
         this.#next = at + size;
       } else {
-        // Un tramo roto, o lo que va detrás de la música: si hay más cuadros como estos, se sigue.
-        const again = await findFrame(this.#reader, at + 1);
+        // Un tramo roto, las etiquetas de otro archivo pegado (con su carátula) o lo que va detrás de
+        // la música: si hay más cuadros como estos, se sigue.
+        const step = SEARCH_BYTES - (FRAMES_TO_TRUST + 1) * MAX_FRAME_BYTES;
+        let again = -1;
+        for (let from = at + 1; again < 0 && from < this.#reader.size; from += step) {
+          again = await findFrame(this.#reader, from, this.#stream);
+        }
         this.#next = again >= 0 && (await this.#sizeAt(again)) > 0 ? again : -1;
       }
     }
@@ -208,7 +229,7 @@ class Mp3Parts implements AudioParts {
   /** Lo que mide el cuadro que empieza ahí: 0 si no hay ninguno entero, o es de otra música. */
   async #sizeAt(at: number): Promise<number> {
     const header = (await this.#reader.view(at, 4))?.getUint32(0) ?? 0;
-    const frame = (header & SAME_STREAM) >>> 0 === this.#stream ? mp3Frame(header) : null;
+    const frame = streamOf(header) === this.#stream ? mp3Frame(header) : null;
     return frame && at + frame.bytes <= this.#reader.size ? frame.bytes : 0;
   }
 

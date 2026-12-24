@@ -17,6 +17,9 @@ export interface OggMusic {
   readonly extra?: number;
   /** Lo que hay en vez de las cabeceras que siguen a la primera. */
   readonly headers?: readonly Uint8Array[];
+  readonly serial?: number;
+  /** Por dónde iba la cuenta de muestras: distinta de cero si se empezó a grabar a media emisión. */
+  readonly origin?: number;
 }
 
 export interface OggPacket {
@@ -25,13 +28,12 @@ export interface OggPacket {
   readonly granule: number;
 }
 
-const SERIAL = 77;
 /** Muestras que quita el decodificador al principio de un Opus. */
 const OPUS_SKIP = 312;
 const HEADERS = { vorbis: 3, opus: 2 };
 
 export function oggFile(music: OggMusic): { bytes: Uint8Array; frames: number } {
-  const { codec, sampleRate = 48_000, packetBytes = 100, extra = 0 } = music;
+  const { codec, sampleRate = 48_000, packetBytes = 100, extra = 0, origin = 0 } = music;
   const skip = codec === 'opus' ? OPUS_SKIP : 0;
   const first =
     codec === 'opus'
@@ -46,11 +48,12 @@ export function oggFile(music: OggMusic): { bytes: Uint8Array; frames: number } 
   const packets = music.packets.map((frames, index): OggPacket => {
     const about = join(le32(index), le32(granule), le32(frames));
     granule += frames;
-    return { bytes: join(about, zeros(packetBytes - about.length)), granule };
+    return { bytes: join(about, zeros(packetBytes - about.length)), granule: origin + granule };
   });
   const total = granule - extra;
-  packets.push({ ...packets.pop()!, granule: total });
-  return { bytes: packOgg([first, ...others], packets, music.pageBytes), frames: total - skip };
+  packets.push({ ...packets.pop()!, granule: origin + total });
+  const bytes = packOgg([first, ...others], packets, music.pageBytes, music.serial);
+  return { bytes, frames: total - skip };
 }
 
 /** Mete unos paquetes en un OGG, detrás de los de sus cabeceras. */
@@ -58,14 +61,16 @@ export function packOgg(
   headers: readonly Uint8Array[],
   packets: readonly OggPacket[],
   pageBytes = 4096,
+  serial = 77,
 ): Uint8Array {
   const [first, ...others] = headers.map((bytes) => ({ bytes, granule: 0 }));
-  const head = [...toPages([first!], 0, 1, 2), ...toPages(others, 1, Infinity)];
-  return join(...head, ...toPages(packets, head.length, pageBytes, 0, 4));
+  const head = [...toPages(serial, [first!], 0, 1, 2), ...toPages(serial, others, 1, Infinity)];
+  return join(...head, ...toPages(serial, packets, head.length, pageBytes, 0, 4));
 }
 
 /** Reparte unos paquetes en páginas, numeradas desde `number`. */
 function toPages(
+  serial: number,
   packets: readonly OggPacket[],
   number: number,
   pageBytes: number,
@@ -81,7 +86,7 @@ function toPages(
     if (segments.length === 0) return;
     const count = granule < 0 ? new Uint8Array(8).fill(255) : le64(granule);
     const sizes = segments.map((segment) => segment.length);
-    const head = join('OggS', Uint8Array.of(0, flags), count, le32(SERIAL), le32(number++));
+    const head = join('OggS', Uint8Array.of(0, flags), count, le32(serial), le32(number++));
     pages.push(join(head, le32(0), Uint8Array.of(sizes.length, ...sizes), ...segments));
     segments = [];
     size = 0;

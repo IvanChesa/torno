@@ -23,7 +23,7 @@ export async function openAudioFile(
   if (mark === 'RIFF' || mark === 'RF64' || mark === 'BW64') {
     return text(head, 8) === 'WAVE' ? openWav(reader) : 'format';
   }
-  if (mark === 'OggS') return openOgg(reader);
+  if (mark === 'OggS') return openOgg(reader, enoughSeconds);
   if (text(head, 4) === 'ftyp') return openMp4(reader, enoughSeconds);
   return openMp3(reader, enoughSeconds);
 }
