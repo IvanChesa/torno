@@ -60,6 +60,8 @@ export class SongTrack {
 
   discHeld = false;
   #discHoldPosition = 0;
+  /** Muestras por vuelta, las de cuando se agarró: el tempo no mueve lo que la mano no mueve. */
+  #discTurnFrames = 0;
 
   level = DEFAULT_SONG_LEVEL;
   #gain = DEFAULT_SONG_LEVEL;
@@ -243,6 +245,7 @@ export class SongTrack {
     this.discHeld = true;
     const position = Math.max(0, Math.min(content.frames, this.positionAt(clock.beat)));
     this.#discHoldPosition = position;
+    this.#discTurnFrames = DISC_BEATS_PER_TURN * this.framesPerBeat;
     this.#fadeOut(this.changeFade);
     const voice = this.#acquire();
     voice.position = position;
@@ -253,8 +256,7 @@ export class SongTrack {
   /** Arrastrar: `turns` vueltas desde que se mantuvo. Una vuelta es un compás de la canción. */
   moveDisc(turns: number): void {
     if (!this.discHeld || this.#current < 0) return;
-    this.#voices[this.#current]!.discTarget =
-      this.#discHoldPosition + turns * DISC_BEATS_PER_TURN * this.framesPerBeat;
+    this.#voices[this.#current]!.discTarget = this.#discHoldPosition + turns * this.#discTurnFrames;
   }
 
   // --- Mezcla -------------------------------------------------------------------------------------

@@ -202,6 +202,25 @@ describe('cola y grabación', () => {
     expect(h.noticesOf('take-started')[0]?.value).toBe(51_280);
     expect(h.status().layers[1]!.pending).toBe(false);
   });
+
+  it('si lo que estaba en cola era quitar el único bucle, es una primera toma', () => {
+    const h = playing();
+    h.render(BEAT);
+    h.send({ type: 'set-sound', layer: 0, sound: null });
+    h.render(BEAT / 2);
+    h.send({ type: 'record', layer: 0, bars: 0, countIn: false, fitTempo: true });
+    h.render(BAR, tone(100));
+    expect(h.status().recording).toBe('recording');
+    h.send({ type: 'record', layer: 0, bars: 0, countIn: false, fitTempo: true });
+    h.render(BAR);
+    const content = h.core.layerContent(0)!;
+    expect(content).toMatchObject({ frames: BAR, lengthBeats: 4 });
+    // Y suena, con lo que haya en las demás capas.
+    h.send({ type: 'set-sound', layer: 1, sound: constantSound(RATE, 0.1) });
+    h.render(2 * BAR);
+    expect(maxJump(h.render(BAR).left)).toBeGreaterThan(1e-3);
+    expect(h.core.layerContent(1)).not.toBeNull();
+  });
 });
 
 describe('tomas libres', () => {

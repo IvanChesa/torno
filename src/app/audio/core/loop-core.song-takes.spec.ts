@@ -112,19 +112,45 @@ describe('la primera toma libre sobre una canción con tempo', () => {
     expect(peak(content.data, BAR - 49_000, BAR)).toBe(0);
   });
 
+  it('al pausar mientras completa su compás, acaba ahí: nada más entra en el bucle', () => {
+    for (const type of ['pause', 'stop'] as const) {
+      const h = playing(4);
+      h.send(record);
+      h.render(BAR - 50_000, () => 0.25);
+      h.send(record);
+      h.render(5000, () => 0.25);
+      expect(h.status().recording).toBe('recording');
+      h.send({ type });
+      h.render(2000, () => 0.25);
+      expect(h.status().recording).toBe('idle');
+      h.send({ type: 'set-tempo', bpm: 100 });
+      expect(h.core.bpm).toBe(100);
+      const content = h.core.layerContent(0)!;
+      expect(content.frames).toBe(BAR);
+      expect(content.data[BAR - 46_000]).toBeCloseTo(0.25, 6);
+      expect(peak(content.data, BAR - 44_000, BAR)).toBe(0);
+    }
+  });
+
   it('una doble pulsación no graba, y a los 60 s se cierra sola en el último compás que cabe', () => {
-    const h = playing(4);
-    h.send(record);
-    h.render(1000);
-    h.send(record);
-    h.render(1000);
-    expect(h.noticesOf('take-cancelled')).toEqual([
-      expect.objectContaining({ reason: 'too-short' }),
-    ]);
-    h.send(record);
-    h.render(61 * RATE);
-    // A 90 BPM, 22 compases son 58,7 s; con 23 se pasaría.
-    expect(h.core.layerContent(0)!.lengthBeats).toBe(88);
+    for (const [bpm, beats] of [
+      // A 90 BPM, 22 compases son 58,7 s; con 23 se pasaría.
+      [90, 88],
+      // A 101, un compás no son muestras enteras.
+      [101, 100],
+    ] as const) {
+      const h = playing(4, { bpm });
+      h.send(record);
+      h.render(1000);
+      h.send(record);
+      h.render(1000);
+      expect(h.noticesOf('take-cancelled')).toEqual([
+        expect.objectContaining({ reason: 'too-short' }),
+      ]);
+      h.send(record);
+      h.render(61 * RATE);
+      expect(h.core.layerContent(0)!.lengthBeats).toBe(beats);
+    }
   });
 
   it('con cuenta previa, empieza en un compás de la canción', () => {
@@ -173,11 +199,28 @@ describe('grabar sobre un archivo sin tempo', () => {
     expect(status.song.bpm).toBeCloseTo(120, 9);
     expect(status.song.position).toBeCloseTo(8, 6);
     expect(status.beat).toBeCloseTo(10, 6);
+    // Su primer compás sale de donde empezó la toma: el segundo 3, con compases de 2 s.
+    expect(status.song.barSeconds).toBeCloseTo(1, 6);
     // El dial mueve las dos a la vez.
     h.send({ type: 'set-tempo', bpm: 60 });
     h.render(RATE);
     expect(h.status().song.speed).toBeCloseTo(0.5, 9);
     expect(h.status().song.position).toBeCloseTo(8.5, 6);
+  });
+
+  it('y donde empezó la toma cuenta como un «1»: con otro más adelante, se afina el tempo', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-song', song: songData(100 * RATE, () => 0, { source: 'file' }) });
+    h.send({ type: 'play' });
+    h.render(3 * RATE);
+    h.send(record);
+    h.render(4 * RATE);
+    h.send(record);
+    h.render(8 * RATE);
+    expect(h.core.bpm).toBeCloseTo(120, 9);
+    // Cuatro compases después, el 1 llega un pelo tarde: la canción iba más despacio.
+    h.send({ type: 'mark-bar', beat: 16.2 });
+    expect(h.core.bpm).toBeCloseTo((120 * 16) / 16.2, 6);
   });
 
   it('también si se para antes de que la toma acabe de entrar', () => {
@@ -225,6 +268,47 @@ describe('durante una toma', () => {
     h.send({ type: 'set-level', layer: SONG_TRACK, level: 0.5 });
     h.send({ type: 'set-filter', layer: SONG_TRACK, amount: 0.5 });
     expect(h.status().song).toMatchObject({ loaded: 40, level: 0.5, filter: 0.5 });
+  });
+
+  it('si ya ha acabado y se pone «repetir», vuelve en su compás: ni la línea ni el tempo se mueven', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-song', song: songData(10 * BEAT, () => 0, { bpm: 90 }) });
+    h.send({ type: 'play' });
+    h.render(8 * BEAT);
+    h.send(record);
+    h.render(4.4 * BEAT, clock);
+    expect(h.status().song.ended).toBe(true);
+    h.send({ type: 'set-song-repeat', repeat: true });
+    h.render(BEAT, clock);
+    expect(h.core.beat).toBeCloseTo(13.4, 6);
+    h.render(3 * BEAT, clock);
+    expect(h.status().song).toMatchObject({ ended: false, pending: false, startBeat: 16 });
+    h.send(record);
+    h.render(BAR, clock);
+    // Dos compases, y cada muestra donde se tocó.
+    const content = h.core.layerContent(0)!;
+    expect(content).toMatchObject({ frames: 2 * BAR, lengthBeats: 8, offsetBeats: 0 });
+    const latency = h.core.outputLatency;
+    expect(content.data[BAR]!).toBeCloseTo(clock(3 * BAR + latency), 4);
+  });
+
+  it('una canción que esperaba no se lleva la línea de tiempo ni cambia el tempo', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0) }).send({ type: 'play' });
+    h.render(BEAT);
+    h.send({ type: 'set-song', song: songData(100 * RATE, () => 0, { bpm: 120 }) });
+    h.render(BEAT / 2);
+    // Se borra el bucle al que esperaba y se graba, sin dejar pasar ni un bloque.
+    h.send({ type: 'clear-layer', layer: 0 }).send(record);
+    h.render(3 * BEAT, clock);
+    expect(h.core.bpm).toBe(90);
+    expect(h.core.beat).toBeCloseTo(4.5, 6);
+    // Ha entrado en su compás, al tempo que había.
+    expect(h.status().song).toMatchObject({ pending: false, startBeat: 4 });
+    // Y desde ahí manda ella: la toma se queda en compases enteros, también a los 60 s.
+    h.render(61 * RATE, clock);
+    expect(h.core.layerContent(0)!.lengthBeats).toBe(88);
+    expect(h.core.layerContent(0)!.frames).toBe(22 * BAR);
   });
 
   it('si la canción acaba antes, la toma sigue y el transporte no se para', () => {
@@ -374,9 +458,11 @@ describe('el tempo y el 1 de un archivo', () => {
     expect(h.status().song).toMatchObject({ position: 6 * (2 / 3), bpm: 90, speed: 1 });
     expect(h.status().song.barSeconds).toBeCloseTo((1.5 * 2) / 3, 9);
     h.render(40 * BEAT);
-    // Y mucho después, otra vez el mismo, tarde.
-    h.send({ type: 'mark-bar', beat: 44.3 });
-    expect(h.status().beat).toBeCloseTo(44.5, 9);
+    // Y mucho después, otra vez el mismo, tarde; y una vez más, pronto.
+    for (const beat of [44.3, 43.8]) {
+      h.send({ type: 'mark-bar', beat });
+      expect(h.status().beat).toBeCloseTo(44.5, 9);
+    }
     expect(h.core.bpm).toBe(90);
   });
 
@@ -452,6 +538,19 @@ describe('sesiones y memoria', () => {
     h.send({ type: 'set-song', song: null });
     h.render(RATE);
     expect(h.core.memoryInUse).toBe(empty);
+  });
+
+  it('la que espera su compás también cuenta, además de la que suena', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0) }).send({ type: 'play' });
+    const empty = h.core.memoryInUse;
+    const frames = 60 * RATE;
+    h.send({ type: 'set-song', song: songData(frames, () => 0, { pages: [], bpm: 90 }) });
+    h.render(9 * BEAT);
+    expect(h.core.memoryInUse - empty).toBe(4 * frames);
+    h.send({ type: 'set-song', song: songData(frames, () => 0, { pages: [], bpm: 90 }) });
+    expect(h.status().song.pending).toBe(true);
+    expect(h.core.memoryInUse - empty).toBe(8 * frames);
   });
 
   it('si no cabe, suelta el deshacer más antiguo; si ni así, se rechaza', () => {

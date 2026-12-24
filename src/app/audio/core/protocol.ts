@@ -86,6 +86,8 @@ export type CoreCommand = Versioned &
     | { readonly type: 'clear-layer'; readonly layer: number }
     | { readonly type: 'undo'; readonly layer: number }
     | { readonly type: 'redo'; readonly layer: number }
+    /** Olvidar los pasos de deshacer más antiguos hasta ocupar `bytes`, o hasta que no quede ninguno. */
+    | { readonly type: 'trim-history'; readonly bytes: number }
     /** Mantener el disco: una capa o la canción (`SONG_TRACK`) se quedan quietas donde están. */
     | { readonly type: 'disc-hold'; readonly layer: number }
     /** Vueltas del disco desde que se mantuvo (1 vuelta = 1 compás; negativo = atrás). */
@@ -279,6 +281,8 @@ export interface CoreStatus extends Versioned {
   readonly song: SongStatus;
   /** Memoria de audio en uso, en bytes. */
   memoryBytes: number;
+  /** De ella, la que solo sirve para deshacer y rehacer: se puede soltar (`trim-history`). */
+  historyBytes: number;
   /** Ganancia mínima del limitador desde el último estado (1 = no ha limitado). */
   limiterGain: number;
   /** Avisos desde el último estado (los primeros `noticeCount`). */

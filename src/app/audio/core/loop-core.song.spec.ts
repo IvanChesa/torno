@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { SONG_PAGE_FRAMES, SONG_TRACK } from './constants';
 import {
+  BLOCK,
   constantSound,
   Harness,
   loopFrames,
@@ -12,6 +13,7 @@ import {
   songData,
   songPages,
   sound,
+  type CommandBody,
   type Rendered,
 } from './test-harness';
 
@@ -24,6 +26,33 @@ const tone =
   (hz: number, amplitude: number, rate = RATE) =>
   (frame: number, channel: 0 | 1) =>
     amplitude * Math.sin((2 * Math.PI * (channel === 0 ? hz : hz * 1.5) * frame) / rate);
+
+/**
+ * El tono de los tests «sin clic»: no da ciclos enteros por segundo. Con 220 Hz, en el segundo 1 la
+ * onda pasa por cero, y un corte seco no se vería.
+ */
+const HZ = 197.3;
+
+/** Un tono que entra y sale en 10 ms, como las canciones de verdad. */
+const edged =
+  (frames: number, amplitude = 0.3) =>
+  (frame: number): number =>
+    tone(HZ, amplitude)(frame, 0) * Math.min(1, frame / 480, (frames - frame) / 480);
+
+/** El mayor salto de los dos canales. */
+const jumpOf = (part: Rendered, from = 0): number =>
+  Math.max(maxJump(part.left, from), maxJump(part.right, from));
+
+/** Lo que queda sin los agudos (tres medias móviles de 16 muestras): ahí se ve un chasquido. */
+function lows(signal: Float32Array): Float32Array {
+  let out = signal;
+  for (let pass = 0; pass < 3; pass++) {
+    const from = out;
+    let sum = 0;
+    out = from.map((x, i) => (sum += x - (from[i - 16] ?? 0)) / 16);
+  }
+  return out.subarray(48);
+}
 
 /** Un impulso cada `every` muestras. */
 const pulses =
@@ -132,6 +161,64 @@ describe('poner una canción', () => {
     expect(h.status().song.pending).toBe(false);
   });
 
+  it('mientras espera, va con los bucles que haya: con otro más largo, a su vuelta; sin ninguno, ya', () => {
+    const waiting = (): Harness => {
+      const h = new Harness({ sampleRate: RATE });
+      h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0, 4) }).send({
+        type: 'play',
+      });
+      h.render(RATE);
+      h.send({ type: 'set-song', song: songData(20 * RATE, tone(200, 0.3), { bpm: 120 }) });
+      expect(h.status().song.pending).toBe(true);
+      return h;
+    };
+    const longer = waiting();
+    longer.send({ type: 'set-sound', layer: 1, sound: constantSound(RATE, 0, 8) });
+    longer.render(8 * 32_000);
+    expect(longer.status().song).toMatchObject({ pending: false, startBeat: 8 });
+    const alone = waiting();
+    alone.send({ type: 'clear-layer', layer: 0 });
+    alone.render(RATE);
+    // Sin bucles, como si se pusiera entonces: por el principio y a su tempo.
+    expect(alone.status().song).toMatchObject({ pending: false, position: 1 });
+    expect(alone.core.bpm).toBe(120);
+  });
+
+  it('si en ese mismo compás entra otro bucle, no lo pierde: tampoco al repetirse', () => {
+    const h = new Harness({ sampleRate: RATE });
+    const loop = (layer: number, beats: number) =>
+      h.send({ type: 'set-sound', layer, sound: constantSound(RATE, 0, beats) });
+    loop(0, 4).send({ type: 'play' });
+    h.render(RATE);
+    h.send({ type: 'set-song', song: songData(12 * 32_000, () => 0, { bpm: 90, repeat: true }) });
+    loop(1, 4);
+    h.renderUntil(5 * 32_000);
+    expect(h.noticesOf('sound-applied').at(-1)?.value).toBe(4 * 32_000);
+    expect(h.status().song).toMatchObject({ pending: false, startBeat: 4 });
+    h.renderUntil(15 * 32_000);
+    loop(2, 4);
+    h.renderUntil(17 * 32_000);
+    expect(h.noticesOf('sound-applied').at(-1)?.value).toBe(16 * 32_000);
+    expect(h.status().song.startBeat).toBe(16);
+  });
+
+  it('una orden que llega justo en la muestra en la que toca entrar no la retrasa una vuelta', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0, 4) });
+    h.send({ type: 'play' }).render(RATE);
+    h.send({ type: 'set-song', song: songData(12 * 32_000, () => 0, { bpm: 90, repeat: true }) });
+    // A 90 BPM, el pulso 4 es la muestra 128 000: la primera de un bloque.
+    h.renderUntil(4 * 32_000);
+    expect(h.status().song.pending).toBe(true);
+    h.send({ type: 'set-tempo', bpm: 90.5 }).render(BLOCK);
+    expect(h.status().song).toMatchObject({ pending: false, startBeat: 4 });
+    // Y al repetirse, igual: acaba en el pulso 16.
+    h.send({ type: 'set-tempo', bpm: 90 });
+    while (h.core.beat < 16 - 1e-6) h.render(1);
+    h.send({ type: 'set-tempo', bpm: 91 }).render(BLOCK);
+    expect(h.status().song.startBeat).toBe(16);
+  });
+
   it('con bucles parados, empieza con ellos por el principio', () => {
     const h = new Harness({ sampleRate: RATE });
     h.send({ type: 'set-sound', layer: 0, sound: beatLoop(RATE) }).send({ type: 'play' });
@@ -151,7 +238,7 @@ describe('poner una canción', () => {
 
   it('cambiar de canción mientras suena es un cruce, sin clic', () => {
     const h = new Harness({ sampleRate: RATE });
-    h.send({ type: 'set-song', song: songData(20 * RATE, tone(220, 0.4), { bpm: 90 }) });
+    h.send({ type: 'set-song', song: songData(20 * RATE, tone(HZ, 0.4), { bpm: 90 }) });
     h.send({ type: 'play' });
     const before = h.render(RATE);
     h.send({
@@ -162,20 +249,20 @@ describe('poner una canción', () => {
     expect(h.status().song.id).toBe('otra');
     expect(h.core.bpm).toBe(120);
     // La nueva entra ya a su volumen (parte de cero): durante el cruce suenan las dos.
-    const own = maxJump(before.right) + maxJump(after.right, RATE / 4);
-    expect(maxJump(after.right)).toBeLessThanOrEqual(own + CLICK_TOLERANCE);
+    const own = jumpOf(before) + jumpOf(after, RATE / 4);
+    expect(jumpOf(after)).toBeLessThanOrEqual(own + CLICK_TOLERANCE);
     // La que se quita se apaga del todo: en régimen, solo queda la nueva.
     expect(rms(after.left, RATE / 4)).toBeCloseTo(0.4 * Math.SQRT1_2, 2);
   });
 
   it('quitarla la apaga sin clic; sin nada más, el transporte se para', () => {
     const h = new Harness({ sampleRate: RATE });
-    h.send({ type: 'set-song', song: songData(20 * RATE, tone(220, 0.4), { bpm: 90 }) });
+    h.send({ type: 'set-song', song: songData(20 * RATE, tone(HZ, 0.4), { bpm: 90 }) });
     h.send({ type: 'play' });
     const before = h.render(RATE);
     h.send({ type: 'set-song', song: null });
     const after = h.render(RATE / 2);
-    expect(maxJump(after.right)).toBeLessThanOrEqual(maxJump(before.right) + CLICK_TOLERANCE);
+    expect(jumpOf(after)).toBeLessThanOrEqual(jumpOf(before) + CLICK_TOLERANCE);
     expect(peak(after.left, RATE / 20)).toBe(0);
     expect(h.core.transportState).toBe('stopped');
     expect(h.core.beat).toBe(0);
@@ -244,6 +331,8 @@ describe('la canción y el tempo', () => {
       h.send({ type: 'play' });
       expect(cycles(h.render(RATE).left)).toBeCloseTo(200, -1);
       h.send({ type: 'set-tempo', bpm: 135 });
+      // Y ninguna de las dos se mueve de donde iba.
+      expect(h.status().song.position).toBeCloseTo(1, 6);
       h.render(RATE / 10);
       expect(cycles(h.render(RATE).left)).toBeCloseTo(bpm > 0 ? 300 : 200, -1);
       expect(h.status().song.speed).toBeCloseTo(bpm > 0 ? 1.5 : 1, 9);
@@ -264,6 +353,21 @@ describe('la canción y el tempo', () => {
       expect(maxJump(right)).toBeLessThanOrEqual(own(240 / 90) + CLICK_TOLERANCE);
       expect(maxJump(right, RATE / 10)).toBeLessThanOrEqual(own(bpm / 90) + CLICK_TOLERANCE);
     }
+  });
+
+  it('lo que quita ese filtro se va y vuelve con un fundido, sin un chasquido', () => {
+    const h = new Harness({ sampleRate: RATE });
+    // A 1,2 veces su velocidad, 21 kHz ya no caben: el filtro los quita. A 1,16, todavía suenan.
+    h.send({ type: 'set-song', song: songData(20 * RATE, tone(21_000, 0.5), { bpm: 90 }) });
+    h.send({ type: 'play' }).send({ type: 'set-tempo', bpm: 104 });
+    h.render(RATE);
+    const clicks = [108, 104, 108, 104, 108, 104, 108, 104].map((bpm) => {
+      const before = h.render(3 * BLOCK).left;
+      h.send({ type: 'set-tempo', bpm });
+      return peak(lows(Float32Array.of(...before, ...h.render(RATE / 20).left)));
+    });
+    // Medido: con el fundido no llega a 0,004; en seco, pasa de 0,013.
+    expect(Math.max(...clicks)).toBeLessThan(0.007);
   });
 
   it('por encima de su velocidad, lo que se plegaría en la banda audible queda 60 dB abajo', () => {
@@ -388,6 +492,106 @@ describe('el final', () => {
     }
   });
 
+  it('los bucles que llegan o se van mientras suena cuentan para cuándo vuelve', () => {
+    const loop: CommandBody = { type: 'set-sound', layer: 0, sound: constantSound(RATE, 0) };
+    const clear: CommandBody = { type: 'clear-layer', layer: 0 };
+    const undo: CommandBody = { type: 'undo', layer: 0 };
+    const redo: CommandBody = { type: 'redo', layer: 0 };
+    const take: CommandBody = { type: 'record', layer: 0, bars: 2, countIn: false, fitTempo: true };
+    // Lo que se hace, con su pulso, y dónde vuelve. Dura tres compases: sin bucles, vuelve sin hueco;
+    // con uno de dos compases, cuando este da la vuelta.
+    const stories: readonly [readonly (readonly [number, CommandBody])[], number][] = [
+      [[], 12],
+      [[[1, loop]], 16],
+      [
+        [
+          [1, loop],
+          [5, clear],
+        ],
+        12,
+      ],
+      [
+        [
+          [1, loop],
+          [5, clear],
+          [6, undo],
+        ],
+        16,
+      ],
+      [
+        [
+          [1, loop],
+          [5, clear],
+          [6, undo],
+          [7, redo],
+        ],
+        12,
+      ],
+      [[[0, take]], 16],
+    ];
+    for (const [actions, expected] of stories) {
+      const h = new Harness({ sampleRate: RATE });
+      const first = (frame: number): number => (frame === 0 ? 0.9 : 0);
+      const song = songData(12 * beat, first, { bpm: 90, repeat: true });
+      h.send({ type: 'set-song', song }).send({ type: 'play' });
+      for (const [at, command] of actions) {
+        h.renderUntil(at * beat);
+        h.send(command);
+      }
+      h.renderUntil(8 * beat);
+      const [again] = onsets(h.render(12 * beat).left, 0.5);
+      expect(8 * beat + again! - h.core.outputLatency).toBe(expected * beat);
+    }
+  });
+
+  it('soltar el disco en el final, con un bucle: vuelve entera, en su compás y sin clic', () => {
+    const frames = 20 * beat;
+    for (const bpm of [90, 0]) {
+      for (let step = 0; step < 8; step++) {
+        const h = new Harness({ sampleRate: RATE });
+        h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0) });
+        h.send({ type: 'set-song', song: songData(frames, edged(frames), { bpm, repeat: true }) });
+        h.send({ type: 'play' });
+        const own = jumpOf(h.render(Math.round((4 + 0.97 * step) * beat)));
+        h.send({ type: 'disc-hold', layer: SONG_TRACK }).send({ type: 'disc-move', turns: 100 });
+        h.render(RATE);
+        const released = h.core.beat;
+        h.send({ type: 'disc-release' });
+        const after = h.render(14 * beat);
+        const { startBeat } = h.status().song;
+        expect(startBeat).toBeGreaterThan(released - 1e-3);
+        if (bpm > 0) expect(startBeat % 8).toBeCloseTo(0, 9);
+        expect(jumpOf(after)).toBeLessThanOrEqual(own + CLICK_TOLERANCE);
+      }
+    }
+  });
+
+  it('si se va el bucle al que esperaba para repetirse, vuelve en el compás siguiente, entera', () => {
+    // Dura 17,45 pulsos: con el bucle de 8 volvería en el 24.
+    const frames = Math.round(17.45 * beat);
+    for (const next of [
+      { type: 'set-tempo', bpm: 91 },
+      { type: 'set-song-repeat', repeat: true },
+      { type: 'clear-layer', layer: 1 },
+    ] as const) {
+      const h = new Harness({ sampleRate: RATE });
+      h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, 0) });
+      h.send({
+        type: 'set-song',
+        song: songData(frames, edged(frames), { bpm: 90, repeat: true }),
+      });
+      h.send({ type: 'play' });
+      const own = jumpOf(h.render(4 * beat));
+      h.renderUntil(Math.round(21.3 * beat));
+      h.send({ type: 'clear-layer', layer: 0 });
+      h.render(2400);
+      h.send(next);
+      const after = h.render(4 * beat);
+      expect(h.status().song.startBeat).toBeCloseTo(24, 9);
+      expect(jumpOf(after)).toBeLessThanOrEqual(own + CLICK_TOLERANCE);
+    }
+  });
+
   it('un archivo sin tempo se repite en cuanto acaba', () => {
     const h = new Harness({ sampleRate: RATE });
     const frames = 54_321;
@@ -465,11 +669,9 @@ describe('reproducir, pausar y parar', () => {
 });
 
 describe('el disco', () => {
-  const jumpOf = (part: Rendered): number => maxJump(part.right);
-
   it('la congela donde está; al soltarla sin bucles, sigue desde ahí', () => {
     const h = new Harness({ sampleRate: RATE });
-    h.send({ type: 'set-song', song: songData(60 * RATE, tone(220, 0.4), { bpm: 90 }) });
+    h.send({ type: 'set-song', song: songData(60 * RATE, tone(HZ, 0.4), { bpm: 90 }) });
     h.send({ type: 'play' });
     const before = h.render(RATE);
     h.send({ type: 'disc-hold', layer: SONG_TRACK });
@@ -508,27 +710,62 @@ describe('el disco', () => {
   });
 
   it('con bucles sonando, salta vueltas enteras: sigue en compás y cerca de donde se deja', () => {
-    const h = new Harness({ sampleRate: RATE });
     const beat = 32_000;
-    h.send({ type: 'set-sound', layer: 0, sound: beatLoop(RATE) });
-    h.send({ type: 'set-pan', layer: 0, pan: -1 });
     const song = songData(200 * beat, (f, channel) => (channel === 1 ? pulses(beat)(f) : 0), {
       bpm: 90,
     });
-    h.send({ type: 'set-song', song }).send({ type: 'play' });
-    h.render(10 * beat);
-    h.send({ type: 'disc-hold', layer: SONG_TRACK }).send({ type: 'disc-move', turns: 8.3 });
+    // Más de cuatro vueltas del bucle, y menos de cinco: cerca de unas y de otras.
+    for (const turns of [8.9, 9.6]) {
+      const h = new Harness({ sampleRate: RATE });
+      h.send({ type: 'set-sound', layer: 0, sound: beatLoop(RATE) });
+      h.send({ type: 'set-pan', layer: 0, pan: -1 });
+      h.send({ type: 'set-song', song }).send({ type: 'play' });
+      h.render(10 * beat);
+      h.send({ type: 'disc-hold', layer: SONG_TRACK }).send({ type: 'disc-move', turns });
+      h.render(RATE);
+      const dropped = h.status().song.position;
+      h.send({ type: 'disc-release' });
+      const { left, right } = h.render(6 * beat);
+      const loop = onsets(left, 0.2);
+      const track = onsets(right, 0.2, 1000).filter((at) => at > 2000);
+      expect(track.length).toBeGreaterThan(3);
+      for (const at of track) expect(loop.some((x) => Math.abs(x - at) <= 1)).toBe(true);
+      // Lo más lejos que puede quedar: media vuelta del bucle, 4 pulsos.
+      const moved = h.status().song.position - 6 * (60 / 90) - dropped;
+      expect(Math.abs(moved)).toBeLessThanOrEqual(4 * (60 / 90) + 0.05);
+    }
+  });
+
+  it('con un bucle de cuatro compases y otro de dos, no se queda a contrapié de ninguno', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-sound', layer: 0, sound: beatLoop(RATE) });
+    h.send({ type: 'set-sound', layer: 1, sound: beatLoop(RATE, 16) });
+    h.send({ type: 'set-song', song: songData(130 * RATE, tone(HZ, 0.1), { bpm: 90 }) });
+    h.send({ type: 'play' });
+    for (const turns of [1, 2, 3.2, -0.8]) {
+      h.render(RATE);
+      h.send({ type: 'disc-hold', layer: SONG_TRACK }).send({ type: 'disc-move', turns });
+      h.render(RATE);
+      h.send({ type: 'disc-release' });
+      h.render(RATE / 10);
+      // Empezó con la vuelta del corto: siempre se mueve en vueltas suyas.
+      const { startBeat } = h.status().song;
+      expect(startBeat).toBeCloseTo(8 * Math.round(startBeat / 8), 9);
+    }
+  });
+
+  it('a un archivo sin tempo, agarrado, el dial no lo mueve', () => {
+    const h = new Harness({ sampleRate: RATE });
+    h.send({ type: 'set-song', song: songData(60 * RATE, tone(HZ, 0.4), { source: 'file' }) });
+    h.send({ type: 'play' });
+    h.render(5 * RATE);
+    h.send({ type: 'disc-hold', layer: SONG_TRACK }).send({ type: 'disc-move', turns: 2 });
     h.render(RATE);
-    const dropped = h.status().song.position;
-    h.send({ type: 'disc-release' });
-    const { left, right } = h.render(6 * beat);
-    const loop = onsets(left, 0.2);
-    const track = onsets(right, 0.2, 1000).filter((at) => at > 2000);
-    expect(track.length).toBeGreaterThan(3);
-    for (const at of track) expect(loop.some((x) => Math.abs(x - at) <= 1)).toBe(true);
-    // Lo más lejos que puede quedar: media vuelta del bucle, 4 pulsos.
-    const moved = h.status().song.position - 6 * (60 / 90) - dropped;
-    expect(Math.abs(moved)).toBeLessThanOrEqual(4 * (60 / 90) + 0.05);
+    const held = h.status().song.position;
+    expect(held).toBeCloseTo(5 + (8 * 60) / 90, 2);
+    h.send({ type: 'set-tempo', bpm: 120 }).send({ type: 'disc-move', turns: 2 });
+    h.render(RATE);
+    expect(h.status().song.position).toBeCloseTo(held, 3);
   });
 
   it('con el transporte parado también se arrastra, y al reproducir suena desde donde se deja', () => {
@@ -549,6 +786,53 @@ describe('el disco', () => {
     h.send({ type: 'play' });
     h.render(RATE);
     expect(h.status().song.position).toBeCloseTo(dropped + 1, 6);
+  });
+
+  it('dejarla en el final, en pausa: «Reproducir» y «Grabar» la traen desde el principio', () => {
+    const start: readonly [CommandBody, number][] = [
+      [{ type: 'play' }, 0],
+      [{ type: 'record', layer: 0, bars: 0, countIn: false, fitTempo: true }, 0],
+      // Con cuenta previa: cuatro pulsos a 90 BPM, y desde el primer compás.
+      [{ type: 'record', layer: 0, bars: 0, countIn: true, fitTempo: true }, (4 * 60) / 90],
+    ];
+    for (const [command, wait] of start) {
+      const h = new Harness({ sampleRate: RATE });
+      const song = songData(10 * RATE, tone(HZ, 0.4), { bpm: 90 });
+      h.send({ type: 'set-song', song }).send({ type: 'play' });
+      h.render(RATE);
+      h.send({ type: 'pause' });
+      h.render(RATE / 10);
+      h.send({ type: 'disc-hold', layer: SONG_TRACK }).send({ type: 'disc-move', turns: 100 });
+      h.render(RATE);
+      h.send({ type: 'disc-release' });
+      h.render(RATE / 10);
+      expect(h.status().song.position).toBeCloseTo(10, 3);
+      h.send(command);
+      // Vuelve al principio al pulsar, sin esperar a que acabe la cuenta.
+      expect(h.status().song.position).toBeLessThan(0.01);
+      h.render((wait + 0.5) * RATE);
+      expect(h.core.transportState).toBe('playing');
+      expect(h.status().song.position).toBeCloseTo(0.5, 3);
+      expect(h.noticesOf('song-ended')).toHaveLength(0);
+    }
+  });
+
+  it('otra canción mientras se arrastra la de antes, en pausa y con el brazo movido: sin clic', () => {
+    const h = new Harness({ sampleRate: RATE });
+    const loud = (id: string) => songData(20 * RATE, tone(1000, 0.6), { bpm: 90, filter: 0.8, id });
+    h.send({ type: 'set-song', song: loud('una') }).send({ type: 'play' });
+    h.render(RATE);
+    h.send({ type: 'pause' });
+    h.render(RATE / 10);
+    h.send({ type: 'disc-hold', layer: SONG_TRACK });
+    let turns = 0;
+    let own = 0;
+    for (let i = 0; i < 40; i++) {
+      h.send({ type: 'disc-move', turns: (turns += 0.0075) });
+      own = Math.max(own, jumpOf(h.render(960)));
+    }
+    h.send({ type: 'set-song', song: loud('otra') });
+    expect(jumpOf(h.render(RATE / 10))).toBeLessThanOrEqual(own + CLICK_TOLERANCE);
   });
 
   it('agarrarla sin canción se rechaza, y ponerla o quitarla con el disco agarrado lo suelta', () => {
@@ -609,9 +893,11 @@ describe('volumen y filtro', () => {
     h.render(RATE / 2);
     h.send({ type: 'set-filter', layer: SONG_TRACK, amount: 1 });
     const closing = h.render(RATE / 2);
-    expect(maxJump(closing.left)).toBeLessThanOrEqual(2 * maxJump(full.left) + CLICK_TOLERANCE);
-    // 4 kHz por un paso bajo de 150 Hz y 2 polos: 57 dB menos.
-    expect(20 * Math.log10(rms(closing.left, RATE / 4) / (0.4 * Math.SQRT1_2))).toBeLessThan(-50);
+    expect(jumpOf(closing)).toBeLessThanOrEqual(2 * jumpOf(full) + CLICK_TOLERANCE);
+    // 4 kHz por un paso bajo de 150 Hz y 2 polos: 57 dB menos. El canal derecho, a 6 kHz, más aún.
+    for (const channel of [closing.left, closing.right]) {
+      expect(20 * Math.log10(rms(channel, RATE / 4) / (0.4 * Math.SQRT1_2))).toBeLessThan(-50);
+    }
     expect(h.status().song.filter).toBe(1);
     expect(h.status().layers.every((layer) => layer.filter === 0 && layer.level === 1)).toBe(true);
     // Al quitarla, la siguiente entra sin el filtro de esta.

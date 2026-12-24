@@ -74,8 +74,8 @@ export const ANCHOR_FRAMES = 128;
  * acordes empiezan con los de los bucles de dos compases, que son los de la colección.
  */
 const MAX_SONG_GRID = 2 * BEATS_PER_BAR;
-/** Hueco que se perdona entre el final de la canción y el compás en el que se repite. */
-const REPEAT_TOLERANCE_SECONDS = 0.02;
+/** Lo que se perdona en el final de una canción: un hueco que no se oye o un resto que no compensa. */
+const END_TOLERANCE_SECONDS = 0.02;
 /** Compases que tiene que haber entre dos «1» marcados a mano para afinar el tempo con ellos. */
 const REFINE_BARS = 4;
 /** Pulsos que puede caer del compás previsto: más es que se ha marcado otro pulso, no otro compás. */
@@ -162,6 +162,7 @@ export class LoopCore {
   readonly #memoryBudget: number;
   readonly #fixedBytes: number;
   #memoryBytes = 0;
+  #historyBytes = 0;
   #memoryDirty = true;
 
   #transportStateValue: TransportState = 'stopped';
@@ -411,14 +412,17 @@ export class LoopCore {
       case 'clear-layer': {
         const channel = this.#channelAt(command.layer);
         if (!channel) return 'range';
-        channel.pendingActive = false;
-        channel.pendingContent = null;
+        channel.dropPending();
         this.#applyContent(command.layer, null);
         return;
       }
       case 'undo':
       case 'redo':
         return this.#moveHistory(command.layer, command.type === 'undo');
+      case 'trim-history':
+        if (!isNumberIn(command.bytes, 0, Infinity)) return 'range';
+        this.#trimHistory(command.bytes);
+        return;
       case 'disc-hold': {
         const channel = this.#channelAt(command.layer);
         const song = command.layer === SONG_TRACK;
@@ -541,11 +545,10 @@ export class LoopCore {
       channel.pendingContent = content;
       channel.pendingBeat = nextBarAfter(this.#transport.beat);
       channel.pendingFrame = this.#transport.frameAtBeat(channel.pendingBeat);
-      this.#memoryDirty = true;
+      this.#loopsChanged();
       return;
     }
-    channel.pendingActive = false;
-    channel.pendingContent = null;
+    channel.dropPending();
     this.#applyContent(layer, content);
     this.#notify('sound-applied', layer, this.#transport.frame);
   }
@@ -564,10 +567,9 @@ export class LoopCore {
   #moveHistory(layer: number, undo: boolean): Refusal {
     const channel = this.#channelAt(layer);
     if (!channel) return 'range';
+    this.#loopsChanged();
     if (undo && channel.pendingActive) {
-      channel.pendingActive = false;
-      channel.pendingContent = null;
-      this.#memoryDirty = true;
+      channel.dropPending();
       return;
     }
     const moved = undo ? channel.history.undo() : channel.history.redo();
@@ -606,11 +608,19 @@ export class LoopCore {
     if (!Array.isArray(pages) || !content.append(pages)) return 'invalid';
   }
 
+  /** ¿Puede la canción mover la línea de tiempo? Ni con bucles ni con una toma colocada en ella. */
+  #timelineFree(): boolean {
+    const { startBeat } = this.#recorder;
+    return this.#loopBeats() === 0 && startBeat !== startBeat;
+  }
+
   /** La canción entra ya o, con bucles sonando (o mientras se apaga la salida), espera su momento. */
   #placeSong(entry: SongEntry): void {
     const track = this.#song;
     const state = this.#transportStateValue;
-    if (state === 'stopped' || (state === 'playing' && this.#loopBeats() === 0)) {
+    if (
+      state === 'playing' ? this.#timelineFree() : state === 'stopped' && !this.#recorder.active
+    ) {
       this.#startSong(entry);
       return;
     }
@@ -631,7 +641,7 @@ export class LoopCore {
     this.#dropSongDisc();
     if (content.bpm > 0 && this.#loopBeats() === 0) transport.setTempo(content.bpm);
     track.put(entry, transport.bpm);
-    if (this.#transportStateValue === 'stopped') track.settle();
+    if (this.#transportStateValue === 'stopped' && !track.hasDiscVoice()) track.settle();
     // El primer compás de la canción, en el pulso 0 (lo que haya antes, en los pulsos negativos).
     track.startBeat = entry.startBeat ?? -content.barFrame / track.framesPerBeat;
     this.#relocate(track.startBeat);
@@ -643,7 +653,7 @@ export class LoopCore {
     const track = this.#song;
     const entry = track.pending!;
     const beat = track.pendingBeat;
-    if (beat !== beat || this.#loopBeats() === 0) {
+    if (beat !== beat || this.#timelineFree()) {
       track.pending = null;
       this.#startSong(entry);
       return;
@@ -654,9 +664,14 @@ export class LoopCore {
     this.#enterSong();
   }
 
-  #enterSong(): void {
+  /** La voz de la canción empieza (o vuelve a empezar) donde toca ahora. */
+  #cueSong(fade?: Float32Array): void {
     this.#transport.writeClock(this.#clock);
-    this.#song.enter(this.#clock);
+    this.#song.enter(this.#clock, fade);
+  }
+
+  #enterSong(): void {
+    this.#cueSong();
     this.#scheduleDirty = true;
     this.#memoryDirty = true;
     this.#notify('song-started', -1, this.#transport.frame);
@@ -668,13 +683,18 @@ export class LoopCore {
     this.#song.discHeld = false;
   }
 
+  /** Cada cuántos pulsos puede entrar la canción, o saltar: con los bucles, de vuelta en vuelta. */
+  #songGrid(): number {
+    const loop = this.#loopBeats();
+    if (loop === 0 || loop % BEATS_PER_BAR !== 0) return BEATS_PER_BAR;
+    return loop < MAX_SONG_GRID ? loop : MAX_SONG_GRID;
+  }
+
   /** Pulso en el que entra `content` a partir de `from`: su primer compás cae con los bucles. */
   #songStart(from: number, content: SongContent): number {
     const bpm = content.bpm > 0 ? content.bpm : this.#transport.bpm;
     const lead = (content.barFrame * bpm) / (60 * this.sampleRate);
-    const loop = this.#loopBeats();
-    const whole = loop > 0 && loop % BEATS_PER_BAR === 0;
-    const grid = !whole ? BEATS_PER_BAR : loop <= MAX_SONG_GRID ? loop : MAX_SONG_GRID;
+    const grid = this.#songGrid();
     return Math.ceil((from + lead) / grid) * grid - lead;
   }
 
@@ -717,14 +737,12 @@ export class LoopCore {
       // Sin bucles que la esperen, es la línea de tiempo la que va a donde está la canción.
       this.#relocate(track.startBeat + position / track.framesPerBeat);
     } else {
-      // Con bucles sonando, la canción salta vueltas enteras de su compás: la más cercana.
-      const loop = this.#loopBeats();
-      const grid = loop % BEATS_PER_BAR === 0 && loop <= MAX_SONG_GRID ? loop : BEATS_PER_BAR;
+      // Con bucles sonando, la canción salta vueltas enteras de ellos: hasta la más cercana.
+      const grid = this.#songGrid();
       const away = track.positionAt(transport.beat) - position;
       track.startBeat += Math.round(away / track.framesPerBeat / grid) * grid;
     }
-    transport.writeClock(this.#clock);
-    track.enter(this.#clock, track.releaseFade);
+    this.#cueSong(track.releaseFade);
     this.#scheduleDirty = true;
   }
 
@@ -842,6 +860,7 @@ export class LoopCore {
 
   #startTransport(): void {
     if (this.#transportStateValue === 'playing') return;
+    if (this.#atSongEnd()) this.#rewind();
     this.#transportStateValue = 'playing';
     this.#transportGain.start(1);
     this.#stopAfterFade = false;
@@ -849,6 +868,14 @@ export class LoopCore {
     // Si esperaba a que se apagara la salida, que ya no se apaga, se coloca ahora.
     const song = this.#song.pending;
     if (song) this.#placeSong(song);
+  }
+
+  /** ¿Se ha dejado la canción en su final (con el disco), sin nada más que suene? */
+  #atSongEnd(): boolean {
+    const { content, pending } = this.#song;
+    if (!content || pending || this.#loopBeats() > 0) return false;
+    const left = content.frames - this.#song.positionAt(this.#transport.beat);
+    return left <= END_TOLERANCE_SECONDS * this.sampleRate;
   }
 
   /** Pausar (o parar y volver al pulso 0): cierra la toma o cancela la cuenta previa. */
@@ -893,8 +920,7 @@ export class LoopCore {
       this.#transport.locate(track.startBeat);
       track.ended = false;
       // La voz calla al llegar al final: hace falta otra, que espera en el principio.
-      this.#transport.writeClock(this.#clock);
-      track.enter(this.#clock);
+      this.#cueSong();
     }
     this.#generation++;
     this.#timelineMoved();
@@ -926,18 +952,27 @@ export class LoopCore {
   #scheduleSong(): void {
     const transport = this.#transport;
     const track = this.#song;
-    if (track.pending && track.pendingBeat === track.pendingBeat) {
+    const { content, pending } = track;
+    const now = transport.beat;
+    // Lo que toca justo en esta muestra aún no ha pasado: dos de margen, por los redondeos.
+    const due = now - 2 * transport.beatsPerFrame;
+    if (pending && track.pendingBeat === track.pendingBeat) {
+      // Va con los bucles que hay ahora; si ya no queda ninguno, no tiene a qué esperar.
+      track.pendingBeat = this.#timelineFree() ? now : this.#songStart(due, pending.content);
       track.pendingFrame = transport.frameAtBeat(track.pendingBeat);
     }
-    const content = track.content;
     this.#songEndFrame = -1;
     if (!content || track.ended || track.discHeld) return;
     const perBeat = track.framesPerBeat;
     let end = track.startBeat + content.frames / perBeat;
-    if (track.repeat && content.bpm > 0) {
-      // Vuelve a empezar en compás. Un archivo cortado justo no espera al siguiente por un redondeo.
-      const tolerance = (REPEAT_TOLERANCE_SECONDS * this.sampleRate) / perBeat;
-      end = this.#songStart(end - tolerance, content);
+    // El final puede haber quedado atrás (al soltar el disco en él, o al irse un bucle): si se repite,
+    // vuelve desde el principio en el primer compás que llegue.
+    if (track.repeat) {
+      if (content.bpm > 0) {
+        // En compás. Un archivo cortado justo no espera al siguiente por un redondeo.
+        const tolerance = (END_TOLERANCE_SECONDS * this.sampleRate) / perBeat;
+        end = this.#songStart(Math.max(end - tolerance, due), content);
+      } else if (end < now) end = now;
     }
     this.#songEndBeat = end;
     this.#songEndFrame = transport.frameAtBeat(end);
@@ -948,8 +983,7 @@ export class LoopCore {
     const track = this.#song;
     if (track.repeat) {
       track.startBeat = this.#songEndBeat;
-      this.#transport.writeClock(this.#clock);
-      track.enter(this.#clock);
+      this.#cueSong();
       this.#scheduleSong();
       return;
     }
@@ -963,8 +997,7 @@ export class LoopCore {
   #applyPending(layer: number): void {
     const channel = this.#channels[layer]!;
     const content = channel.pendingContent;
-    channel.pendingActive = false;
-    channel.pendingContent = null;
+    channel.dropPending();
     this.#applyContent(layer, content);
     this.#notify('sound-applied', layer, this.#transport.frame);
   }
@@ -972,10 +1005,16 @@ export class LoopCore {
   /** Una edición: el contenido nuevo entra en el historial y suena con un fundido cruzado. */
   #applyContent(layer: number, content: LayerContent | null): void {
     const channel = this.#channels[layer]!;
-    this.#memoryDirty = true;
+    this.#loopsChanged();
     if (content === channel.content) return;
     channel.history.push(content);
     channel.show(content, this.#transport.beat, this.#transport.beatsPerFrame);
+  }
+
+  /** Otros bucles: ocupan otra cosa, y la canción que se repite o que espera va con ellos. */
+  #loopsChanged(): void {
+    this.#memoryDirty = true;
+    this.#scheduleDirty = true;
   }
 
   /** Duración del bucle de la sesión: la de la capa más larga (también si está en cola). */
@@ -1010,6 +1049,7 @@ export class LoopCore {
     if (this.#discLayer >= 0) return 'disc';
     const playing = this.#transportStateValue === 'playing';
     const withCountIn = countIn === true;
+    if (!playing && this.#atSongEnd()) this.#rewind();
     // Con el transporte parado a mitad de compás, la cuenta previa empieza en el compás siguiente:
     // los clics de la cuenta siguen el ritmo de la toma y se graba desde ese compás.
     if (!playing && withCountIn) {
@@ -1070,17 +1110,13 @@ export class LoopCore {
     if (channel.pendingActive && channel.pendingBeat > startBeat) this.#applyPending(layer);
     const content = channel.pendingActive ? channel.pendingContent : channel.content;
     const sessionBeats = this.#loopBeats();
+    // El que ha entrado era «apagado», y no queda ningún otro bucle: es una primera toma.
+    if (kind === 'follow' && sessionBeats === 0) kind = 'first';
     let target: MutableLayerContent;
     if (kind === 'first') {
       if (!this.#ensureMemory(this.#maxTakeFrames * 4)) return 'no-memory';
       this.#plannedFrames = -1;
-      target = {
-        data: new Float32Array(this.#maxTakeFrames),
-        frames: 0,
-        lengthBeats: 0,
-        offsetBeats: 0,
-        source: RECORDING_SOURCE,
-      };
+      target = recordingOf(new Float32Array(this.#maxTakeFrames), 0, 0, 0);
     } else {
       const takeBeats = kind === 'fixed' ? bars * BEATS_PER_BAR : sessionBeats;
       const frames = Math.round((takeBeats * 60 * this.sampleRate) / this.#transport.bpm);
@@ -1088,25 +1124,13 @@ export class LoopCore {
       this.#plannedFrames = frames;
       if (!content) {
         if (!this.#ensureMemory(frames * 4)) return 'no-memory';
-        target = {
-          data: new Float32Array(frames),
-          frames,
-          lengthBeats: takeBeats,
-          offsetBeats: 0,
-          source: RECORDING_SOURCE,
-        };
+        target = recordingOf(new Float32Array(frames), frames, takeBeats, 0);
       } else if (takeBeats <= content.lengthBeats) {
         // La capa conserva su duración y su fase: la toma se suma a una copia.
         if (!this.#ensureMemory(content.frames * 4)) return 'no-memory';
         const data = new Float32Array(content.frames);
         data.set(content.data.subarray(0, content.frames));
-        target = {
-          data,
-          frames: content.frames,
-          lengthBeats: content.lengthBeats,
-          offsetBeats: content.offsetBeats,
-          source: RECORDING_SOURCE,
-        };
+        target = recordingOf(data, content.frames, content.lengthBeats, content.offsetBeats);
       } else {
         // La toma es más larga que la capa: la capa crece hasta la duración de la toma y su vuelta
         // empieza donde empieza la toma. La copia es lo que sonará durante la toma, leído desde la
@@ -1123,13 +1147,7 @@ export class LoopCore {
         const from = channel.reversed ? wrap(-head - total, content.frames) : head;
         const data = new Float32Array(total);
         copyLooped(content.data, content.frames, from, data, total);
-        target = {
-          data,
-          frames: total,
-          lengthBeats: takeBeats,
-          offsetBeats: wrap(startBeat, takeBeats),
-          source: RECORDING_SOURCE,
-        };
+        target = recordingOf(data, total, takeBeats, wrap(startBeat, takeBeats));
       }
     }
     // Una toma en una capa vacía suena tal como se ha tocado.
@@ -1153,18 +1171,24 @@ export class LoopCore {
   #closeTake(pausing: boolean): void {
     const recorder = this.#recorder;
     const frame = this.#transport.frame;
-    if (recorder.kind !== 'first' || recorder.closedFrames >= 0 || !this.#songSetsTempo()) {
+    const elapsed = frame - recorder.startFrame;
+    if (recorder.closedFrames >= 0) {
+      // Ya cerrada, seguía grabando hasta completar su compás: al pausar, acaba aquí.
+      if (pausing && elapsed < recorder.closedFrames) recorder.closedFrames = elapsed;
+      return;
+    }
+    if (recorder.kind !== 'first' || !this.#songSetsTempo()) {
       recorder.close(frame);
       return;
     }
-    const elapsed = frame - recorder.startFrame;
     if (elapsed < this.#minFreeFrames) {
       this.#cancelTake('too-short');
       return;
     }
     const bar = BEATS_PER_BAR * this.#transport.framesPerBeat;
-    const length = Math.round(Math.max(1, Math.round(elapsed / bar)) * bar);
-    const frames = Math.min(length, recorder.maxFrames);
+    const most = Math.floor((recorder.maxFrames + 1) / bar);
+    const bars = Math.max(1, Math.min(Math.round(elapsed / bar), most));
+    const frames = Math.min(Math.round(bars * bar), recorder.maxFrames);
     recorder.closeLoop(frames, pausing ? Math.min(elapsed, frames) : frames);
   }
 
@@ -1281,7 +1305,7 @@ export class LoopCore {
     channel.show(target, transport.beat, transport.beatsPerFrame);
     this.#notify('take-committed', layer, target.frames);
     recorder.finish();
-    this.#memoryDirty = true;
+    this.#loopsChanged();
   }
 
   #cancelCalibration(reason: CancelReason): void {
@@ -1369,8 +1393,7 @@ export class LoopCore {
       const content = session.contents[i] ?? null;
       const channel = this.#channels[i]!;
       channel.silence();
-      channel.pendingActive = false;
-      channel.pendingContent = null;
+      channel.dropPending();
       channel.history.reset(content);
       channel.reversed = state.reversed;
       channel.setMix(state.level, state.muted, state.pan);
@@ -1435,6 +1458,7 @@ export class LoopCore {
     this.#song.writeStatus(status.song, clock);
     this.#updateMemory();
     status.memoryBytes = this.#memoryBytes;
+    status.historyBytes = this.#historyBytes;
     status.limiterGain = this.#limiter.minGain;
     this.#limiter.resetMinGain();
     for (let i = 0; i < this.#queuedCount; i++) {
@@ -1459,28 +1483,39 @@ export class LoopCore {
     memory.reset();
     for (let i = 0; i < LAYER_COUNT; i++) {
       const channel = this.#channels[i]!;
-      const history = channel.history;
-      for (let j = 0; j < history.size; j++) memory.add(history.at(j)?.data);
+      memory.add(channel.content?.data);
       if (channel.pendingActive) memory.add(channel.pendingContent?.data);
     }
     memory.add(this.#recorder.target?.data);
     memory.add(this.#calibration?.event.pcm);
     const load = this.#pendingLoad;
     if (load) for (let i = 0; i < LAYER_COUNT; i++) memory.add(load.contents[i]?.data);
+    // Lo último, el historial: un búfer que además suena no se puede soltar.
+    const needed = memory.total;
+    for (let i = 0; i < LAYER_COUNT; i++) {
+      const { history } = this.#channels[i]!;
+      for (let j = 0; j < history.size; j++) memory.add(history.at(j)?.data);
+    }
+    this.#historyBytes = memory.total - needed;
     // Las canciones van en muchas páginas: se cuentan enteras, desde que se ponen hasta que callan.
     const song = this.#song.bytes + (load?.song ? load.song.content.bytes : 0);
     this.#memoryBytes = memory.total + song + this.#fixedBytes;
     this.#memoryDirty = this.#song.fading;
   }
 
-  /**
-   * ¿Caben `extra` bytes más en el presupuesto? Si no, se olvida el deshacer más antiguo de la capa
-   * con más estados guardados, hasta que quepan o no quede nada que soltar.
-   */
+  /** ¿Caben `extra` bytes más en el presupuesto? Si hace falta, se olvida deshacer. */
   #ensureMemory(extra: number): boolean {
+    return this.#trimHistory(this.#memoryBudget - extra);
+  }
+
+  /**
+   * Se olvida el deshacer más antiguo de la capa con más estados guardados, hasta ocupar como mucho
+   * `bytes` o hasta que no quede nada que soltar. ¿Lo ha conseguido?
+   */
+  #trimHistory(bytes: number): boolean {
     this.#memoryDirty = true;
     this.#updateMemory();
-    while (this.#memoryBytes + extra > this.#memoryBudget) {
+    while (this.#memoryBytes > bytes) {
       let best = -1;
       let most = 1;
       for (let i = 0; i < LAYER_COUNT; i++) {
@@ -1548,7 +1583,7 @@ export class LoopCore {
         recorder.closedFrames < 0 &&
         transport.frame >= recorder.endFrame()
       ) {
-        recorder.close(recorder.endFrame());
+        this.#closeTake(false);
       }
     }
     if (recorder.complete) this.#commitTake();
@@ -1664,8 +1699,13 @@ export class LoopCore {
         this.#timerClick++;
       }
     }
-    if (!this.#metronome.active) return;
     // Los clics salen con la latencia del limitador, como la música, para seguir en su pulso.
+    this.#addClicks(outL, outR, offset, n);
+  }
+
+  /** Suma a la salida los clics que suenen, sin pasar del techo del limitador. */
+  #addClicks(outL: Float32Array, outR: Float32Array, offset: number, n: number): void {
+    if (!this.#metronome.active) return;
     const clicks = this.#clicks;
     clicks.fill(0, 0, n);
     this.#metronome.renderInto(clicks, n);
@@ -1696,18 +1736,7 @@ export class LoopCore {
       this.#metronome.trigger(false, at > run.frame ? at - run.frame : 0);
       run.nextClick++;
     }
-    if (this.#metronome.active) {
-      const clicks = this.#clicks;
-      clicks.fill(0, 0, n);
-      this.#metronome.renderInto(clicks, n);
-      const limiter = this.#limiter;
-      for (let i = 0; i < n; i++) {
-        const c = clicks[i]!;
-        if (c === 0) continue;
-        outL[offset + i] = limiter.clip(outL[offset + i]! + c);
-        outR[offset + i] = limiter.clip(outR[offset + i]! + c);
-      }
-    }
+    this.#addClicks(outL, outR, offset, n);
     run.record(input, offset, n);
     if (!run.done) return;
     this.calibrationResult = run.event;
@@ -1757,6 +1786,16 @@ export class LoopCore {
     }
     this.#volume = v;
   }
+}
+
+/** Lo que deja una toma en su capa. */
+function recordingOf(
+  data: Float32Array,
+  frames: number,
+  lengthBeats: number,
+  offsetBeats: number,
+): MutableLayerContent {
+  return { data, frames, lengthBeats, offsetBeats, source: RECORDING_SOURCE };
 }
 
 function emptyNotice(): Notice {
@@ -1828,6 +1867,7 @@ function createStatus(): CoreStatus {
     layers,
     song: emptySongStatus(),
     memoryBytes: 0,
+    historyBytes: 0,
     limiterGain: 1,
     notices,
     noticeCount: 0,

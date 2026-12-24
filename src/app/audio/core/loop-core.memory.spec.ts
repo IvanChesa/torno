@@ -54,6 +54,39 @@ describe('contabilidad de memoria', () => {
     expect(h.core.layerContent(0)?.data[0]).toBeCloseTo(0.6, 6);
   });
 
+  it('cuenta aparte lo que solo sirve para deshacer, y lo suelta si se le pide', () => {
+    const h = new Harness({ sampleRate: RATE });
+    const bytes = loopFrames(8, RATE) * 4;
+    for (let i = 1; i <= 4; i++) {
+      h.send({ type: 'set-sound', layer: 0, sound: constantSound(RATE, i / 10) });
+      if (i > 2) h.send({ type: 'set-sound', layer: 1, sound: constantSound(RATE, i / 10) });
+    }
+    // La capa 0, con tres pasos; la 1, con uno y el de cuando estaba vacía, que no ocupa.
+    expect(h.status()).toMatchObject({ historyBytes: 4 * bytes });
+    // Lo que suena no se cuenta, tampoco si es un paso más viejo: ahora lo son los que van delante.
+    h.send({ type: 'undo', layer: 0 }).send({ type: 'undo', layer: 0 });
+    expect(h.status()).toMatchObject({ historyBytes: 4 * bytes });
+    // Sale el más antiguo de la que más tiene, solo hasta donde hace falta.
+    const before = h.core.memoryInUse;
+    h.send({ type: 'trim-history', bytes: before - 1 });
+    expect(h.status().layers.map(({ undo, redo }) => [undo, redo])).toEqual([
+      [0, 2],
+      [2, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(h.status()).toMatchObject({ memoryBytes: before - bytes, historyBytes: 3 * bytes });
+    // Si no llega, se queda sin deshacer, pero nunca sin lo que suena.
+    h.send({ type: 'trim-history', bytes: 0 });
+    expect(h.status()).toMatchObject({ memoryBytes: before - 4 * bytes, historyBytes: 0 });
+    expect(h.core.layerContent(0)?.data[0]).toBeCloseTo(0.2, 6);
+    expect(h.core.layerContent(1)?.data[0]).toBeCloseTo(0.4, 6);
+    for (const wrong of [-1, NaN, '3' as unknown as number]) {
+      h.send({ type: 'trim-history', bytes: wrong });
+    }
+    expect(h.noticesOf('rejected').map(({ reason }) => reason)).toEqual(Array(3).fill('range'));
+  });
+
   it('cargar una sesión suelta ya el deshacer y cuenta la sesión que espera al fundido', () => {
     const bytes = loopFrames(8, RATE) * 4;
     const h = new Harness({ sampleRate: RATE });

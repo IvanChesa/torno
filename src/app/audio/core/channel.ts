@@ -132,6 +132,12 @@ export class LayerChannel {
     layer.contentVersion = this.history.version;
   }
 
+  /** Olvida el cambio que esperaba su compás. */
+  dropPending(): void {
+    this.pendingActive = false;
+    this.pendingContent = null;
+  }
+
   // --- Lo que suena -----------------------------------------------------------------------------
 
   /** Pasa a sonar `content` (o silencio) con un fundido cruzado `fade`. */
