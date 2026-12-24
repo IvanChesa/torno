@@ -87,3 +87,28 @@ Las líneas del informe son las de `6b2362b`.
 **Los comentarios.** Dicen la verdad, salvo el «32» del hallazgo 12. El de las filas pares, también: con franjas impares cambian unos 700 píxeles, y no 5.
 
 **Sin comprobar.** Safari y las tarjetas de Apple, que pintan por teselas: ahí cada franja es una pasada más, y puede costar más que aquí. Los móviles. Un equipo flojo de verdad: lo del hallazgo 11 sale de frenar la CPU. Y `npm run check`, el e2e entero y Lighthouse, que los pasa la otra sesión.
+
+## Cuarta revisión, corta: «Controles» (`2126c12`)
+Veredicto: APROBADA CON CAMBIOS MENORES. Sin Bloqueantes ni Importantes. En el escritorio, «Controles» enseña el aparato entero en todo lo que he probado, y los demás encuadres no cambian. Quedan dos Menores y una Sugerencia.
+
+Las líneas son las de `de88804`.
+
+| # | Severidad | Archivo:línea | Hallazgo | Qué hacer |
+|---|---|---|---|---|
+| 15 | Menor | `docs/informes/fase-13.md:265`; `src/app/scene/materials/screen.ts:330` | **Los 11,2 y 9,4 px de «TOMA DE 2 COMPASES» no son de esa fila.** Son de la fila de la capa a 120 BPM («CAPA 1 · ALFAR», «120 BPM»): `screenFontPx` solo mide la primera fila. La fila de la toma, sonando, mide **8,8 px a 1440 y 7,4 a 375**; en pausa, 10,3 y 8,7. Se lee igual, y en la 1.2.1 eran 4,5 y 3,3. La tabla de tamaños está bien: a 90 BPM y con «TOMA LIBRE», las dos filas miden lo mismo. | Corregir las dos cifras. Y decir en el informe que `screenFontPx` mide la primera fila, o que mida la más pequeña. |
+| 16 | Menor | `src/app/scene/materials/screen.ts:389, 393`; `src/app/scene/materials/materials.spec.ts:268` | **Ninguna de las pruebas de este arreglo mira si el pintor aplica el estrechado.** La nueva comprueba la cuenta (`fitRow`), no el dibujo. Quitando `context.scale(stretch, 1)`, la pantalla corta el texto («CAPA 1 · ALFAR 120», «TOMA DE 2 COM») y pasan igual las de `src/app/scene` y el e2e de «Controles». Tampoco se nota en las de `src/app/scene` si el texto de la derecha se coloca en `width` en vez de en `width / stretch`. | Pintar una fila larga con un contexto de mentira que apunte `scale` y `fillText`, y comprobar que lo de la derecha acaba en el borde. |
+| 17 | Sugerencia | `src/app/scene/camera/views.ts` (`shotPlacement`); `docs/informes/fase-13.md:127` | **En un móvil de pie y bajo, a pantalla completa y con «Tu primer bucle» abierta, «Controles» pierde el primer plano.** La guía quita alto, el lienzo se queda en 336–351 px y ya no llega a los lados: sale el aparato entero, con la letra a 6,2–6,5 px en vez de 9,5. Pasa a 360 × 640, 360 × 700, 360 × 740, 375 × 667 y 412 × 732; a 360 × 740, por 4 px de hueco a cada lado. A 375 × 812, 390 × 844 y 412 × 915 sale de cerca, y al cerrar la guía, siempre. No se ve ningún corte. | Basta con decirlo en D-13.9. |
+
+### Qué he comprobado
+
+**El corte.** 464 ventanas, de 320 × 320 a 2560 × 1440, cambiando de tamaño una misma página con «Controles» puesto y mirando la transparencia de los bordes del lienzo: 295 con el aparato entero, y en ninguna llega nada al borde; en las otras 169, de cerca, el lienzo va de lado a lado. Lo mismo a 1,5× y 2,625×, con el zoom de Chrome del 25 al 500 % y, a pantalla completa, a 1× (401 y 63). El brazo en sus dos extremos tampoco toca el borde. Al girar el móvil y al cambiar de tamaño queda lo mismo que al cargar la página ya así; al entrar y salir de pantalla completa, el encuadre que toca.
+
+**La letra.** Ampliada, sonando, a 1024, 1440 y 375 px, con nueve estados. El estrechado queda natural y nada se corta. Lo más justo, a 1× y 1024: la fila de la capa en silencio (5,8–6,4 px) y los avisos largos (5,9), que se leen con esfuerzo. El informe ya dice que la del silencio baja, y todo está también en la lectura de debajo.
+
+**Las pruebas.** Cazan la cámara de antes, no mirar si el lienzo llega a los lados, no acercarse nunca, el margen negativo, el ángulo de la 1.2.1 y que la cuenta no estreche, estreche sin límite o no encoja. El e2e pasa con el build de HEAD y falla con el de antes, a 700 × 600 (225, y el límite es 3), y con dos builds rotos a propósito.
+
+**Lo que no se tocaba.** «Completo», «Capas», «Inspeccionar», el despiece, la vista de frente y la de detalle, idénticos píxel a píxel a los de `add04ac` a 1440, 1024, 700, 375 y 844 × 390. «Controles» a 375, también. El póster y las imágenes no cambian. En reposo, 0 fotogramas. Observar el marco no añade ninguno: solo hay uno más cuando «Controles» cambia de primer plano a entero, o al revés.
+
+**El informe.** La tabla de la letra, las teclas y el dial salen clavados con mi propio banco (la 1.2.1, con una décima de diferencia en tres casillas). Las cuatro capturas de «Controles» enseñan el aparato entero, y son de la ventana que dicen.
+
+**Sin comprobar.** Móviles de verdad, Safari y Firefox. El zoom del navegador en una pantalla completa grande: en mi prueba no pasó de unos 800 × 600. La tabla del vinilo, que cambia las cifras de «Completo» sin que ese encuadre haya cambiado: parece otra forma de medir, pero no la he repetido. Las «25 ventanas» del informe, que he sustituido por las mías. Y `npm run check` y el e2e entero, que los pasó la otra sesión.

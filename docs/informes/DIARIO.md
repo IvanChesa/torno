@@ -597,14 +597,15 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE I (fase 13, mejoras) en mod
 - **Cabos sueltos** (13.e): puertos del e2e por variable de entorno, imágenes con hash en el nombre, `verify-pages` comparándolas con el build, y §9 al día.
 - De paso, un fallo que ya estaba publicado: en el plato HTML, con el dedo, los diales de las capas se soltaban solos a los 22 px.
 
-**Métricas:** 731 tests en Node + 118 en Angular · 276 e2e en verde (18 saltados a propósito) · JS inicial de `/` 328,7 kB (328,6 en `main`; el aviso salta en 330) · chunk 3D 674 kB (669,1) · primera visita 541,6 kB sin el 3D (536,4) y 1,39 MB con él · VRAM en alto 49,9 MB a 1× (47,5), 68,5 a 1,5× y 94,5 a 2× (≤ 96), con 3 MB del entorno que el panel no contaba y que van sumados en las dos versiones; a pantalla completa, 95,9 como mucho · 144 fps en los nueve casos de densidad y nivel, y de 139 a 144 a pantalla completa · sin conexión, 39 archivos y 1,63 MB, que se bajan al tocar · Lighthouse móvil en este equipo, `/`: 95 · 100 · 100 con LCP de 2,50 s (`main`, en el mismo rato, 2,50); por HTTP/2, como en producción, 1,95 s (1,98).
+**Métricas:** 732 tests en Node + 118 en Angular · 276 e2e en verde (18 saltados a propósito) · JS inicial de `/` 328,7 kB (328,6 en `main`; el aviso salta en 330) · chunk 3D 674 kB (669,1) · primera visita 541,6 kB sin el 3D (536,4) y 1,39 MB con él · VRAM en alto 49,9 MB a 1× (47,5), 68,5 a 1,5× y 94,5 a 2× (≤ 96), con 3 MB del entorno que el panel no contaba y que van sumados en las dos versiones; a pantalla completa, 95,9 como mucho · 144 fps en los nueve casos de densidad y nivel, y de 139 a 144 a pantalla completa · sin conexión, 39 archivos y 1,63 MB, que se bajan al tocar · Lighthouse móvil en este equipo, `/`: 95 · 100 · 100 con LCP de 2,50 s (`main`, en el mismo rato, 2,50); por HTTP/2, como en producción, 1,95 s (1,98).
 
 **Desviaciones** (informe, §4): en el móvil, «Controles» ya no enseña el aparato entero; a pantalla completa, en una pantalla grande, el aparato se pinta por franjas (solo se pasa de la memoria un 4K al 100 % en el nivel bajo: 50,6 MB, para 48); el diagrama de las capas no necesitaba cambios con «Marfil»; `session.store.ts` tiene un método más.
 
-**Revisión independiente** (`docs/revisiones/fase-13.md`), en tres rondas y sin Bloqueantes en ninguna:
+**Revisión independiente** (`docs/revisiones/fase-13.md`), en cuatro rondas y sin Bloqueantes en ninguna:
 - **La primera:** CAMBIOS NECESARIOS. El Importante (en la primera visita, la página saltaba al llegar el 3D), los 3 Menores y las 3 Sugerencias, corregidos.
 - **La segunda,** de los arreglos: APROBADA CON CAMBIOS MENORES. Sus 3 Menores, corregidos: de ahí salen las franjas, en lugar de un filtro que emborronaba, y que la prueba en el iPhone sea condición.
 - **La tercera,** de las franjas: APROBADA CON CAMBIOS MENORES. Sus 3 Menores y la Sugerencia, corregidos: en un 4K, bajar de nivel ya no va peor, y la memoria cuenta esos 3 MB.
+- **La cuarta,** solo de «Controles»: APROBADA CON CAMBIOS MENORES. Sus 2 Menores y la Sugerencia, corregidos.
 
 **La sesión de estrategia probó el build en el navegador** el 24-12: bien, salvo «Controles» en el escritorio, donde el lienzo cortaba la carcasa al lado del titular. Corregido: el aparato sale entero y la letra del estado, más alta que con el corte (11,7 px a 1440; 4,5 en la 1.2.1).
 

@@ -69,14 +69,14 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 | El aparato a 1,5× y a 2×, antes y después, con capturas; memoria de vídeo y FPS medidos por nivel, dentro de §5 | ✅ | `antes/` y `despues/`, `aparato-*-1,5x.jpg` y `aparato-*-2x.jpg`, y los cantos ampliados en `cantos-1,5x.png` y, a pantalla completa, en `cantos-completa.png`. A 1,5× y 2×, 68,5 y 94,5 MB en el nivel alto (≤ 96) y 34,5 MB en el bajo (≤ 48), a la frecuencia de la pantalla (144 Hz) en los tres niveles. A pantalla completa, 95,9 MB como mucho en el nivel alto, también en un 4K y en un 5K; en el bajo solo se pasa un 4K al 100 % (50,6, para 48): §6. Lo vigilan «el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo» y «a pantalla completa, a 2×» |
 | Instalado y sin red: la portada carga, el 3D sale y se puede tocar y grabar (e2e sin conexión). Tras un build nuevo, la versión instalada se actualiza | ✅ | `e2e/offline.spec.ts`: «sin red: la portada, el 3D, tocar, grabar y la otra página» y «una versión nueva llega a la primera a quien ya lo tenía, y también sin red». Además, cuatro publicaciones seguidas con builds de verdad, incluida la vuelta atrás a la 1.2: §6 |
 | 0 cookies y 0 peticiones a terceros; los presupuestos de §5, sin cambios | ✅ | «0 cookies y 0 peticiones a terceros, recorrida entera» en las tres rutas (`e2e/static.spec.ts`). Los límites de §5 y de `check-bundles` son los mismos, y se cumplen. Con un matiz: en este equipo, el LCP de `/` en Lighthouse está justo en el límite, igual con `main` que con la rama (2,50 s, para 2,5): §6 |
-| `npm run check` y el e2e entero, en verde | ✅ | 731 pruebas en Node, 118 en Angular y 276 e2e: §6 |
+| `npm run check` y el e2e entero, en verde | ✅ | 732 pruebas en Node, 118 en Angular y 276 e2e: §6 |
 
 ## 3. Tareas del plan
 
 | Tarea | Estado | Notas |
 |---|---|---|
 | 13.a · «Tu primer bucle» | hecha | los pasos, `90aa7e6`; el 3D y el plato, `707807b`; las pruebas, `9ec023e` |
-| 13.b · El aparato, más nítido | hecha | el suavizado, `7c192d5` y, a pantalla completa, `06b82cf` y `9793e84`; el vinilo, la pantalla y «Controles», `b9845fa`, `24c0ea4` y `2126c12`; las imágenes, `338b89d` |
+| 13.b · El aparato, más nítido | hecha | el suavizado, `7c192d5` y, a pantalla completa, `06b82cf` y `9793e84`; el vinilo, la pantalla y «Controles», `b9845fa`, `24c0ea4`, `2126c12` y `d5971f8`; las imágenes, `338b89d` |
 | 13.c · Instalable y sin conexión | hecha | el build, `123f3af`; la aplicación, `d804fcd`; las pruebas, `43607f9` y `9996ef0` |
 | 13.d · Accesibilidad pendiente | hecha | las etiquetas, `c3705ab`; los colores forzados, `785cbe9`; las pruebas, `d17e61d`. El diagrama de las capas no necesita cambios (§4) y la franja de lectura ya no pisaba nada: ahora lo vigila un e2e |
 | 13.e · Cabos sueltos | hecha | los puertos, `9cdbfb3`; las imágenes con hash y `verify-pages`, `82bf3ce`; §9, `70b88b1` |
@@ -124,7 +124,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 - **D-13.8 · El vinilo, en el material y no por pantalla.** Desde arriba, el encuadre del móvil recogía el techo del estudio en el barniz y el disco se veía gris. Ahora refleja poco (`specularIntensity` 0,15 y `clearcoat` 0,1) y la luz que da la pone su color. La pantalla, igual: casi sin reflejos. Las luces no cambian.
 - **D-13.9 · De cerca, la pantalla enseña otra cosa.** En «Controles» el pintor escribe dos filas cortas a todo el alto, sin los carriles: la capa con el tempo, y el estado con la toma. Una fila que no cabe se estrecha antes de encogerse (hasta 0,8): la cámara mira la pantalla inclinada y la letra salía más ancha que alta. La cámara, según el sitio:
   - **donde el lienzo no llega a los lados de la pantalla** (el escritorio, también a pantalla completa y en una ventana estrecha; una tableta de 768 px, y el móvil tumbado), el aparato entero con su sombra, de frente y desde arriba (0° y 60°; en la 1.2.1, 14° y 46°). El texto queda horizontal y todo lo alto que cabe;
-  - **en el móvil de pie,** de cerca: el panel, el brazo y medio disco.
+  - **en el móvil de pie,** de cerca: el panel, el brazo y medio disco. La excepción, un móvil bajo (360 × 740 o 375 × 667, por ejemplo) a pantalla completa y con «Tu primer bucle» abierta: la guía quita alto, el lienzo ya no llega a los lados y sale el aparato entero, con la letra a unos 6,3 px. Al cerrar la guía, vuelve el primer plano.
 
   Hasta el 24-12, el escritorio también iba de cerca (12° y 50°), y el lienzo cortaba la carcasa en una línea vertical, al lado del titular. Lo vio la sesión de estrategia. *Alternativa:* fundir ese borde con el fondo. No ha hecho falta: con el aparato entero, la letra es más alta que con el corte (a 1440, 11,7 px y 9,6).
 - **D-13.10 · Las imágenes de detalle, con su propia vista** (`?captura=1&vista=detalle`), que solo existe para los guiones de imágenes. `noche.webp` no la pinta el motor y no cambia.
@@ -153,7 +153,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 
 ```
 ✔ lint         ng lint y Prettier, sin avisos
-✔ test         Node: 50 archivos, 731 pruebas · Angular: 17 archivos, 118 pruebas
+✔ test         Node: 50 archivos, 732 pruebas · Angular: 17 archivos, 118 pruebas
 ✔ build        4 páginas (CSP con 4 hashes) · 8 @font-face · caché comprobada en 53 archivos
                39 archivos en ngsw.json (1,63 MB)
 ✔ presupuestos JS inicial 328,7 (/) · 326,3 (/sobre-el-proyecto) · 308,7 kB (/404)
@@ -240,7 +240,7 @@ El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. La memoria cu
   - 1080p: 0,51 · 0,42 · 0,39 s, y 1440p: 0,67 · 0,59 · 0,54 s. Se quedan en medio: el bajo ahorraría un 7 u 8 % y se vería peor.
 - Los recortes, en `cantos-completa.png` (§7).
 
-**El vinilo**, luminancia mediana del disco en la captura (0 es negro y 255, blanco):
+**El vinilo**, luminancia mediana del disco en la captura (0 es negro y 255, blanco), medida otra vez el 24-12 con el mismo guion en las dos versiones:
 
 | Encuadre | Antes | Ahora |
 |---|---|---|
@@ -262,9 +262,10 @@ El percentil 95 del fotograma, de 7,0 a 7,1 ms en los nueve casos. La memoria cu
 | Móvil, 360 · 375 · 390 | cuadrado | 3,1 · 3,2 · 3,4 | 9,5 · 9,9 · 10,3 |
 
 - Hasta el 24-12, este informe decía 11,5 px a 1440 y de 8,4 a 8,8 a 375: era el ancho de la letra. De alto eran 9,6 y 7,9.
-- Una fila larga se encoge, pero no se corta: con «TOMA DE 2 COMPASES», 11,2 px a 1440 y 9,4 a 375. Con la capa en silencio, la fila de la capa baja a unos 7 y 6; la del estado no cambia.
+- La tabla es con «90 BPM» y «TOMA LIBRE». Una fila más larga se encoge, pero no se corta: con «TOMA DE 2 COMPASES», 8,8 px a 1440 y 7,4 a 375 (10,3 y 8,7 en pausa). Con la capa en silencio, la fila de la capa baja a 7,7 y 6,5, y con un nombre largo, a 6,9 y 5,8; la del estado no cambia. Todo está también en la lectura de debajo.
+- `screenFontPx` mide desde ahora la fila más pequeña; antes, solo la primera.
 - **Las teclas,** a 1440, algo más bajas que en la 1.2.1 (52 × 39 px, y antes 54 × 44), porque desde arriba no se les ve el frente. El dial, algo mayor (73 × 63, y antes 73 × 53). A 375, las teclas crecen: de 32 × 29 a 44 × 40. Las zonas de toque siguen siendo de 44 px como poco.
-- **La carcasa cabe en el lienzo** en las 25 ventanas y pantallas completas probadas donde no llega de lado a lado, de 568 × 320 a 2560 × 1440. Lo vigilan una prueba de geometría (`projection.spec.ts`: todos los vértices del aparato y su sombra, en 13 lienzos) y otra en el navegador, que mira los bordes de la captura (`stage.spec.ts`: 700 × 600, 1024, 1440, 1920 y pantalla completa). La del navegador falla con el build de antes.
+- **La carcasa cabe en el lienzo** en las 25 ventanas y pantallas completas probadas donde no llega de lado a lado, de 568 × 320 a 2560 × 1440, y en las 464 de la cuarta revisión. Lo vigilan una prueba de geometría (`projection.spec.ts`: todos los vértices del aparato y su sombra, en 13 lienzos) y otra en el navegador, que mira los bordes de la captura (`stage.spec.ts`: 700 × 600, 1024, 1440, 1920 y pantalla completa). La del navegador falla con el build de antes.
 
 **La lectura, en ventanas bajas,** no pisa ninguna pieza: a 1280 × 515, 1024 × 515 y 1366 × 600 quedan 107 px libres en «Completo», 95 en «Capas» y 65 en «Controles».
 
@@ -337,7 +338,7 @@ Las dos ramas, juntas en una copia aparte y sin tocar ninguna (la fase 12, en `c
 
 CANCIÓN va delante de SONIDO en el menú, y la guía lo encuentra igual: lo busca por su nombre (`747b6be`).
 
-**Mirado otra vez con la 12 en `47efc44`** (23-12 por la noche, y sigue corrigiendo su revisión): chocan los mismos siete archivos y el DIARIO.
+**Mirado otra vez con la 12 en `47efc44`** (23-12 por la noche, y sigue corrigiendo su revisión): chocan los mismos siete archivos y el DIARIO. **Con la 12 en `956b652`** (24-12), uno más: `instrument-stage.ts`, por la lista de `imports` del componente. Se queda la de aquí y la línea `host` de la 12.
 
 Al juntarlas se arregla además un fallo menor que esa revisión encontró en la 12: con la ventana a unos 950 px de ancho, la portada daba un salto al llegar el 3D. Lo evita la reserva de `16c3731`. El CLS, bajando con la rueda, en seis cargas a 940×900 y otras seis a 960×900:
 - la fase 12 sola: de 0,09 a 0,13 en once de las doce, y 0 en la otra;
@@ -371,7 +372,7 @@ En `docs/informes/img/fase-13/`:
 También en `docs/PENDIENTES.md`.
 - **Decidido por Iván (23-12): sale junto con la fase 12, en una sola versión.** A «¿Publicamos ya la fase 13 como 1.3.0?» respondió «Con la 12». El orden:
   1. La fase 12 acaba de corregir su revisión y para.
-  2. Esta rama trae la de la 12, con los ocho conflictos y los seis retoques de §6. Se miden otra vez las cifras del README y de la ficha técnica, y se pasan `npm run check` y el e2e entero.
+  2. Esta rama trae la de la 12, con los nueve conflictos y los seis retoques de §6. Se miden otra vez las cifras del README y de la ficha técnica, y se pasan `npm run check` y el e2e entero.
   3. **TODO(ivan): el OK para fusionar y publicar las dos.** Con él: el primer CI y sus referencias visuales, `main`, la prueba 30 en el iPhone con la vista previa y la etiqueta `v1.3.0`.
 - **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
 - **TODO(ivan): en tus móviles**, las pruebas 27 a 30 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno, abrirlo en modo avión y que el aparato se vea siempre), y otra vez la 20 (el vinilo, negro). **La 30, en el iPhone y en la vista previa, es condición para poner la etiqueta,** y con ella los FPS (la 15).
@@ -467,3 +468,15 @@ Abre `http://localhost:4418` en una ventana de incógnito:
 | 14 | Sugerencia | **Aplicada:** las cajas de verdad, con 1, 8 y 19 franjas |
 
 Las cifras de memoria de las dos respuestas anteriores son de antes de contar esos 3 MB.
+
+## Respuesta a la cuarta revisión
+
+`docs/revisiones/fase-13.md`, «Cuarta revisión», solo de «Controles»: APROBADA CON CAMBIOS MENORES (2 Menores y 1 Sugerencia). Los tres, corregidos (`d5971f8` y este informe).
+
+| # | Severidad | Respuesta |
+|---|---|---|
+| 15 | Menor | **Corregido.** Las cifras de «TOMA DE 2 COMPASES» son 8,8 y 7,4 px (§6), y `screenFontPx` mide la fila más pequeña |
+| 16 | Menor | **Corregido.** Una prueba pinta dos filas largas en un lienzo de mentira y mira que acaben en el borde sin pisarse. Falla sin el `scale`, con `width` en vez de `width / stretch` y si se mide solo la primera fila |
+| 17 | Sugerencia | **Aplicada:** está dicho en D-13.9 |
+
+Después de estos arreglos se han repetido `npm run check` y las pruebas del escenario contra el build (`stage.spec.ts`: 44 pasan y 4 se saltan a propósito). El e2e entero de §6 es de `2126c12`.
