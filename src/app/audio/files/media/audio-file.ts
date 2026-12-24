@@ -48,6 +48,9 @@ export interface AudioPart {
   readonly early: number;
 }
 
+/** Las muestras que son música, sin las que mete el codificador delante y detrás. */
+export type Music = Pick<AudioParts, 'skip' | 'frames'>;
+
 /** Lo que se devuelve cuando no hay nada, o no se entiende. */
 export const NO_PART: AudioPart = { bytes: new Uint8Array(0), units: 0, early: 0 };
 
@@ -104,6 +107,17 @@ export function text(view: DataView, at: number, length = 4): string {
     out += String.fromCharCode(view.getUint8(i));
   }
   return out;
+}
+
+/** Los programas de Apple apuntan en una etiqueta, tras unos ceros, lo de delante, lo de detrás y la música. */
+const APPLE_TAG = /iTunSMPB.{0,16}? [\dA-F]{8} ([\dA-F]{8}) ([\dA-F]{8}) ([\dA-F]{16})/is;
+
+/** Lo que dice esa etiqueta, si está en ese texto. `after`: las muestras que sobran por detrás. */
+export function appleMusic(tags: string): (Music & { readonly after: number }) | null {
+  const found = APPLE_TAG.exec(tags);
+  if (!found) return null;
+  const [skip = 0, after = 0, frames = 0] = found.slice(1).map((digits) => parseInt(digits, 16));
+  return { skip, after, frames };
 }
 
 export const uint64 = (view: DataView, at: number, littleEndian = false) =>

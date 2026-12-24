@@ -136,6 +136,42 @@ describe('un MP3 por partes', () => {
     expect(plain).toMatchObject({ skip: 0, frames: Infinity });
   });
 
+  it('y en los de Apple, si lo dice su etiqueta del principio', async () => {
+    const count = 300;
+    const frames = numbered(count);
+    // Como en un MP3 de Logic Pro: ID3v2.2, con un comentario por etiqueta y sitio de sobra.
+    const comment = (name: string, value: string) => {
+      const body = join('\0eng', name, '\0', value, '\0');
+      return join('COM', be32(body.length).slice(1), body);
+    };
+    const hex = (value: number, digits: number) =>
+      value.toString(16).toUpperCase().padStart(digits, '0');
+    const tags = (music: number, at = 0) => {
+      const gaps = ` 00000000 ${hex(528, 8)} ${hex(2712, 8)} ${hex(music, 16)} 00000000 0001A342`;
+      const list = join(
+        zeros(at),
+        comment('iTunNORM', ' 00000689 000005E4'),
+        comment('iTunSMPB', gaps),
+      );
+      const tag = id3(at + 2000);
+      tag.set(list, 10);
+      return tag;
+    };
+    const music = count * MP3_SAMPLES - 528 - 2712;
+    const apple = await open(join(tags(music), ...frames));
+    expect(apple.parts).toMatchObject({ skip: 528 + 529, frames: music });
+    expect(apple.seconds).toBeCloseTo(count * (MP3_SAMPLES / 44_100), 9);
+    // Si le han quitado o puesto cuadros, ya no es verdad. Y muy atrás, no se busca.
+    const plain = { skip: 0, frames: Infinity };
+    expect(await partsOf(join(tags(music), ...frames.slice(1)))).toMatchObject(plain);
+    expect(await partsOf(join(tags(music, 300_000), ...frames))).toMatchObject(plain);
+    // La de LAME manda: es de quien lo codificó.
+    const size = be32((count + 1) * mp3Frame().length);
+    const lame = join('Info', be32(3), be32(count), size, 'LAME3.100', zeros(12), be32(576 << 20));
+    const both = await partsOf(join(tags(music), mp3Frame(0xfffb_9000, lame), ...frames));
+    expect(both).toMatchObject({ skip: 576 + 529, frames: count * MP3_SAMPLES - 576 });
+  });
+
   it('con otro archivo pegado detrás, da la música de los dos, tenga la carátula que tenga', async () => {
     const one = (count: number) => {
       const size = be32((count + 1) * mp3Frame().length);

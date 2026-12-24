@@ -1,5 +1,6 @@
 /** Los M4A: la música va en paquetes, y un índice dice dónde está cada uno. */
 import {
+  appleMusic,
   MAX_PARTS,
   text,
   TWO_32,
@@ -8,6 +9,7 @@ import {
   type AudioFileError,
   type AudioPart,
   type AudioParts,
+  type Music,
   type Reader,
 } from './audio-file';
 
@@ -314,14 +316,7 @@ async function readEdits(
   return edits;
 }
 
-/** Las muestras que son música, sin lo que mete el codificador delante y detrás. */
-interface Music {
-  readonly skip: number;
-  readonly frames: number;
-}
-
-/** Los programas de Apple lo apuntan en una etiqueta: tras unos ceros, lo de delante y la música. */
-const APPLE_TAG = /iTunSMPB.*?data.{8} [\dA-F]{8} ([\dA-F]{8}) [\dA-F]{8} ([\dA-F]{16})/is;
+/** Lo que mide como mucho la etiqueta en la que los programas de Apple dicen qué es música. */
 const MAX_TAG_BYTES = 1024;
 
 async function readAppleTag(reader: Reader, movie: Box): Promise<Music | null> {
@@ -332,8 +327,8 @@ async function readAppleTag(reader: Reader, movie: Box): Promise<Music | null> {
   for await (const { type, start, end } of boxesIn(reader, list.start, list.end)) {
     const small = type === '----' && end - start <= MAX_TAG_BYTES;
     const view = small ? await reader.view(start, end - start) : null;
-    const found = view && APPLE_TAG.exec(text(view, 0, view.byteLength));
-    if (found) return { skip: parseInt(found[1]!, 16), frames: parseInt(found[2]!, 16) };
+    const music = view && appleMusic(text(view, 0, view.byteLength));
+    if (music) return music;
   }
   return null;
 }

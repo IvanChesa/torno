@@ -1,11 +1,14 @@
 /** Los MP3 (capa III de MPEG 1, 2 y 2.5): una fila de cuadros que se decodifican casi solos. */
 import {
+  appleMusic,
   MAX_PARTS,
   text,
+  WINDOW_BYTES,
   type AudioFile,
   type AudioFileError,
   type AudioPart,
   type AudioParts,
+  type Music,
   type Reader,
 } from './audio-file';
 
@@ -72,10 +75,12 @@ export async function openMp3(
   const frame = mp3Frame((await reader.view(first, 4))!.getUint32(0))!;
   const { samples, sampleRate, channels } = frame;
   const told = await readCount(reader, first, frame);
-  const parts = new Mp3Parts(reader, frame, told ? first + frame.bytes : first, told);
+  const parts = new Mp3Parts(reader, frame, told ? first + frame.bytes : first);
   // Si no dice cuántos cuadros hay, o no casa con el tamaño, se cuentan.
   const count =
     told?.count ?? (await parts.find(Math.ceil((enoughSeconds * sampleRate) / samples) + 1));
+  const music = told?.music ?? (await readAppleTag(reader, tagsEnd, count * samples));
+  if (music) ({ skip: parts.skip, frames: parts.frames } = music);
   return {
     format: 'mp3',
     mime: 'audio/mpeg',
@@ -139,15 +144,14 @@ interface Mp3Count {
    * pegado, o se cortó al bajarlo.
    */
   readonly count: number | null;
-  /** Muestras que mete el codificador delante y detrás, o −1 si no lo dice. */
-  readonly delay: number;
-  readonly padding: number;
+  /** Lo que es música, si dice lo que mete el codificador. */
+  readonly music: Music | null;
 }
 
 async function readCount(
   reader: Reader,
   first: number,
-  { bytes, sideInfo }: Mp3Frame,
+  { bytes, samples, sideInfo }: Mp3Frame,
 ): Promise<Mp3Count | null> {
   const size = reader.size - first;
   const view = await reader.view(first, Math.min(bytes, size));
@@ -165,22 +169,31 @@ async function readCount(
     // Cuatro campos que pueden estar o no: cuadros, bytes, índice y calidad.
     let lame = at + 8;
     [4, 4, 100, 4].forEach((length, bit) => (lame += has & (1 << bit) ? length : 0));
-    const gaps = /^(LAME|Lav[cf])/.test(text(view, lame)) ? at32(lame + 21) >>> 8 : -1;
-    return {
-      count: (has & 3) === 3 ? countOf(at32(at + 8), at32(at + 12)) : null,
-      delay: gaps < 0 ? -1 : gaps >>> 12,
-      padding: gaps < 0 ? -1 : gaps & 0xfff,
-    };
+    const count = (has & 3) === 3 ? countOf(at32(at + 8), at32(at + 12)) : null;
+    if (!/^(LAME|Lav[cf])/.test(text(view, lame))) return { count, music: null };
+    const gaps = at32(lame + 21) >>> 8;
+    const delay = gaps >>> 12;
+    const frames = count === null ? Infinity : count * samples - delay - (gaps & 0xfff);
+    return { count, music: { skip: delay + DECODER_DELAY, frames: Math.max(1, frames) } };
   }
   if (text(view, 36) !== 'VBRI') return null;
-  return { count: countOf(at32(36 + 14), at32(36 + 10)), delay: -1, padding: -1 };
+  return { count: countOf(at32(36 + 14), at32(36 + 10)), music: null };
+}
+
+/** En los de Apple (Logic, iTunes) va con las etiquetas del principio. Si no cuadra, lo han cortado. */
+async function readAppleTag(reader: Reader, end: number, samples: number): Promise<Music | null> {
+  const length = Math.min(end, WINDOW_BYTES);
+  const view = length > 0 ? await reader.view(0, length) : null;
+  const music = view && appleMusic(text(view, 0, length));
+  if (!music || music.skip + music.frames + music.after !== samples) return null;
+  return { skip: music.skip + DECODER_DELAY, frames: music.frames };
 }
 
 /** Cada parte, unos cuantos cuadros seguidos. Se van buscando a medida que se piden. */
 class Mp3Parts implements AudioParts {
   readonly unit: number;
-  readonly skip: number;
-  readonly frames: number;
+  skip = 0;
+  frames = Infinity;
   readonly exact = true;
   readonly #reader: Reader;
   readonly #stream: number;
@@ -190,17 +203,11 @@ class Mp3Parts implements AudioParts {
   /** Dónde toca buscar el siguiente, o −1 si ya no hay más. */
   #next: number;
 
-  constructor(reader: Reader, frame: Mp3Frame, start: number, told: Mp3Count | null) {
+  constructor(reader: Reader, frame: Mp3Frame, start: number) {
     this.#reader = reader;
     this.unit = frame.samples;
     this.#stream = streamOf(frame.header);
     this.#next = start;
-    const gapless = told !== null && told.delay >= 0;
-    this.skip = gapless ? told.delay + DECODER_DELAY : 0;
-    this.frames =
-      gapless && told.count !== null
-        ? Math.max(1, told.count * frame.samples - told.delay - told.padding)
-        : Infinity;
   }
 
   /** Busca cuadros hasta tener `count`, y dice cuántos hay. */
