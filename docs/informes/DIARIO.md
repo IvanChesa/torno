@@ -610,7 +610,7 @@ Encargo de la sesión de estrategia: «Haz la entrega 12.a del BLOQUE H (fase 12
 
 ### Bloque H, fase 12 (canciones): entregas 12.b a 12.h · 2026-12-24 · terminado, parada antes de fusionar
 
-Encargo de la sesión de estrategia, con las canciones ya elegidas por Iván («Se quedan todas»): «Sigue con el resto del bloque H y para antes de fusionar.» Rama `fase-12-canciones`, solo en local: sin fusionar, sin push y sin etiqueta. Lleva dentro la 1.2.1 (`548cf0a`). Informe: `docs/informes/fase-12.md`; cómo funciona por dentro, `docs/AUDIO.md` §9.
+Encargo de la sesión de estrategia: «Sigue con el resto del bloque H y para antes de fusionar.» Iván aprobó las canciones dos veces: el 23-12, la primera versión («Se quedan todas»), y el 24-12, la que lleva la rama («Todas las nuevas», sobre los WAV exportados el 23-12 a las 13:21). Rama `fase-12-canciones`, solo en local: sin fusionar, sin push y sin etiqueta. Lleva dentro la 1.2.1 (`548cf0a`). Informe: `docs/informes/fase-12.md`; cómo funciona por dentro, `docs/AUDIO.md` §9.
 
 **Hecho.**
 - **«Poner una canción»,** junto a la barra de vistas, y el menú CANCIÓN, el primero: las seis incluidas y «Tu archivo». Con dos toques suena; el disco la arrastra, el brazo la filtra y el dial del tempo la mueve con los bucles. También con el teclado, en el plato HTML y sin WebGL.
@@ -623,12 +623,12 @@ Encargo de la sesión de estrategia, con las canciones ya elegidas por Iván («
 
 **Desviaciones** (informe, §4): el archivo se decodifica por partes, no entero; «MARCAR TEMPO» sale también en CANCIÓN; la mezcla con canción, 8 minutos como mucho; y un caso extremo, abrir un archivo de seis minutos con las cuatro capas y su deshacer llenos, pasa un momento del pico de memoria de PLAN §5 (hasta +362 MB, medidos; autoguardar esas mismas capas ya llegaba a +436 en la 1.2.1). No se ha subido ningún presupuesto.
 
-**Revisión independiente** (`docs/revisiones/fase-12.md`): dos revisores, cada uno con su parte. 0 Bloqueantes, 5 Importantes, 16 Menores y 11 Sugerencias: 31 corregidos y uno que decide Iván, el de la licencia de la música. Un tercero ha mirado los arreglos en dos vueltas y ha encontrado otros 2 Importantes, 4 Menores y 8 Sugerencias, también resueltos. Veredicto final: APROBADA CON CAMBIOS MENORES, y los cambios, hechos.
+**Revisión independiente** (`docs/revisiones/fase-12.md`): dos revisores, cada uno con su parte. 0 Bloqueantes, 5 Importantes, 16 Menores y 11 Sugerencias: todos resueltos; el de la licencia de la música, con la decisión de Iván del 24-12: con la MIT («Déjalos libres»). Un tercero ha mirado los arreglos en dos vueltas y ha encontrado otros 2 Importantes, 4 Menores y 8 Sugerencias, también resueltos. Veredicto final: APROBADA CON CAMBIOS MENORES, y los cambios, hechos.
 
 **Para Iván** (`docs/PENDIENTES.md`, «Fase 12»):
 - **El OK para fusionar.** Sale junto con la fase 13, como 1.3.0 (lo decidió Iván el 23-12).
 - **Probarla en un iPhone o un Mac con Safari y en un Android:** es lo único que aquí no se puede comprobar.
-- **Los textos nuevos,** si los créditos de las tres originales, «de Torno», le valen, y con qué licencia va la música: hoy, con la MIT del código.
+- **Los textos nuevos,** y si los créditos de las tres originales, «de Torno», le valen.
 
 **Para la sesión de estrategia:** las propuestas del informe (§10). Y el primer CI de la rama fallará a propósito: las ocho referencias visuales que cambian las tiene que escribir él.
 
