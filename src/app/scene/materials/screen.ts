@@ -45,12 +45,18 @@ export interface ScreenRow {
   readonly dim: boolean;
 }
 
+/** La letra de las filas. */
+interface ScreenType {
+  /** Su alto, en fracción del de la fila. */
+  readonly font: number;
+  /** Lo que se estrecha, como mucho, una fila que no cabe a lo ancho, antes de encogerse (1, nada). */
+  readonly narrowest: number;
+}
+
 /** Lo que se pinta: las filas de texto y, en la pantalla principal, los carriles de las capas. */
-export interface ScreenText {
+export interface ScreenText extends ScreenType {
   readonly rows: readonly ScreenRow[];
   readonly lanes: boolean;
-  /** La letra, en fracción del alto de su fila. */
-  readonly font: number;
 }
 
 /** Lo que enseña el carril de una capa. */
@@ -80,9 +86,14 @@ export const SCREEN_LAYOUT = {
   meterStart: 0.9,
 } as const;
 
-/** La letra, en fracción del alto de su fila; de cerca, apurada (son mayúsculas: queda aire). */
-const FONT_FRACTION = 0.74;
-const CLOSE_FONT_FRACTION = 0.95;
+/** La letra de siempre, con aire; una fila que no cabe se encoge. */
+const FAR_TYPE: ScreenType = { font: 0.74, narrowest: 1 };
+/**
+ * La letra de «Controles», apurada: son mayúsculas, y a lo alto queda aire. La cámara mira la pantalla
+ * inclinada y la letra se ve más ancha que alta, así que una fila que no cabe primero se estrecha:
+ * vuelve a su proporción y sigue ocupando todo su alto (fase 13).
+ */
+const CLOSE_TYPE: ScreenType = { font: 0.95, narrowest: 0.8 };
 /** Lo que separa los datos de una línea de la pantalla («CAPA 1 · BATERÍA · ALFAR»). */
 const SEPARATOR = ' · ';
 const CATEGORIES: readonly string[] = Object.values(INSTRUMENT_CONTENT.menu.categories);
@@ -123,14 +134,15 @@ function closeRows({ lines: [transport = '', layer = ''], status }: DisplayModel
 export function screenText(display: DisplayModel, close = false): ScreenText {
   switch (display.mode) {
     case 'main':
-      if (close) return { rows: closeRows(display), lanes: false, font: CLOSE_FONT_FRACTION };
+      if (close) return { ...CLOSE_TYPE, rows: closeRows(display), lanes: false };
       return {
+        ...FAR_TYPE,
         rows: [row(display.lines[1] ?? ''), row(display.lines[0] ?? '', display.status, 0.72)],
         lanes: true,
-        font: FONT_FRACTION,
       };
     case 'menu':
       return {
+        ...FAR_TYPE,
         rows: [
           row(display.title, display.status, 0.62, false, true),
           ...menuWindow(display.rows, VISIBLE_MENU_ROWS).map((item) =>
@@ -138,25 +150,24 @@ export function screenText(display: DisplayModel, close = false): ScreenText {
           ),
         ],
         lanes: false,
-        font: FONT_FRACTION,
       };
     case 'confirm':
       return {
+        ...FAR_TYPE,
         rows: [
           ...display.lines.map((line) => row(line, '', 0.9)),
           ...display.rows.map((item) => row(item.label, '', 0.85, item.selected)),
         ],
         lanes: false,
-        font: FONT_FRACTION,
       };
     case 'text':
       return {
+        ...FAR_TYPE,
         rows: [
           row(display.title, display.status, 0.62, false, true),
           ...display.lines.map((line) => row(line, '', 0.85)),
         ],
         lanes: false,
-        font: FONT_FRACTION,
       };
   }
 }
@@ -211,6 +222,16 @@ export function bannerDots(aspect = screenAspect()): BannerDots {
 
 /** Lo que se ve del rótulo entre punto y punto, y de los puntos apagados (fracción de un encendido). */
 const BANNER_OFF = 0.1;
+
+/** Cómo cabe una fila a lo ancho sin cortarse: cuánto se estrecha y, después, cuánto se encoge. */
+export function fitRow(
+  needed: number,
+  width: number,
+  narrowest: number,
+): { readonly stretch: number; readonly shrink: number } {
+  const stretch = Math.min(1, Math.max(narrowest, width / needed));
+  return { stretch, shrink: Math.min(1, width / (needed * stretch)) };
+}
 
 /**
  * El alto de la letra de la primera fila, en fracción del alto de la pantalla (antes de encogerla
@@ -302,7 +323,7 @@ export class ScreenPainter {
     let y = top;
     const sizes = text.rows.map((row) => {
       const rowHeight = ((bottom - top) * row.size) / total;
-      const size = this.#row(row, text.font, padX * width, y, width * (1 - 2 * padX), rowHeight);
+      const size = this.#row(row, text, padX * width, y, width * (1 - 2 * padX), rowHeight);
       y += rowHeight;
       return size;
     });
@@ -334,8 +355,15 @@ export class ScreenPainter {
     }
   }
 
-  /** Pinta una fila y devuelve el cuerpo de su letra, en texels. */
-  #row(row: ScreenRow, font: number, x: number, y: number, width: number, height: number): number {
+  /** Pinta una fila y devuelve el cuerpo de su letra (su alto), en texels. */
+  #row(
+    row: ScreenRow,
+    { font, narrowest }: ScreenType,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): number {
     const context = this.#context;
     let size = Math.round(height * font);
     context.font = `500 ${size}px ${MONO}`;
@@ -343,9 +371,9 @@ export class ScreenPainter {
     const needed =
       context.measureText(row.left).width +
       (row.right ? gap + context.measureText(row.right).width : 0);
-    // Una línea que no cabe se encoge, no se corta.
-    if (needed > width) {
-      size = Math.floor((size * width) / needed);
+    const { stretch, shrink } = fitRow(needed, width, narrowest);
+    if (shrink < 1) {
+      size = Math.floor(size * shrink);
       context.font = `500 ${size}px ${MONO}`;
     }
     if (row.inverted) {
@@ -356,11 +384,15 @@ export class ScreenPainter {
     context.globalAlpha = row.dim ? 0.78 : 1;
     context.textBaseline = 'middle';
     context.textAlign = 'left';
-    context.fillText(row.left, x, y + height / 2);
+    context.save();
+    context.translate(x, y + height / 2);
+    context.scale(stretch, 1);
+    context.fillText(row.left, 0, 0);
     if (row.right) {
       context.textAlign = 'right';
-      context.fillText(row.right, x + width, y + height / 2);
+      context.fillText(row.right, width / stretch, 0);
     }
+    context.restore();
     context.globalAlpha = 1;
     return size;
   }

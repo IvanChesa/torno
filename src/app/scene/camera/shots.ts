@@ -17,7 +17,6 @@ import {
 } from '../../instrument';
 import { MM } from '../model/geometry';
 import type { InstrumentModel } from '../model/instrument';
-import type { Shot } from '../options';
 import { corners, type ControlShape } from '../projection';
 
 /**
@@ -35,8 +34,6 @@ export const SHADOW = {
 const SHADOW_RING_POINTS = 48;
 /** Y de cada canto del cuerpo. */
 const BODY_RING_POINTS = 64;
-/** Y del borde del disco. */
-const DISC_RING_POINTS = 32;
 /** Cada cuántos vértices se toma uno para la silueta del encuadre, como poco. */
 const SILHOUETTE_STEP = 5;
 /**
@@ -131,19 +128,6 @@ function bodyRings(): Vector3[] {
   );
 }
 
-/** El borde del disco, a la altura de la cara del vinilo. */
-function discRing(): Vector3[] {
-  const { center, radius } = DISC;
-  return Array.from({ length: DISC_RING_POINTS }, (_, i) => {
-    const angle = (2 * Math.PI * i) / DISC_RING_POINTS;
-    return new Vector3(
-      center.x + radius * Math.cos(angle),
-      DECK_HEIGHT + DISC_TOP,
-      center.z + radius * Math.sin(angle),
-    ).multiplyScalar(MM);
-  });
-}
-
 /** El canto de delante del panel de la derecha, sin su esquina: que el lienzo no lo corte. */
 function panelFront(): Vector3[] {
   const right = DECK.width / 2 - DECK.cornerRadius;
@@ -175,20 +159,16 @@ export function silhouette(model: InstrumentModel): Vector3[] {
   return points;
 }
 
-/**
- * Los puntos de cada encuadre de «Tocar», los que cambian en el lienzo cuadrado del móvil
- * (`aparato`, los del completo, y `panel`, los de los controles) y los de la vista de detalle.
- */
+/** Los puntos de los encuadres de «Tocar» (cuál usa cada uno, en `views.ts`) y de la vista de detalle. */
 export type ShotPoints = Readonly<
-  Record<Shot | 'aparato' | 'panel' | 'detalle', readonly Vector3[]>
+  Record<'completo' | 'aparato' | 'capas' | 'panel' | 'detalle', readonly Vector3[]>
 >;
 
 /**
- * Lo que encuadra cada encuadre de «Tocar»: el aparato entero (`outline`); los diales de las capas
- * con sus pilotos; o los controles más de cerca, algo de lado: el panel de la derecha (el dial del
- * tempo, la pantalla y las teclas), el brazo entero (su eje y todo el recorrido de la cabeza), el
- * disco y los diales de las capas. Con un margen alrededor de las piezas que importan en cada uno,
- * para que los rótulos de la cubierta entren.
+ * Lo que se encuadra: el aparato entero con su sombra (`outline`); los diales de las capas con sus
+ * pilotos; o el panel de la derecha (el dial del tempo, la pantalla y las teclas) con el brazo entero
+ * (su eje y todo el recorrido de la cabeza) y medio disco. Con un margen alrededor de las piezas, para
+ * que los rótulos de la cubierta entren.
  */
 export function shotPoints(
   model: InstrumentModel,
@@ -202,12 +182,6 @@ export function shotPoints(
     );
   };
   const arm = shapes.find((shape) => shape.id === 'arm')?.points ?? [];
-  const panel = [
-    ...around(['main', 'play', 'record', 'undo', 'arm']),
-    ...arm,
-    ...panelFront(),
-    new Vector3(DISC.center.x, DECK_HEIGHT + DISC_TOP, DISC.center.z).multiplyScalar(MM),
-  ];
   return {
     completo: [...outline],
     // El completo del móvil, que apura el aparato hasta los bordes: sin la sombra de detrás, que el
@@ -215,11 +189,14 @@ export function shotPoints(
     // corte en recto (revisión de la fase 10, #1: sobre el fondo claro se veía).
     aparato: [...silhouette(model), ...shadowRing().filter((point) => point.z > 0)],
     capas: [...around(LAYER_CONTROLS), ...model.pilots.map((pilot) => pilot.position.clone())],
-    // En el lienzo ancho caben el disco y las cuatro capas sin alejar apenas la cámara. En el
-    // cuadrado, no: el disco se agarra por la mitad que se ve, y las capas tienen su encuadre
-    // (fase 13).
-    controles: [...panel, ...discRing(), ...around(LAYER_CONTROLS, 0)],
-    panel,
+    // «Controles» en el móvil: el disco se agarra por la mitad que se ve, y las capas tienen su
+    // encuadre (fase 13).
+    panel: [
+      ...around(['main', 'play', 'record', 'undo', 'arm']),
+      ...arm,
+      ...panelFront(),
+      new Vector3(DISC.center.x, DECK_HEIGHT + DISC_TOP, DISC.center.z).multiplyScalar(MM),
+    ],
     // De cerca, el dial del tempo, la pantalla y las teclas.
     detalle: around(['main', ...KEYS], DETAIL_MARGIN_MM),
   };

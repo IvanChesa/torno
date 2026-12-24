@@ -168,6 +168,43 @@ async function seamPixels(page: Page, file: Buffer, strips: number): Promise<num
   return count;
 }
 
+/**
+ * Lo que más se aparta del color de la página, en cualquier canal (0–255), algún píxel del marco de
+ * 3 px de una imagen: casi nada, si a los bordes no llega nada pintado.
+ */
+async function edgeContrast(page: Page, file: Buffer): Promise<number> {
+  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const blank = await page.context().newPage();
+  const contrast = await blank.evaluate(
+    async ({ image, paper }) => {
+      const bytes = Uint8Array.from(atob(image), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      const { width, height } = bitmap;
+      const context = new OffscreenCanvas(width, height).getContext('2d')!;
+      context.fillStyle = paper;
+      context.fillRect(0, 0, 1, 1);
+      const color = context.getImageData(0, 0, 1, 1).data;
+      context.drawImage(bitmap, 0, 0);
+      const sides = [
+        [0, 0, width, 3],
+        [0, height - 3, width, 3],
+        [0, 0, 3, height],
+        [width - 3, 0, 3, height],
+      ] as const;
+      let most = 0;
+      for (const [x, y, w, h] of sides) {
+        context.getImageData(x, y, w, h).data.forEach((value, i) => {
+          most = Math.max(most, Math.abs(value - color[i % 4]!));
+        });
+      }
+      return most;
+    },
+    { image: file.toString('base64'), paper },
+  );
+  await blank.close();
+  return contrast;
+}
+
 // A pantalla completa, en una pantalla grande, el 3D no cabe de una vez en la memoria de §5 y se
 // pinta por franjas (`scene/output.ts`). El póster, una captura del propio motor, dice de qué color
 // tiene que verse cada parte del aparato en los dos sitios.
@@ -372,9 +409,42 @@ test.describe('escenario 3D', () => {
     }
   });
 
+  // Fase 13: al acercar la cámara de «Controles», el lienzo cortaba la carcasa en una línea vertical,
+  // al lado del titular (prueba de la sesión de estrategia, 24-12). En el escritorio el aparato cabe
+  // entero, con su sombra: a los bordes no llega nada pintado. También en una ventana estrecha y baja
+  // (media pantalla de un portátil), donde el lienzo es cuadrado y no llega a los lados.
+  test('en el escritorio, «Controles» enseña el aparato entero: el lienzo no lo corta', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openStage(page);
+    await page.getByRole('button', { name: 'Controles', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-camara', 'controles');
+    const contrast = async () => edgeContrast(page, await stage(page).screenshot());
+    const whole = (message: string) => expect.poll(contrast, { message }).toBeLessThanOrEqual(3);
+    // El primer plano, donde el lienzo llega de lado a lado, como en el móvil. Al ensanchar la
+    // ventana, la caja mide lo mismo (la limita el alto), pero ya no llega.
+    await page.setViewportSize({ width: 568, height: 600 });
+    await expect.poll(contrast, { message: 'de lado a lado' }).toBeGreaterThan(100);
+    for (const [width, height] of [
+      [700, 600],
+      [1024, 768],
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await whole(`a ${width} × ${height}`);
+    }
+    await page.getByRole('button', { name: 'Pantalla completa' }).click();
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await whole('a pantalla completa');
+  });
+
   // Fase 13: en ventanas de poca altura, la lectura llegaba a tapar las teclas en «Controles»
-  // (fase 11, D-11.23). El encuadre es ahora más cercano: cada pieza, dentro de la caja y sin nada
-  // encima, en los tres encuadres de tocar.
+  // (fase 11, D-11.23): cada pieza, dentro de la caja y sin nada encima, en los tres encuadres de
+  // tocar.
   test('en ventanas bajas, la lectura no pisa ninguna pieza en ningún encuadre', async ({
     page,
   }, testInfo) => {

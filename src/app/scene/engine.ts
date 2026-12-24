@@ -274,6 +274,8 @@ export class SceneEngine {
   #environment: { readonly target: WebGLRenderTarget; readonly size: number } | null = null;
   #width = 0;
   #height = 0;
+  /** El lienzo llega de lado a lado de la pantalla. */
+  #bleed = false;
   /** El `requestAnimationFrame` pedido, o 0. */
   #frame = 0;
   #frames = 0;
@@ -526,8 +528,11 @@ export class SceneEngine {
     return this.#changeQuality(level, false);
   }
 
-  /** El tamaño del lienzo en píxeles CSS (el motor no toca su CSS). */
-  setSize(width: number, height: number): void {
+  /**
+   * El tamaño del lienzo en píxeles CSS (el motor no toca su CSS), y si llega de lado a lado de la
+   * pantalla, como en el móvil (`shotPlacement`).
+   */
+  setSize(width: number, height: number, bleed = false): void {
     if (this.#disposed || width <= 0 || height <= 0) return;
     // El mismo tamaño otra vez (el `ResizeObserver` avisa siempre al empezar a observar), salvo
     // decimales de píxel: nada que pintar.
@@ -535,11 +540,13 @@ export class SceneEngine {
     const same =
       Math.abs(width - this.#width) < 0.5 &&
       Math.abs(height - this.#height) < 0.5 &&
+      bleed === this.#bleed &&
       pixelRatio === this.#renderer.getPixelRatio() &&
       strips === this.#output.strips;
     if (same) return;
     this.#width = width;
     this.#height = height;
+    this.#bleed = bleed;
     this.#applySize();
     this.#invalidate();
   }
@@ -958,7 +965,7 @@ export class SceneEngine {
           build.shots[goal.view === 'detalle' ? 'detalle' : 'completo'],
         );
       case 'shot':
-        return shotPlacement(scratch, goal.shot, build.shots);
+        return shotPlacement(scratch, goal.shot, build.shots, this.#bleed);
       case 'exploded':
         return fit(
           scratch,

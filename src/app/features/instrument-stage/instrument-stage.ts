@@ -521,7 +521,8 @@ export class InstrumentStage {
     afterNextRender(() => {
       const canvas = this.canvas()?.nativeElement;
       const box = this.box()?.nativeElement;
-      if (!canvas || !box) return;
+      const frame = this.frameRef()?.nativeElement;
+      if (!canvas || !box || !frame) return;
       const params = new URLSearchParams(location.search);
       const capture = isCaptureMode(location.search);
       const view = capture ? pick<View>(params.get('vista'), VIEWS) : undefined;
@@ -570,14 +571,18 @@ export class InstrumentStage {
           }
           created = engine;
           this.quality.set(engine.quality);
-          observer = new ResizeObserver(([entry]) => {
-            if (entry) engine.setSize(entry.contentRect.width, entry.contentRect.height);
-          });
-          observer.observe(box);
-          // Medido como lo mide el `ResizeObserver` (con decimales): si no, su primer aviso
+          // Con decimales, y siempre medido igual: si no, el primer aviso del `ResizeObserver`
           // traería otro tamaño y otro fotograma.
-          const { width, height } = box.getBoundingClientRect();
-          engine.setSize(width, height);
+          const measure = () => {
+            const { width, height } = box.getBoundingClientRect();
+            engine.setSize(width, height, width > document.documentElement.clientWidth - 1);
+          };
+          // También el marco: la ventana puede ensancharse sin que la caja cambie, y entonces deja de
+          // llegar de lado a lado.
+          observer = new ResizeObserver(measure);
+          observer.observe(box);
+          observer.observe(frame);
+          measure();
           this.placeControls(engine);
           this.engine.set(engine);
           // Las formas de onda solo se calculan si alguien las pinta: desde ahora, el 3D.

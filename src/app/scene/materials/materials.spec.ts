@@ -27,6 +27,7 @@ import {
   BANNER,
   bannerDots,
   firstRowFont,
+  fitRow,
   laneGeometry,
   SCREEN_LAYOUT,
   screenAspect,
@@ -262,6 +263,25 @@ describe('la pantalla', () => {
     // El menú ya usaba toda la pantalla: es el mismo.
     const menu = display({ mode: 'menu', title: 'BUCLE', lines: [] });
     expect(screenText(menu, true)).toEqual(screenText(menu));
+  });
+
+  it('una fila que no cabe a lo ancho no se corta: de cerca se estrecha antes de encogerse', () => {
+    const [far, near] = [false, true].map((close) => screenText(display({}), close).narrowest);
+    // Lo que ocupa al final, sobre 100 de ancho.
+    const taken = (needed: number, narrowest: number) => {
+      const { stretch, shrink } = fitRow(needed, 100, narrowest);
+      return needed * stretch * shrink;
+    };
+    // Si cabe, no se toca.
+    expect(fitRow(90, 100, near!)).toEqual({ stretch: 1, shrink: 1 });
+    // De lejos, se encoge; de cerca, se estrecha y no pierde alto, y solo si no basta, se encoge.
+    expect(far).toBe(1);
+    expect(fitRow(110, 100, far!)).toEqual({ stretch: 1, shrink: expect.closeTo(1 / 1.1, 10) });
+    expect(fitRow(110, 100, near!)).toEqual({ stretch: expect.closeTo(1 / 1.1, 10), shrink: 1 });
+    expect(fitRow(200, 100, near!)).toEqual({ stretch: near, shrink: expect.closeTo(0.625, 10) });
+    for (const narrowest of [far!, near!]) {
+      for (const needed of [110, 200]) expect(taken(needed, narrowest)).toBeCloseTo(100, 10);
+    }
   });
 
   it('en reposo, «torno» en grande en una matriz gruesa: 5 letras de 7 puntos, centradas', () => {
