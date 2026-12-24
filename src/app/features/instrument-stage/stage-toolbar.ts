@@ -174,13 +174,10 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
     }
 
     /*
-     * En el móvil, un grupo por fila; en horizontal, también (al lado de la caja, alineados). Las
-     * etiquetas de los iconos, entonces, por debajo: encima taparían las fichas, y desde la fase 13
-     * se quedan con el puntero que pasa por ellas.
+     * En el móvil, un grupo por fila; en horizontal, también (al lado de la caja, alineados).
      */
     @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {
       .bar {
-        --tip-inset: calc(100% + var(--space-2)) auto;
         flex-direction: column;
         gap: var(--space-1);
       }
@@ -197,7 +194,6 @@ import { INSTRUMENT_STAGE_CONTENT } from './instrument-stage.content';
      */
     @container instrumento (max-width: 29.99rem) {
       .bar {
-        --tip-inset: calc(100% + var(--space-2)) auto;
         flex-direction: column;
         gap: var(--space-1);
       }

@@ -219,7 +219,8 @@ test.describe('las canciones incluidas', () => {
     await driver.adjust([MENU.loop, MENU.loopItems.countIn], -1);
     await driver.putSong('Ribera');
     await expect(driver.screen).toContainText('/ 1:52', { timeout: 20_000 });
-    const advice = page.getByRole('status');
+    // Sin la región del aviso de versión nueva, que va aparte.
+    const advice = page.locator('[role="status"]:not(.update [role="status"])');
     await expect(advice).toBeEmpty();
     await driver.control('record').click();
     await driver.expectScreen('GRABANDO');

@@ -363,7 +363,7 @@ kbd {
 
 .toggle__tip {
   position: absolute;
-  inset-block: var(--tip-inset, auto calc(100% + var(--tip-gap)));
+  inset-block: auto calc(100% + var(--tip-gap));
   inset-inline-start: 50%;
   z-index: 2;
   inline-size: max-content;

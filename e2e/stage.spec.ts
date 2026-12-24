@@ -588,8 +588,8 @@ test.describe('escenario 3D', () => {
     test.setTimeout(90_000);
     await openStage(page);
     const bar = page.locator('trn-stage-toolbar');
-    // Con la barra en una fila, por encima; en tres (al lado del titular o en una ventana estrecha),
-    // por debajo: encima están las fichas.
+    // Con la barra en dos filas y en tres (en una ventana estrecha), por encima: las opciones van en la
+    // primera, y debajo están las vistas.
     for (const width of [1440, 1024, 600]) {
       await page.setViewportSize({ width, height: 800 });
       await bar.scrollIntoViewIfNeeded();
