@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
 - **Fecha:** del 2026-12-22 al 2026-12-24
-- **Estado:** revisada y corregida. Sale junto con la fase 12 (Iván, 23-12; §9); hasta entonces, sin fusionar
+- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). Sin fusionar en `main`: falta el OK de Iván (§9)
 
 ## 0. Plan de la fase
 
@@ -96,7 +96,7 @@ La rama lleva dentro la 1.2.1 (`b8f7c91` y `3ec3252`), que se publicó con la fa
 - **Sin red quedan dos casos raros** (revisión, #5), escritos en la cabecera de `scripts/service-worker.mjs`. Con red, en los dos, siempre la versión publicada.
   - Si la descarga de una versión nueva se corta porque se va la red, la web no abre hasta que el navegador para el *service worker* (Chrome, a los 30 s sin usarlo). Después abre la anterior, entera.
   - Si se vuelve a una versión que el navegador aún guarda, sin red se sigue abriendo la retirada durante un par de visitas.
-- **Las etiquetas de la barra del instrumento salen por debajo cuando la barra va en tres filas.** Al aguantar el puntero, por encima habrían tapado las fichas de los encuadres.
+- **Las etiquetas de la barra del instrumento salen siempre por encima.** En esta fase salían por debajo con la barra en tres filas, para no tapar los encuadres. Con la barra de la fase 12 las opciones van en la primera fila y es al revés (§6).
 - **`session.store.ts` tiene un método más** (`saveNow`: autoguardar ya y decir si se ha podido). Lo usa «Recargar». Es el único archivo del estado que se toca, y la fase 12 también lo tocará.
 - **Los e2e de siempre van como una visita repetida** (`torno.guia` ya puesta). La primera visita tiene los suyos (`e2e/first-loop.spec.ts`).
 
@@ -316,34 +316,53 @@ CLS: 0,001 en `/` y 0,0003 en `/sobre-el-proyecto`, en los dos builds. Lighthous
 - **En este equipo `/` ya estaba en el límite antes de empezar** (2,51 s de mediana en la medida de partida), así que `npm run lighthouse` puede fallar aquí por unas centésimas, con la rama y con `main`. En el CI, donde se decide, `main` da 2,03 s: hay margen, y habrá que mirarlo en la primera pasada.
 - **Se podría ahorrar añadiendo el manifiesto con JavaScript al acabar de cargar, y no se ha hecho.** Firefox en Android lo busca una sola vez, al terminar de leer la página (`ContentDelegateChild`, en su código), y puede no verlo: se perdería la instalación por una cifra de laboratorio.
 
-### Junto con la fase 12
+### Las dos fases juntas
 
-Las dos ramas, juntas en una copia aparte y sin tocar ninguna (la fase 12, en `c0233c0` y aún sin terminar). Con `main`, ningún conflicto. Con ella, siete archivos, y en todos se queda lo de las dos:
-- `README.md`: la frase de privacidad (la canción de aquella y la copia sin conexión de esta), las capturas y las cifras, medidas otra vez.
-- `spec-sheet.content.ts`: el peso de la primera visita, medido otra vez.
-- `faq.content.ts`: solo el comentario de la cabecera.
-- `docs/PENDIENTES.md`: un apartado de cada fase.
-- `instrument-notices.ts`: los `import`, el comentario y los campos de la clase.
-- `home-page.ts`: la altura de la guía va en el bloque de 37,49 rem, y la de la barra, en el suyo de 29,99.
-- `tokens.css`: `--stage-guide-height` de aquí y `--stage-toolbar-height` de la 12.
+La fase 12 terminó el 24-12 (`fase-12-canciones`, `9d7b019`, y dos commits más solo de documentos). Está traída a esta rama: `cc6c2ea` y `bc5095e`. Con `main` no hay ningún conflicto. **Las cifras de arriba son de la fase 13 sola; las de aquí son las que valen para publicar.**
 
-**Con los retoques de abajo, todo pasa:** tipos, 1153 pruebas en Node, 176 en Angular, el build y los presupuestos. Los dos que van más justos: el JS inicial de `/`, 329,1 kB (avisa en 330), y la primera visita con el 3D, 1,46 MB (el límite es 1,5). Sin el 3D, 545,5 kB. En el navegador, 64 pruebas: la guía con sus cinco pasos, la accesibilidad, las páginas, la primera visita en 3D, la pantalla completa y el modo sin conexión.
+**Los conflictos,** nueve archivos. En todos se queda lo de las dos fases: `README.md`, `spec-sheet.content.ts`, `faq.content.ts`, `PENDIENTES.md`, `DIARIO.md`, `instrument-notices.ts`, `instrument-stage.ts`, `home-page.ts` (la reserva de la guía va en el bloque de 37,49 rem y la de la barra en el de 29,99) y `tokens.css`. Siete pruebas necesitaban contar con la otra fase; la última, la de los auriculares en `songs.spec.ts`, porque el aviso de versión nueva tiene su propia región de estado.
 
-**Para quien fusione segundo** quedan seis retoques, todos en pruebas:
-- `e2e/offline.spec.ts:202`: `MENU.exportItems.export` en lugar de `2`, porque «EXPORTAR» tiene una opción más. Si no, falla a los tres minutos;
-- `instrument/first-loop.spec.ts` y `features/instrument-common/first-loop.spec.ts`: `song: null` y `songLoading: null` en el estado del audio;
-- `scene/projection.spec.ts`: `song: false` en la pantalla de prueba;
-- `features/instrument-common/instrument-notices.spec.ts`: `headphones: signal(false)` y `missingSong: signal(null)` en la sesión falsa, y `song: null` en su audio;
-- `features/instrument-common/instrument-shell.spec.ts`: el aviso de versión nueva tiene su propia región viva (`.update`), y la prueba de los auriculares no debe contarla.
+**Lo que no salía en los conflictos** y se ha corregido:
+- **La guía con una canción puesta** (`cfe62b2`). El primer paso prometía una batería que no suena, y en el del brazo mover el filtro de la canción no contaba. Ahora cuenta, y lo dice con un texto nuevo, por revisar (`shape-song` en `first-loop.content.ts`).
+- **La etiqueta de «Pantalla completa»** (`17c0640`) tapaba «Capas» y «Controles» en ventanas estrechas: §4.
 
-CANCIÓN va delante de SONIDO en el menú, y la guía lo encuentra igual: lo busca por su nombre (`747b6be`).
+**Las canciones son las aprobadas.** Exportadas con el código de la unión, los seis WAV son idénticos byte a byte a los que aprobó Iván. Después no se ha tocado `src/app/audio/`.
 
-**Mirado otra vez con la 12 en `47efc44`** (23-12 por la noche, y sigue corrigiendo su revisión): chocan los mismos siete archivos y el DIARIO. **Con la 12 en `956b652`** (24-12), uno más: `instrument-stage.ts`, por la lista de `imports` del componente. Se queda la de aquí y la línea `host` de la 12.
+**Los checks:**
 
-Al juntarlas se arregla además un fallo menor que esa revisión encontró en la 12: con la ventana a unos 950 px de ancho, la portada daba un salto al llegar el 3D. Lo evita la reserva de `16c3731`. El CLS, bajando con la rueda, en seis cargas a 940×900 y otras seis a 960×900:
-- la fase 12 sola: de 0,09 a 0,13 en once de las doce, y 0 en la otra;
-- esta rama: 0 en las doce;
-- las dos juntas (la 12, en `c0233c0`): 0 en las doce.
+```
+✔ lint         ng lint y Prettier, sin avisos
+✔ test         Node: 1234 pruebas · canciones enteras: 6 · Angular: 186
+✔ build        41 archivos en la copia sin conexión (1,81 MB)
+✔ presupuestos JS inicial 329,1 (/) · 327,0 (/sobre-el-proyecto) · 308,9 kB (/404)
+               primera visita sin el 3D 545,6 · 462,5 · 426,3 kB · chunk 3D 674,7 kB
+               motor 55,8 · síntesis 19,0 · canciones 89,1 (límite 100)
+               worklet 59,4 · exportación 59,9 (límite 60)
+```
+
+**El e2e entero,** de una vez y sobre el código definitivo (`b297716`), con el 3D por software, como en el CI: **342 pasan, 19 se saltan a propósito y ninguna falla.**
+
+| Proyecto | Pasan | Se saltan a propósito |
+|---|---|---|
+| `dev` | 100 | 0 |
+| `estatico` y `webkit` | 149 | 0 |
+| `escena-estatico` (con `offline.spec.ts`) | 58 | 4 |
+| `escena-dev` | 35 | 15 |
+
+| | Las dos juntas | Límite |
+|---|---|---|
+| Primera visita con el 3D | **1,47 MB** | 1,5 |
+| VRAM, alta · media · baja (1440×900, densidad 1) | 49,9 · 30,0 · 26,1 MB | 96 en alta, 48 en baja |
+| FPS, en los tres niveles | 143–144 (el tope del monitor) | 60 |
+| CLS al llegar el 3D, con la rueda (cinco ventanas, seis cargas en cada una) | 0 en 24 cargas y 0,001 en las seis de 375×812 | 0,05 |
+
+**La generación del aparato** ronda su límite (150 ms) en este equipo, igual que antes de las dos fases. Alternando el build de partida y este, en dos tandas de 14 y 24 cargas en frío: 134 y 156 ms de mediana el de partida, 148 y 148 este. Cada carga va de unos 100 a más de 200, con el equipo ocupado por otras tareas, así que la diferencia no dice nada.
+
+**Tres cifras van justas:** el JS inicial de `/` (avisa en 330 kB), la primera visita con el 3D y el *worker* de exportación (0,1 kB). Lo próximo que se añada ahí tendrá que quitar algo antes.
+
+El salto de la portada a unos 950 px que la revisión encontró en la 12 (0,09–0,13 en once de doce cargas) no sale con las dos juntas: 0 en las doce de 940×900 y 960×900. **No se ha repetido con la CPU frenada ×4,** que es donde la 12 vio otro, que ya estaba en la 1.2.1: 0,09 en 9 de 70 cargas, entre 900 y 1023 px (su informe). Lighthouse tampoco se ha repetido: lo dirá el primer CI.
+
+Con la guía, la lista de canciones y una canción puesta, nada se pisa ni se sale en siete ventanas, de 320×568 a 1440×900.
 
 ## 7. Capturas
 
@@ -360,6 +379,7 @@ En `docs/informes/img/fase-13/`:
 - `instalada-1280.jpg`: Torno en su propia ventana.
 - Las vistas y los encuadres del 3D (`npm run capturas -- --fase=13 --solo=escenario`), en escritorio y en móvil: `escenario-*.jpg` e `instrumento3d-*.jpg`, con sus hojas.
 - El GIF del README, grabado otra vez.
+- **Las dos fases juntas:** `canciones-*.jpg`, las cinco vistas de las canciones con la barra y los textos definitivos, en escritorio y en móvil.
 
 ## 8. Dependencias añadidas
 
@@ -371,12 +391,12 @@ En `docs/informes/img/fase-13/`:
 
 También en `docs/PENDIENTES.md`.
 - **Decidido por Iván (23-12): sale junto con la fase 12, en una sola versión.** A «¿Publicamos ya la fase 13 como 1.3.0?» respondió «Con la 12». El orden:
-  1. La fase 12 acaba de corregir su revisión y para.
-  2. Esta rama trae la de la 12, con los nueve conflictos y los seis retoques de §6. Se miden otra vez las cifras del README y de la ficha técnica, y se pasan `npm run check` y el e2e entero.
-  3. **TODO(ivan): el OK para fusionar y publicar las dos.** Con él: el primer CI y sus referencias visuales, `main`, la prueba 30 en el iPhone con la vista previa y la etiqueta `v1.3.0`.
-- **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
+  1. ~~Juntar las dos ramas y probarlas enteras.~~ Hecho el 24-12 (§6).
+  2. **TODO(ivan): el OK para fusionar y publicar las dos.**
+  3. Con él: subir la rama y su primer CI, con las referencias visuales; `main`; la vista previa, con la prueba 30, los fps y las canciones en el iPhone; y la etiqueta `v1.3.0`.
+- **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`, también la frase del brazo con una canción puesta), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
 - **TODO(ivan): en tus móviles**, las pruebas 27 a 30 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno, abrirlo en modo avión y que el aparato se vea siempre), y otra vez la 20 (el vinilo, negro). **La 30, en el iPhone y en la vista previa, es condición para poner la etiqueta,** y con ella los FPS (la 15).
-- **El primer CI**, tras fusionar o subir la rama: cinco referencias visuales se han borrado porque cambian (la guía y la ficha de la portada, en escritorio y en móvil, y el 3D del móvil). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera lo mismo o, como mucho, una décima más (§6).
+- **El primer CI**, al subir la rama, fallará a propósito: hay ocho referencias visuales borradas porque cambian entre las dos fases (la guía y la ficha de la portada y el 3D, en escritorio y en móvil, el plato y «Sobre el proyecto»). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera lo mismo o, como mucho, una décima más (§6).
 - **Safari de verdad, sin comprobar.** El 3D se pinta ahora en un lienzo sin `antialias` en todos los dispositivos. **En el iPhone es nuevo:** va en el nivel bajo, a 1,25×, y ahí la 1.2.1 usaba el `antialias` del lienzo, así que las pruebas de noviembre no valen para esto (revisión, #8).
   - El WebKit de Playwright para Windows enseña esos lienzos con un fotograma de retraso: el aparato sale en blanco hasta que algo se mueve. Le pasa a una página mínima sin `three`, y a la 1.2.1 a 2×. Lo que se pinta en el lienzo es lo mismo que en Chrome (error medio de 0,5 sobre 255).
   - Según el código de WebKit, el fallo es de la parte que usan Windows y Linux, y se corrigió el 1 de octubre. Safari usa otra que no lo tiene. Pero eso es leerlo, no verlo: por eso la prueba 30.
@@ -386,30 +406,7 @@ También en `docs/PENDIENTES.md`.
 
 ## 10. Propuestas de cambio al plan
 
-- **La versión: 1.3.0, una sola para las dos fases** (Iván, 23-12). El plan guardaba la 1.4.0 para la segunda (§6, «En paralelo»). Esta es la parte de la fase 13 en el `CHANGELOG`. Al publicar se junta con la que la 12 ya tiene escrita en «[Sin publicar]», y entonces sobra «El audio no cambia»:
-
-```
-## [1.3.0] - AAAA-MM-DD
-
-Una guía para la primera visita, el aparato más nítido, y Torno instalable y sin conexión. El audio no cambia.
-
-### Añadido
-- «Tu primer bucle»: una guía de cinco pasos para la primera visita. Señala qué tocar, avanza sola, se salta y se cierra; se relanza en «Atajos».
-- Torno se instala y se toca sin conexión. Si sale una versión nueva con la página abierta, avisa y autoguarda antes de recargar.
-- Los temas de contraste de Windows: los botones, las fichas y el plato HTML se ven enteros.
-
-### Cambiado
-- Los cantos del aparato, lisos también en pantallas a 1,5× y 2×, en la página y a pantalla completa.
-- A pantalla completa en un monitor 4K al 100 o al 125 %, el aparato gasta menos de la mitad de memoria de vídeo.
-- El vinilo, igual de negro en el móvil que en el escritorio.
-- En «Controles», el estado se lee en la pantalla del aparato. En el escritorio, con el aparato entero, visto desde arriba. En el móvil, de cerca: quedan fuera los diales de las capas 1 y 2 y el reposo, que siguen en «Completo».
-- Las etiquetas de los botones de icono se cierran con Escape y no se van al pasar el puntero por encima.
-- Las imágenes de detalle, renderizadas de cerca con el propio motor.
-
-### Arreglado
-- En el instrumento sin WebGL, con el dedo, los diales de las capas se soltaban solos al arrastrarlos.
-```
-
+- **La versión: 1.3.0, una sola para las dos fases** (Iván, 23-12). El plan guardaba la 1.4.0 para la segunda (§6, «En paralelo»). El `CHANGELOG` ya tiene una sola entrada para las dos, «[Sin publicar]»: al publicar se le pone el número y la fecha.
 - **La chuleta y los avisos a pantalla completa:** una tarea corta, aparte. Hoy van fuera del bloque que se pone a pantalla completa. No toca el audio, pero sí archivos que también lleva la fase 12: mejor después de fusionar las dos.
 - **Un matiz en §5:** donde dice «0 peticiones de red al grabar, guardar o exportar (e2e)», añadir «con la web ya guardada». En la primera visita, la copia para tocar sin red puede bajarse durante una toma (§4).
 

@@ -656,9 +656,11 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE I (fase 13, mejoras) en mod
 
 **La sesión de estrategia probó el build en el navegador** el 24-12: bien, salvo «Controles» en el escritorio, donde el lienzo cortaba la carcasa al lado del titular. Corregido: el aparato sale entero y la letra del estado, más alta que con el corte (11,7 px a 1440; 4,5 en la 1.2.1).
 
+**Las dos fases, juntas** (24-12). La rama de la 12 está traída a esta, con nueve conflictos resueltos. Las seis canciones salen idénticas a las que aprobó Iván. Al juntarlas se han corregido dos cosas: la guía no contaba con una canción puesta, y la etiqueta de «Pantalla completa» tapaba dos botones en ventanas estrechas. Primera visita, 546 kB sin el 3D y 1,47 MB con él (el límite, 1,5). `npm run check` en verde; el e2e entero, 342 pasan y 19 se saltan a propósito.
+
 **Para Iván** (`docs/PENDIENTES.md`, «Fase 13»):
-- **El OK** para fusionar y publicar las dos fases, la 12 y la 13, en una sola versión, la **1.3.0**. Iván decidió el 23-12 que salgan juntas («Con la 12»): cuando la 12 acabe, se juntan en esta rama y se prueban enteras, y entonces se pide (informe, §9).
+- **El OK** para fusionar y publicar las dos fases, la 12 y la 13, en una sola versión, la **1.3.0**. Iván decidió el 23-12 que salgan juntas («Con la 12»). Ya lo están, en esta rama (informe, §6 y §9).
 - **Los textos nuevos** (`reviewed: false`): la guía, el aviso de versión nueva y dos preguntas de la portada.
 - **En tus móviles**, las pruebas 27 a 30, y otra vez la 20. La 30, en el iPhone y en la vista previa, es condición para la etiqueta, con los fps: el 3D llega a la pantalla de otra forma.
-- **El primer CI:** cinco referencias visuales nuevas, y el LCP de `/`.
+- **El primer CI:** ocho referencias visuales nuevas entre las dos fases, y el LCP de `/`.
 - Aparte, y ya pasaba: a pantalla completa no se ven la chuleta de «Atajos» ni los avisos.
