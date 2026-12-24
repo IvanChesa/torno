@@ -508,9 +508,13 @@ describe('SessionStore', () => {
     engine.emit({ type: 'problem', code: 'mic-denied' });
     expect(store.message()?.text).toContain('no deja usar el micrófono');
     expect(store.display().status).toBe('SIN PERMISO DEL MICRÓFONO');
-    // Un error lleva un párrafo: dura lo que se tarda en leerlo.
+    // Un error lleva un párrafo: dura lo que se tarda en leerlo. En la pantalla del aparato, solo
+    // tres segundos: ahí salen también la cuenta previa y lo que lleva la toma.
     const { length } = store.message()!.text;
-    vi.advanceTimersByTime(60 * length - 1);
+    vi.advanceTimersByTime(3000);
+    expect(store.message()?.text).toHaveLength(length);
+    expect(store.display().status).not.toBe('SIN PERMISO DEL MICRÓFONO');
+    vi.advanceTimersByTime(60 * length - 3001);
     expect(store.message()).not.toBeNull();
     vi.advanceTimersByTime(1);
     expect(store.message()).toBeNull();

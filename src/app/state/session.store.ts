@@ -1084,9 +1084,16 @@ export class SessionStore {
 
   #show(message: MessageText, tone: StoreMessage['tone'] = 'info'): void {
     clearTimeout(this.#messageTimer);
-    this.#message.set({ ...message, tone, id: this.#nextMessageId++ });
+    const shown = { ...message, tone, id: this.#nextMessageId++ };
+    this.#message.set(shown);
     const reading = tone === 'error' ? READING_MS * message.text.length : 0;
-    this.#messageTimer = setTimeout(() => this.#message.set(null), Math.max(MESSAGE_MS, reading));
+    this.#messageTimer = setTimeout(() => {
+      if (reading <= MESSAGE_MS) return this.#message.set(null);
+      // El párrafo sigue lo que se tarde en leer, pero la pantalla del aparato hace falta para otras
+      // cosas: la cuenta previa y lo que lleva la toma.
+      this.#message.set({ ...shown, screen: '' });
+      this.#messageTimer = setTimeout(() => this.#message.set(null), reading - MESSAGE_MS);
+    }, MESSAGE_MS);
     this.#announce();
   }
 
