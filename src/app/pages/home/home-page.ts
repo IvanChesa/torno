@@ -397,16 +397,16 @@ import { HOME_CONTENT } from './home.content';
 
     /*
      * La reserva del sitio del instrumento: solo cuando en .stage no hay ni marcador ni instrumento
-     * (el tic entre el marcador del @defer de fuera y el de dentro).
+     * con sus datos (data-llegado). Son dos tics: el que va del marcador del @defer de fuera al de
+     * dentro y el que va de insertar el instrumento a su primera pasada de datos.
      */
-    .stage__reserve {
+    .stage__reserve,
+    trn-instrument-stage:not([data-llegado]),
+    trn-html-instrument:not([data-llegado]) {
       display: none;
     }
 
-    .stage:not(
-        :has(trn-instrument-stage, trn-html-instrument, trn-stage-placeholder:not(.stage__reserve))
-      )
-      > .stage__reserve {
+    .stage:not(:has([data-llegado], trn-stage-placeholder:not(.stage__reserve))) > .stage__reserve {
       display: grid;
     }
 

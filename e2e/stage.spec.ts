@@ -34,6 +34,35 @@ async function approach(page: Page): Promise<void> {
   if (box) await page.mouse.move(box.x + 4, box.y + 4);
 }
 
+/**
+ * Llega con la rueda, como quien baja por la página, y vigila el sitio del instrumento fotograma a
+ * fotograma hasta que el 3D está listo: comparar solo el antes y el después no veía que en medio
+ * encogía y volvía (revisión de la fase 13, #1). Devuelve los altos por los que pasa y la suma de los
+ * saltos de la página, también los de justo después de un gesto.
+ */
+async function scrollToStage(page: Page): Promise<{ heights: number[]; shift: number }> {
+  const seen = await page.evaluateHandle(() => {
+    const place = document.querySelector('#instrumento .stage')!;
+    const result = { heights: new Set<number>(), shift: 0 };
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        result.shift += (entry as PerformanceEntry & { value: number }).value;
+      }
+    }).observe({ type: 'layout-shift' });
+    const frame = () => {
+      result.heights.add(Math.round(place.getBoundingClientRect().height));
+      requestAnimationFrame(frame);
+    };
+    frame();
+    return result;
+  });
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.wheel(0, 100);
+  await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+  return seen.evaluate(({ heights, shift }) => ({ heights: [...heights], shift }));
+}
+
 async function openStage(page: Page, url = '/'): Promise<void> {
   await page.goto(url);
   await approach(page);
@@ -89,6 +118,9 @@ test.describe('escenario 3D', () => {
   // Revisión de la fase 8, #1: entre 1024 y unos 1100 px (la portada en dos columnas), la barra en
   // una fila no cabía en su columna y ensanchaba el escenario y la página.
   for (const [width, height] of [
+    // A media pantalla (fase 12), el instrumento mide casi lo mismo que el titular, que va centrado
+    // con él: lo que encoja uno mueve los dos.
+    [960, 950],
     [1024, 768],
     [1440, 900],
     // Una ventana baja (un portátil con el zum al 175 %): la caja, en su tamaño mínimo.
@@ -128,8 +160,10 @@ test.describe('escenario 3D', () => {
         img.clientWidth / img.clientHeight,
       ]);
       expect(shown).toBeCloseTo(natural!, 1);
-      await approach(page);
-      await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+      const { heights, shift } = await scrollToStage(page);
+      // Ni un fotograma con otro alto (la línea del autoguardado llegaba tarde), y el CLS de §5.
+      expect(heights).toEqual([Math.round(before.all.height)]);
+      expect(shift).toBeLessThanOrEqual(0.05);
       const { all: after, reading } = await boxes();
       expect(after.width).toBeCloseTo(before.all.width, 0);
       expect(after.height).toBeCloseTo(before.all.height, 0);
@@ -705,18 +739,23 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await openLight(page);
     const driver = new InstrumentDriver(page);
     await driver.putSong('Candil');
-    await expect(driver.screen).toContainText('/ 1:53', { timeout: 30_000 });
+    await expect(driver.screen).toContainText('/ 1:54', { timeout: 30_000 });
     await driver.expectScreen('CANCIÓN · CANDIL');
-    await expect(driver.songButton).toBeFocused();
+    // El foco, en «Reproducir»: Espacio la pausa y la sigue.
+    await expect(zone(page, 'play')).toBeFocused();
+    await page.keyboard.press(' ');
+    await driver.expectScreen('PAUSA');
+    await page.keyboard.press(' ');
+    await driver.expectScreen('EN MARCHA');
     // El disco, con el ratón: mantenerlo la congela; soltarlo, la suelta.
     const disc = zone(page, 'disc');
-    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:53');
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:54');
     const at = await freePoint(page, 'disc', 0.7);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
-    await expect(disc).toHaveAttribute('aria-valuetext', /^Congelada en \d:\d\d de 1:53$/);
+    await expect(disc).toHaveAttribute('aria-valuetext', /^Congelada en \d:\d\d de 1:54$/);
     await page.mouse.up();
-    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:53');
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:54');
     // Pulsar el dial de la capa 2 vuelve a ella; la tecla 0, a la canción.
     await zone(page, 'layer-1').click();
     await driver.expectScreen('CAPA 2');
