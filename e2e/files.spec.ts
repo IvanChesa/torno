@@ -394,6 +394,40 @@ test.describe('archivos', () => {
     expect(Buffer.from(after.bytes).equals(Buffer.from(before.bytes))).toBe(true);
   });
 
+  test('«Recuperar» a media toma no la cambia ni pierde lo guardado; al acabarla, sí recupera', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await instrumentAudio(page);
+    const driver = new InstrumentDriver(page);
+    await driver.open();
+    await twoLayers(driver);
+    const before = await saveSession(driver);
+    await page.waitForTimeout(2500);
+    const previousAt = await autosavedAt(page);
+
+    await driver.open();
+    const recover = page.getByRole('button', { name: 'Recuperar la sesión anterior' });
+    await driver.adjust([MENU.loop, MENU.loopItems.countIn], -1);
+    await driver.control('record').click();
+    await driver.expectScreen('GRABANDO');
+    await recover.click();
+    await expect(page.getByRole('alert')).toContainText('Mientras grabas no se puede cambiar');
+    await driver.expectScreen('BLOQUEADO EN LA TOMA');
+    await expect(recover).toBeVisible();
+    await page.waitForTimeout(500);
+    await driver.control('record').click();
+    await driver.expectScreen('CAPA 1 · GRABACIÓN');
+    // La toma se autoguarda en el otro hueco: la sesión de antes sigue como estaba.
+    await expect.poll(() => autosavedAt(page, 'pending'), { timeout: 10_000 }).not.toBeNull();
+    expect(await autosavedAt(page)).toBe(previousAt);
+    await recover.click();
+    await page.getByRole('button', { name: 'Recuperar', exact: true }).click();
+    await driver.expectScreen('SESIÓN RECUPERADA');
+    const after = await saveSession(driver);
+    expect(Buffer.from(after.bytes).equals(Buffer.from(before.bytes))).toBe(true);
+  });
+
   test('privacidad: grabar, guardar y exportar no hacen ninguna petición de red', async ({
     page,
   }) => {

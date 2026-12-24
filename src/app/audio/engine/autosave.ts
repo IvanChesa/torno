@@ -12,7 +12,7 @@
  * Si la canción es un archivo del equipo, aquí se guarda también el archivo original (PLAN fase 12):
  * al recuperar la sesión no hay que volver a elegirlo. Es lo único que puede ocupar mucho, así que
  * solo se escribe cuando cambia, y nunca se queda con más de la mitad del sitio libre. Si no cabe, la
- * sesión se guarda sin él.
+ * sesión se guarda sin él, y el motor no lo vuelve a intentar con ese archivo.
  */
 
 const DATABASE = 'torno';

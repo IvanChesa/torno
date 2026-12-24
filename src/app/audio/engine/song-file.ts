@@ -15,8 +15,11 @@ import { SongError, type ReadySong } from './song-deck';
 export interface SongFileHost {
   /** ¿Sigue haciendo falta? */
   alive(): boolean;
-  /** Comprueba que esos bytes caben un momento. Si no, falla con un `SongError`. */
-  reserve(bytes: number): unknown;
+  /**
+   * ¿Caben esos bytes un momento? Con `insist`, hace sitio: se va la canción que suena y, si no
+   * basta, el deshacer más antiguo.
+   */
+  reserve(bytes: number, insist: boolean): Promise<boolean>;
 }
 
 /** Lo que puede pasarse una canción de los seis minutos: el relleno que añaden los códecs. */
@@ -47,10 +50,14 @@ export async function readSongFile(
   /** Un segundo decodificado, con las copias del navegador: unas a la frecuencia del archivo. */
   const secondFrames = info.channels * Math.max(info.sampleRate, sampleRate);
   const secondBytes = DECODER_COPIES * Float32Array.BYTES_PER_ELEMENT * secondFrames;
+  // Por un archivo que quizá no se pueda leer no se quita nada de lo que hay.
+  const known = canPlay(info.mime);
+  let broken = false;
   if (info.parts) {
     // Una parte que hay que recortar puede llevar otro tanto de más, y se decodifica dos veces.
     const partSeconds = (PART_SECONDS + LEAD_SECONDS) * (info.parts.exact ? 1 : 2);
-    host.reserve(songBytes(frames) + partSeconds * secondBytes);
+    const bytes = songBytes(frames) + partSeconds * secondBytes;
+    if (!(await host.reserve(bytes, known))) throw new SongError('song-memory');
     const song = new SongImporter(sampleRate, MAX_SONG_SECONDS * sampleRate);
     const done = await decodeInParts({
       parts: info.parts,
@@ -61,11 +68,14 @@ export async function readSongFile(
     }).catch((error: unknown) => {
       // Una parte que no se entiende sola aún puede entenderse con el archivo entero.
       if (error instanceof SongError && error.code !== 'song-damaged') throw error;
+      broken = song.frames > 0;
       return false;
     });
     if (done) return finish(song);
   }
-  host.reserve(file.size + info.seconds * secondBytes);
+  if (!(await host.reserve(file.size + info.seconds * secondBytes, known && !broken))) {
+    throw new SongError(broken ? 'song-damaged' : known ? 'song-too-big' : 'song-format');
+  }
   const channels = await decodeAudio(await file.arrayBuffer(), info.mime, sampleRate);
   if (channels[0]!.length > longest * sampleRate) throw new SongError('song-too-long');
   const song = new SongImporter(sampleRate, MAX_SONG_SECONDS * sampleRate);
@@ -108,10 +118,12 @@ async function decodeAudio(
     return Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
   } catch {
     // El navegador no dice por qué: si conoce el formato, es que el archivo no está bien.
-    const known = document.createElement('audio').canPlayType(mime) !== '';
-    throw new SongError(known ? 'song-damaged' : 'song-format');
+    throw new SongError(canPlay(mime) ? 'song-damaged' : 'song-format');
   }
 }
+
+/** ¿Dice el navegador que conoce ese formato? Si dice que no, aún puede que lo lea. */
+const canPlay = (mime: string) => document.createElement('audio').canPlayType(mime) !== '';
 
 /** Deja pasar lo que esté esperando. A diferencia de `setTimeout`, no se frena con la pestaña oculta. */
 function nextTask(): Promise<void> {

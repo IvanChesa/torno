@@ -53,8 +53,9 @@ import { SESSION_CONTENT, type MessageText } from './session.content';
 
 /** Como mucho 10 actualizaciones por segundo de los signals del estado del audio. */
 export const STATUS_INTERVAL_MS = 100;
-/** Lo que dura un aviso en pantalla. */
+/** Lo que dura un aviso en pantalla; si hay un párrafo que leer, como poco, a este ritmo por letra. */
 const MESSAGE_MS = 3000;
+const READING_MS = 60;
 /** Tras mover un control, el estado del audio no lo pisa durante este tiempo. */
 const LOCAL_GRACE_MS = 400;
 /** Antirrebote de lo que se lee en voz (región `aria-live`): sin ruido al girar un dial. */
@@ -236,6 +237,7 @@ export class SessionStore {
       mic: this.#mic(),
       autoLatencyMs: this.#autoLatencyMs(),
       message: this.#message()?.screen ?? '',
+      task: this.#busy() === 'exporting' ? text.messages.exporting.screen : '',
     });
   });
 
@@ -452,10 +454,10 @@ export class SessionStore {
 
   // --- Archivos y autoguardado ------------------------------------------------------------------
 
-  /** Abre un `.torno` elegido en el selector de archivos. */
+  /** Abre un `.torno` elegido en el selector de archivos. Durante una toma, no. */
   async openFile(file: File): Promise<void> {
     const engine = await this.start();
-    if (!engine) return;
+    if (!engine || this.#lockedByTake()) return;
     this.#busy.set('opening');
     try {
       // «Cargada» solo si el motor la ha cargado; si no, ya ha avisado él.
@@ -490,11 +492,11 @@ export class SessionStore {
    * gesto. Si la sesión actual ya tiene sonido, primero pide confirmación (`confirmRecover`).
    * Espera a que el audio esté listo (sale del reposo dentro del gesto, o reintenta la carga si el
    * audio no cargó a tiempo) y no suelta la sesión guardada hasta haberla cargado: mientras tanto, lo
-   * nuevo se autoguarda en el otro hueco. Si el audio no arranca, el panel sigue y se avisa. Al
-   * recuperar, queda un solo hueco: el de la sesión recuperada.
+   * nuevo se autoguarda en el otro hueco. Si el audio no arranca, o si se está grabando, el panel
+   * sigue y se avisa. Al recuperar, queda un solo hueco: el de la sesión recuperada.
    */
   async recover(slot: AutosaveSlot = 'main'): Promise<void> {
-    if (this.#busy() === 'recovering') return;
+    if (this.#busy() === 'recovering' || this.#lockedByTake()) return;
     if (this.#hasContent() && this.#confirmRecover() !== slot) {
       // Mientras se confirma, nada se autoguarda (tampoco lo que ya esperaba): pisaría la sesión
       // que se va a recuperar. Si se cancela, se guarda entonces.
@@ -517,6 +519,8 @@ export class SessionStore {
       }
       engine.cancelAutosave();
       const loaded = await engine.recoverAutosave(slot);
+      // Ha empezado una toma mientras se leía: la sesión guardada no ha entrado, y sigue ofrecida.
+      if (!loaded && engine.taking) return;
       if (loaded) {
         if (slot === 'pending') await this.#api.promoteAutosave();
         else await this.#api.deleteAutosave('pending');
@@ -529,6 +533,13 @@ export class SessionStore {
     } finally {
       this.#busy.set('idle');
     }
+  }
+
+  /** Durante una toma no se cambia de sesión: el núcleo no la dejaría entrar. Lo dice, si es así. */
+  #lockedByTake(): boolean {
+    if (!this.#engine?.taking) return false;
+    this.#show(text.problems['load-locked'], 'error');
+    return true;
   }
 
   /** Vuelve del paso de confirmar «Recuperar» al panel (y lo que esperaba se autoguarda). */
@@ -933,6 +944,9 @@ export class SessionStore {
       case 'song-started':
         this.#autosave();
         return;
+      case 'song-ended':
+        this.#announce();
+        return;
       default:
         return;
     }
@@ -985,6 +999,7 @@ export class SessionStore {
             position: song.position,
             duration: song.duration,
             pending: song.pending,
+            ended: song.ended,
           }
         : null,
       songLoading: this.#songLoading,
@@ -1070,7 +1085,8 @@ export class SessionStore {
   #show(message: MessageText, tone: StoreMessage['tone'] = 'info'): void {
     clearTimeout(this.#messageTimer);
     this.#message.set({ ...message, tone, id: this.#nextMessageId++ });
-    this.#messageTimer = setTimeout(() => this.#message.set(null), MESSAGE_MS);
+    const reading = tone === 'error' ? READING_MS * message.text.length : 0;
+    this.#messageTimer = setTimeout(() => this.#message.set(null), Math.max(MESSAGE_MS, reading));
     this.#announce();
   }
 

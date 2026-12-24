@@ -336,6 +336,7 @@ const CONTEXT: DisplayContext = {
   mic: 'off',
   autoLatencyMs: 42,
   message: '',
+  task: '',
 };
 
 describe('pantalla', () => {

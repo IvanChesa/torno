@@ -7,8 +7,8 @@
 import { SONG_TARGET, TAKE_BARS } from './constants';
 import { INSTRUMENT_CONTENT } from './instrument.content';
 import {
+  asLongAsSong,
   discTarget,
-  exportsSong,
   initialState,
   menuItem,
   settingValue,
@@ -18,7 +18,7 @@ import {
 } from './instrument';
 import { listAt, type MenuItem } from './menu';
 import { SONG_CONTENT } from './song.content';
-import { clock, songTitle } from './songs';
+import { clock, songLength, songTitle } from './songs';
 import { soundLabel } from './sounds';
 
 export interface DisplayRow {
@@ -62,6 +62,8 @@ export interface DisplayContext {
   readonly autoLatencyMs: number;
   /** Aviso del momento (ya en mayúsculas), o `''`. */
   readonly message: string;
+  /** Lo que se está haciendo y aún tarda (también en mayúsculas), o `''`. */
+  readonly task: string;
 }
 
 const d = INSTRUMENT_CONTENT.display;
@@ -195,6 +197,7 @@ function statusText(
   const { song, songLoading: loading } = status;
   const onSong = song !== null && discTarget(state, status) === SONG_TARGET;
   if (state.discHeld) return onSong && !aloud ? s.disc(clock(song.position)) : d.disc;
+  if (context.task) return context.task;
   if (loading) {
     if (loading.progress === null) return s.reading;
     return aloud ? s.preparing : s.progress(Math.round(loading.progress * 100));
@@ -202,7 +205,8 @@ function statusText(
   if (song?.pending) return s.queued;
   const queued = status.layers.findIndex((layer) => layer.pending);
   if (queued >= 0) return d.queued(queued + 1);
-  if (onSong) return aloud ? '' : s.time(clock(song.position), clock(song.duration));
+  if (onSong && song.ended) return s.ended;
+  if (onSong) return aloud ? '' : s.time(clock(song.position), songLength(song.duration));
   return d.takeLengths[TAKE_BARS.indexOf(state.settings.takeBars)] ?? '';
 }
 
@@ -218,8 +222,7 @@ function itemValue(
       return '›';
     case 'choice':
     case 'number':
-      // Con la canción, la mezcla dura lo que ella.
-      if (item.setting === 'repeats' && exportsSong(state, status)) return SONG_CONTENT.menu.asLong;
+      if (asLongAsSong(item.setting, state, status)) return SONG_CONTENT.menu.asLong;
       return formatSetting(item, settingValue(state, item.setting));
     case 'sound': {
       const layer = status.layers[state.selected];

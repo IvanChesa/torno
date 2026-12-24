@@ -33,6 +33,7 @@ const CONTEXT: DisplayContext = {
   mic: 'off',
   autoLatencyMs: 0,
   message: '',
+  task: '',
 };
 
 function status(change: Partial<InstrumentStatus> = {}): InstrumentStatus {
@@ -123,6 +124,8 @@ describe('instrumentPose', () => {
     expect(samePose(a, pose(initialState(), status()))).toBe(false);
     const menu = pose({ ...base, menu: { ...base.menu, open: true } }, status());
     expect(samePose(pose(initialState(), status()), menu)).toBe(false);
+    // Solo cambia la etiqueta del disco: hay canción, o deja de haberla.
+    expect(samePose(a, { ...b, song: true })).toBe(false);
   });
 
   it('samePose, en el menú: las filas en objetos nuevos son iguales; cualquier cambio en una, no', () => {

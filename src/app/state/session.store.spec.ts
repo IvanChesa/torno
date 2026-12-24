@@ -26,6 +26,8 @@ import {
 class FakeEngine {
   state: EngineState = 'ready';
   error = null;
+  /** Se está grabando. */
+  taking = false;
   latency = { mode: 'auto' as const, ms: 0 };
   autoLatencyMs = 31;
   readonly calls: unknown[][] = [];
@@ -244,6 +246,7 @@ function status(change: Partial<CoreStatus> = {}, notices: Notice[] = []): CoreS
     layers: [layer(), layer(), layer(), layer()],
     song: song(),
     memoryBytes: 0,
+    historyBytes: 0,
     limiterGain: 1,
     notices,
     noticeCount: notices.length,
@@ -505,10 +508,58 @@ describe('SessionStore', () => {
     engine.emit({ type: 'problem', code: 'mic-denied' });
     expect(store.message()?.text).toContain('no deja usar el micrófono');
     expect(store.display().status).toBe('SIN PERMISO DEL MICRÓFONO');
-    vi.advanceTimersByTime(3000);
+    // Un error lleva un párrafo: dura lo que se tarda en leerlo.
+    const { length } = store.message()!.text;
+    vi.advanceTimersByTime(60 * length - 1);
+    expect(store.message()).not.toBeNull();
+    vi.advanceTimersByTime(1);
     expect(store.message()).toBeNull();
-    engine.emit({ type: 'status', status: status({}, [notice({ code: 'locked' })]) });
-    expect(store.message()?.screen).toBe('BLOQUEADO EN LA TOMA');
+    // Los demás, y los errores cortos, tres segundos.
+    for (const event of [
+      { type: 'status', status: status({}, [notice({ code: 'locked' })]) },
+      { type: 'problem', code: 'export-empty' },
+    ] satisfies EngineEvent[]) {
+      engine.emit(event);
+      vi.advanceTimersByTime(2999);
+      expect(store.message()).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(store.message()).toBeNull();
+    }
+  });
+
+  it('mientras exporta, la pantalla lo dice; un aviso o una toma, por delante', async () => {
+    vi.useFakeTimers();
+    const { store, engine } = await setup();
+    let finish = () => undefined as void;
+    vi.spyOn(engine, 'exportStems').mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const main = (...steps: (number | 'press')[]) => {
+      for (const step of steps) {
+        store.input(
+          step === 'press'
+            ? { type: 'press', control: 'main' }
+            : { type: 'turn', control: 'main', steps: step },
+        );
+      }
+    };
+    // SESIÓN → EXPORTAR PISTAS.
+    main('press', SESSION, 'press', 3, 'press');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(store.busy()).toBe('exporting');
+    expect(store.message()).toBeNull();
+    expect(store.display().status).toBe('EXPORTANDO');
+    engine.emit({ type: 'problem', code: 'mic-busy' });
+    expect(store.display().status).toBe('MICRÓFONO OCUPADO');
+    vi.advanceTimersByTime(4000);
+    const taking = { recording: 'recording', recordLayer: 0, transport: 'playing' } as const;
+    engine.emit({ type: 'status', status: status({ ...taking, recordSeconds: 1.5 }) });
+    vi.advanceTimersByTime(STATUS_INTERVAL_MS);
+    expect(store.display().status).toBe('GRABANDO 1,5 S');
+    engine.emit({ type: 'status', status: status() });
+    vi.advanceTimersByTime(STATUS_INTERVAL_MS);
+    expect(store.display().status).toBe('EXPORTANDO');
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.display().status).toBe('TOMA LIBRE');
   });
 
   it('los controles vuelven a lo que dice el audio, salvo los que se acaban de mover', async () => {
@@ -645,6 +696,44 @@ describe('SessionStore', () => {
     expect(autosave.calls).toEqual([['delete', 'pending']]);
     expect(store.recovery()).toBeNull();
     expect(store.confirmRecover()).toBeNull();
+  });
+
+  it('durante una toma, ni recupera ni abre: lo dice, y la sesión guardada sigue ofrecida', async () => {
+    const { store, engine, autosave } = await setup();
+    await store.checkAutosave();
+    engine.recovered = loaded();
+    engine.taking = true;
+    const calls = engine.calls.length;
+    await store.recover();
+    expect(store.message()).toMatchObject({ screen: 'BLOQUEADO EN LA TOMA', tone: 'error' });
+    await store.openFile(new File([new Uint8Array(8)], 'sesion.torno'));
+    // Ni se ha leído nada, ni se ha dejado de autoguardar lo que se toca.
+    expect(engine.calls.slice(calls).map((call) => call[0])).toEqual([]);
+    expect(store.recovery()).toEqual({ main: 1_700_000_000_000, pending: null });
+    // La toma empieza mientras se lee: el motor no la carga (y ya ha avisado).
+    engine.taking = false;
+    vi.spyOn(engine, 'recoverAutosave').mockImplementation(async () => {
+      engine.taking = true;
+      return null;
+    });
+    await store.recover();
+    expect(store.recovery()).not.toBeNull();
+    expect(autosave.calls).toEqual([]);
+    expect(store.busy()).toBe('idle');
+    // Con la toma ya acabada, se recupera.
+    engine.taking = false;
+    vi.spyOn(engine, 'recoverAutosave').mockResolvedValue(loaded());
+    await store.recover();
+    expect(store.recovery()).toBeNull();
+    expect(store.message()?.screen).toBe('SESIÓN RECUPERADA');
+  });
+
+  it('si lo autoguardado no vale, deja de ofrecerse', async () => {
+    const { store, engine } = await setup();
+    await store.checkAutosave();
+    engine.recovered = null;
+    await store.recover();
+    expect(store.recovery()).toBeNull();
   });
 
   it('tras recargar sin contestar se ofrecen las dos; recuperar la nueva la pasa al hueco principal', async () => {
@@ -864,7 +953,7 @@ describe('SessionStore: la canción', () => {
       songLoading: null,
       song: { source: 'library', id: 'candil', bpm: 90, duration: 113.6, pending: false },
     });
-    expect(store.display().status).toBe('0:00 / 1:53');
+    expect(store.display().status).toBe('0:00 / 1:54');
   });
 
   it('su progreso llega a los signals como mucho 10 veces por segundo', async () => {
@@ -1054,6 +1143,57 @@ describe('SessionStore: la canción', () => {
     store.input({ type: 'remove-song' });
     expect(store.message()?.screen).toBe('NO HAY CANCIÓN');
     expect(engine.sent().slice(before)).toHaveLength(4);
+  });
+
+  it('ponerla, repetirla, marcar su 1 y quitarla son cambios de la sesión: se autoguardan', async () => {
+    const { store, engine } = await setup();
+    const saves = () => engine.calls.filter((call) => call[0] === 'scheduleAutosave').length;
+    store.input({ type: 'choose-song', song: 'candil' });
+    expect(saves()).toBe(0);
+    arrive(engine, { notices: [notice({ code: 'song-started' })], noticeCount: 1 });
+    expect(saves()).toBe(1);
+    // Menú → CANCIÓN, abierta por CANDIL: de ahí a REPETIR, a MARCAR EL 1 y a QUITAR.
+    const main = (steps: number) => store.input({ type: 'turn', control: 'main', steps });
+    const press = () => store.input({ type: 'press', control: 'main' });
+    press();
+    press();
+    main(8);
+    press();
+    main(1);
+    press();
+    expect(engine.sent().at(-1)).toEqual({ type: 'set-song-repeat', repeat: true });
+    expect(saves()).toBe(2);
+    main(2);
+    press();
+    expect(engine.sent().at(-1)).toMatchObject({ type: 'mark-bar' });
+    expect(saves()).toBe(3);
+    main(1);
+    press();
+    expect(engine.sent().at(-1)).toEqual({ type: 'set-song', song: null });
+    expect(saves()).toBe(4);
+  });
+
+  it('se lee en voz que se prepara, y que ha terminado aunque sigan los bucles', async () => {
+    vi.useFakeTimers();
+    const { store, engine } = await setup();
+    store.input({ type: 'choose-song', song: 'candil' });
+    vi.advanceTimersByTime(700);
+    expect(store.announcement()).toBe('90 bpm, pausa. Canción, candil. Preparando.');
+    const layers = [layer({ hasContent: true }), layer(), layer(), layer()];
+    arrive(engine, { transport: 'playing', layers });
+    vi.advanceTimersByTime(700);
+    expect(store.announcement()).toBe('90 bpm, en marcha. Canción, candil.');
+    engine.emit({
+      type: 'status',
+      status: status(
+        { transport: 'playing', layers, song: { ...CANDIL, position: 113.6, ended: true } },
+        [notice({ code: 'song-ended' })],
+      ),
+    });
+    vi.advanceTimersByTime(STATUS_INTERVAL_MS);
+    expect(store.display().status).toBe('FIN DE LA CANCIÓN');
+    vi.advanceTimersByTime(700);
+    expect(store.announcement()).toBe('90 bpm, en marcha. Canción, candil. Fin de la canción.');
   });
 
   it('los controles de la canción vuelven a lo que dice el audio', async () => {

@@ -59,6 +59,7 @@ const CONTEXT: DisplayContext = {
   mic: 'off',
   autoLatencyMs: 42,
   message: '',
+  task: '',
 };
 
 function play(
@@ -315,7 +316,12 @@ describe('valores para los lectores de pantalla', () => {
     expect(keyDown(control('volume'), key('Enter', { shiftKey: true }))).toBeNull();
     expect(keyDown(control('disc'), key('a'))).toBeNull();
     expect(keyDown(control('disc'), key('Enter'))).toEqual({ type: 'grab' });
-    expect(keyDown(control('play'), key('Enter', { shiftKey: true, repeat: true }))).toBeNull();
+    // Un botón, con Intro mantenido, se pulsa (o se mantiene) una vez.
+    expect(keyDown(control('play'), key('Enter'))).toBeNull();
+    for (const shiftKey of [false, true]) {
+      const again = keyDown(control('play'), key('Enter', { shiftKey, repeat: true }));
+      expect(again).toEqual({ type: 'none' });
+    }
     expect(keyUp(control('disc'), key('Enter'))).toEqual({ type: 'drop' });
     expect(shortcutFor(key('x'), null)).toBeNull();
     // Los gestos ignoran lo que no toca en cada fase.

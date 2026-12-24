@@ -1,9 +1,9 @@
 /**
  * Textos de los avisos del instrumento: el corto (pantalla, en mayúsculas) y la frase para leer.
  * El motor y el núcleo devuelven códigos; aquí se convierten en texto. Revisados por Iván (05-11),
- * menos el aviso del reposo, que cambia en la fase 11, y los de la canción (`noSong`, `songMissing`,
- * `bar…`, `headphones`, `missingSong`, `autosaveSong` y los problemas `song-…`, `autosave-song` y
- * `export-too-long`), que son de la 12.
+ * menos el aviso del reposo, que cambia en la fase 11, y los de la 12: los de la canción (`noSong`,
+ * `songMissing`, `bar…`, `headphones`, `missingSong`, `autosaveSong` y los problemas `song-…`,
+ * `autosave-song`, `export-only-song` y `export-too-long`) y `load-locked`.
  */
 export interface MessageText {
   /** Para la pantalla del aparato. */
@@ -88,12 +88,20 @@ export const SESSION_CONTENT = {
       'NO SE HA PODIDO CARGAR',
       'No se ha podido cargar la sesión. No se ha cambiado nada.',
     ),
+    'load-locked': message(
+      'BLOQUEADO EN LA TOMA',
+      'Mientras grabas no se puede cambiar de sesión. Termina la toma o cancélala y prueba otra vez.',
+    ),
     'save-failed': message('NO SE HA PODIDO GUARDAR', 'No se ha podido guardar la sesión.'),
     'export-failed': message('NO SE HA PODIDO EXPORTAR', 'No se ha podido exportar.'),
     'export-empty': message('NADA QUE EXPORTAR', 'No hay ninguna capa con sonido.'),
+    'export-only-song': message(
+      'NADA QUE EXPORTAR',
+      'No hay ninguna capa con sonido. Para exportar la canción, pon CANCIÓN en ENTERA.',
+    ),
     'export-too-long': message(
       'MEZCLA DEMASIADO LARGA',
-      'A este tempo, la canción entera pasa de 8 minutos. Sube el tempo o exporta solo los bucles.',
+      'A este tempo, la canción entera pasa de 8\u00a0minutos. Sube el tempo o exporta solo los bucles.',
     ),
     'autosave-quota': message(
       'AUTOGUARDADO LLENO',
@@ -113,15 +121,19 @@ export const SESSION_CONTENT = {
     ),
     'song-damaged': message(
       'ARCHIVO DAÑADO',
-      'Ese archivo está dañado o incompleto. No se ha cambiado nada.',
+      'Ese archivo está dañado o incompleto. Prueba con otro.',
     ),
     'song-too-long': message(
       'CANCIÓN DEMASIADO LARGA',
-      'Esa canción pasa de 6 minutos, que es lo que cabe. Prueba con otra más corta.',
+      'Esa canción pasa de 6\u00a0minutos, que es lo que cabe. Prueba con otra más corta.',
     ),
     'song-memory': message(
       'LA CANCIÓN NO CABE',
       'No queda memoria para esa canción. Borra alguna capa o prueba con otra más corta.',
+    ),
+    'song-too-big': message(
+      'LA CANCIÓN NO CABE',
+      'Abrir ese archivo ocupa demasiada memoria. Pásalo a MP3 o prueba con otro más corto.',
     ),
     'song-other': message(
       'ES OTRA CANCIÓN',

@@ -77,7 +77,10 @@ export type SongErrorCode =
   /** El formato es de los que lee, pero el archivo no está bien. */
   | 'song-damaged'
   | 'song-too-long'
+  /** Con lo que hay en las capas, no cabe. */
   | 'song-memory'
+  /** Solo se puede abrir entero, y así no cabe. */
+  | 'song-too-big'
   /** El archivo no es el de la canción que faltaba: ha entrado como una nueva. */
   | 'song-other'
   /** El navegador no deja leer el archivo. */

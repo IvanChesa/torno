@@ -18,7 +18,7 @@ export interface KeyInput {
 }
 
 export type KeyAction =
-  /** La tecla es del control, pero ahora no hace nada (Espacio repetido con el disco agarrado). */
+  /** La tecla es del control, pero ahora no hace nada: se repite por estar mantenida. */
   | { readonly type: 'none' }
   | { readonly type: 'press' }
   | { readonly type: 'hold' }
@@ -31,7 +31,8 @@ export type KeyAction =
 
 /**
  * Lo que hace `keydown` sobre un control, o `null` si no la usa (puede ser un atajo). Los botones
- * se pulsan con su Intro y su Espacio nativos (`click`); aquí solo se añade Mayús+Intro = mantener.
+ * se pulsan con su Intro y su Espacio nativos (`click`); aquí solo se añade Mayús+Intro = mantener, y
+ * que el Intro mantenido pulse una vez: el que elige una canción sigue abajo al llegar a «Reproducir».
  * `listNavigation`: el dial recorre una lista del menú, y la flecha abajo baja por ella (el
  * elemento siguiente), como en cualquier lista; en lo demás, arriba sube el valor.
  */
@@ -43,9 +44,9 @@ export function keyDown(
   if (input.ctrlKey || input.altKey || input.metaKey) return null;
   const { key, shiftKey } = input;
   if (spec.role === 'button') {
-    return key === 'Enter' && shiftKey && spec.gestures.includes('hold') && !input.repeat
-      ? { type: 'hold' }
-      : null;
+    if (key !== 'Enter') return null;
+    if (input.repeat) return { type: 'none' };
+    return shiftKey && spec.gestures.includes('hold') ? { type: 'hold' } : null;
   }
   if (spec.kind === 'disc') {
     if (key === ' ' || key === 'Enter') return input.repeat ? { type: 'none' } : { type: 'grab' };

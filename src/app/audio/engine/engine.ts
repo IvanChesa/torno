@@ -71,7 +71,6 @@ import { Microphone, MicrophoneError, type MicrophoneErrorCode } from './microph
 import { resampleSession } from './resample';
 import {
   SongDeck,
-  SongError,
   songName,
   type SongErrorCode,
   type SongLoading,
@@ -111,10 +110,14 @@ export type EngineErrorCode =
   | 'file-read'
   /** No se ha podido cargar la sesión (sin audio, o al remuestrearla): no se ha cambiado nada. */
   | 'load-failed'
+  /** Durante una toma no se cambia de sesión: no se ha cambiado nada. */
+  | 'load-locked'
   | 'save-failed'
   | 'export-failed'
   /** No hay nada que exportar. */
   | 'export-empty'
+  /** Solo hay una canción, y se ha pedido la mezcla sin ella. */
+  | 'export-only-song'
   /** Con la canción, la mezcla pasaría de `MAX_SONG_MIX_SECONDS`. */
   | 'export-too-long'
   /** El navegador no deja más espacio para el autoguardado. */
@@ -179,6 +182,8 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const RECORD_WAIT_MS = 10_000;
 /** Lo que guardar y exportar esperan a que la canción acabe de llegar. */
 const SONG_WAIT_MS = 60_000;
+/** Lo que se espera a que el núcleo diga que ha soltado memoria. */
+const TRIM_WAIT_MS = 1000;
 /** Antirrebote del autoguardado tras una edición. */
 const AUTOSAVE_DELAY_MS = 1500;
 /** Tras pedir el reposo, se espera a que la salida se apague antes de suspender el contexto. */
@@ -239,8 +244,8 @@ export class AudioEngine {
   #autosaveSlot: AutosaveSlot = 'main';
   /** Sube al cancelar: un autoguardado que ya estaba copiando la sesión no llega a escribir. */
   #autosaveGeneration = 0;
-  /** El archivo que no cabe en el autoguardado: se avisa una vez, no con cada cambio. */
-  #songNotSaved: File | null = null;
+  /** El archivo que no cabe en el autoguardado: ni se avisa ni se intenta con cada cambio. */
+  #songNotSaved: { readonly file: File; readonly slot: AutosaveSlot } | null = null;
   /** Los sonidos renderizados (o renderizándose), por sonido y frecuencia: `alfar@48000`. */
   readonly #sounds = new Map<string, Promise<CachedSound>>();
   /** Ya se ha preparado en silencio (`prepare`). */
@@ -271,6 +276,14 @@ export class AudioEngine {
 
   get latency(): LatencySetting {
     return this.#latency;
+  }
+
+  /**
+   * ¿Se graba o se calibra, o está a punto? El micrófono se pide antes que la toma: así se sabe antes
+   * de que el núcleo lo diga. Mientras, no se cambia de sesión.
+   */
+  get taking(): boolean {
+    return this.#micState !== 'off' || (this.#status?.recording ?? 'idle') !== 'idle';
   }
 
   /** Estimación automática de la latencia de ida y vuelta, en ms (con el contexto en marcha). */
@@ -907,8 +920,10 @@ export class AudioEngine {
     const rate = this.#songRate();
     if (!rate) return;
     const read = (alive: () => boolean) => {
-      const reserve = (bytes: number) => alive() && this.#makeRoom(bytes, rate);
-      return readSongFile(file, rate, { alive, reserve });
+      return readSongFile(file, rate, {
+        alive,
+        reserve: async (bytes, insist) => alive() && this.#makeRoom(bytes, rate, insist),
+      });
     };
     this.#songs.loadFile(file, rate, read, options);
   }
@@ -921,15 +936,27 @@ export class AudioEngine {
     return rate;
   }
 
-  /** Comprueba que caben esos bytes un momento; si solo caben sin la canción puesta, la quita. */
-  #makeRoom(bytes: number, sampleRate: number): void {
+  /**
+   * ¿Caben esos bytes un momento, dentro del pico de §5? Con `insist`, hace sitio: la canción puesta,
+   * que se iba a ir de todos modos, y el deshacer más antiguo, si no basta. Si ni así caben, no quita
+   * nada.
+   */
+  async #makeRoom(bytes: number, sampleRate: number, insist: boolean): Promise<boolean> {
+    const most = TRANSIENT_BUDGET_BYTES - bytes;
     const status = this.#status;
-    if (!status) return;
-    const left = TRANSIENT_BUDGET_BYTES - status.memoryBytes - bytes;
-    if (left >= 0) return;
-    const { present, duration } = status.song;
-    if (!present || left + songBytes(duration * sampleRate) < 0) throw new SongError('song-memory');
-    this.#songs.eject();
+    // Sin noticias del núcleo todavía, está vacío.
+    if (!status || status.memoryBytes <= most) return most >= 0;
+    const { memoryBytes, historyBytes, song } = status;
+    const songs = song.present ? songBytes(Math.round(song.duration * sampleRate)) : 0;
+    if (!insist || memoryBytes - historyBytes - songs > most) return false;
+    if (memoryBytes - songs > most) {
+      this.#post({ type: 'trim-history', bytes: most + songs });
+      const trimmed = ({ memoryBytes }: CoreStatus) => memoryBytes - songs <= most;
+      const done = await this.#until(trimmed, TRIM_WAIT_MS).catch(() => null);
+      if (!done) return false;
+    }
+    if (songs > 0) this.#songs.eject();
+    return true;
   }
 
   /** ¿Está entera la canción que hay puesta, o llegando? (Si su render falló a medias, no.) */
@@ -1003,7 +1030,8 @@ export class AudioEngine {
   /**
    * Carga una sesión ya validada. Si su frecuencia no es la del contexto, se remuestrea antes (con
    * `OfflineAudioContext`). El núcleo la vuelve a comprobar y, si no vale, no cambia nada. Sin
-   * audio, o si no se puede remuestrear, lanza `load-failed` y tampoco cambia nada.
+   * audio, o si no se puede remuestrear, lanza `load-failed`; durante una toma, `load-locked`: el
+   * núcleo no la dejaría entrar. Tampoco cambian nada.
    */
   async loadSession(state: SessionState): Promise<void> {
     const rate = this.#context?.sampleRate;
@@ -1016,6 +1044,7 @@ export class AudioEngine {
         throw new EngineError('load-failed');
       }
     }
+    if (this.taking) throw new EngineError('load-locked');
     const transfer: Transferable[] = [];
     for (const layer of session.layers)
       if (layer.pcm) transfer.push(layer.pcm.buffer as ArrayBuffer);
@@ -1067,8 +1096,9 @@ export class AudioEngine {
     }
     try {
       await this.loadSession(result.session);
-    } catch {
-      this.#emit({ type: 'problem', code: 'load-failed' });
+    } catch (error) {
+      const code = error instanceof EngineError ? error.code : 'load-failed';
+      this.#emit({ type: 'problem', code });
       return null;
     }
     const { session, settings, song } = result;
@@ -1144,12 +1174,13 @@ export class AudioEngine {
     const transfer: Transferable[] = [];
     for (const { pcm } of copy.session.layers) if (pcm) transfer.push(pcm.buffer as ArrayBuffer);
     for (const page of copy.song?.pages ?? []) transfer.push(page.buffer as ArrayBuffer);
+    const message = request(this.#nextId++, copy);
     if (transfer.length === 0) {
-      this.#emit({ type: 'problem', code: 'export-empty' });
+      const onlySong = message.type === 'export-mix' && copy.song !== null;
+      this.#emit({ type: 'problem', code: onlySong ? 'export-only-song' : 'export-empty' });
       return false;
     }
     const worker = this.#exportWorker();
-    const message = request(this.#nextId++, copy);
     try {
       await new Promise<void>((resolve, reject) => {
         worker.onmessage = (event: MessageEvent<unknown>) => {
@@ -1233,11 +1264,18 @@ export class AudioEngine {
       }
       const file = copy.song && this.#songs.fileOf(copy.song.serial);
       const { buffer } = writeTorno(copy.session, settings, song);
-      const result = await saveAutosave(buffer, slot, file);
+      const before = this.#songNotSaved;
+      const refused = before?.file === file;
+      // Si ya no cupo en este hueco, no se intenta otra vez: se escribiría entero con cada cambio.
+      const result = await saveAutosave(
+        buffer,
+        slot,
+        refused && before?.slot === slot ? null : file,
+      );
       if (result === 'quota') this.#emit({ type: 'problem', code: 'autosave-quota' });
-      if (result === 'saved-without-song' && file !== this.#songNotSaved) {
-        this.#songNotSaved = file;
-        this.#emit({ type: 'problem', code: 'autosave-song' });
+      if (result === 'saved-without-song' && file) {
+        this.#songNotSaved = { file, slot };
+        if (!refused) this.#emit({ type: 'problem', code: 'autosave-song' });
       }
     } catch {
       // Sin respuesta del núcleo (reposo, pestaña cerrándose): se intentará en la próxima edición.

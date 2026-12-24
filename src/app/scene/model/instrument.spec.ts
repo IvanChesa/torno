@@ -351,6 +351,7 @@ describe('la pose en el modelo', () => {
     mic: 'off',
     autoLatencyMs: 0,
     message: '',
+    task: '',
   });
   const base = instrumentPose(state, audio, display);
   const pose = (change: Partial<InstrumentPose>): InstrumentPose => ({ ...base, ...change });

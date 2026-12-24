@@ -340,7 +340,7 @@ async function captureSongs(browser, _context, base, viewport, options) {
   await page.waitForTimeout(400);
   await shoot(page, 'lista', 'La lista');
   await page.keyboard.press('Escape');
-  await putStopped('Candil', '1:53');
+  await putStopped('Candil', '1:54');
   await blur();
   await page.waitForTimeout(400);
   await shootStage(page, fileFor('puesta', 'Una canción puesta'));

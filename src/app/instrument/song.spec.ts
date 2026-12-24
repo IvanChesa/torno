@@ -18,7 +18,7 @@ import {
 import { shortcutFor } from './keyboard';
 import { MENU, SONG_LIST } from './menu';
 import { instrumentPose } from './pose';
-import { clock, SONGS, songTitle } from './songs';
+import { clock, songLength, SONGS, songTitle } from './songs';
 
 const EMPTY: InstrumentLayerStatus = {
   hasContent: false,
@@ -37,6 +37,7 @@ const CANDIL: InstrumentSongStatus = {
   position: 32.4,
   duration: 113.6,
   pending: false,
+  ended: false,
 };
 const FILE: InstrumentSongStatus = { ...CANDIL, source: 'file', id: 'Mi tema.mp3', bpm: 0 };
 
@@ -65,6 +66,7 @@ const CONTEXT: DisplayContext = {
   mic: 'off',
   autoLatencyMs: 0,
   message: '',
+  task: '',
 };
 
 function play(
@@ -131,8 +133,6 @@ describe('el menú CANCIÓN', () => {
     expect(intents).toEqual([{ type: 'set-song', song: 'ronda' }]);
     expect(state.onSong).toBe(true);
     expect(state.selected).toBe(0);
-    // Ya se ha empezado: reproducir no pone la batería de la primera vez.
-    expect(state.firstPlay).toBe(false);
   });
 
   it('se abre por la que está puesta y le lleva el disco y el brazo, sin tocar el audio', () => {
@@ -144,8 +144,11 @@ describe('el menú CANCIÓN', () => {
     expect(play([press('main'), press('main')], WITH_FILE).state.menu.cursor).toBe(
       row('TU ARCHIVO'),
     );
-    // Sin canción, abrir la lista no cambia nada.
+    // Sin canción, abrir la lista no cambia nada; y abrir otra, tampoco.
     expect(play([press('main'), press('main')]).state.onSong).toBe(false);
+    const other = play([press('main'), turn('main', 1), press('main')], elise).state;
+    expect(other.menu.path).toEqual([1]);
+    expect(other.onSong).toBe(false);
   });
 
   it('la que ya está puesta vuelve a empezar; la que se está preparando no se pide dos veces', () => {
@@ -171,7 +174,6 @@ describe('el menú CANCIÓN', () => {
     const { state, intents } = play([{ type: 'choose-song-file' }]);
     expect(intents).toEqual([{ type: 'set-song-file' }]);
     expect(state.onSong).toBe(true);
-    expect(state.firstPlay).toBe(false);
   });
 
   it('volumen y repetir: se prueban al girar y se quedan de una canción a otra', () => {
@@ -328,6 +330,8 @@ describe('exportar la mezcla', () => {
     ...(whole ? [press('main'), turn('main', 1), press('main')] : []),
     turn('main', 1),
   ];
+  /** Lo mismo, con el cursor en VUELTAS, tres filas antes. */
+  const repeats = (whole: boolean): InstrumentInput[] => [...exporting(whole), turn('main', -3)];
   const exported = (inputs: InstrumentInput[], audio: InstrumentStatus) =>
     play([...inputs, press('main')], audio).intents.at(-1);
   const rows = (inputs: InstrumentInput[], audio: InstrumentStatus) =>
@@ -361,12 +365,48 @@ describe('exportar la mezcla', () => {
     expect(rows(exporting(true), status())).toContainEqual(['VUELTAS', '4']);
     expect(rows(exporting(true), status())).toContainEqual(['CANCIÓN', 'ENTERA']);
   });
+
+  it('entonces las vueltas no se pueden cambiar, y en voz se dice lo que pone la pantalla', () => {
+    const editing = (whole: boolean, audio: InstrumentStatus) =>
+      play([...repeats(whole), press('main'), turn('main', 1)], audio).state;
+    const spoken = (whole: boolean, audio: InstrumentStatus) =>
+      controlValue('main', play(repeats(whole), audio).state, audio)?.text;
+    expect(spoken(true, WITH_SONG)).toBe('Menú: vueltas: las que dure');
+    const tried = editing(true, WITH_SONG);
+    expect(tried.menu.edit).toBeNull();
+    expect(tried.settings.repeats).toBe(4);
+    // Sin la canción, o sin ninguna puesta, como siempre.
+    for (const [whole, audio] of [
+      [false, WITH_SONG],
+      [true, status()],
+    ] as const) {
+      expect(spoken(whole, audio)).toBe('Menú: vueltas: 4');
+      expect(editing(whole, audio).settings.repeats).toBe(5);
+    }
+  });
 });
 
 describe('reproducir', () => {
   it('con una canción puesta o preparándose, no pone la batería de la primera vez', () => {
     expect(play([press('play')], status({ song: CANDIL })).intents).toEqual([{ type: 'play' }]);
     expect(play([press('play')], PREPARING).intents).toEqual([{ type: 'play' }]);
+  });
+
+  it('si se quita, o si no se ha podido abrir, la pone: el aparato está como al principio', () => {
+    const drums = [{ type: 'start-with-sound', layer: 0, sound: 'alfar' }];
+    const heard = play([...inSongs('RONDA'), press('main')]).state;
+    // Suena, se pausa y se vuelve a reproducir…
+    const paused = status({ song: CANDIL });
+    const replayed = play([press('play'), press('play')], paused, heard).state;
+    // … y se quita.
+    const removed = play([{ type: 'remove-song' }], paused, replayed).state;
+    expect(play([press('play')], status(), removed).intents).toEqual(drums);
+    // El archivo que no se ha podido abrir no deja nada puesto.
+    const failed = play([{ type: 'choose-song-file' }]).state;
+    expect(play([press('play')], status(), failed).intents).toEqual(drums);
+    // Con algo en las capas, no: se oye lo que hay.
+    const withLayer = status({ layers: [EMPTY, { ...EMPTY, hasContent: true }, EMPTY, EMPTY] });
+    expect(play([press('play')], withLayer, removed).intents).toEqual([{ type: 'play' }]);
   });
 });
 
@@ -461,7 +501,7 @@ describe('la pantalla', () => {
   it('con la canción elegida: su título y el tiempo', () => {
     const view = show(WITH_SONG);
     expect(view.lines).toEqual(['90 BPM · EN MARCHA', 'CANCIÓN · CANDIL']);
-    expect(view.status).toBe('0:32 / 1:53');
+    expect(view.status).toBe('0:32 / 1:54');
     expect(view.song).toBe(true);
     // En voz, sin el tiempo, que cambia solo.
     expect(view.summary).toBe('90 bpm, en marcha. Canción, candil.');
@@ -491,6 +531,33 @@ describe('la pantalla', () => {
     );
     const queued = status({ song: { ...CANDIL, pending: true }, transport: 'playing' });
     expect(show(queued).status).toBe('EN COLA · CANCIÓN');
+  });
+
+  it('al acabar con bucles que siguen, lo dice, también en voz; con una capa elegida, no', () => {
+    const layers = [{ ...EMPTY, hasContent: true }, EMPTY, EMPTY, EMPTY];
+    const ended = status({
+      transport: 'playing',
+      layers,
+      song: { ...CANDIL, position: 113.6, ended: true },
+    });
+    expect(show(ended).status).toBe('FIN DE LA CANCIÓN');
+    expect(show(ended).summary).toBe('90 bpm, en marcha. Canción, candil. Fin de la canción.');
+    expect(show(ended, initialState()).status).toBe('TOMA LIBRE');
+    // Un cambio de sonido en cola y la siguiente canción cuentan más.
+    const queued = [layers[0]!, { ...EMPTY, pending: true }, EMPTY, EMPTY];
+    expect(show({ ...ended, layers: queued }).status).toBe('EN COLA · CAPA 2');
+    expect(show({ ...ended, songLoading: PREPARING.songLoading }).status).toBe('PREPARANDO 37 %');
+  });
+
+  it('una tarea que tarda se dice hasta que acaba, por detrás de lo que se está tocando', () => {
+    const exporting = { ...CONTEXT, task: 'EXPORTANDO' };
+    const line = (audio: InstrumentStatus, state = onSong(), context = exporting) =>
+      displayModel(state, audio, context).status;
+    expect(line(WITH_SONG)).toBe('EXPORTANDO');
+    expect(line(PREPARING)).toBe('EXPORTANDO');
+    expect(line(taking(), onSong(), { ...exporting, recordSeconds: 2 })).toBe('GRABANDO 2,0 S');
+    expect(line(WITH_SONG, { ...onSong(), discHeld: true })).toBe('DISCO · 0:32');
+    expect(line(WITH_SONG, onSong(), { ...exporting, message: 'GUARDADO' })).toBe('GUARDADO');
   });
 
   it('con el disco agarrado, por dónde va; lo de siempre sigue mandando', () => {
@@ -542,14 +609,14 @@ describe('los valores para los lectores de pantalla y la pose', () => {
     expect(controlValue('disc', onSong(), WITH_SONG)).toEqual({
       now: 0,
       min: 0,
-      max: 113,
-      text: 'Canción, 1:53',
+      max: 114,
+      text: 'Canción, 1:54',
     });
     expect(controlValue('disc', { ...onSong(), discHeld: true }, WITH_SONG)).toEqual({
       now: 32,
       min: 0,
-      max: 113,
-      text: 'Congelada en 0:32 de 1:53',
+      max: 114,
+      text: 'Congelada en 0:32 de 1:54',
     });
     expect(controlValue('disc', onSong(), PREPARING)?.text).toBe('Canción, preparándose');
     expect(controlValue('disc', initialState(), WITH_SONG)?.text).toBe('Sin capa');
@@ -589,7 +656,19 @@ describe('títulos y tiempos', () => {
     expect([...long]).toHaveLength(28);
   });
 
-  it('minutos y segundos, sin redondear hacia arriba', () => {
+  it('lo que dura, al segundo más cercano', () => {
+    expect(SONGS.map((song) => songLength(song.seconds))).toEqual([
+      '1:54',
+      '1:40',
+      '1:52',
+      '2:12',
+      '1:44',
+      '1:39',
+    ]);
+    expect([0.4, 59.5, 359.7].map(songLength)).toEqual(['0:00', '1:00', '6:00']);
+  });
+
+  it('por dónde va: minutos y segundos cumplidos, sin redondear hacia arriba', () => {
     expect([0, 9.99, 60, 113.6, 360, -1].map(clock)).toEqual([
       '0:00',
       '0:09',

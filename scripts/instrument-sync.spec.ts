@@ -47,6 +47,8 @@ describe('el instrumento y el audio usan los mismos límites', () => {
       expect(composer).toBe(song.composer ?? null);
       expect(bpm).toBe(song.bpm);
       expect(seconds).toBeCloseTo(songSeconds(song), 1);
+      // En la lista y en la pantalla, el mismo tiempo.
+      expect(Math.round(seconds)).toBe(Math.round(songSeconds(song)));
     }
   });
 });

@@ -56,6 +56,7 @@ const CONTEXT: DisplayContext = {
   mic: 'off',
   autoLatencyMs: 0,
   message: '',
+  task: '',
 };
 
 /** Índices del menú: SONIDO, BUCLE y su «MARCAR TEMPO». */

@@ -107,8 +107,9 @@ export interface InstrumentState {
   /** Chuleta de atajos abierta. */
   readonly help: boolean;
   /**
-   * Aún no se ha pulsado reproducir: la primera vez, con la sesión vacía, la capa 1 arranca con la
-   * batería y queda elegida la capa 2 (PLAN §0.1).
+   * Aún no se ha tocado con los bucles: la primera vez que se reproduce con la sesión vacía, la capa
+   * 1 arranca con la batería y queda elegida la capa 2 (PLAN §0.1). Una canción no cuenta: al
+   * quitarla, reproducir no se queda mudo.
    */
   readonly firstPlay: boolean;
   /** Cuándo se pulsó «MARCAR TEMPO» (ms, del reloj de la interfaz), los últimos 5. */
@@ -193,6 +194,8 @@ export interface InstrumentSongStatus {
   readonly duration: number;
   /** Con bucles sonando, espera al compás en el que entra. */
   readonly pending: boolean;
+  /** Ha llegado al final, y los bucles siguen. */
+  readonly ended: boolean;
 }
 
 /** La canción que se está preparando (la anterior sigue sonando hasta que entra). */
@@ -223,6 +226,15 @@ export function songOn(
 /** ¿Va la canción en la mezcla que se exporta? Si no hay ninguna puesta, no. */
 export function exportsSong({ settings }: InstrumentState, status: InstrumentStatus): boolean {
   return settings.exportSong && songOn(status) !== null;
+}
+
+/** Las vueltas, si la mezcla lleva la canción: dura lo que ella, y no se pueden cambiar. */
+export function asLongAsSong(
+  setting: SettingId,
+  state: InstrumentState,
+  status: InstrumentStatus,
+): boolean {
+  return setting === 'repeats' && exportsSong(state, status);
 }
 
 /** Lo que mueven el disco y el brazo: la canción (`SONG_TARGET`) o la capa elegida. */
@@ -350,13 +362,9 @@ export function reduce(
   status: InstrumentStatus,
 ): Reduction {
   const result = reduceInput(state, input, status);
-  // Poner un sonido o una canción, o grabar, también cuenta como empezar: la primera reproducción ya
-  // no pone la batería (aunque el estado del audio, que llega con retraso, aún diga que todo está
-  // vacío).
-  const started = result.intents.some(
-    ({ type }) =>
-      type === 'set-sound' || type === 'set-song' || type === 'set-song-file' || type === 'record',
-  );
+  // Poner un sonido o grabar también cuenta como empezar: la primera reproducción ya no pone la
+  // batería (aunque el estado del audio, que llega con retraso, aún diga que todo está vacío).
+  const started = result.intents.some(({ type }) => type === 'set-sound' || type === 'record');
   return started && result.state.firstPlay
     ? { state: { ...result.state, firstPlay: false }, intents: result.intents }
     : result;
@@ -446,8 +454,10 @@ function press(
   switch (control) {
     case 'play': {
       if (status.transport === 'playing') return done(state, { type: 'pause' });
+      const empty = status.layers.every((layer) => !layer.hasContent);
+      // Solo hay una canción, puesta o preparándose: suena ella.
+      if (empty && songOn(status)) return done(state, { type: 'play' });
       const started = state.firstPlay ? { ...state, firstPlay: false } : state;
-      const empty = !songOn(status) && status.layers.every((layer) => !layer.hasContent);
       if (state.firstPlay && empty && status.recording === 'idle') {
         return done(
           { ...started, selected: 1 },
@@ -632,6 +642,7 @@ function menuPress(state: InstrumentState, status: InstrumentStatus, at: number)
       return done({ ...state, menu: { ...menu, reading: true } });
     case 'choice':
     case 'number': {
+      if (asLongAsSong(item.setting, state, status)) return done(state);
       const value = settingValue(state, item.setting);
       return done({ ...state, menu: { ...menu, edit: { value, original: value } } });
     }

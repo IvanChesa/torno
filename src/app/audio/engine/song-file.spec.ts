@@ -53,23 +53,27 @@ const wav = (seconds: number) => {
 /** Un OGG con algo de más en la página de las cabeceras: solo se puede entero. */
 function ogg(seconds: number): Blob {
   const headers = [zeros(20), zeros(20), zeros(20)];
-  const { bytes } = oggFile({ codec: 'vorbis', packets: [0, seconds * RATE], headers });
+  const packets = [0, ...Array.from({ length: seconds * 10 }, () => RATE / 10)];
+  const { bytes } = oggFile({ codec: 'vorbis', packets, headers });
   return new Blob([Uint8Array.from(bytes)]);
 }
 
+/** Lo que se ha preguntado si cabe: los bytes y si se hace sitio. */
+type Asked = [bytes: number, insist: boolean];
+
 /** Lee un archivo y devuelve la canción o el código del error. */
-async function read(file: Blob, host: Partial<SongFileHost> = {}) {
-  const reserved: number[] = [];
+async function read(file: Blob, { alive = (): boolean => true, room = Infinity } = {}) {
+  const asked: Asked[] = [];
+  const reserve: SongFileHost['reserve'] = async (bytes, insist) => {
+    asked.push([bytes, insist]);
+    return bytes <= room;
+  };
   try {
-    const song = await readSongFile(file, RATE, {
-      alive: () => true,
-      reserve: (bytes) => reserved.push(bytes),
-      ...host,
-    });
-    return { song, reserved, code: null };
+    const song = await readSongFile(file, RATE, { alive, reserve });
+    return { song, asked, code: null };
   } catch (error) {
     if (!(error instanceof SongError)) throw error;
-    return { song: null, reserved, code: error.code };
+    return { song: null, asked, code: error.code };
   }
 }
 
@@ -90,13 +94,13 @@ describe('un archivo del equipo', () => {
   });
 
   it('se decodifica por partes: nunca hay más que unos segundos a la vez', async () => {
-    const { song, reserved } = await read(wav(40));
+    const { song, asked } = await read(wav(40));
     expect(song).toMatchObject({ frames: 40 * RATE, bpm: 0, barFrame: 0 });
     expect(song!.pages.reduce((sum, page) => sum + page.length, 0)).toBe(2 * 40 * RATE);
     expect(decoded).toHaveLength(3);
     expect(Math.max(...decoded)).toBeLessThan(17);
     // La canción en 16 bits y tres copias de una parte: 8 MB y 18 MB.
-    expect(reserved).toEqual([40 * RATE * 4 + 3 * 16 * RATE * 8]);
+    expect(asked.map(([bytes]) => bytes)).toEqual([40 * RATE * 4 + 3 * 16 * RATE * 8]);
   });
 
   it('un OGG también, aunque haya que recortar cada parte', async () => {
@@ -104,7 +108,7 @@ describe('un archivo del equipo', () => {
     const packets = Array.from({ length: 2001 }, () => 960);
     const { bytes, frames } = oggFile({ codec: 'opus', packets, extra: 648 });
     expect(frames).toBe(40 * RATE);
-    const { song, reserved } = await read(new Blob([Uint8Array.from(bytes)]));
+    const { song, asked } = await read(new Blob([Uint8Array.from(bytes)]));
     expect(song?.frames).toBe(frames);
     const page = song!.pages[1]!;
     const first = song!.pages[0]!.length / 2;
@@ -113,7 +117,7 @@ describe('un archivo del equipo', () => {
     expect(decoded).toHaveLength(3);
     expect(Math.max(...decoded)).toBeLessThan(20);
     // Puede llevar otro tanto de más y se decodifica dos veces: se cuenta el doble.
-    expect(reserved).toEqual([40 * RATE * 4 + 2 * 3 * 16 * RATE * 8]);
+    expect(asked.map(([bytes]) => bytes)).toEqual([40 * RATE * 4 + 2 * 3 * 16 * RATE * 8]);
   });
 
   it('si las partes no casan, o una no se entiende sola, se decodifica entero', async () => {
@@ -122,11 +126,11 @@ describe('un archivo del equipo', () => {
       answer = (channels) =>
         decoded.length !== 2 ? channels : broken && channels.map((data) => data.map((x) => x / 2));
       playable = 'maybe';
-      const { song, reserved } = await read(wav(40));
+      const { song, asked } = await read(wav(40));
       expect(song?.frames).toBe(40 * RATE);
       expect(decoded.at(-1)).toBe(40);
-      expect(reserved).toHaveLength(2);
-      expect(reserved[1]).toBeGreaterThan(3 * 40 * RATE * 8);
+      expect(asked).toHaveLength(2);
+      expect(asked[1]![0]).toBeGreaterThan(3 * 40 * RATE * 8);
     }
   });
 
@@ -153,25 +157,45 @@ describe('un archivo del equipo', () => {
   });
 
   it('el que solo se puede entero, también vale, si cabe', async () => {
+    playable = 'probably';
     answer = () => [tone(30), tone(30)];
-    const { song, reserved } = await read(ogg(30));
+    const { song, asked } = await read(ogg(30));
     expect(song?.frames).toBe(30 * RATE);
-    expect(reserved).toHaveLength(1);
-    expect(reserved[0]).toBeGreaterThan(3 * 30 * RATE * 8);
-    const full = {
-      reserve: () => {
-        throw new SongError('song-memory');
-      },
-    };
+    expect(asked).toHaveLength(1);
+    expect(asked[0]![0]).toBeGreaterThan(3 * 30 * RATE * 8);
+    // Si no cabe, lo dice sin decodificar nada: borrar capas solo sirve con el que va por partes.
     decoded = [];
-    expect((await read(ogg(30), full)).code).toBe('song-memory');
-    expect((await read(wav(30), full)).code).toBe('song-memory');
+    expect((await read(ogg(30), { room: 1e6 })).code).toBe('song-too-big');
+    expect((await read(wav(30), { room: 1e6 })).code).toBe('song-memory');
     expect(decoded).toEqual([]);
     // Las cabeceras decían treinta segundos, pero no era verdad.
     answer = () => [new Float32Array(361 * RATE)];
     expect((await read(ogg(30))).code).toBe('song-too-long');
     answer = () => [new Float32Array(0)];
     expect((await read(ogg(30))).code).toBe('song-damaged');
+  });
+
+  it('por el que quizá no se pueda leer no se hace sitio, y si no cabe dice la verdad', async () => {
+    // El navegador no conoce el formato: no se quita nada de lo que hay, por si acaso.
+    answer = () => null;
+    const unknown = await read(ogg(30));
+    expect(unknown.asked.map(([, insist]) => insist)).toEqual([false]);
+    expect(unknown.code).toBe('song-format');
+    decoded = [];
+    expect((await read(ogg(30), { room: 1e6 })).code).toBe('song-format');
+    expect(decoded).toEqual([]);
+    // Lo conoce, pero hay un trozo que no se entiende detrás de otros que sí: está dañado.
+    playable = 'maybe';
+    answer = (channels) => (decoded.length === 1 ? channels : null);
+    const broken = await read(wav(40), { room: 40e6 });
+    expect(broken.asked.map(([, insist]) => insist)).toEqual([true, false]);
+    expect(broken.code).toBe('song-damaged');
+    // Si no se entiende ni el primero, puede que solo se pueda entero.
+    decoded = [];
+    answer = () => null;
+    const whole = await read(wav(40), { room: 40e6 });
+    expect(whole.asked.map(([, insist]) => insist)).toEqual([true, true]);
+    expect(whole.code).toBe('song-too-big');
   });
 
   it('si deja de hacer falta, no sigue', async () => {

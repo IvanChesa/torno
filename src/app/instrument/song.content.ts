@@ -40,6 +40,7 @@ export const SONG_CONTENT = {
     time: (at: string, duration: string) => `${at} / ${duration}`,
     disc: (at: string) => `DISCO · ${at}`,
     queued: 'EN COLA · CANCIÓN',
+    ended: 'FIN DE LA CANCIÓN',
     preparing: 'PREPARANDO',
     progress: (percent: number) => `PREPARANDO ${percent} %`,
     reading: 'ABRIENDO',

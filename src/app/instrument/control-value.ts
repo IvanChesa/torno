@@ -8,6 +8,7 @@ import { MAX_BPM, MIN_BPM, SONG_TARGET } from './constants';
 import { INSTRUMENT_CONTENT } from './instrument.content';
 import {
   armFilter,
+  asLongAsSong,
   discTarget,
   menuItem,
   settingValue,
@@ -15,7 +16,7 @@ import {
   type InstrumentStatus,
 } from './instrument';
 import { SONG_CONTENT } from './song.content';
-import { clock } from './songs';
+import { clock, songLength } from './songs';
 
 export interface ControlValue {
   readonly now: number;
@@ -48,7 +49,7 @@ export function controlValue(
       const bpm = Math.round(controls.bpm);
       const item = state.menu.open ? menuItem(state.menu) : undefined;
       const text = item
-        ? v.menu(menuItemText(item.label, state))
+        ? v.menu(menuItemText(item.label, state, status))
         : v.tempo(decimal(controls.bpm, controls.bpm % 1 === 0 ? 0 : 1));
       return { now: bpm, min: MIN_BPM, max: MAX_BPM, text };
     }
@@ -83,8 +84,8 @@ export function controlValue(
 /** El disco con la canción: segundos, y la posición solo mientras se agarra, como con las capas. */
 function songDisc(state: InstrumentState, { song }: InstrumentStatus): ControlValue {
   if (!song) return { now: 0, min: 0, max: 0, text: s.discLoading };
-  const duration = clock(song.duration);
-  const max = Math.floor(song.duration);
+  const duration = songLength(song.duration);
+  const max = Math.round(song.duration);
   if (!state.discHeld) return { now: 0, min: 0, max, text: s.disc(duration) };
   return {
     now: Math.floor(song.position),
@@ -95,10 +96,12 @@ function songDisc(state: InstrumentState, { song }: InstrumentStatus): ControlVa
 }
 
 /** «Bucle» → el elemento del menú con su valor, en minúsculas («duración: libre»). */
-function menuItemText(label: string, state: InstrumentState): string {
+function menuItemText(label: string, state: InstrumentState, status: InstrumentStatus): string {
   const item = menuItem(state.menu);
   let value = '';
-  if (item?.kind === 'choice') {
+  if (item?.kind === 'number' && asLongAsSong(item.setting, state, status)) {
+    value = SONG_CONTENT.menu.asLong;
+  } else if (item?.kind === 'choice') {
     value = item.options[state.menu.edit?.value ?? settingValue(state, item.setting)] ?? '';
   } else if (item?.kind === 'number') {
     value = String(state.menu.edit?.value ?? settingValue(state, item.setting));
