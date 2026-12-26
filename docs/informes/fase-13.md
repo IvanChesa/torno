@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
 - **Fecha:** del 2026-12-22 al 2026-12-24; publicada el 2026-12-26
-- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). **Publicadas las dos el 26-12 como 1.3.0,** con el OK de Iván: fusión y etiqueta `v1.3.0` en `36f43ed` (§6, «La publicación»)
+- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). **Publicadas las dos el 26-12 como 1.3.0,** con el OK de Iván: fusión y etiqueta `v1.3.0` en `36f43ed` (§6, «La publicación»). Después, un arreglo aparte, a la espera de su OK: «Arreglo tras publicar», al final
 
 ## 0. Plan de la fase
 
@@ -419,13 +419,13 @@ También en `docs/PENDIENTES.md`.
   - El WebKit de Playwright para Windows enseña esos lienzos con un fotograma de retraso: el aparato sale en blanco hasta que algo se mueve. Le pasa a una página mínima sin `three`, y a la 1.2.1 a 2×. Lo que se pinta en el lienzo es lo mismo que en Chrome (error medio de 0,5 sobre 255).
   - Según el código de WebKit, el fallo es de la parte que usan Windows y Linux, y se corrigió el 1 de octubre. Safari usa otra que no lo tiene. Pero eso es leerlo, no verlo: por eso la prueba 30.
   - Si en algún iPhone saliera en blanco, hay un arreglo de una línea: `preserveDrawingBuffer: true` al crear el contexto (`scene/engine.ts`). En ese WebKit lo arregla, y en este equipo no cuesta FPS.
-- **A pantalla completa no se ven la chuleta de «Atajos» ni los avisos.** Ya pasaba en la versión publicada. No se ha tocado: §10.
+- ~~A pantalla completa no se ven la chuleta de «Atajos» ni los avisos.~~ Arreglado el 27-12, después de publicar: «Arreglo tras publicar», al final.
 - **«Capas», en el escritorio, sigue siendo un primer plano que el lienzo corta** por la izquierda, por la derecha y por abajo. El encuadre es el de la 1.2.1, sin ningún cambio. Se vio al arreglar «Controles» y no se ha tocado: si también ahí parece un fallo, es otra decisión.
 
 ## 10. Propuestas de cambio al plan
 
 - **La versión: 1.3.0, una sola para las dos fases** (Iván, 23-12). El plan guardaba la 1.4.0 para la segunda (§6, «En paralelo»). El `CHANGELOG` tiene una sola entrada para las dos.
-- **La chuleta y los avisos a pantalla completa:** una tarea corta, aparte. Hoy van fuera del bloque que se pone a pantalla completa. No toca el audio, pero sí archivos que también lleva la fase 12: mejor después de fusionar las dos.
+- ~~La chuleta y los avisos a pantalla completa: una tarea corta, aparte.~~ Hecha el 27-12 («Arreglo tras publicar»).
 - **Un matiz en §5:** donde dice «0 peticiones de red al grabar, guardar o exportar (e2e)», añadir «con la web ya guardada». En la primera visita, la copia para tocar sin red puede bajarse durante una toma (§4).
 
 ## 11. Cómo probarlo
@@ -495,3 +495,116 @@ Las cifras de memoria de las dos respuestas anteriores son de antes de contar es
 | 17 | Sugerencia | **Aplicada:** está dicho en D-13.9 |
 
 Después de estos arreglos se han repetido `npm run check` y las pruebas del escenario contra el build (`stage.spec.ts`: 44 pasan y 4 se saltan a propósito). El e2e entero de §6 es de `2126c12`.
+
+## Arreglo tras publicar: los avisos a pantalla completa (26 y 27-12)
+
+Iván pidió arreglarlo («Sí, arréglalo»). Está en la rama `fix/avisos-pantalla-completa`, **sin fusionar ni publicar**: falta su OK. La versión prevista es la 1.3.1, y no está puesta.
+
+**Qué pasaba.** El botón ponía a pantalla completa solo el marco del aparato. Los avisos y la chuleta van detrás de él, así que se quedaban en la página: tapados, sin poder recibir el foco y fuera del árbol de accesibilidad. Reproducido en la 1.3.0, en un escritorio de 1280×800 y en un móvil tumbado de 844×390:
+
+| A pantalla completa | 1.3.0 | Ahora |
+|---|---|---|
+| La lectura, la guía, la barra y la lista de «Poner una canción» | Se ven | Igual |
+| La chuleta, con «Atajos» y con «?» | No se ve | Se ve |
+| «Preparando el audio…» | No se ve | Se ve |
+| El error del micrófono | Solo «SIN PERMISO DEL MICRÓFONO», en la lectura | Se ve entero |
+| El audio no carga, con «Reintentar» | No se ve | Se ve |
+| Usar auriculares al grabar con una canción | No se ve | Se ve |
+| El panel que pide el archivo de tu canción | No se ve | Se ve |
+| Recuperar la sesión anterior | No se ve | Se ve |
+| «Hay una versión nueva» | No se ve | Se ve |
+
+### La solución
+
+Va a pantalla completa el bloque entero del instrumento (`trn-instrument-shell`), que ya llevaba dentro el marco y los avisos (`1f0b0ab`). Ningún nodo se mueve, se copia ni se vuelve a crear, así que las regiones vivas son las mismas al entrar y al salir. Los dos caminos del encargo, descartados:
+
+- **`popover="manual"`.** Lo que queda fuera de lo que está a pantalla completa no responde: el popover se abre encima, pero no se puede pulsar ni enfocar, ni está en el árbol de accesibilidad. Da igual abrirlo antes o después de entrar. Medido en Chromium 156 y en WebKit 27.2.
+- **Meter los avisos en el marco.** Cambiaría la página, donde van debajo de la barra y fuera de la rejilla del marco, y el instrumento sin WebGL usa los mismos avisos.
+
+**Dónde salen.** En una hoja crema con sombra, como la lista de canciones. No pisa el aparato ni lo mueve: el sitio de la caja, de la lectura y de la barra sale del tamaño de la pantalla, no de lo que ocupen los avisos.
+
+| Pantalla | Dónde | Qué tapa, con los textos más largos |
+|---|---|---|
+| Portátil o monitor, desde 1280×540 | A la derecha del aparato | Nada |
+| Tableta tumbada, 1180×820 | Lo corto y los errores, en la esquina; los paneles, abajo | Lo corto y los errores, nada. Pedir la canción y la versión nueva, la fila de las vistas. Recuperar la sesión, la barra; la chuleta, la barra y la lectura |
+| Tableta de pie, 820×1180 | Abajo, a lo ancho | Nada; la chuleta, la barra |
+| Móvil tumbado, 844×390 | En la columna de la barra | Lo corto y los errores, nada. Pedir la canción y la versión nueva, dos botones. Recuperar la sesión y la chuleta, la barra |
+| Móvil de pie, 360×740 | Abajo, a lo ancho | Lo corto, nada. Un error y la versión nueva, dos botones; pedir la canción, cinco. Recuperar la sesión y la chuleta, la barra y la lectura |
+
+Lo que tapa se destapa al desplazarse y al llegar con el foco. Los errores se van solos en unos segundos, según lo largos que sean; el del motor se queda hasta que se reintenta.
+
+**Tres decisiones más:**
+- Al contestar un aviso, su botón se va y el foco se perdía. A pantalla completa pasa a «Reproducir»; si esa tecla no se ve (en «Despiezar», por ejemplo), al botón de la vista elegida, y tras «Cancelar», otra vez a la pregunta. En la página sigue como estaba.
+- Si la chuleta no cabe entera, sus dos botones van delante de la lista: «Cerrar» está siempre a la vista. Escape no la cierra, porque el navegador lo usa para salir de la pantalla completa.
+- El aviso de que la sesión se autoguarda, que está siempre, no sale a pantalla completa. Tampoco se veía antes.
+
+### Lo comprobado
+
+- **Siete e2e nuevos** en `stage.spec.ts` (`3d5e89f` y `7fe40ef`), que fallan con el build de la 1.3.0, cada uno por lo suyo: la chuleta con su botón y con «?», un error del micrófono, axe con un error y con la chuleta, las regiones vivas al entrar y al salir, lo que ya esperaba respuesta al entrar, y un móvil de pie y tumbado. Miran lo que se ve de verdad, porque para Playwright algo tapado también es visible (`support/seen.ts`). Axe va con el error del motor, que se queda: el del micrófono dura seis segundos, y en un equipo lento se iría antes de que acabara. Corren solo en `escena-estatico`: aquí suman 43 s, y en el CI de la 1.3.0 ese grupo tardó 14,3 minutos de los 25 que tiene.
+- **Siete pruebas unitarias:** adónde va el foco cuando se va un aviso, a pantalla completa y en la página, y cuándo sube la hoja hasta un aviso nuevo.
+- **`npm run check` en verde,** por partes y a la vez: tipos, ESLint y Prettier, sin avisos; 1236 pruebas de Node, 6 de canciones y 193 de Angular; y el build y los presupuestos, también sin avisos.
+- **El e2e entero en verde,** sobre el código final: 350 pasan (249 del audio, los archivos, la página y WebKit, y 101 del 3D y de la copia sin conexión) y 26 se saltan a propósito. Ninguna ha hecho falta repetirla.
+- **Las medidas,** en 22 tamaños, de 320 a 1920 px de ancho, con siete combinaciones de avisos: el aparato, la lectura y la barra no se mueven nunca, y las teclas del aparato, la barra y los botones de la hoja se ven al llegar con el teclado. La excepción es el disco en las dos ventanas mínimas (427×267 y 320×256, un escritorio al 400 %): con un aviso a la vista no cabe entero. También, en cinco tamaños, con barras de desplazamiento clásicas, con los colores forzados, con la guía abierta y con la letra al doble; y en tres, con WebKit.
+- **Fuera de la pantalla completa no cambia nada.** Comparado píxel a píxel con la 1.3.0: la página, con todos los avisos, con la chuleta y con la guía, en ocho tamaños; y el instrumento sin WebGL, en cuatro. Idénticos. A pantalla completa sin avisos, también, salvo una decena de píxeles sueltos en 600×800 y en 360×740, con una diferencia de 6 sobre 255 como mucho: son del navegador, porque la 1.3.0 comparada consigo misma da los mismos. Las referencias visuales del CI no tendrían que cambiar: ninguna es a pantalla completa.
+
+**Los presupuestos de §5.** El JS inicial no crece. Suben unos 6 kB los trozos diferidos del instrumento, casi todo por los estilos de la hoja, y 0,4 kB la hoja de estilos común.
+
+| Presupuesto | Límite | 1.3.0 | Ahora |
+|---|---|---|---|
+| JS inicial de `/` · `/sobre-el-proyecto` · `/404` | aviso > 330 kB | 329,1 · 327,0 · 308,9 kB | Igual |
+| Motor · síntesis · canciones | ≤ 60 · 60 · 100 kB | 55,8 · 19,0 · 89,1 kB | Igual |
+| Worklet · exportación | ≤ 60 kB cada uno | 59,4 · 59,9 kB | Igual |
+| Primera visita a `/`, sin el 3D | ≤ 650 kB | 545,6 kB | 546,0 kB |
+| Chunk 3D | aviso > 800 kB | 674,7 kB | 675,9 kB |
+| Primera visita a `/`, con el 3D | ≤ 1,5 MB | 1,47 MB | 1,47 MB (1.474,7 kB, 7 más) |
+| VRAM a 1× (alta · media · baja) | ≤ 96 MB alta · ≤ 48 baja | 49,9 · 30,0 · 26,1 MB | Igual |
+| FPS a 1× (alta · media · baja) | ≥ 55 en el escritorio | 143–144 | 144 · 143 · 143 |
+
+La generación del aparato y la tarea más larga, con el equipo ocupado por otras sesiones, dan lo mismo que antes. Seis cargas en frío de cada build, alternadas: 216 ms de mediana la 1.3.0 y 207 este, y 115 y 87 ms.
+
+**Capturas,** en `img/fase-13/avisos-completa/`: `todos-escritorio.jpg` y `todos-movil-tumbado.jpg`, los ocho casos antes y después; y, sueltas, la chuleta y el error del micrófono.
+
+### La revisión independiente
+
+Un subagente sin mi contexto leyó el encargo y el diff, y encontró seis cosas. Las seis eran ciertas y están corregidas en `a661e80`, con sus pruebas en `7fe40ef`:
+
+| Hallazgo | Respuesta |
+|---|---|
+| **Importante.** En «Despiezar», o en «Inspeccionar» con la tecla tapada por el giro, el foco se perdía al contestar un aviso | Si «Reproducir» no se ve, pasa a la barra o a la superficie de girar: lo que ya hacía el 3D cuando un control deja de verse |
+| **Importante.** Un error nuevo no subía la hoja hasta él si ya había otro aviso, y a los tres segundos la subía otra vez, porque el mismo mensaje se vuelve a poner sin su rótulo de la pantalla | Cada aviso la sube una sola vez |
+| **Menor.** Al pulsar «Recuperar», el foco dejaba un botón que seguía ahí: recuperar tarda, y puede no salir | Se mira al acabar de pintar, y el foco solo se mueve si el botón se ha ido con él |
+| **Menor.** En una ventana muy baja la hoja sí pisa el aparato, y una tecla con el foco podía quedar debajo | Lo dicen el comentario y `DISENO.md`, y al llegar el foco se desplaza hasta verla |
+| **Menor.** Ese desplazamiento no contaba con la guía, que recibe el foco al abrirla, y sí con la lista de canciones, que va por encima de la hoja | Corregido: con la guía sí, y con la lista no |
+| **Menor.** Las pruebas miraban con calma avisos que se van solos, y alguna habría pasado con la hoja vacía | El error del micrófono se mira en cuanto sale; lo demás, con el del motor, que se queda, y la hoja tiene que tener algo dentro |
+
+Al medir otra vez salieron dos fallos de esos arreglos, corregidos antes del commit: el foco volvía a «Reproducir» aunque ya se hubiera ido del aviso, y el desplazamiento contaba también sin avisos a la vista (en un móvil tumbado, abrir la guía desde la chuleta movía el aparato 31 px). Y uno que se veía en las capturas: en la chuleta, si «Espacio en el disco» llenaba su línea, la explicación empezaba 8 px más adentro.
+
+### Lo que queda
+
+- **Sin probar:** un Android y un iPad de verdad, Firefox y un lector de pantalla de verdad (se ha mirado el árbol de accesibilidad de Chromium). Para el Android, la prueba 31 de `PRUEBAS-MOVIL.md`. En el iPhone no cambia nada: Safari no deja poner un elemento a pantalla completa, y ahí el botón no sale.
+- **Al elegir un archivo,** un navegador normal puede salir de la pantalla completa para enseñar su ventana. No se ha podido mirar aquí, porque el de las pruebas no la abre (está en la prueba 31). Si pasa, los avisos siguen en la página, como siempre.
+- **En una ventana muy baja** (568×320, un escritorio con la página al 400 % o una tableta con la letra al doble) la hoja sí pisa el aparato. Ahí ya no cabía entero él solo.
+- **No es de este arreglo y no se ha tocado:** en la página, al contestar un aviso («Recuperar», «Empezar de cero», «Reintentar», «Cerrar» la chuleta), el foco se pierde y el tabulador vuelve a empezar por arriba. Propuesta para el backlog.
+
+### Skills
+
+| Skill | Versión | Para qué y qué cambió gracias a ella |
+|---|---|---|
+| `modern-web-guidance` | 1.0.3 | Pantalla completa, capa superior y popovers: de ahí salió probar si el popover respondía, antes de elegirlo |
+| `design:accessibility-review` | 1.2.0 | El repaso de WCAG 2.1 AA: el foco al contestar (2.4.3), que se vea el botón que lo tiene (2.4.7), los 44 px y el contraste de los pares nuevos |
+| `frontend-design` | 1.1.1 | Una sola pieza con el lenguaje que ya había (la hoja crema de la lista de canciones), sin adornos nuevos |
+| `taste-skill`, `web-design-guidelines` | copias locales | Los márgenes de la hoja y el desplazamiento al llegar el foco |
+
+### Cómo probarlo
+
+```
+cd "../torno-avisos"
+npm run build
+node scripts/serve-pages.mjs --port 4518
+```
+
+Abre `http://localhost:4518`, baja al aparato y pulsa «Pantalla completa»:
+1. **«Atajos»,** con el ratón y con la tecla `?`: la chuleta sale a la derecha. Ciérrala con su botón y pulsa Espacio: el foco está en «Reproducir». Si la cierras en «Despiezar», donde no hay teclas a la vista, está en ese botón.
+2. **El micrófono:** bloquéalo en el candado de la barra de direcciones y pulsa «Grabar». El error sale en la esquina y se va solo.
+3. **La sesión anterior:** toca algo, recarga y entra a pantalla completa. Sale «Recuperar la sesión anterior».
+4. **El móvil tumbado,** con las herramientas de desarrollo del navegador (844×390): los avisos salen en la columna de la barra.

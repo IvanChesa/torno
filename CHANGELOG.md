@@ -2,6 +2,11 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
+## [Sin publicar]
+
+### Arreglado
+- A pantalla completa no se veían los avisos ni la chuleta de «Atajos»: ni un error del micrófono, ni recuperar la sesión, ni el panel que pide el archivo de tu canción. Ahora salen al lado del aparato o debajo, sin moverlo, y se usan con el ratón, el dedo y el teclado.
+
 ## [1.3.0] - 2026-12-26
 
 Canciones: se pone un disco, suena entero y se tocan los bucles encima. Y una guía para la primera visita, el aparato más nítido, y Torno instalable y sin conexión.
