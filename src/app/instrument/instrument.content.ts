@@ -1,6 +1,7 @@
 /**
  * Textos del instrumento: nombres accesibles, valores en voz (`aria-valuetext`), el menú y la
- * pantalla. Revisados por Iván (05-11). La pantalla va en mayúsculas, como un aparato.
+ * pantalla. Revisados por Iván (05-11). La pantalla va en mayúsculas, como un aparato. Los de la
+ * canción, con las pistas del disco y del brazo, están en `song.content.ts`.
  */
 export const INSTRUMENT_CONTENT = {
   reviewed: true,
@@ -23,11 +24,6 @@ export const INSTRUMENT_CONTENT = {
       name: 'Tempo y menú',
       hint: 'Gira para el tempo o para recorrer el menú; pulsa para entrar o confirmar; mantén para volver.',
     },
-    disc: {
-      name: 'Disco',
-      hint: 'Mantén para congelar la capa elegida y arrastra (o usa las flechas) para mover su tiempo.',
-    },
-    arm: { name: 'Brazo de expresión', hint: 'Filtra la capa elegida: hacia dentro, más oscura.' },
     volume: { name: 'Volumen', hint: 'Volumen general.' },
     standby: { name: 'Reposo', hint: 'Para el audio y suelta el micrófono; las capas se quedan.' },
   },

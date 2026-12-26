@@ -11,6 +11,7 @@ import { noteInstrumentTap, preloadAudioEngine } from '../../audio/engine';
 import { isCaptureMode } from '../../core/capture-mode';
 import { isDiagnosticsMode } from '../../core/diagnostics-mode';
 import { isHtmlOnlyMode } from '../../core/html-only-mode';
+import { isInstalled } from '../../core/installed';
 import { MotionPreference } from '../../core/motion';
 import { onPresenceOrQuiet } from '../../core/page-presence';
 import type { ControlId } from '../../instrument';
@@ -32,7 +33,7 @@ import {
   isExplodeRequest,
 } from '../../features/product/guide-target';
 import { LoopAnatomy } from '../../features/product/loop-anatomy';
-import { LOOP_ANATOMY_CONTENT } from '../../features/product/loop-anatomy.content';
+import { LOOP_ANATOMY_INTRO } from '../../features/product/loop-anatomy-intro.content';
 import { Night } from '../../features/product/night';
 import { ProductIntro } from '../../features/product/intro';
 import { Showcase } from '../../features/product/showcase';
@@ -41,17 +42,18 @@ import { HOME_CONTENT } from './home.content';
 
 /**
  * La portada (PLAN fase 7; «Marfil», fase 11): el titular junto al instrumento y, debajo, la web de
- * producto de la maqueta: la franja de rasgos, la idea, la banda azul, la guía de los 9 controles,
+ * producto de la maqueta: la franja de rasgos, la idea, la banda azul, la guía de los controles,
  * los detalles con la vista despiezada, la noche, la anatomía de un bucle, la ficha técnica, las
  * preguntas y el cierre.
  *
  * El instrumento es el aparato en 3D (PLAN §4.6 y fase 6), en `@defer`: llega con el primer gesto en
  * la página (mover el ratón, tocar, desplazar o una tecla) o cuando la página lleva unos segundos
  * quieta, nunca en plena carga (PLAN fase 8: su llegada bloquea el hilo principal y la carga tiene
- * que responder). Mientras, su póster, un render del propio aparato, con el sitio de la lectura de
- * la pantalla y de la barra (sin mover nada al llegar). Con `?sin3d=1`, el plato HTML en su lugar, en
- * reposo; si el navegador no tiene WebGL o el contexto se pierde y no vuelve, el plato también,
- * cuando el 3D falla (con su aviso). Nunca están los dos.
+ * que responder). Instalado y abierto desde su icono, llega sin esperar. Mientras, su póster, un
+ * render del propio aparato, con el sitio de la lectura de la pantalla y de la barra (sin mover nada
+ * al llegar). Con `?sin3d=1`, el plato HTML en su lugar, en reposo; si el navegador no tiene WebGL o
+ * el contexto se pierde y no vuelve, el plato también, cuando el 3D falla (con su aviso). Nunca
+ * están los dos.
  *
  * El escenario que lo rodea lleva `data-audio-unlock` (el desbloqueo nativo actúa en el gesto real
  * aunque la página no esté hidratada), y también «Tocar», que lleva al instrumento y le pasa el foco
@@ -131,8 +133,10 @@ import { HOME_CONTENT } from './home.content';
             cada uno: solo se descarga el trozo del que se usa.
 
             Al cumplirse el de fuera, su marcador se va y el de dentro llega un tic después: en ese
-            fotograma no había nada y la página saltaba (CLS de 0,6 al llegar el 3D, fase 8). La
-            reserva, un marcador más, solo se ve entonces (.stage__reserve, con :has()).
+            fotograma no había nada y la página saltaba (CLS de 0,6 al llegar el 3D, fase 8). Y el
+            instrumento entra sin sus datos, que le llegan otro tic después: sin la fila de la guía,
+            la página encogía y volvía (CLS de 0,15, revisión de la fase 13, #1). La reserva, un
+            marcador más, solo se ve en esos dos huecos (.stage__reserve, con :has()).
           -->
           <trn-stage-placeholder class="stage__reserve" aria-hidden="true" alt="" />
           @defer (on interaction; when stageWanted()) {
@@ -369,10 +373,11 @@ import { HOME_CONTENT } from './home.content';
     }
 
     /*
-     * La caja del instrumento es un contenedor: si su columna no da para la barra del 3D en una fila
-     * (entre 860 y unos 1200 px de ancho, o con zum), la barra va en tres filas, como en el móvil, y
-     * el marcador reserva lo mismo (revisión de la fase 8, #1). El umbral es el ancho de la barra de
-     * fichas de «Marfil», medido (StageToolbar).
+     * La caja del instrumento es un contenedor: si su columna no da para la lectura en una línea
+     * (entre 860 y unos 1150 px de ancho, o con zum) o para las cinco vistas de la barra en una fila
+     * (por debajo de unos 920), van en dos líneas y en tres filas, como en el móvil, y el marcador
+     * reserva lo mismo (revisión de la fase 8, #1). Los umbrales son anchos medidos (InstrumentScreen
+     * y StageToolbar).
      */
     .stage {
       container: instrumento / inline-size;
@@ -383,22 +388,30 @@ import { HOME_CONTENT } from './home.content';
       trn-instrument-stage,
       trn-html-instrument {
         --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
+        --stage-guide-height: calc(var(--target-min) + 3 * 1.5 * var(--text-body) + var(--space-1));
+      }
+    }
+
+    @container instrumento (max-width: 29.99rem) {
+      trn-stage-placeholder,
+      trn-instrument-stage,
+      trn-html-instrument {
         --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
       }
     }
 
     /*
      * La reserva del sitio del instrumento: solo cuando en .stage no hay ni marcador ni instrumento
-     * (el tic entre el marcador del @defer de fuera y el de dentro).
+     * con sus datos (data-llegado). Son dos tics: el que va del marcador del @defer de fuera al de
+     * dentro y el que va de insertar el instrumento a su primera pasada de datos.
      */
-    .stage__reserve {
+    .stage__reserve,
+    trn-instrument-stage:not([data-llegado]),
+    trn-html-instrument:not([data-llegado]) {
       display: none;
     }
 
-    .stage:not(
-        :has(trn-instrument-stage, trn-html-instrument, trn-stage-placeholder:not(.stage__reserve))
-      )
-      > .stage__reserve {
+    .stage:not(:has([data-llegado], trn-stage-placeholder:not(.stage__reserve))) > .stage__reserve {
       display: grid;
     }
 
@@ -477,7 +490,7 @@ import { HOME_CONTENT } from './home.content';
 })
 export class HomePage {
   protected readonly text = HOME_CONTENT;
-  protected readonly anatomy = LOOP_ANATOMY_CONTENT;
+  protected readonly anatomy = LOOP_ANATOMY_INTRO;
   protected readonly anchorId = INSTRUMENT_ANCHOR;
   protected readonly anchor = `#${INSTRUMENT_ANCHOR}`;
   private readonly spotlight = inject(InstrumentSpotlight);
@@ -498,8 +511,8 @@ export class HomePage {
     afterNextRender(() => {
       this.diagnostics.set(isDiagnosticsMode(location.search));
       this.htmlOnly.set(isHtmlOnlyMode(location.search));
-      // Las capturas no esperan a nadie.
-      if (isCaptureMode(location.search)) {
+      // Las capturas no esperan a nadie; quien abre Torno desde su icono, tampoco: viene a tocar.
+      if (isCaptureMode(location.search) || isInstalled(window)) {
         this.stageWanted.set(true);
         return;
       }

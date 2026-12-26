@@ -36,7 +36,7 @@ describe('rutas y SEO', () => {
     const og = (property: string) => TestBed.inject(Meta).getTag(`property="${property}"`)?.content;
     expect(og('og:title')).toBe('Torno');
     expect(og('og:url')).toBe('https://torno.ivanchesa.com/');
-    expect(og('og:image')).toBe('https://torno.ivanchesa.com/img/og.jpg?v=1.2');
+    expect(og('og:image')).toMatch(/^https:\/\/torno\.ivanchesa\.com\/media\/og[^/]*\.jpg$/);
     expect(og('og:locale')).toBe('es_ES');
     expect(meta('twitter:card')).toBe('summary_large_image');
   });

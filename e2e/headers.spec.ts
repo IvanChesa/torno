@@ -180,7 +180,7 @@ test.describe('cabeceras del servidor', () => {
     // Guardar (descarga por blob:) y exportar la mezcla y las pistas (el worker de exportación).
     await saveSession(driver);
     const mix = page.waitForEvent('download');
-    await driver.menu(MENU.session, MENU.sessionItems.exportMix, 2);
+    await driver.menu(MENU.session, MENU.sessionItems.exportMix, MENU.exportItems.export);
     await mix;
     await driver.closeMenu();
     const stems = page.waitForEvent('download');

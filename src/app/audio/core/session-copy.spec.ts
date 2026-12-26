@@ -3,8 +3,10 @@
 // copia de golpe en el momento de pedirla, aunque la sesión cambie mientras tanto (el contenido
 // confirmado no cambia nunca).
 import { describe, expect, it } from 'vitest';
+import { SONG_PAGE_FRAMES, SONG_TRACK } from './constants';
 import { COPY_FIRST_SAMPLES, COPY_SAMPLES_PER_FRAME, SessionCopy } from './session-copy';
 import type { SessionState } from './session';
+import { createSongPage, songPageCount } from './song-pages';
 import {
   BLOCK,
   constantSound,
@@ -12,6 +14,7 @@ import {
   loopFrames,
   seededRandom,
   sineSound,
+  songData,
   sound,
   exportState,
 } from './test-harness';
@@ -97,5 +100,75 @@ describe('copia de la sesión por tramos', () => {
     expect(copy.done).toBe(true);
     expect(copy.transfer).toEqual([]);
     expect(copy.event.session.layers.every((layer) => !layer.pcm)).toBe(true);
+    expect(copy.event.song).toBeNull();
+  });
+});
+
+describe('la canción en la copia', () => {
+  const FRAMES = 2 * SONG_PAGE_FRAMES + 777;
+  const song = (change = {}) => {
+    const random = seededRandom(8);
+    return songData(FRAMES, () => random() * 2 - 1, { bpm: 101, barFrame: 4800, ...change });
+  };
+  /** Las páginas vacías que manda quien pide la copia con su audio. */
+  const emptyPages = (frames = FRAMES) =>
+    Array.from({ length: songPageCount(frames) }, (_, i) => createSongPage(frames, i));
+
+  it('van sus datos, con su sitio y su mezcla de ahora, y el audio no', () => {
+    const h = session();
+    const data = song({ gain: 0.7, startBeat: -2.5 });
+    h.send({ type: 'stop' });
+    h.render(RATE);
+    h.send({ type: 'set-song', song: data });
+    h.send({ type: 'set-level', layer: SONG_TRACK, level: 0.4 });
+    h.send({ type: 'set-filter', layer: SONG_TRACK, amount: 0.2 });
+    h.send({ type: 'set-song-repeat', repeat: true });
+    const copy = new SessionCopy(1, h.core.snapshot());
+    const { gain, ...copied } = copy.event.song!;
+    const { gain: expectedGain, ...expected } = data;
+    expect(copied).toEqual({ ...expected, level: 0.4, filter: 0.2, repeat: true, pages: [] });
+    expect(gain).toBeCloseTo(expectedGain, 12);
+    // Solo se copian las capas.
+    expect(copy.transfer).toHaveLength(2);
+  });
+
+  it('la que espera su compás también va, sin sitio todavía', () => {
+    const h = session();
+    const data = song({ startBeat: null, level: 0.3 });
+    h.send({ type: 'set-song', song: data });
+    expect(h.status().song.pending).toBe(true);
+    const copy = new SessionCopy(1, h.core.snapshot());
+    expect(copy.event.song).toMatchObject({ serial: data.serial, startBeat: null, level: 0.3 });
+  });
+
+  it('con páginas vacías, vuelven con su audio, aunque entretanto se quite', () => {
+    const h = session();
+    const data = song();
+    h.send({ type: 'set-song', song: data });
+    const pages = emptyPages();
+    const copy = new SessionCopy(1, h.core.snapshot(), pages);
+    pumpWhileRendering(h, copy, (block) => {
+      if (block === 3) h.send({ type: 'set-song', song: null });
+    });
+    expect(copy.event.song!.pages).toEqual(data.pages);
+    expect(copy.transfer.slice(2)).toEqual(pages.map((page) => page.buffer));
+  });
+
+  it('si no son a su medida o aún no ha llegado entera, va sin audio', () => {
+    const h = new Harness({ sampleRate: RATE });
+    const data = song();
+    h.send({ type: 'set-song', song: data });
+    for (const pages of [
+      emptyPages(FRAMES + SONG_PAGE_FRAMES),
+      emptyPages(FRAMES - 1),
+      [...emptyPages().slice(0, 2), 'nada' as unknown as Int16Array],
+    ]) {
+      const copy = new SessionCopy(1, h.core.snapshot(), pages);
+      expect(copy.done).toBe(true);
+      expect(copy.event.song!.pages).toEqual([]);
+      expect(copy.transfer).toEqual([]);
+    }
+    h.send({ type: 'set-song', song: { ...song(), pages: data.pages.slice(0, 1) } });
+    expect(new SessionCopy(1, h.core.snapshot(), emptyPages()).event.song!.pages).toEqual([]);
   });
 });

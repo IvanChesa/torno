@@ -82,9 +82,10 @@
   /* Las teclas: cobalto, con su icono en crema (6,3:1). */
   --instrument-key: #2544db;
   --instrument-key-ink: #f4f0e6;
-  /* El disco: vinilo negro con la etiqueta marfil. */
+  /* El disco: vinilo negro con la etiqueta marfil y, con una canción puesta, cobalto. */
   --instrument-vinyl: #121211;
   --instrument-label: #ece5d3;
+  --instrument-label-song: #2544db;
   /* Lo oscuro: el zócalo, y el pozo de los diales, las camas de las teclas y las ranuras. */
   --instrument-graphite: #2c2c2a;
   --instrument-recess: #1a1815;
@@ -185,6 +186,8 @@
   --radius-panel: 0;
   --radius-s: 0.5rem;
   --radius-xs: 0.1875rem;
+  /* Lo que flota sobre la página (la lista de canciones): lo único con sombra. */
+  --shadow-float: 0 0.5rem 3rem rgb(32 32 30 / 0.35);
   --focus-width: 3px;
   --focus-ring: var(--focus-width) solid var(--color-focus);
   --focus-offset: 3px;
@@ -194,17 +197,23 @@
    */
   --instrument-focus-ring: 3px solid var(--instrument-focus);
   --instrument-focus-halo-shadow: 0 0 0 calc(var(--focus-offset) + 6px) var(--instrument-focus-halo);
+  /* El control que señala la guía de la primera visita, en el plato: el mismo anillo, a trazos. */
+  --instrument-guide-ring: 3px dashed var(--instrument-focus);
   --target-min: 2.75rem;
   /*
-   * Debajo del 3D, la lectura de su pantalla y la barra. La barra es una fila de botones en el
-   * escritorio y tres en el móvil (fase 8). La lectura (InstrumentScreen), una línea de --text-xs y
-   * dos, con el sitio de una más para el menú. Las usan el escenario y su marcador (sin saltos al
-   * cargar), y cambian a la vez: aquí, en el móvil, y en home-page.ts, en una columna estrecha.
+   * Debajo del 3D, la lectura de su pantalla y la barra. La barra son dos filas de botones en el
+   * escritorio (la canción y las opciones; las vistas), tres en el móvil y cuatro con el móvil en
+   * horizontal (fases 8 y 12). La lectura (InstrumentScreen), una línea de --text-xs y dos, con el
+   * sitio de una más para el menú. Entre las dos, en la primera visita, la guía (FirstLoopGuide,
+   * fase 13): su cabecera, de 44 px, y dos líneas de texto, o tres. Las usan el escenario y su
+   * marcador (sin saltos al cargar), y cambian a la vez: aquí, en el móvil, y en home-page.ts, en
+   * una columna estrecha.
    */
   --stage-reading-line: calc(1.5 * var(--text-xs) + 2px);
   --stage-reading-height: calc(2 * var(--stage-reading-line) + 2 * var(--space-1));
   --stage-reading-width: 36rem;
-  --stage-toolbar-height: var(--target-min);
+  --stage-guide-height: calc(var(--target-min) + 2 * 1.5 * var(--text-body) + var(--space-1));
+  --stage-toolbar-height: calc(2 * var(--target-min) + var(--space-2));
   /* Lo menos que mide de ancho la caja del 3D en una ventana baja (en el móvil, más abajo). */
   --stage-min-width: 27.5rem;
   /*
@@ -232,8 +241,16 @@
 @media (max-width: 47.99rem), (orientation: landscape) and (max-height: 32rem) {
   :root {
     --stage-reading-height: calc(3 * var(--stage-reading-line) + 2 * var(--space-1));
+    --stage-guide-height: calc(var(--target-min) + 3 * 1.5 * var(--text-body) + var(--space-1));
     --stage-toolbar-height: calc(3 * var(--target-min) + 2 * var(--space-1));
     /* Con menos, la tecla de reproducir no llega a 24 px de ancho (PLAN §4.7). */
     --stage-min-width: 21rem;
+  }
+}
+
+/* Con la barra al lado de la caja, «Poner una canción» va en su propia fila. */
+@media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
+  :root {
+    --stage-toolbar-height: calc(4 * var(--target-min) + 3 * var(--space-1));
   }
 }

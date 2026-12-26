@@ -128,10 +128,11 @@ const keepSeparator = (text: string) => text.replaceAll(' · ', '\u00a0· ');
       .row.is-selected {
         background: SelectedItem;
         color: SelectedItemText;
+        forced-color-adjust: none;
       }
     }
 
-    /* Donde la barra va en una fila (los mismos umbrales que StageToolbar), en una línea. */
+    /* Con la caja ancha, todo en una línea. */
     @media (min-width: 48rem) and (not ((orientation: landscape) and (max-height: 32rem))) {
       @container instrumento (min-width: 37.5rem) {
         [data-mode='main'] > .line {

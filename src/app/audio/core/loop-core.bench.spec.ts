@@ -6,9 +6,9 @@
 // carga del equipo. En el CI, `BENCH_MIN_FACTOR=50` hace de suelo de regresión, y la cota de la
 // copia por tramos se multiplica por 3 (revisión del bloque A, #1).
 import { describe, expect, it } from 'vitest';
-import { LAYER_COUNT } from './constants';
+import { LAYER_COUNT, SONG_TRACK } from './constants';
 import { COPY_SAMPLES_PER_FRAME, SessionCopy } from './session-copy';
-import { BLOCK, Harness, sineSound, exportState } from './test-harness';
+import { BLOCK, Harness, sineSound, songData, exportState } from './test-harness';
 
 const RATE = 48_000;
 const SECONDS = 60;
@@ -33,6 +33,17 @@ function busyCore(bpm = 97, nativeBpm = 90): Harness {
   return harness;
 }
 
+/** Lo mismo con una canción encima, con filtro: a su tempo propio `songBpm`. */
+function busyWithSong(bpm: number, songBpm: number): Harness {
+  const harness = busyCore(bpm);
+  const wave = (frame: number, channel: 0 | 1): number => 0.4 * Math.sin(frame / (20 + channel));
+  const song = songData(100 * RATE, wave, { bpm: songBpm, filter: 0.4, repeat: true });
+  harness.send({ type: 'set-song', song });
+  harness.send({ type: 'set-filter', layer: SONG_TRACK, amount: 0.4 });
+  harness.render(8 * RATE);
+  return harness;
+}
+
 /** Veces tiempo real de `seconds` s de render, tras calentar el JIT. */
 function speedOf(harness: Harness, seconds: number): { factor: number; ms: number } {
   const core = harness.core;
@@ -53,6 +64,23 @@ describe('rendimiento de LoopCore', () => {
     console.info(`LoopCore: ${factor.toFixed(0)}× tiempo real (${ms.toFixed(0)} ms)`);
     expect(harness.core.status.layers.every((layer) => layer.hasContent)).toBe(true);
     expect(factor).toBeGreaterThanOrEqual(MIN_FACTOR);
+  });
+
+  it(`y ≥ ${MIN_FACTOR}× con una canción encima, también con filtro (${SECONDS} s a 48 kHz)`, () => {
+    const harness = busyWithSong(97, 90);
+    const { factor, ms } = speedOf(harness, SECONDS);
+    // Peor caso, sin criterio: la canción a 8× (30 BPM propios a 240), por el filtro del aliasing.
+    const worst = speedOf(busyWithSong(240, 30), SECONDS / 2);
+    console.info(
+      `LoopCore con canción: ${factor.toFixed(0)}× tiempo real (${ms.toFixed(0)} ms); ` +
+        `a 240 BPM con la canción a 8×, ${worst.factor.toFixed(0)}×`,
+    );
+    // El último estado que sale solo: uno forzado justo después mediría el nivel de 0 muestras.
+    const { song } = harness.core.status;
+    expect(song).toMatchObject({ present: true, pending: false });
+    expect(song.rms).toBeGreaterThan(0.1);
+    expect(factor).toBeGreaterThanOrEqual(MIN_FACTOR);
+    expect(worst.factor).toBeGreaterThanOrEqual(MIN_FACTOR / 10);
   });
 
   it('con el filtro contra el aliasing: 240 BPM sobre bucles de 90 (2,67×) y de 40 (6×)', () => {

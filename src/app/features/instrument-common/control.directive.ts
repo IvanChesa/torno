@@ -19,6 +19,7 @@ import {
   type KeyInput,
 } from '../../instrument';
 import { SessionStore } from '../../state';
+import { FirstLoopProgress } from './first-loop-progress';
 
 /** El `click` que llega tras soltar el puntero, como mucho este tiempo después. */
 const CLICK_AFTER_POINTER_MS = 600;
@@ -41,6 +42,9 @@ export interface ScreenAxis {
  *
  * Arrastrar deprisa mueve más (aceleración). Un dial también se gira en círculo: tras dar 45° de
  * vuelta alrededor de su centro, el arrastre sigue al ángulo (270° son todo su recorrido).
+ *
+ * El que señala la guía «Tu primer bucle» lleva `data-guiado`: el plato le pone su anillo
+ * (`plate-controls.css`); en el 3D es el de luz.
  */
 @Directive({
   selector: '[trnControl]',
@@ -54,6 +58,7 @@ export interface ScreenAxis {
     '[attr.aria-valuetext]': 'value()?.text',
     '[attr.aria-pressed]': 'pressed()',
     '[attr.data-control]': 'trnControl()',
+    '[attr.data-guiado]': 'guide.control() === trnControl() ? "" : null',
     '[style.--value]': 'fraction()',
     '(pointerdown)': 'onPointerDown($event)',
     '(pointermove)': 'onPointerMove($event)',
@@ -84,6 +89,7 @@ export class ControlDirective implements OnDestroy {
   private readonly store = inject(SessionStore);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  protected readonly guide = inject(FirstLoopProgress);
   protected readonly spec = computed(() => control(this.trnControl()));
   protected readonly isButton = computed(() => this.spec().role === 'button');
   protected readonly value = computed(() =>

@@ -83,16 +83,12 @@
   display: block;
 }
 
-/* «Pausar movimiento» y los atajos, debajo del plato. */
+/* «Poner una canción», «Pausar movimiento» y los atajos, debajo del plato. */
 .tools {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
-}
-
-[trnControl] {
-  touch-action: none;
 }
 
 /*
@@ -127,9 +123,12 @@
 
 /*
  * El disco: vinilo negro con surcos, sobre su plato grafito, con la etiqueta marfil y el eje. La
- * marca cobalto, en la etiqueta hacia quien toca como en el aparato, da una vuelta por compás.
+ * marca cobalto, en la etiqueta hacia quien toca como en el aparato, da una vuelta por compás. Con
+ * una canción puesta, al revés: la etiqueta cobalto y la marca en crema (como en el 3D).
  */
 .disc {
+  --disc-label: var(--instrument-label);
+  --disc-mark: var(--instrument-key);
   position: relative;
   box-sizing: border-box;
   inline-size: calc(var(--size) * 100cqi);
@@ -139,12 +138,17 @@
     radial-gradient(
       circle,
       #c8cbcf 0 1.6%,
-      var(--instrument-label) 1.7% calc(var(--label) * 50%),
+      var(--disc-label) 1.7% calc(var(--label) * 50%),
       transparent calc(var(--label) * 50% + 0.2%)
     ),
     repeating-radial-gradient(circle, var(--instrument-vinyl) 0 0.9%, #1d1d1b 0.9% 1.1%);
   box-shadow: 0 0 0 calc(2 * var(--mm)) var(--instrument-graphite);
   cursor: grab;
+}
+
+.disc.has-song {
+  --disc-label: var(--instrument-label-song);
+  --disc-mark: var(--instrument-key-ink);
 }
 
 /*
@@ -168,7 +172,7 @@
   inline-size: 0.625rem;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--instrument-key);
+  background: var(--disc-mark);
 }
 
 /* La base del brazo: su arandela marfil, que no se toca. */
@@ -185,13 +189,6 @@
   );
 }
 
-/* El foco: anillo cobalto con un halo crema por fuera (se ve sobre el marfil y sobre el vinilo). */
-[trnControl]:focus-visible {
-  outline: var(--instrument-focus-ring);
-  outline-offset: var(--focus-offset);
-  box-shadow: var(--instrument-focus-halo-shadow);
-}
-
 /* En el móvil, los rótulos de arriba van en la leyenda. */
 @container board (width < 30rem) {
   .deck-label {
@@ -203,13 +200,45 @@
     padding-inline: var(--space-4);
   }
 
-  /* El panel llega aquí de canto a canto: la lectura lleva su margen. */
-  trn-instrument-screen {
+  /* El panel llega aquí de canto a canto: la lectura y la guía llevan su margen. */
+  trn-instrument-screen,
+  trn-first-loop {
     padding-inline: var(--space-3);
   }
 
   /* El disco, algo más pequeño: el reposo, apartado del canto, no pisa su zona de toque. */
   .disc {
     inline-size: calc(var(--size) * 100cqi - 1rem);
+  }
+}
+
+/*
+ * Contraste forzado: el modo quita los fondos y los degradados con los que se dibuja el plato, y del
+ * disco no quedaba nada. Se dibuja a línea, con los colores de quien lo pide (fase 13).
+ */
+@media (forced-colors: active) {
+  .plate {
+    outline: 1px solid CanvasText;
+  }
+
+  .knob::after {
+    background: ButtonText;
+  }
+
+  .disc {
+    border: 2px solid ButtonText;
+  }
+
+  /* La etiqueta del centro. */
+  .disc::after {
+    content: '';
+    position: absolute;
+    inset: calc(50% - var(--label) * 50%);
+    border: 1px solid ButtonText;
+    border-radius: 50%;
+  }
+
+  .disc__mark::before {
+    background: Highlight;
   }
 }

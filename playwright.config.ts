@@ -7,7 +7,8 @@ import path from 'node:path';
 //   con `wrangler pages dev` (scripts/serve-pages.mjs): su _headers (CSP incluida), las URLs sin
 //   barra final y la 404 de Pages (fase 4);
 // - «webkit»: ese mismo build en WebKit de escritorio (reproducir, pausar y menú);
-// - «escena-dev» y «escena-estatico»: el escenario 3D (fases 5.b y 6), en los dos sitios, **después**
+// - «escena-dev» y «escena-estatico»: el escenario 3D (fases 5.b y 6), en los dos sitios, y en el
+//   segundo, también tocar sin conexión (offline.spec.ts, fase 13), que lo necesita; **después**
 //   de los demás, uno detrás de otro y cada uno en un solo worker. El WebGL de Chromium sin interfaz
 //   es por software y ocupa la máquina: a la vez que los e2e del audio, que miden tiempos, los
 //   frenaría (una cola que entraba antes de verse), y dos escenarios a la vez, en el CI, se pasaban
@@ -17,13 +18,26 @@ import path from 'node:path';
 // pero no suena por los altavoces. Su micrófono es un archivo propio (scripts/make-fake-mic.mjs).
 // Puertos poco comunes y sin reutilizar un servidor que ya escuche en ellos: en local puede haber
 // otro proyecto en el 4200 o el 4300, y un servidor ajeno con «fallback» de SPA responde 200 a todo.
-const DEV_PORT = 4317;
-const STATIC_PORT = 4318;
+// Con dos copias del repositorio trabajando a la vez (dos worktrees), cada una lleva los suyos (fase
+// 13): E2E_DEV_PORT=4417 E2E_STATIC_PORT=4418 npm run e2e.
+const DEV_PORT = Number(process.env['E2E_DEV_PORT'] || 4317);
+const STATIC_PORT = Number(process.env['E2E_STATIC_PORT'] || 4318);
 const CI = !!process.env['CI'];
 // La regresión visual (e2e/visual.spec.ts): sus referencias son de Linux y se generan en el CI; en
 // local, solo con VISUAL=1 (en Windows, las fuentes se pintan distinto y no casarían).
 const VISUAL = CI || !!process.env['VISUAL'];
 const FAKE_MIC = path.resolve('e2e/.generated/fake-mic.wav');
+
+/**
+ * Quien ya ha visto la guía «Tu primer bucle» (fase 13): en las pruebas de siempre no sale. Las de la
+ * primera visita (first-loop.spec.ts y las suyas de stage.spec.ts) piden FIRST_VISIT
+ * (support/torno.ts).
+ */
+const site = (port: number) => {
+  const origin = `http://localhost:${port}`;
+  const localStorage = [{ name: 'torno.guia', value: 'vista' }];
+  return { baseURL: origin, storageState: { cookies: [], origins: [{ origin, localStorage }] } };
+};
 
 const chromium = {
   ...devices['Desktop Chrome'],
@@ -54,23 +68,26 @@ export default defineConfig({
   use: {
     locale: 'es-ES',
     trace: 'retain-on-failure',
+    // El service worker (fase 13), solo en sus pruebas (offline.spec.ts): en las demás se mide y se
+    // toca la web tal como llega de la red, y Playwright no ve lo que él sirve.
+    serviceWorkers: 'block',
   },
   projects: [
     {
       name: 'dev',
-      use: { ...chromium, baseURL: `http://localhost:${DEV_PORT}` },
-      testIgnore: /(static|hydration|webkit|headers|stage|budgets|a11y|visual)\.spec\.ts$/,
+      use: { ...chromium, ...site(DEV_PORT) },
+      testIgnore: /(static|hydration|webkit|headers|stage|offline|budgets|a11y|visual)\.spec\.ts$/,
     },
     {
       name: 'estatico',
-      use: { ...chromium, baseURL: `http://localhost:${STATIC_PORT}` },
-      testIgnore: /(webkit|stage|visual)\.spec\.ts$/,
+      use: { ...chromium, ...site(STATIC_PORT) },
+      testIgnore: /(webkit|stage|offline|visual)\.spec\.ts$/,
     },
     ...(VISUAL
       ? [
           {
             name: 'visual',
-            use: { ...chromium, baseURL: `http://localhost:${STATIC_PORT}` },
+            use: { ...chromium, ...site(STATIC_PORT) },
             testMatch: /visual\.spec\.ts$/,
             fullyParallel: false,
           },
@@ -78,20 +95,20 @@ export default defineConfig({
       : []),
     {
       name: 'webkit',
-      use: { ...devices['Desktop Safari'], baseURL: `http://localhost:${STATIC_PORT}` },
+      use: { ...devices['Desktop Safari'], ...site(STATIC_PORT) },
       testMatch: /webkit\.spec\.ts$/,
     },
     {
       name: 'escena-dev',
-      use: { ...chromium, baseURL: `http://localhost:${DEV_PORT}` },
+      use: { ...chromium, ...site(DEV_PORT) },
       testMatch: /stage\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ['dev', 'estatico'],
     },
     {
       name: 'escena-estatico',
-      use: { ...chromium, baseURL: `http://localhost:${STATIC_PORT}` },
-      testMatch: /stage\.spec\.ts$/,
+      use: { ...chromium, ...site(STATIC_PORT) },
+      testMatch: /(stage|offline)\.spec\.ts$/,
       fullyParallel: false,
       dependencies: ['escena-dev'],
     },

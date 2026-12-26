@@ -7,7 +7,8 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PAGES_CONFIG, routeFile } from './pages.mjs';
+import { PAGES_CONFIG } from './pages-files.mjs';
+import { routeFile } from './pages.mjs';
 
 const KB = 1000;
 const MIB = 1024 * 1024;
@@ -26,6 +27,8 @@ export const LIMITS = {
   // El worklet y el worker de exportación llevan el núcleo entero (revisión del bloque A, #2).
   worklet: { error: 60 * KB },
   worker: { error: 60 * KB },
+  // Lo que un worker pide después, cuando hace falta: las canciones, solo al poner una (fase 12).
+  workerChunk: { error: 100 * KB },
   scene: { warn: 800 * KB },
   fonts: { error: 150 * KB },
   // Sin el 3D (decisión de Iván del 01-11; antes, 600 kB). Lo que se mide en el navegador, con lo
@@ -72,10 +75,20 @@ export function eagerResources(html) {
   return [...new Set(found)];
 }
 
+/** Un archivo del build y todos los que carga con él, sin esperar a nada (`import` estáticos). */
+export function staticFiles(outputs, file, found = new Set()) {
+  if (!outputs[file] || found.has(file)) return [...found];
+  found.add(file);
+  for (const { path: imported, kind } of outputs[file].imports ?? []) {
+    if (kind === 'import-statement') staticFiles(outputs, imported, found);
+  }
+  return [...found];
+}
+
 /**
  * Revisa el metafile, las páginas prerenderizadas y lo que se despliega. Devuelve filas para la
  * tabla, errores y avisos.
- * @param {{ outputs: Record<string, { bytes: number, entryPoint?: string, inputs: Record<string, { bytesInOutput: number }> }> }} metafile
+ * @param {{ outputs: Record<string, { bytes: number, entryPoint?: string, inputs: Record<string, { bytesInOutput: number }>, imports?: { path: string, kind?: string }[] }> }} metafile
  * @param {Record<string, string>} pages ruta → HTML prerenderizado
  * @param {{ worklet: { file: string, bytes: number }[], files?: { file: string, bytes: number }[] }} extra
  *   archivos fuera del metafile: el worklet y todo lo que se despliega
@@ -145,15 +158,19 @@ export function checkBundles(metafile, pages, extra) {
     }
   }
 
-  // 3. Workers (con sus chunks propios) y worklet.
+  // 3. Workers (con los trozos que cargan siempre), lo que piden después y worklet.
   for (const [file, output] of outputs) {
     if (/^worker-[A-Z0-9]+\.js$/.test(file)) {
+      const own = staticFiles(metafile.outputs, file);
       judge(
         `Worker ${path.basename(output.entryPoint ?? file)}`,
-        output.bytes,
+        own.reduce((sum, name) => sum + bytesOf(name), 0),
         LIMITS.worker,
-        file,
+        own.join(' + '),
       );
+    } else if (file.startsWith('worker-chunk-') && output.entryPoint) {
+      const entry = output.entryPoint.replace(/^src\/app\/audio\//, '');
+      judge(`Trozo de worker (${entry})`, output.bytes, LIMITS.workerChunk, file);
     }
   }
   if (extra.worklet.length !== 1)

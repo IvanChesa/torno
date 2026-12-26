@@ -2,6 +2,42 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
+## [1.3.0] - 2026-12-26
+
+Canciones: se pone un disco, suena entero y se tocan los bucles encima. Y una guía para la primera visita, el aparato más nítido, y Torno instalable y sin conexión.
+
+### Añadido
+- «Poner una canción», junto a la barra de vistas y como primera entrada del menú (CANCIÓN). Seis incluidas, sintetizadas en el navegador: Candil, Ronda y Ribera, de Torno; el Preludio en do mayor de Bach, «Para Elisa» de Beethoven y la «Gymnopédie n.º 1» de Satie, con arreglo propio. Empiezan a sonar sin esperar a que estén enteras.
+- Un archivo tuyo: MP3, WAV, M4A u OGG, de hasta 6 minutos. Se lee en el navegador y no sale del equipo.
+- Con una canción puesta, el disco la congela y la arrastra y el brazo la filtra. Las teclas 1 a 4 y los diales vuelven a cada capa, y la tecla 0, a la canción.
+- La canción sigue al dial del tempo. Las incluidas traen el suyo; a un archivo se le marca con pulsaciones, y «Marcar el 1» lo cuadra con el compás. Los bucles y la canción no se separan.
+- El menú CANCIÓN: volumen, repetir, marcar el tempo, marcar el 1 y quitarla. La pantalla enseña el título y el tiempo, y la etiqueta del disco cambia de color.
+- El `.torno` guarda la canción puesta. Si es un archivo tuyo, no va dentro: al abrir la sesión, se vuelve a elegir. El autoguardado sí conserva una copia en este navegador, si cabe.
+- Exportar la mezcla con la canción entera (CANCIÓN: ENTERA).
+- Aviso de usar auriculares al grabar con una canción puesta: si no, el micrófono la recoge.
+- En la portada, una entrada más en la guía y una pregunta nueva, «¿Puedo poner mi música?». En «Sobre el proyecto», el crédito de las canciones.
+- «Tu primer bucle»: una guía de cinco pasos para la primera visita. Señala qué tocar, avanza sola, se salta y se cierra; se relanza en «Atajos».
+- Torno se instala y se toca sin conexión, también las canciones. Si sale una versión nueva con la página abierta, avisa y autoguarda antes de recargar.
+- Los temas de contraste de Windows: los botones, las fichas y el plato HTML se ven enteros.
+
+### Cambiado
+- La barra de vistas va en dos filas en el escritorio: arriba, la canción, la pantalla completa y los atajos; debajo, las vistas.
+- El motor y los *workers* que pesan más por las canciones siguen fuera de la carga inicial, y las canciones van aparte: se descargan al poner una o, después de tocar, con la copia para usar Torno sin conexión.
+- Los errores largos se quedan más tiempo a la vista, según lo que midan (antes, 3 segundos todos). En la pantalla del aparato siguen siendo 3, para que no tapen la cuenta de una toma. «EXPORTANDO» dura lo que la exportación.
+- Los cantos del aparato, lisos también en pantallas a 1,5× y 2×, en la página y a pantalla completa.
+- A pantalla completa en un monitor 4K al 100 o al 125 %, el aparato gasta menos de la mitad de memoria de vídeo.
+- El vinilo, igual de negro en el móvil que en el escritorio.
+- En «Controles», el estado se lee en la pantalla del aparato. En el escritorio, con el aparato entero, visto desde arriba. En el móvil, de cerca: quedan fuera los diales de las capas 1 y 2 y el reposo, que siguen en «Completo».
+- Las etiquetas de los botones de icono se cierran con Escape y no se van al pasar el puntero por encima.
+- Las imágenes de detalle, renderizadas de cerca con el propio motor.
+
+### Arreglado
+- La pantalla decía «GUARDADO» aunque el archivo no se hubiera podido guardar.
+- En una ventana de media pantalla, la portada se movía unos píxeles al llegar el 3D.
+- «Recuperar» a media toma perdía la sesión guardada. Ahora avisa y la deja donde estaba.
+- Grabar en la misma capa cuyo bucle se acababa de apagar, antes de que llegara el compás, daba una toma vacía y dejaba el aparato mudo.
+- En el instrumento sin WebGL, con el dedo, los diales de las capas se soltaban solos al arrastrarlos.
+
 ## [1.2.1] - 2026-12-23
 
 Dos arreglos de «Grabar», sin cambios en cómo se toca.
@@ -107,6 +143,7 @@ La primera versión: todas las funciones del instrumento que lo inspira (TAPE) y
 - Flujo de producción: una etiqueta `v*` publica en producción el build del CI de `main`, con prueba en seco.
 - README de portfolio, este registro de cambios y la ficha técnica con el primer toque por red.
 
+[1.3.0]: https://github.com/IvanChesa/torno/releases/tag/v1.3.0
 [1.2.1]: https://github.com/IvanChesa/torno/releases/tag/v1.2.1
 [1.2.0]: https://github.com/IvanChesa/torno/releases/tag/v1.2.0
 [1.1.1]: https://github.com/IvanChesa/torno/releases/tag/v1.1.1

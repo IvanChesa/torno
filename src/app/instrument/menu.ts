@@ -1,10 +1,12 @@
 /**
- * El menú del dial principal (PLAN §4.5): SONIDO, BUCLE, ENTRADA, SESIÓN y AYUDA. Aquí está el
- * árbol (datos); cómo se recorre está en `instrument.ts`: girar = recorrer o ajustar, pulsar =
- * entrar o confirmar, mantener o Esc = volver. Recorrer nunca cambia el audio.
+ * El menú del dial principal (PLAN §4.5 y fase 12): CANCIÓN, SONIDO, BUCLE, ENTRADA, SESIÓN y AYUDA.
+ * Aquí está el árbol (datos); cómo se recorre está en `instrument.ts`: girar = recorrer o ajustar,
+ * pulsar = entrar o confirmar, mantener o Esc = volver. Recorrer nunca cambia el audio.
  */
 import { MAX_INPUT_GAIN, MAX_MANUAL_LATENCY_MS, MAX_REPEATS } from './constants';
 import { INSTRUMENT_CONTENT } from './instrument.content';
+import { SONG_CONTENT } from './song.content';
+import { SONGS } from './songs';
 import { SOUND_CATEGORIES, soundsIn } from './sounds';
 
 /** Ajustes que se cambian desde el menú. */
@@ -18,7 +20,10 @@ export type SettingId =
   | 'inputGain'
   | 'latencyManual'
   | 'repeats'
-  | 'fadeOut';
+  | 'fadeOut'
+  | 'songLevel'
+  | 'songRepeat'
+  | 'exportSong';
 
 /** Acciones del menú. */
 export type ActionId =
@@ -31,7 +36,10 @@ export type ActionId =
   | 'exportStems'
   | 'clearLayer'
   | 'newSession'
-  | 'clearAutosave';
+  | 'clearAutosave'
+  | 'openSong'
+  | 'markBar'
+  | 'removeSong';
 
 export interface MenuList {
   readonly kind: 'list';
@@ -43,6 +51,8 @@ export type MenuItem =
   | MenuList
   /** Un sonido de la biblioteca (o APAGADO, con `null`) para la capa elegida. */
   | { readonly kind: 'sound'; readonly label: string; readonly sound: string | null }
+  /** Una de las canciones incluidas. */
+  | { readonly kind: 'song'; readonly label: string; readonly song: string }
   /** Un ajuste con opciones con nombre (el valor es el índice). */
   | {
       readonly kind: 'choice';
@@ -64,12 +74,31 @@ export type MenuItem =
   | { readonly kind: 'text'; readonly label: string; readonly lines: readonly string[] };
 
 const m = INSTRUMENT_CONTENT.menu;
+const s = SONG_CONTENT.menu;
 const yesNo = [m.no, m.yes] as const;
 
 export const MENU: MenuList = {
   kind: 'list',
   label: 'MENÚ',
   items: [
+    {
+      kind: 'list',
+      label: s.song,
+      items: [
+        ...SONGS.map((song) => ({
+          kind: 'song' as const,
+          label: song.title.toLocaleUpperCase('es-ES'),
+          song: song.id,
+        })),
+        { kind: 'action', label: s.ownFile, action: 'openSong' },
+        { kind: 'number', label: s.volume, setting: 'songLevel', min: 0, max: 100, step: 5 },
+        { kind: 'choice', label: s.repeat, setting: 'songRepeat', options: yesNo },
+        // La misma que en BUCLE: con un archivo propio, primero el tempo y luego el 1.
+        { kind: 'action', label: m.tapTempo, action: 'tapTempo' },
+        { kind: 'action', label: s.markBar, action: 'markBar' },
+        { kind: 'action', label: s.remove, action: 'removeSong' },
+      ],
+    },
     {
       kind: 'list',
       label: m.sound,
@@ -148,6 +177,7 @@ export const MENU: MenuList = {
               step: 1,
             },
             { kind: 'choice', label: m.fadeOut, setting: 'fadeOut', options: yesNo },
+            { kind: 'choice', label: s.song, setting: 'exportSong', options: [m.no, s.whole] },
             { kind: 'action', label: m.exportNow, action: 'exportMix' },
           ],
         },
@@ -168,6 +198,9 @@ export const MENU: MenuList = {
     },
   ],
 };
+
+/** La lista CANCIÓN, la primera. */
+export const SONG_LIST = MENU.items[0] as MenuList;
 
 /** La lista a la que lleva un camino de índices desde la raíz (la raíz si el camino no vale). */
 export function listAt(path: readonly number[]): MenuList {

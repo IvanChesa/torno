@@ -13,7 +13,7 @@ Quedan fuera de la licencia MIT, con todos los derechos reservados:
     src/app/features/product/*.content.ts
     src/app/pages/**/*.content.ts
 - Las imágenes:
-    public/img/
+    src/images/
     docs/img/
     docs/maqueta/marfil/img/
     docs/informes/img/
@@ -21,6 +21,10 @@ Quedan fuera de la licencia MIT, con todos los derechos reservados:
 Los textos de la interfaz del instrumento (el resto de los archivos *.content.ts:
 etiquetas de los controles, pantalla, avisos y diagnóstico) son parte del código
 y van con la licencia MIT.
+
+La música va también con la licencia MIT, como el código que la genera: las canciones
+Candil, Ronda y Ribera y los doce bucles de la biblioteca. Las obras de los tres
+clásicos son de dominio público (docs/FUENTES.md).
 
 Las fuentes Barlow Condensed, DM Sans e IBM Plex Mono son de sus autores, con
 la licencia SIL Open Font License 1.1 (public/licencias/ y docs/FUENTES.md).

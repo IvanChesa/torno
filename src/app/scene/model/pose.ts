@@ -1,7 +1,7 @@
 /**
  * La pose en el modelo (PLAN §4.6): gira los diales, el brazo y la rueda, hunde las teclas y el
- * reposo, enciende los pilotos y pone el anillo de la capa elegida. Solo mueve lo que ya existe: no
- * crea nada.
+ * reposo, enciende los pilotos, pone el anillo de la capa elegida y el color de la etiqueta del
+ * disco. Solo mueve lo que ya existe: no crea nada.
  */
 import { Color } from 'three';
 import {
@@ -40,6 +40,9 @@ const RECORD = new Color(PALETTE.ledRecord);
 /** Apagados, del color de lo que los rodea: la raya del dial y el icono de la tecla de grabar. */
 const DIAL_MARK = new Color(PALETTE.recess);
 const KEY_ICON = new Color(PALETTE.keyInk);
+/** La etiqueta del disco y su marca: de papel y, con una canción puesta, cobalto. */
+const LABEL = { paper: new Color(PALETTE.label), mark: new Color(PALETTE.labelMark) };
+const SONG_LABEL = { paper: new Color(PALETTE.labelSong), mark: new Color(PALETTE.labelSongMark) };
 
 interface Light {
   readonly color: Color;
@@ -115,6 +118,10 @@ export function applyPose(
     },
     KEY_ICON,
   );
+
+  const label = pose.song ? SONG_LABEL : LABEL;
+  materials.discLabel.color.copy(label.paper);
+  materials.labelMark.color.copy(label.mark);
 
   const selected = LAYER_CONTROLS[pose.selected] as PlacedControl | undefined;
   if (selected) {

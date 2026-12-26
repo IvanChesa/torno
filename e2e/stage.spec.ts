@@ -1,7 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  FIRST_LOOP_AWAY,
+  FIRST_LOOP_CUES,
+} from '../src/app/features/instrument-common/first-loop.content';
 import { audioCalls, instrumentAudio, streamCount } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
+import { expectTipBehaves } from './support/tips';
+import { FIRST_VISIT } from './support/torno';
 
 // El escenario 3D de la portada (PLAN fases 5.b y 6): llega en `@defer` con su póster y se funde al
 // primer fotograma; con `?sin3d=1` no se carga; sin WebGL, la portada pone el instrumento HTML. En el
@@ -34,11 +40,219 @@ async function approach(page: Page): Promise<void> {
   if (box) await page.mouse.move(box.x + 4, box.y + 4);
 }
 
+/**
+ * Llega con la rueda, como quien baja por la página, y vigila el sitio del instrumento fotograma a
+ * fotograma hasta que el 3D está listo: comparar solo el antes y el después no veía que en medio
+ * encogía y volvía (revisión de la fase 13, #1). Devuelve los altos por los que pasa y la suma de los
+ * saltos de la página, también los de justo después de un gesto.
+ */
+async function scrollToStage(page: Page): Promise<{ heights: number[]; shift: number }> {
+  const seen = await page.evaluateHandle(() => {
+    const place = document.querySelector('#instrumento .stage')!;
+    const result = { heights: new Set<number>(), shift: 0 };
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        result.shift += (entry as PerformanceEntry & { value: number }).value;
+      }
+    }).observe({ type: 'layout-shift' });
+    const frame = () => {
+      result.heights.add(Math.round(place.getBoundingClientRect().height));
+      requestAnimationFrame(frame);
+    };
+    frame();
+    return result;
+  });
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.wheel(0, 100);
+  await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+  return seen.evaluate(({ heights, shift }) => ({ heights: [...heights], shift }));
+}
+
 async function openStage(page: Page, url = '/'): Promise<void> {
   await page.goto(url);
   await approach(page);
   await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
 }
+
+// Fase 13: con suavizado (MSAA) también en las pantallas densas. Antes se quitaba a partir de 1,5×
+// para ahorrar memoria, y los cantos del aparato se veían dentados.
+for (const density of [1.5, 2]) {
+  test.describe(`en una pantalla a ${density}×`, () => {
+    test.use({ deviceScaleFactor: density, viewport: { width: 1440, height: 900 } });
+
+    test('el aparato se pinta a esa densidad, suavizado y sin pasarse de la memoria de vídeo', async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+      test.setTimeout(90_000);
+      await page.goto('/?captura=1');
+      await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+      const stats = JSON.parse((await stage(page).getAttribute('data-estadisticas'))!) as {
+        quality: string;
+        pixelRatio: number;
+        samples: number;
+        vramMb: number;
+      };
+      expect(stats.quality).toBe('high');
+      expect(stats.pixelRatio).toBe(density);
+      expect(stats.samples).toBeGreaterThanOrEqual(4);
+      expect(stats.vramMb).toBeLessThanOrEqual(96);
+    });
+  });
+}
+
+/** Cada imagen, en una cuadrícula de 5 × 4: el color medio (RGB) de cada celda, de arriba abajo. */
+async function averageColors(page: Page, files: readonly Buffer[]): Promise<number[][][]> {
+  // En una página en blanco: en la web, la CSP no deja leer una imagen así.
+  const blank = await page.context().newPage();
+  const colors = await blank.evaluate(
+    (images) =>
+      Promise.all(
+        images.map(async (image) => {
+          const bytes = Uint8Array.from(atob(image), (char) => char.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([bytes]));
+          const { width, height } = bitmap;
+          const context = new OffscreenCanvas(width, height).getContext('2d')!;
+          context.drawImage(bitmap, 0, 0);
+          const { data } = context.getImageData(0, 0, width, height);
+          const cells = Array.from({ length: 20 }, () => ({ sum: [0, 0, 0], count: 0 }));
+          for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+              const cell = cells[Math.floor((4 * y) / height) * 5 + Math.floor((5 * x) / width)]!;
+              const pixel = 4 * (y * width + x);
+              for (let i = 0; i < 3; i++) cell.sum[i]! += data[pixel + i]!;
+              cell.count++;
+            }
+          }
+          return cells.map(({ sum, count }) => sum.map((value) => value / count));
+        }),
+      ),
+    files.map((file) => file.toString('base64')),
+  );
+  await blank.close();
+  return colors;
+}
+
+/**
+ * Los píxeles sueltos de las dos filas que se tocan en la junta: los que se apartan mucho, y hacia el
+ * mismo lado, de la fila de encima y de la de debajo. Son muchos si una franja se deja una fila sin
+ * pintar o la copia corrida (revisión de la fase 13, #13). `strips` es en cuántas se ha pintado.
+ */
+async function seamPixels(page: Page, file: Buffer, strips: number): Promise<number> {
+  const blank = await page.context().newPage();
+  const count = await blank.evaluate(
+    async ({ image, strips }) => {
+      const bytes = Uint8Array.from(atob(image), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      const { width, height } = bitmap;
+      const context = new OffscreenCanvas(width, height).getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      // Las franjas van de abajo arriba: la junta, encima de la primera.
+      const seam = height - 2 * Math.ceil(height / strips / 2);
+      const { data } = context.getImageData(0, seam - 2, width, 4);
+      const green = (x: number, y: number) => data[4 * (y * width + x) + 1]!;
+      let loose = 0;
+      for (const y of [1, 2]) {
+        for (let x = 0; x < width; x++) {
+          const above = green(x, y) - green(x, y - 1);
+          const below = green(x, y) - green(x, y + 1);
+          if (above * below > 0 && Math.min(Math.abs(above), Math.abs(below)) > 40) loose++;
+        }
+      }
+      return loose;
+    },
+    { image: file.toString('base64'), strips },
+  );
+  await blank.close();
+  return count;
+}
+
+/**
+ * Lo que más se aparta del color de la página, en cualquier canal (0–255), algún píxel del marco de
+ * 3 px de una imagen: casi nada, si a los bordes no llega nada pintado.
+ */
+async function edgeContrast(page: Page, file: Buffer): Promise<number> {
+  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const blank = await page.context().newPage();
+  const contrast = await blank.evaluate(
+    async ({ image, paper }) => {
+      const bytes = Uint8Array.from(atob(image), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      const { width, height } = bitmap;
+      const context = new OffscreenCanvas(width, height).getContext('2d')!;
+      context.fillStyle = paper;
+      context.fillRect(0, 0, 1, 1);
+      const color = context.getImageData(0, 0, 1, 1).data;
+      context.drawImage(bitmap, 0, 0);
+      const sides = [
+        [0, 0, width, 3],
+        [0, height - 3, width, 3],
+        [0, 0, 3, height],
+        [width - 3, 0, 3, height],
+      ] as const;
+      let most = 0;
+      for (const [x, y, w, h] of sides) {
+        context.getImageData(x, y, w, h).data.forEach((value, i) => {
+          most = Math.max(most, Math.abs(value - color[i % 4]!));
+        });
+      }
+      return most;
+    },
+    { image: file.toString('base64'), paper },
+  );
+  await blank.close();
+  return contrast;
+}
+
+// A pantalla completa, en una pantalla grande, el 3D no cabe de una vez en la memoria de §5 y se
+// pinta por franjas (`scene/output.ts`). El póster, una captura del propio motor, dice de qué color
+// tiene que verse cada parte del aparato en los dos sitios.
+test.describe('a pantalla completa, a 2×', () => {
+  test.use({ deviceScaleFactor: 2, viewport: { width: 1280, height: 720 } });
+
+  test('el aparato se pinta por franjas, con todos los píxeles, y se ve como en la página y en su póster', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(120_000);
+    await page.goto('/?captura=1&diagnostico=1');
+    await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+    const poster = await stage(page)
+      .locator('.stage3d__poster')
+      .evaluate((image: HTMLImageElement) => image.currentSrc);
+    const figures = page.locator('trn-stage-dev .dev__line').first();
+    await expect(figures).toContainText('high 2× · MSAA 4 · 1 franja ·');
+    const inPage = await stage(page).screenshot();
+
+    await page.getByRole('button', { name: 'Pantalla completa' }).click();
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await expect(figures).toContainText('high 2× · MSAA 4 · 2 franjas ·', { timeout: 15_000 });
+    const memory = Number(/([\d.]+) MB/.exec((await figures.textContent())!)![1]);
+    expect(memory).toBeLessThanOrEqual(96);
+    const pixels = await stage(page)
+      .locator('canvas')
+      .evaluate((canvas: HTMLCanvasElement) => canvas.width / canvas.clientWidth);
+    expect(pixels).toBeCloseTo(2, 2);
+    const full = await stage(page).screenshot();
+    await page.evaluate(() => document.exitFullscreen());
+    expect(await seamPixels(page, full, 2), 'la junta de las dos franjas').toBeLessThan(20);
+
+    const [reference, ...looks] = await averageColors(page, [
+      await (await page.request.get(poster)).body(),
+      inPage,
+      full,
+    ]);
+    for (const [index, look] of looks.entries()) {
+      for (const [cell, color] of look.entries()) {
+        for (const [channel, value] of color.entries()) {
+          const difference = Math.abs(value - reference![cell]![channel]!);
+          expect(difference, `${['página', 'completa'][index]}, celda ${cell}`).toBeLessThan(4);
+        }
+      }
+    }
+  });
+});
 
 test.describe('escenario 3D', () => {
   test('llega con su póster, se funde al primer fotograma, pasa axe y no da errores', async ({
@@ -49,7 +263,8 @@ test.describe('escenario 3D', () => {
     await page.goto('/');
     // Antes del 3D, el póster en la misma caja (5:4).
     const poster = page.locator('trn-stage-placeholder img, .stage3d__poster').first();
-    await expect(poster).toHaveAttribute('src', '/img/escenario.webp?v=1.2');
+    // Con el hash de su contenido en el nombre en el build; `ng serve` no lo pone.
+    await expect(poster).toHaveAttribute('src', /^\/media\/escenario(-[A-Z0-9]{8})?\.webp$/);
     // Sin un gesto, el 3D no llega en la carga (fase 8): ni el escenario ni su trozo.
     await page.waitForLoadState('networkidle');
     await expect(page.locator('trn-instrument-stage')).toHaveCount(0);
@@ -89,6 +304,9 @@ test.describe('escenario 3D', () => {
   // Revisión de la fase 8, #1: entre 1024 y unos 1100 px (la portada en dos columnas), la barra en
   // una fila no cabía en su columna y ensanchaba el escenario y la página.
   for (const [width, height] of [
+    // A media pantalla (fase 12), el instrumento mide casi lo mismo que el titular, que va centrado
+    // con él: lo que encoja uno mueve los dos.
+    [960, 950],
     [1024, 768],
     [1440, 900],
     // Una ventana baja (un portátil con el zum al 175 %): la caja, en su tamaño mínimo.
@@ -128,8 +346,10 @@ test.describe('escenario 3D', () => {
         img.clientWidth / img.clientHeight,
       ]);
       expect(shown).toBeCloseTo(natural!, 1);
-      await approach(page);
-      await expect(stage(page)).toHaveAttribute('data-listo', '', { timeout: READY_MS });
+      const { heights, shift } = await scrollToStage(page);
+      // Ni un fotograma con otro alto (la línea del autoguardado llegaba tarde), y el CLS de §5.
+      expect(heights).toEqual([Math.round(before.all.height)]);
+      expect(shift).toBeLessThanOrEqual(0.05);
       const { all: after, reading } = await boxes();
       expect(after.width).toBeCloseTo(before.all.width, 0);
       expect(after.height).toBeCloseTo(before.all.height, 0);
@@ -189,6 +409,86 @@ test.describe('escenario 3D', () => {
       expect(await layout(), `${where}, con el menú`).toEqual({ ...rest, lines: lines + 1 });
       await zone(page, 'main').press('Escape');
       await expect(screen).toContainText('PAUSA');
+    }
+  });
+
+  // Fase 13: al acercar la cámara de «Controles», el lienzo cortaba la carcasa en una línea vertical,
+  // al lado del titular (prueba de la sesión de estrategia, 24-12). En el escritorio el aparato cabe
+  // entero, con su sombra: a los bordes no llega nada pintado. También en una ventana estrecha y baja
+  // (media pantalla de un portátil), donde el lienzo es cuadrado y no llega a los lados.
+  test('en el escritorio, «Controles» enseña el aparato entero: el lienzo no lo corta', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openStage(page);
+    await page.getByRole('button', { name: 'Controles', exact: true }).click();
+    await expect(stage(page)).toHaveAttribute('data-camara', 'controles');
+    const contrast = async () => edgeContrast(page, await stage(page).screenshot());
+    // A pantalla completa y con el 3D por software, en el CI, una sola captura pasa de los 5 s.
+    const whole = (message: string) =>
+      expect.poll(contrast, { message, timeout: 30_000 }).toBeLessThanOrEqual(3);
+    // El primer plano, donde el lienzo llega de lado a lado, como en el móvil. Al ensanchar la
+    // ventana, la caja mide lo mismo (la limita el alto), pero ya no llega.
+    await page.setViewportSize({ width: 568, height: 600 });
+    await expect.poll(contrast, { message: 'de lado a lado' }).toBeGreaterThan(100);
+    for (const [width, height] of [
+      [700, 600],
+      [1024, 768],
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await whole(`a ${width} × ${height}`);
+    }
+    await page.getByRole('button', { name: 'Pantalla completa' }).click();
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await whole('a pantalla completa');
+  });
+
+  // Fase 13: en ventanas de poca altura, la lectura llegaba a tapar las teclas en «Controles»
+  // (fase 11, D-11.23): cada pieza, dentro de la caja y sin nada encima, en los tres encuadres de
+  // tocar.
+  test('en ventanas bajas, la lectura no pisa ninguna pieza en ningún encuadre', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openStage(page);
+    for (const [width, height] of [
+      [1280, 515],
+      [1024, 515],
+      [1366, 600],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const shot of ['Completo', 'Capas', 'Controles']) {
+        await page.getByRole('button', { name: shot, exact: true }).click();
+        const covered = () =>
+          page.evaluate(() => {
+            const stage = document.querySelector('.stage3d')!.getBoundingClientRect();
+            const screen = document.querySelector('trn-instrument-screen')!.getBoundingClientRect();
+            const zones = [...document.querySelectorAll<HTMLElement>('.stage3d [data-control]')]
+              .filter((zone) => zone.checkVisibility({ visibilityProperty: true }))
+              // El disco se sale de la caja a propósito cuando la cámara se acerca.
+              .filter((zone) => zone.dataset['control'] !== 'disc')
+              .map((zone) => ({
+                id: zone.dataset['control']!,
+                box: zone.getBoundingClientRect(),
+              }));
+            return {
+              some: zones.length > 0,
+              below: screen.top >= stage.bottom,
+              hit: zones
+                .filter(({ box }) => box.bottom > screen.top || box.bottom > stage.bottom + 0.5)
+                .map(({ id }) => id),
+            };
+          });
+        await expect
+          .poll(covered, { message: `«${shot}» a ${width} × ${height}` })
+          .toEqual({ some: true, below: true, hit: [] });
+      }
     }
   });
 
@@ -283,6 +583,26 @@ test.describe('escenario 3D', () => {
     await expect(driver.control('layer-1')).toHaveAttribute('aria-valuenow', '99');
   });
 
+  test('las etiquetas de la barra aguantan el puntero encima y se cierran con Escape', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(90_000);
+    await openStage(page);
+    const bar = page.locator('trn-stage-toolbar');
+    // Con la barra en dos filas y en tres (en una ventana estrecha), por encima: las opciones van en la
+    // primera, y debajo están las vistas.
+    for (const width of [1440, 1024, 600]) {
+      await page.setViewportSize({ width, height: 800 });
+      await bar.scrollIntoViewIfNeeded();
+      for (const name of ['Pantalla completa', 'Atajos']) {
+        const button = bar.getByRole('button', { name });
+        const where = `«${name}» a ${width} px`;
+        await expectTipBehaves(page, button, button.locator('.toggle__tip'), where);
+      }
+    }
+  });
+
   test('axe en cada vista del 3D: «Inspeccionar», «Despiezar» y con la chuleta abierta', async ({
     page,
   }) => {
@@ -308,6 +628,9 @@ test.describe('escenario 3D', () => {
     await page.getByRole('button', { name: 'Atajos' }).click();
     await expect(page.getByRole('heading', { name: 'Atajos de teclado' })).toBeVisible();
     await check('chuleta');
+    await page.keyboard.press('Escape');
+    await new InstrumentDriver(page).openSongs();
+    await check('canciones');
   });
 
   // Revisión de la fase 8, #6: sin WebGL, si el primer toque es «Tocar», su petición espera al
@@ -623,6 +946,160 @@ function overlap(a: ZoneBox, b: ZoneBox): boolean {
   );
 }
 
+// «Tu primer bucle» (PLAN fase 13.a): la guía de la primera visita, con el 3D. El recorrido entero, en
+// first-loop.spec.ts (con el plato, que no depende del WebGL por software).
+test.describe('la primera visita, en 3D', () => {
+  test.use({ storageState: FIRST_VISIT });
+  const guide = (page: Page) => page.getByRole('region', { name: 'Tu primer bucle' });
+
+  test('el marcador le reserva su sitio: al llegar el 3D no se mueve nada, y no tapa el aparato', async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'escena-dev',
+      'En desarrollo, debajo del 3D va el panel de la escena, que el marcador no reserva',
+    );
+    test.setTimeout(150_000);
+    for (const [width, height] of [
+      [1440, 900],
+      [1024, 768],
+      [375, 812],
+      [667, 375],
+    ] as const) {
+      const where = `a ${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await page.waitForLoadState('networkidle');
+      /** Las filas de debajo del aparato, medidas desde él (la página se puede desplazar). */
+      const rows = (selectors: Record<string, string>) =>
+        page.evaluate((wanted) => {
+          const top = document.querySelector('#instrumento')!.getBoundingClientRect().top;
+          return Object.fromEntries(
+            Object.entries(wanted).map(([name, selector]) => {
+              const box = document.querySelector(selector)!.getBoundingClientRect();
+              return [name, [Math.round(box.top - top), Math.round(box.height)]];
+            }),
+          );
+        }, selectors);
+      const marker = 'trn-stage-placeholder:not(.stage__reserve)';
+      const before = await rows({
+        stage: `${marker} .box`,
+        reading: `${marker} .reading`,
+        guide: `${marker} .guide`,
+        bar: `${marker} .bar`,
+        all: '#instrumento',
+      });
+      const { heights, shift } = await scrollToStage(page);
+      expect(heights, `${where}, en cada fotograma`).toEqual([before['all']![1]]);
+      expect(shift, `${where}, los saltos`).toBeLessThanOrEqual(0.05);
+      await expect(guide(page)).toBeVisible();
+      const after = await rows({
+        stage: '.stage3d',
+        reading: 'trn-instrument-screen',
+        guide: 'trn-first-loop',
+        bar: 'trn-stage-toolbar',
+        all: '#instrumento',
+      });
+      expect(after, where).toEqual(before);
+      expect(await overflowX(page), where).toBe(0);
+    }
+  });
+
+  test('el anillo de luz es del control que señala; al cerrarla, vuelve al foco y al puntero', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'escena-dev', 'El panel de la escena, en desarrollo');
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 800, height: 600 });
+    await openInstrument(page);
+    const shown = () => panel(page).getAttribute('data-resaltado');
+    await expect.poll(shown).toBe('play');
+    // Ni el puntero ni el foco se lo quitan.
+    await zone(page, 'arm').hover();
+    await zone(page, 'layer-0').focus();
+    await page.keyboard.press('Tab');
+    await expect(zone(page, 'layer-1')).toBeFocused();
+    await expect.poll(shown).toBe('play');
+    // Reproducir lleva al paso siguiente: el dial principal (con el teclado; sin mover la página).
+    await page.keyboard.press(' ');
+    await expect.poll(shown, { timeout: 20_000 }).toBe('main');
+    // Despiezado no hay anillo; al montarlo, vuelve.
+    const explode = page.getByRole('button', { name: 'Despiezar', exact: true });
+    await explode.click();
+    await expect.poll(shown).toBe('');
+    await explode.click();
+    await expect.poll(shown, { timeout: 10_000 }).toBe('main');
+    await guide(page).getByRole('button', { name: 'Cerrar la guía' }).click();
+    await expect(guide(page)).toHaveCount(0);
+    // El foco pasa al dial principal, que ya tiene su anillo; sin foco ni puntero, ninguno.
+    await expect(zone(page, 'main')).toBeFocused();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.mouse.move(2, 2);
+    await expect.poll(shown).toBe('');
+  });
+
+  // Revisión de la fase 13, #6: en el móvil, «Controles» deja fuera los diales de las capas 1 y 2.
+  test('si el control del paso no se ve desde donde está la cámara, dice cómo verlo', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openInstrument(page);
+    const cue = guide(page).locator('.cue p').last();
+    const view = (name: string) => page.getByRole('button', { name, exact: true });
+    // El botón que dice la frase.
+    const whole = view(FIRST_LOOP_AWAY[1].slice(1, -1));
+    const skip = guide(page).getByRole('button', { name: 'Saltar paso' });
+    await skip.click();
+    await skip.click();
+    const level = FIRST_LOOP_CUES['level'](1).join('');
+    await expect(cue).toHaveText(level);
+    await expect(zone(page, 'layer-0')).toBeVisible();
+    // Fuera del cuadro; y despiezado, donde no hay ningún control.
+    for (const name of ['Controles', 'Despiezar']) {
+      await view(name).click();
+      await expect(cue, name).toHaveText(FIRST_LOOP_AWAY.join(''), { timeout: 20_000 });
+      await expect(zone(page, 'layer-0')).toBeHidden();
+      await whole.click();
+      await expect(cue).toHaveText(level, { timeout: 20_000 });
+      await expect(zone(page, 'layer-0')).toBeVisible();
+    }
+    // Lo que sí se ve en «Controles» se dice como siempre.
+    await skip.click();
+    await view('Controles').click();
+    await expect(stage(page)).toHaveAttribute('data-camara', 'controles');
+    await page.waitForTimeout(1500);
+    await expect(cue).toHaveText(FIRST_LOOP_CUES['shape'](1).join(''));
+  });
+
+  test('en pantalla completa también cabe todo, y pasa axe', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openInstrument(page);
+    const results = await new AxeBuilder({ page })
+      .include('#instrumento')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
+    await page.getByRole('button', { name: 'Pantalla completa' }).click();
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await page.waitForTimeout(300);
+    let bottom = 0;
+    for (const part of [
+      stage(page),
+      page.locator('trn-instrument-screen'),
+      page.locator('trn-first-loop'),
+      page.locator('trn-stage-toolbar'),
+    ]) {
+      const box = (await part.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(bottom - 0.5);
+      bottom = box.y + box.height;
+    }
+    expect(bottom).toBeLessThanOrEqual(720.5);
+    await page.evaluate(() => document.exitFullscreen());
+  });
+});
+
 test.describe('el instrumento 3D: ratón y teclado', () => {
   // Una ventana más pequeña que la de siempre, aún de escritorio (desde 768 px): el WebGL por
   // software (el del CI, más lento) pinta la mitad de píxeles por fotograma y deja libre el hilo
@@ -692,6 +1169,38 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
     await zone(page, 'play').click();
     await expect(standby).toHaveAttribute('aria-pressed', 'false');
     await expect(zone(page, 'play')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // PLAN fase 12: lo que en el plato HTML prueba songs.spec.ts, con el 3D.
+  test('una canción con dos toques; el disco es suyo, y cada dial vuelve a su capa', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await openLight(page);
+    const driver = new InstrumentDriver(page);
+    await driver.putSong('Candil');
+    await expect(driver.screen).toContainText('/ 1:54', { timeout: 30_000 });
+    await driver.expectScreen('CANCIÓN · CANDIL');
+    // El foco, en «Reproducir»: Espacio la pausa y la sigue.
+    await expect(zone(page, 'play')).toBeFocused();
+    await page.keyboard.press(' ');
+    await driver.expectScreen('PAUSA');
+    await page.keyboard.press(' ');
+    await driver.expectScreen('EN MARCHA');
+    // El disco, con el ratón: mantenerlo la congela; soltarlo, la suelta.
+    const disc = zone(page, 'disc');
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:54');
+    const at = await freePoint(page, 'disc', 0.7);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await expect(disc).toHaveAttribute('aria-valuetext', /^Congelada en \d:\d\d de 1:54$/);
+    await page.mouse.up();
+    await expect(disc).toHaveAttribute('aria-valuetext', 'Canción, 1:54');
+    // Pulsar el dial de la capa 2 vuelve a ella; la tecla 0, a la canción.
+    await zone(page, 'layer-1').click();
+    await driver.expectScreen('CAPA 2');
+    await zone(page, 'layer-1').press('0');
+    await driver.expectScreen('CANCIÓN · CANDIL');
   });
 
   test('con el teclado: el orden de siempre, las teclas de cada control y lo de §0.1', async ({
@@ -1088,6 +1597,15 @@ test.describe('el instrumento 3D en el móvil', () => {
       for (const zone of await zoneBoxes(page)) {
         expect(zone.width, zone.id).toBeGreaterThanOrEqual(leastWidth(zone.id));
         expect(zone.height, zone.id).toBeGreaterThanOrEqual(43.9);
+      }
+      // Y la lista de canciones: abajo, a lo ancho, y sin nada que la tape.
+      const driver = new InstrumentDriver(page);
+      await driver.openSongs();
+      const list = (await driver.songList.boundingBox())!;
+      expect([list.x, list.width, list.y + list.height]).toEqual([0, width, height]);
+      expect(list.y).toBeGreaterThanOrEqual(0);
+      for (const row of await driver.songList.getByRole('button').all()) {
+        await row.click({ trial: true });
       }
       await page.evaluate(() => document.exitFullscreen());
     });

@@ -271,6 +271,8 @@ describe('el aparato', () => {
     expect(PALETTE.aluminium).toBe(token('instrument-aluminium'));
     expect(PALETTE.vinyl).toBe(token('instrument-vinyl'));
     expect(PALETTE.label).toBe(token('instrument-label'));
+    expect(PALETTE.labelSong).toBe(token('instrument-label-song'));
+    expect(PALETTE.labelSongMark).toBe(token('instrument-key-ink'));
     expect(PALETTE.graphite).toBe(token('instrument-graphite'));
     expect(PALETTE.recess).toBe(token('instrument-recess'));
     expect(PALETTE.key).toBe(token('instrument-key'));
@@ -340,6 +342,8 @@ describe('la pose en el modelo', () => {
       lengthBeats: 0,
       positionBeats: 0,
     })),
+    song: null,
+    songLoading: null,
   };
   const display = displayModel(state, audio, {
     recordSeconds: 0,
@@ -347,6 +351,7 @@ describe('la pose en el modelo', () => {
     mic: 'off',
     autoLatencyMs: 0,
     message: '',
+    task: '',
   });
   const base = instrumentPose(state, audio, display);
   const pose = (change: Partial<InstrumentPose>): InstrumentPose => ({ ...base, ...change });
@@ -419,6 +424,21 @@ describe('la pose en el modelo', () => {
     applyPose(model, materials, pose({ recordLight: 'off' }));
     expect(materials.ledRecord.emissiveIntensity).toBe(0);
     expect(`#${materials.ledRecord.color.getHexString()}`).toBe(PALETTE.keyInk);
+  });
+
+  it('con una canción puesta, la etiqueta del disco pasa a cobalto; la arandela del brazo, no', () => {
+    const color = (name: string) => {
+      const { material } = named(model, name) as Mesh;
+      return `#${(material as MeshStandardMaterial).color.getHexString()}`;
+    };
+    expect(color('etiqueta')).toBe(PALETTE.label);
+    applyPose(model, materials, pose({ song: true }));
+    expect(color('etiqueta')).toBe(PALETTE.labelSong);
+    expect(color('marca')).toBe(PALETTE.labelSongMark);
+    expect(color('arandela del brazo')).toBe(PALETTE.label);
+    applyPose(model, materials, pose({ song: false }));
+    expect(color('etiqueta')).toBe(PALETTE.label);
+    expect(color('marca')).toBe(PALETTE.labelMark);
   });
 
   it('las tres teclas van juntas, en una sola cama que asoma alrededor y entre ellas', () => {

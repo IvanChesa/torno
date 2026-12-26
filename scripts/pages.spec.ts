@@ -5,23 +5,26 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isHashed, servedPath } from './pages-files.mjs';
 import { headersFor, parseHeaders } from './pages-headers.mjs';
 import {
   addFontFaces,
   addPosterPreload,
+  applyOgImage,
   applyScriptHashes,
   cacheProblem,
   fallbackFontFaces,
   HEADERS_LIMITS,
   headersLimitProblems,
+  IMAGE_PLACEHOLDER,
   inlineHandlers,
   inlineScripts,
-  isHashed,
+  OFFLINE_PAGE,
+  offlinePage,
   PLACEHOLDER,
   processBuild,
   routeFile,
   scriptHash,
-  servedPath,
 } from './pages.mjs';
 
 const SOURCE = await readFile(new URL('../public/_headers', import.meta.url), 'utf8');
@@ -44,7 +47,16 @@ const BUILD_FILES = [
   'favicon.svg',
   'licencias/terceros.txt',
   'licencias/dm-sans-OFL.txt',
+  'iconos/torno-192.png',
+  'manifest.webmanifest',
+  'ngsw.json',
+  'ngsw-worker.js',
+  OFFLINE_PAGE,
 ];
+/** El JS, el CSS y las fuentes, que van con hash (el código del service worker, no). */
+const HASHED = BUILD_FILES.filter(
+  (file) => /\.(js|css|woff2)$/.test(file) && file !== 'ngsw-worker.js',
+);
 
 describe('public/_headers', () => {
   it('cabeceras de seguridad para todo: CSP, Permissions-Policy, nosniff…', () => {
@@ -81,10 +93,12 @@ describe('public/_headers', () => {
 
   it('caché: un año e inmutable con hash, la de Pages en el HTML y un día el resto', () => {
     const cacheOf = (file: string) => header(servedPath(file), 'cache-control');
-    for (const file of BUILD_FILES.filter((name) => /\.(js|css|woff2)$/.test(name))) {
-      expect(cacheOf(file), file).toBe(YEAR);
+    for (const file of HASHED) expect(cacheOf(file), file).toBe(YEAR);
+    for (const file of ['index.html', 'sobre-el-proyecto.html', '404.html', OFFLINE_PAGE]) {
+      expect(cacheOf(file), file).toBeUndefined();
     }
-    for (const file of ['index.html', 'sobre-el-proyecto.html', '404.html']) {
+    // Lo de tocar sin conexión, también la de Pages: una versión nueva no puede tardar en llegar.
+    for (const file of ['ngsw.json', 'ngsw-worker.js', 'manifest.webmanifest']) {
       expect(cacheOf(file), file).toBeUndefined();
     }
     for (const file of ['favicon.svg', 'licencias/terceros.txt', 'licencias/dm-sans-OFL.txt']) {
@@ -141,9 +155,14 @@ describe('el analizador de _headers', () => {
   });
 
   it('la imagen Open Graph va sin CORP; lo demás, con `same-origin`', () => {
+    expect(header('/media/og-XCN435NQ.jpg', 'cross-origin-resource-policy')).toBeUndefined();
+    expect(header('/media/og-XCN435NQ.jpg', 'cache-control')).toBe(YEAR);
+    // Tampoco su dirección de antes, que lleva a ella (_redirects).
     expect(header('/img/og.jpg', 'cross-origin-resource-policy')).toBeUndefined();
-    expect(header('/img/og.jpg', 'cache-control')).toBe('public, max-age=86400');
-    expect(header('/img/escenario.webp', 'cross-origin-resource-policy')).toBe('same-origin');
+    expect(header('/media/escenario-56FKGA76.webp', 'cross-origin-resource-policy')).toBe(
+      'same-origin',
+    );
+    expect(header('/media/escenario-56FKGA76.webp', 'cache-control')).toBe(YEAR);
   });
 
   it('une con una coma lo que dan dos reglas y respeta los nombres sin mayúsculas', () => {
@@ -161,6 +180,21 @@ describe('el analizador de _headers', () => {
     // Pages solo reconoce https:// y, en las reglas de dominio, con ruta.
     expect(() => parseHeaders('http://torno.pages.dev/*\n  X: y')).toThrow(/tiene que ser/);
     expect(() => parseHeaders('https://torno.pages.dev\n  X: y')).toThrow(/tiene que ser/);
+  });
+});
+
+describe('public/_redirects', () => {
+  it('la imagen para redes de hasta la 1.2.1 lleva a la de este build', async () => {
+    const source = await readFile(new URL('../public/_redirects', import.meta.url), 'utf8');
+    const rulesOf = (text: string) => text.split('\n').filter((line) => /^[^#]/.test(line));
+    expect(rulesOf(source)).toEqual([`/img/og.jpg ${IMAGE_PLACEHOLDER} 302`]);
+    const files = ['index.html', 'media/og-XCN435NQ.jpg', 'media/escenario-56FKGA76.webp'];
+    expect(rulesOf(applyOgImage(source, files) ?? '')).toEqual([
+      '/img/og.jpg /media/og-XCN435NQ.jpg 302',
+    ]);
+    // Sin ella, o con dos, no se sabe a cuál.
+    expect(applyOgImage(source, ['index.html'])).toBeNull();
+    expect(applyOgImage(source, [...files, 'media/og-ABCD1234.jpg'])).toBeNull();
   });
 });
 
@@ -231,9 +265,7 @@ describe('rutas y caché para Pages', () => {
   });
 
   it('qué lleva hash: el JS y el CSS de Angular y esbuild, y los recursos de media/', () => {
-    for (const file of BUILD_FILES.filter((name) => /\.(js|css|woff2)$/.test(name))) {
-      expect(isHashed(file), file).toBe(true);
-    }
+    for (const file of HASHED) expect(isHashed(file), file).toBe(true);
     // Las imágenes que cite el CSS (o el póster de la fase 7) van a media/ con el mismo hash.
     expect(isHashed('media/poster-ABCD1234.webp')).toBe(true);
     for (const file of [
@@ -243,6 +275,7 @@ describe('rutas y caché para Pages', () => {
       'licencias/terceros.txt',
       'licencias/dm-sans-OFL.txt',
       'app.js',
+      'ngsw-worker.js',
       'media/logotipo.svg',
     ]) {
       expect(isHashed(file), file).toBe(false);
@@ -259,7 +292,9 @@ describe('rutas y caché para Pages', () => {
     // Un archivo sin hash en una carpeta inmutable (audio/) no puede quedarse en caché un año.
     expect(cacheProblem(rules, 'audio/sin-hash.json')).toMatch(/sin hash y con caché inmutable/);
     const broken = parseHeaders(`/*\n  Cache-Control: ${YEAR}\n`);
-    expect(cacheProblem(broken, 'index.html')).toMatch(/el HTML no puede/);
+    for (const file of ['index.html', 'ngsw.json', 'ngsw-worker.js', 'manifest.webmanifest']) {
+      expect(cacheProblem(broken, file), file).toMatch(/no puede quedarse en caché/);
+    }
     expect(cacheProblem(broken, 'favicon.svg')).toMatch(/sin hash y con caché inmutable/);
     const none = parseHeaders('/*\n  X-Uno: a\n');
     expect(cacheProblem(none, 'main-XRTRA2B6.js')).toMatch(/sin caché inmutable/);
@@ -298,30 +333,37 @@ describe('el paso tras el build', () => {
   const ANGULAR = {
     _headers: SOURCE,
     'index.html': '<script>uno()</script><script src="main-ABCDEFGH.js" type="module"></script>',
-    'index.csr.html': '<app-root></app-root>',
+    'index.csr.html': '<head></head><script>uno()</script><app-root></app-root>',
     'sobre-el-proyecto/index.html': '<script>uno()</script><script>dos()</script>',
     '404/index.html': '<h1>Página no encontrada</h1>',
     'main-ABCDEFGH.js': '',
+    'media/og-ABCD1234.jpg': '',
     'favicon.svg': '',
   };
 
-  it('reorganiza las rutas, quita la CSR y escribe el _headers con los hashes', async () => {
+  it('reorganiza las rutas, prepara la página de reserva y escribe los hashes en el _headers', async () => {
     const root = await build(ANGULAR);
     expect(await processBuild({ root, template: SOURCE })).toEqual({
       moved: ['/404', '/sobre-el-proyecto'],
-      pages: 3,
+      pages: 4,
       hashes: 2,
-      files: 5,
+      files: 7,
       fontFaces: 0,
     });
     expect(await list(root)).toEqual([
       '404.html',
       '_headers',
+      '_redirects',
       'favicon.svg',
       'index.html',
       'main-ABCDEFGH.js',
+      'media/og-ABCD1234.jpg',
+      OFFLINE_PAGE,
       'sobre-el-proyecto.html',
     ]);
+    expect(await readFile(path.join(root, '_redirects'), 'utf8')).toContain(
+      '/img/og.jpg /media/og-ABCD1234.jpg 302',
+    );
     const written = await readFile(path.join(root, '_headers'), 'utf8');
     expect(written).not.toContain(PLACEHOLDER);
     expect(written).toContain(
@@ -332,15 +374,15 @@ describe('el paso tras el build', () => {
     expect(await readFile(path.join(root, '_headers'), 'utf8')).toBe(written);
   });
 
-  it('falla sin 404, con un atributo de evento, con un archivo sin hash o con uno oculto', async () => {
+  it('falla sin 404, sin la imagen para redes, con un atributo de evento, con un archivo sin hash o con uno oculto', async () => {
     const root = await build({
-      ...Object.fromEntries(Object.entries(ANGULAR).filter(([name]) => !name.startsWith('404'))),
+      ...Object.fromEntries(Object.entries(ANGULAR).filter(([name]) => !/^404|og-/.test(name))),
       'index.html': '<button onclick="x()">x</button>',
       'app.js': '',
       '.htaccess': '',
     });
     await expect(processBuild({ root, template: SOURCE })).rejects.toThrow(
-      /Falta 404\.html[\s\S]*onclick="x\(\)"[\s\S]*\.htaccess: empieza por punto[\s\S]*app\.js: sin hash/,
+      /Falta 404\.html[\s\S]*onclick="x\(\)"[\s\S]*una imagen para redes[\s\S]*\.htaccess: empieza por punto[\s\S]*app\.js: sin hash/,
     );
     // Si falla, el _headers del build no se completa.
     expect(await readFile(path.join(root, '_headers'), 'utf8')).toBe(SOURCE);
@@ -387,6 +429,20 @@ describe('el paso tras el build', () => {
     // Sin un <picture> con prioridad alta, nada.
     const other = '<head></head><picture><img src="/img/a.webp"></picture>';
     expect(addPosterPreload(other)).toBe(other);
+  });
+
+  it('la página de reserva: fuera de los buscadores y con sus estilos antes de pintar', () => {
+    const style = '<link rel="stylesheet" href="styles-ABCDEFGH.css"';
+    const csr =
+      `<head>${style} media="print" data-beasties-media="all"><noscript>${style}></noscript></head>` +
+      '<body><app-root></app-root></body>';
+    expect(offlinePage(csr)).toBe(
+      `<head>${style}><meta name="robots" content="noindex"></head><body><app-root></app-root></body>`,
+    );
+    // Si Angular cambiara cómo la carga, el build falla: se vería un instante sin estilos.
+    expect(() =>
+      offlinePage(csr.replace('media="print" ', '').replace('<noscript>', '<noscript >')),
+    ).toThrow(/no está como se esperaba/);
   });
 
   it('falla si no hay build', async () => {

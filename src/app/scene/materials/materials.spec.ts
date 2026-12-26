@@ -1,6 +1,6 @@
 // Las texturas procedurales (ruido periódico, grano del lacado, surcos y moleteado), lo impreso en
 // la cubierta y las filas de la pantalla (PLAN §4.6; DISENO.md §7).
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   controlCenter,
   DECK,
@@ -27,12 +27,55 @@ import {
   BANNER,
   bannerDots,
   firstRowFont,
+  fitRow,
   laneGeometry,
   SCREEN_LAYOUT,
   screenAspect,
+  ScreenPainter,
   screenText,
   VISIBLE_MENU_ROWS,
 } from './screen';
+
+/** Un texto pintado: de dónde a dónde llega en la textura, su cuerpo y cuánto se ha estrechado. */
+interface DrawnText {
+  readonly text: string;
+  readonly from: number;
+  readonly to: number;
+  readonly size: number;
+  readonly stretch: number;
+}
+
+/** Un lienzo de mentira, con una fuente de paso fijo (0,6 em): apunta los textos que se pintan. */
+function fakeCanvas(): DrawnText[] {
+  const drawn: DrawnText[] = [];
+  let at = { x: 0, stretch: 1 };
+  const saved: (typeof at)[] = [];
+  const context = {
+    font: '',
+    textAlign: 'left',
+    fillRect: () => undefined,
+    save: () => saved.push(at),
+    restore: () => (at = saved.pop()!),
+    translate: (x: number) => (at = { ...at, x: at.x + x * at.stretch }),
+    scale: (x: number) => (at = { ...at, stretch: at.stretch * x }),
+    measureText: (text: string) => ({ width: 0.6 * size() * text.length }),
+    fillText(text: string, x: number) {
+      const width = context.measureText(text).width * at.stretch;
+      const edge = at.x + x * at.stretch;
+      const from = context.textAlign === 'right' ? edge - width : edge;
+      drawn.push({ text, from, to: from + width, size: size(), stretch: at.stretch });
+    },
+  };
+  const size = () => Number(/([\d.]+)px/.exec(context.font)![1]);
+  vi.stubGlobal('document', {
+    createElement: () => ({ width: 0, height: 0, getContext: () => context }),
+  });
+  return drawn;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('ruido periódico', () => {
   const size = 64;
@@ -227,6 +270,7 @@ describe('la pantalla', () => {
     rows: [],
     status: 'TOMA LIBRE',
     pilots: [],
+    song: false,
     summary: '',
     ...change,
   });
@@ -239,6 +283,72 @@ describe('la pantalla', () => {
       ['90 BPM · PAUSA', 'TOMA LIBRE'],
     ]);
     expect(text.rows[0]!.size).toBeGreaterThan(text.rows[1]!.size);
+  });
+
+  it('de cerca («Controles»), lo mismo en dos filas iguales de grandes, sin carriles ni categoría', () => {
+    const rows = (part: Partial<DisplayModel>) =>
+      screenText(display(part), true).rows.map((item) => [item.left, item.right]);
+    const near = screenText(display({}), true);
+    const far = screenText(display({}));
+    expect(near.lanes).toBe(false);
+    expect(near.rows.map((item) => item.size)).toEqual([1, 1]);
+    // El estado, la fila de abajo, mide el doble que de lejos.
+    expect(firstRowFont(near)).toBeGreaterThan(2 * 0.72 * firstRowFont(far));
+    const lines = (transport: string, layer: string) => ({ lines: [transport, layer] });
+    expect(rows(lines('90 BPM · EN MARCHA', 'CAPA 1 · BATERÍA · ALFAR'))).toEqual([
+      ['CAPA 1 · ALFAR', '90 BPM'],
+      ['EN MARCHA', display({}).status],
+    ]);
+    expect(rows(lines('120 BPM · PAUSA', 'CAPA 2 · VACÍA · SILENCIO'))[0]).toEqual([
+      'CAPA 2 · VACÍA · SILENCIO',
+      '120 BPM',
+    ]);
+    // El menú ya usaba toda la pantalla: es el mismo.
+    const menu = display({ mode: 'menu', title: 'BUCLE', lines: [] });
+    expect(screenText(menu, true)).toEqual(screenText(menu));
+  });
+
+  it('una fila que no cabe a lo ancho no se corta: de cerca se estrecha antes de encogerse', () => {
+    const [far, near] = [false, true].map((close) => screenText(display({}), close).narrowest);
+    // Lo que ocupa al final, sobre 100 de ancho.
+    const taken = (needed: number, narrowest: number) => {
+      const { stretch, shrink } = fitRow(needed, 100, narrowest);
+      return needed * stretch * shrink;
+    };
+    // Si cabe, no se toca.
+    expect(fitRow(90, 100, near!)).toEqual({ stretch: 1, shrink: 1 });
+    // De lejos, se encoge; de cerca, se estrecha y no pierde alto, y solo si no basta, se encoge.
+    expect(far).toBe(1);
+    expect(fitRow(110, 100, far!)).toEqual({ stretch: 1, shrink: expect.closeTo(1 / 1.1, 10) });
+    expect(fitRow(110, 100, near!)).toEqual({ stretch: expect.closeTo(1 / 1.1, 10), shrink: 1 });
+    expect(fitRow(200, 100, near!)).toEqual({ stretch: near, shrink: expect.closeTo(0.625, 10) });
+    for (const narrowest of [far!, near!]) {
+      for (const needed of [110, 200]) expect(taken(needed, narrowest)).toBeCloseTo(100, 10);
+    }
+  });
+
+  it('lo que pinta cabe: una fila larga acaba justo en el borde, estrechada, y no se pisa', () => {
+    const drawn = fakeCanvas();
+    const painter = new ScreenPainter();
+    const lines = ['120 BPM · EN MARCHA', 'CAPA 1 · BATERÍA · ALFAR'];
+    painter.paint(display({ lines, status: 'TOMA DE 2 COMPASES' }), [], true);
+    const { width, height } = painter.texture.image as HTMLCanvasElement;
+    const [from, to] = [SCREEN_LAYOUT.padX * width, (1 - SCREEN_LAYOUT.padX) * width];
+    expect(drawn.map((item) => item.text)).toEqual([
+      'CAPA 1 · ALFAR',
+      '120 BPM',
+      'EN MARCHA',
+      'TOMA DE 2 COMPASES',
+    ]);
+    for (const [left, right] of [drawn.slice(0, 2), drawn.slice(2)] as const) {
+      expect(left!.from).toBeCloseTo(from, 6);
+      expect(right!.to).toBeCloseTo(to, 6);
+      expect(right!.from).toBeGreaterThan(left!.to);
+      expect(left!.stretch).toBeLessThan(1);
+    }
+    // Lo que mide el motor es la fila que peor se lee: aquí, la de la toma.
+    expect(drawn[3]!.size).toBeLessThan(drawn[0]!.size);
+    expect(painter.smallestFont).toBeCloseTo(drawn[3]!.size / height, 10);
   });
 
   it('en reposo, «torno» en grande en una matriz gruesa: 5 letras de 7 puntos, centradas', () => {

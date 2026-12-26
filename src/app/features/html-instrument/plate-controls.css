@@ -1,0 +1,34 @@
+/*
+ * Lo común de los controles del plato, para sus tres componentes (los del 3D son otros:
+ * `StageControls`). Por `data-control`, que lo pone la directiva: `trnControl` solo es un atributo
+ * cuando va escrito tal cual, y no enlazado (`[trnControl]="…"`), como en los diales de las capas.
+ *
+ * Arrastrar uno con el dedo no desplaza la página.
+ */
+[data-control] {
+  touch-action: none;
+}
+
+/*
+ * El foco: cobalto y continuo, con un halo crema por fuera, para que se vea igual sobre el marfil,
+ * el vinilo y las teclas.
+ */
+[data-control]:focus-visible {
+  outline: var(--instrument-focus-ring);
+  outline-offset: var(--focus-offset);
+  box-shadow: var(--instrument-focus-halo-shadow);
+}
+
+/* El que señala la guía «Tu primer bucle» (fase 13): el mismo, a trazos. */
+[data-guiado]:not(:focus-visible) {
+  outline: var(--instrument-guide-ring);
+  outline-offset: var(--focus-offset);
+  box-shadow: var(--instrument-focus-halo-shadow);
+}
+
+/* Contraste forzado: el anillo seguía al texto, que en una tecla pulsada es del color del fondo. */
+@media (forced-colors: active) {
+  [data-control]:is(:focus-visible, [data-guiado]) {
+    outline-color: Highlight;
+  }
+}

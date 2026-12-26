@@ -1,3 +1,5 @@
+import { LOOP_ANATOMY_INTRO } from './loop-anatomy-intro.content';
+
 /**
  * Textos de «Anatomía de un bucle» (PLAN fase 7). Las capas, los botones y los avisos son los
  * revisados por Iván (05-11). En la fase 11 («Marfil») cambian la figura (cuatro filas en lugar de
@@ -5,13 +7,7 @@
  * maqueta: pendientes de revisar.
  */
 export const LOOP_ANATOMY_CONTENT = {
-  reviewed: false,
-  /** El rótulo del titular: el nombre de la sección. */
-  kicker: 'Anatomía de un bucle',
-  /** El titular, una frase por renglón; la última, en cobalto. */
-  title: ['Tu sonido.', 'Tu manera.'],
-  intro:
-    'Empieza con un ritmo. Tararea algo encima. Añade un bajo y luego una textura. Cada sonido se repite en su capa, y juntos se convierten en tu bucle.',
+  ...LOOP_ANATOMY_INTRO,
   more: 'Elige los sonidos en el dial principal o graba con el micrófono: con la latencia calibrada, la toma cae a dos muestras de su sitio. Escucha las capas una a una o juntas.',
   /** El enlace a la guía. */
   controls: 'Ver los controles',

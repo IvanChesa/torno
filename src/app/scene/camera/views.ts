@@ -7,6 +7,7 @@ import { PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { rad } from '../model/geometry';
 import { ARM, DECK, DISC, PLACEMENTS, type ControlId } from '../../instrument';
 import type { Orbit, Shot, View } from '../options';
+import type { ShotPoints } from './shots';
 
 /** Desde dónde mira la cámara: acimut (0° delante, positivo a la derecha) y elevación, en grados. */
 export interface ViewAngles {
@@ -20,28 +21,30 @@ export const VIEW_ANGLES: Readonly<Record<View, ViewAngles>> = {
   // Casi 90°: a 90° justos, la cámara no sabría hacia dónde es «arriba».
   cenital: { azimuth: 0, elevation: 89 },
   perfil: { azimuth: 90, elevation: 10 },
+  detalle: { azimuth: 26, elevation: 38 },
 };
 
 /**
  * Los encuadres de «Tocar», en el lienzo ancho (escritorio, 5:4) y en el cuadrado (móvil, 1:1). En
  * el cuadrado, la cámara sube: la cubierta se aplasta menos y las zonas de 44 px de los diales de
- * las capas, que van unos encima de otros, no se pisan (PLAN §4.7).
+ * las capas, que van unos encima de otros, no se pisan (PLAN §4.7). En «Controles», el ancho mira de
+ * frente y desde arriba: el texto de la pantalla queda horizontal y todo lo alto que cabe.
  */
 export const SHOT_ANGLES: Readonly<Record<Shot, { wide: ViewAngles; square: ViewAngles }>> = {
   completo: { wide: VIEW_ANGLES.frente, square: { azimuth: 0, elevation: 64 } },
   capas: { wide: { azimuth: -28, elevation: 52 }, square: { azimuth: -20, elevation: 64 } },
-  controles: { wide: { azimuth: 14, elevation: 46 }, square: { azimuth: 10, elevation: 62 } },
+  controles: { wide: { azimuth: 0, elevation: 60 }, square: { azimuth: 10, elevation: 62 } },
 };
 
 /** Un lienzo más estrecho que esto (alto contra ancho) es el del móvil: 1:1. */
 export const SQUARE_ASPECT = 1.1;
 
 /**
- * El margen alrededor de lo encuadrado (fracción de media pantalla). En el completo del móvil, el
- * aparato y la sombra de delante llegan casi al borde: con el margen de siempre, en 360 px las zonas
- * de 44 px de la capa 1 y del volumen se pisaban.
+ * El margen alrededor de lo encuadrado (fracción de media pantalla). En el móvil y en «Controles», el
+ * justo (`tight`): el aparato y su sombra llegan casi al borde del lienzo. En el completo del móvil,
+ * con el de siempre, las zonas de 44 px de la capa 1 y del volumen se pisaban a 360 px.
  */
-export const SHOT_MARGIN = { wide: 0.08, square: 0.02 } as const;
+export const SHOT_MARGIN = { wide: 0.08, tight: 0.02 } as const;
 
 export function shotAngles(shot: Shot, aspect: number): ViewAngles {
   const angles = SHOT_ANGLES[shot];
@@ -142,22 +145,29 @@ export function fit(
 }
 
 /**
- * Un encuadre de «Tocar» con la proporción de `camera`: en el lienzo cuadrado del móvil, desde más
- * arriba y, el completo, apurando el aparato y la sombra de delante (la de detrás la tapa él).
+ * Un encuadre de «Tocar» con la proporción de `camera`: en el lienzo cuadrado, desde más arriba; y el
+ * completo, apurando el aparato y la sombra de delante (la de detrás la tapa él).
+ *
+ * «Controles» enseña el aparato entero: con el titular o un hueco al lado, un lienzo que cortara la
+ * carcasa parecería un fallo. Solo se acerca al panel y a medio disco en el cuadrado que llega de lado
+ * a lado de la pantalla (`bleed`), el del móvil: ahí el corte es el borde de la pantalla.
  */
 export function shotPlacement(
   camera: PerspectiveCamera,
   shot: Shot,
-  points: Readonly<Record<Shot | 'aparato', readonly Vector3[]>>,
+  points: ShotPoints,
+  bleed: boolean,
 ): CameraPlacement {
   const square = camera.aspect < SQUARE_ASPECT;
+  const { tight, wide } = SHOT_MARGIN;
+  if (shot === 'controles') {
+    const { controles } = SHOT_ANGLES;
+    return square && bleed
+      ? fit(camera, controles.square, points.panel, tight)
+      : fit(camera, controles.wide, points.completo, tight);
+  }
   const framed = square && shot === 'completo' ? points.aparato : points[shot];
-  return fit(
-    camera,
-    shotAngles(shot, camera.aspect),
-    framed,
-    square ? SHOT_MARGIN.square : SHOT_MARGIN.wide,
-  );
+  return fit(camera, shotAngles(shot, camera.aspect), framed, square ? tight : wide);
 }
 
 /**

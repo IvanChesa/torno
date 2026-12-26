@@ -1,3 +1,5 @@
+import detalle from '../../../images/detalle.webp' with { loader: 'file' };
+import { siteUrl } from '../../core/site-url';
 import type { ControlId } from '../../instrument';
 import type { Shot } from '../../scene';
 
@@ -24,11 +26,11 @@ export interface GuideEntry {
 }
 
 /**
- * «Conoce tu instrumento» (PLAN fase 7): la guía de los 9 controles. Los gestos y las teclas son
- * los del modelo del instrumento (`instrument/`). Revisados por Iván (05-11). En la fase 11
- * («Marfil») llegan el titular, la leyenda, la pista y el sitio de cada control (`place`), y el
- * tempo ya no dice «el grande de detrás» (el aparato nuevo cambia las piezas de sitio): pendientes de
- * revisar.
+ * «Conoce tu instrumento» (PLAN fase 7): la guía de los controles. Los gestos y las teclas son los
+ * del modelo del instrumento (`instrument/`). Revisados por Iván (05-11). Pendientes de revisar: de
+ * la fase 11 («Marfil»), el titular, la leyenda, la pista, el sitio de cada control (`place`) y el
+ * tempo, que ya no dice «el grande de detrás»; de la 12, «Canciones» (con ella son diez), y lo que
+ * cambia con una canción en el disco, el brazo y la sesión.
  */
 export const GUIDE_CONTENT = {
   reviewed: false,
@@ -42,15 +44,15 @@ export const GUIDE_CONTENT = {
   /** El rótulo de cada panel: dónde está el control en el aparato. */
   where: (index: number, place: string) =>
     `T—01 / ${String(index + 1).padStart(2, '0')} · ${place}`,
-  /** La imagen: un render del motor, recortado de la vista de tres cuartos (render-poster.mjs). */
+  /** La imagen: un render del motor en su vista de detalle (`scripts/render-poster.mjs`). */
   image: {
-    src: '/img/detalle.webp',
+    src: siteUrl(detalle),
     width: 1152,
     height: 864,
     alt: 'De cerca: el dial grande del tempo, moleteado, la pantalla de puntos ámbar y las tres teclas cobalto de grabar, reproducir y deshacer.',
   },
   intro:
-    'Nueve cosas y ya lo tocas. «Ver en el instrumento» te lleva a cada control: la cámara viaja hasta él y lo señala, sin que suene nada.',
+    'Diez cosas y ya lo tocas. «Ver en el instrumento» te lleva a cada control: la cámara viaja hasta él y lo señala, sin que suene nada.',
   show: 'Ver en el instrumento',
   /** El nombre accesible del botón: dice qué control. */
   showLabel: (title: string) => `Ver en el instrumento: ${title.toLowerCase()}`,
@@ -99,14 +101,14 @@ export const GUIDE_CONTENT = {
     {
       title: 'El disco',
       place: 'El disco',
-      text: 'Mantén el disco para congelar la capa elegida y arrástralo hacia delante o hacia atrás: una vuelta es un compás. Al soltarlo, la capa vuelve a su sitio en el tiempo.',
+      text: 'Mantén el disco para congelar la capa elegida y arrástralo hacia delante o hacia atrás: una vuelta es un compás. Al soltarlo, la capa vuelve a su sitio en el tiempo. Una canción, en cambio, sigue desde donde la sueltes; si suenan bucles, salta a compases enteros para ir con ellos.',
       keys: [{ keys: ['Espacio'], text: 'en el disco, mantenerlo' }],
       control: 'disc',
     },
     {
       title: 'El brazo',
       place: 'El brazo',
-      text: 'Desliza el brazo para filtrar la capa elegida: hacia el centro del disco, más apagada. En el otro extremo, sin filtro.',
+      text: 'Desliza el brazo para filtrar la capa o la canción elegida: hacia el centro del disco, más apagada. En el otro extremo, sin filtro.',
       keys: [{ keys: ['←', '→'], text: 'en el brazo, moverlo' }],
       control: 'arm',
     },
@@ -128,9 +130,19 @@ export const GUIDE_CONTENT = {
       control: 'main',
     },
     {
+      title: 'Canciones',
+      place: 'El dial principal · Canción',
+      text: 'En CANCIÓN, o con «Poner una canción», elige una de las seis o un archivo tuyo. Suena con tus capas, y el disco y el brazo pasan a moverla. Cuando acabe, elígela otra vez o pon REPETIR en SÍ. Un archivo tuyo va a su velocidad. Para que siga el tempo, márcalo con pulsaciones en MARCAR TEMPO; después, pulsa MARCAR EL 1 justo al empezar un compás.',
+      keys: [
+        { keys: ['0'], text: 'elige la canción' },
+        { keys: ['1–4'], text: 'vuelven a una capa' },
+      ],
+      control: 'main',
+    },
+    {
       title: 'Sesión',
       place: 'El dial principal · Sesión',
-      text: 'En SESIÓN guardas y abres tu proyecto (un archivo .torno), exportas la mezcla en WAV o una pista por capa, borras una capa o empiezas de cero. Todo se queda en tu equipo.',
+      text: 'En SESIÓN guardas y abres tu proyecto (un archivo .torno), exportas la mezcla en WAV o una pista por capa, borras una capa o empiezas de cero. Si la canción es un archivo tuyo, no va dentro: te lo pide al abrirlo. Todo se queda en tu equipo.',
       keys: [{ keys: ['Intro'], text: 'en el dial, entra' }],
       control: 'main',
     },

@@ -4,7 +4,8 @@ import { STAGE_POSTER } from './stage-poster';
 
 /**
  * El marcador del instrumento 3D: ocupa lo mismo que él (la caja con el póster, la lectura de la
- * pantalla, la barra y la línea del autoguardado), para que al llegar no se mueva nada. Lo usa la
+ * pantalla, la guía si es la primera visita —el documento lleva `data-guia`, `FirstLoopProgress`—, la
+ * barra y la línea del autoguardado), para que al llegar no se mueva nada. Lo usa la
  * portada mientras se cargan el instrumento y sus trozos (sin cargar nada del escenario: va en el
  * trozo de la portada). Desde la fase 8 el 3D llega tarde (con un gesto o con la página quieta), y
  * lo que no reservaba (esa línea: 60 px en el escritorio y 83 en el móvil) movía la página.
@@ -35,6 +36,7 @@ import { STAGE_POSTER } from './stage-poster';
       </picture>
     </div>
     <div class="reading"></div>
+    <div class="guide"></div>
     <div class="bar"></div>
     <!--
       El sitio de la línea del autoguardado (InstrumentNotices), con su mismo texto y sus mismos
@@ -71,9 +73,19 @@ import { STAGE_POSTER } from './stage-poster';
       border-block: 1px solid var(--color-line-strong);
     }
 
+    .guide {
+      display: none;
+      block-size: var(--stage-guide-height);
+    }
+
+    :host-context([data-guia]) .guide {
+      display: block;
+    }
+
     /*
-     * La barra: lo que reserva StageToolbar (una fila en el escritorio; tres en el móvil, en
-     * horizontal y si la caja del instrumento no da para una: --stage-toolbar-height).
+     * La barra: lo que reserva StageToolbar (dos filas en el escritorio; tres en el móvil y si la
+     * caja del instrumento no da para las cinco vistas, y cuatro en horizontal:
+     * --stage-toolbar-height).
      */
     .bar {
       block-size: var(--stage-toolbar-height);
@@ -130,8 +142,17 @@ import { STAGE_POSTER } from './stage-poster';
       }
 
       .reading,
+      .guide,
       .bar {
         grid-column: 2;
+      }
+
+      :host-context([data-guia]) {
+        grid-template-rows: auto auto 1fr auto;
+      }
+
+      :host-context([data-guia]) .box {
+        grid-row: 1 / span 3;
       }
 
       .autosave {

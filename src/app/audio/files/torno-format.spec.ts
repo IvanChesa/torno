@@ -1,5 +1,6 @@
-// Formato .torno (PLAN §4.8, D15): ida y vuelta idéntica byte a byte y 1000 archivos malformados
-// rechazados con un código de error, sin excepciones.
+// Formato .torno (PLAN §4.8, D15): ida y vuelta idéntica byte a byte, archivos de las versiones
+// anteriores y 1000 malformados rechazados con un código de error, sin excepciones.
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { renderOffline } from '../core/offline';
 import { EMPTY_LAYER, type SessionState } from '../core/session';
@@ -9,6 +10,7 @@ import {
   isTornoError,
   readTorno,
   writeTorno,
+  type SavedSong,
   type TornoSettings,
 } from './torno-format';
 
@@ -58,6 +60,18 @@ const SETTINGS: TornoSettings = {
   inputGain: 1.5,
 };
 
+const SONG: SavedSong = {
+  source: 'file',
+  id: 'mi canción.mp3',
+  seconds: 221.4,
+  level: 0.65,
+  filter: 0.3,
+  repeat: true,
+  startBeat: -1.25,
+  bpm: 121.7,
+  barSeconds: 0.62,
+};
+
 describe('.torno', () => {
   it('ida y vuelta: los mismos bytes y la misma sesión', () => {
     const original = session();
@@ -104,6 +118,172 @@ describe('.torno', () => {
       kind: 'library',
       id: 'canción-ñ',
     });
+  });
+});
+
+describe('la canción', () => {
+  it('va y vuelve con la sesión: sus datos, nunca el audio', () => {
+    const bytes = writeTorno(session(), SETTINGS, SONG);
+    const read = readTorno(bytes);
+    if (isTornoError(read)) throw new Error(read);
+    expect(read.song).toEqual(SONG);
+    expect(Buffer.from(writeTorno(read.session, read.settings, read.song))).toEqual(
+      Buffer.from(bytes),
+    );
+    // Lo que crece el archivo es lo que ocupan sus datos en la cabecera.
+    expect(bytes.length - writeTorno(session(), SETTINGS).length).toBeLessThan(200);
+  });
+
+  it('una incluida que aún esperaba su compás, y una sesión solo con ella', () => {
+    const song: SavedSong = { ...SONG, source: 'library', id: 'candil', startBeat: null, bpm: 90 };
+    const empty: SessionState = {
+      sampleRate: RATE,
+      bpm: 90,
+      layers: [0, 1, 2, 3].map(() => EMPTY_LAYER),
+    };
+    const read = readTorno(writeTorno(empty, SETTINGS, song));
+    expect(isTornoError(read) ? read : read.song).toEqual(song);
+  });
+
+  it('las claves de más no pasan ni al escribir ni al leer', () => {
+    const extra = { ...SONG, path: 'C:\\Musica' } as SavedSong;
+    const text = new TextDecoder().decode(writeTorno(session(), SETTINGS, extra).subarray(0, 2000));
+    expect(text).not.toContain('path');
+    const ascii = { ...extra, id: 'x'.repeat(255) };
+    const read = readTorno(withHeader((h) => ({ ...h, song: ascii })));
+    expect(isTornoError(read) ? read : read.song).toEqual({ ...SONG, id: ascii.id });
+  });
+
+  it('si no vale, el archivo se rechaza entero', () => {
+    for (const change of [
+      null,
+      7,
+      [],
+      { source: 'web' },
+      { id: 3 },
+      { id: 'x'.repeat(256) },
+      { seconds: 400 },
+      { seconds: -1 },
+      { level: 1.1 },
+      { filter: -0.1 },
+      { repeat: 1 },
+      { startBeat: 'x' },
+      { startBeat: 1e7 },
+      { bpm: 12 },
+      { bpm: 481 },
+      { barSeconds: -0.1 },
+      { barSeconds: null },
+    ]) {
+      const song = isPlain(change) ? { ...SONG, id: 'tema.mp3', ...change } : change;
+      expect(readTorno(withHeader((h) => ({ ...h, song }))), JSON.stringify(change)).toBe('song');
+    }
+  });
+});
+
+const isPlain = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Dos sesiones guardadas con el código de las versiones 1.1.1 y 1.2.1: la cabecera que escribieron,
+ * letra por letra, y un tono que se apaga en cada capa con sonido (muestras y Hz). El SHA-256 es el
+ * de los archivos originales.
+ */
+const OLD_FILES = {
+  '1.1.1': {
+    header:
+      '{"app":"torno","sampleRate":8000,"bpm":97.5,"settings":{"takeBars":2,"countIn":false,' +
+      '"metronome":true,"fitTempo":false,"inputGain":1.5},"layers":[{"frames":5333,' +
+      '"lengthBeats":1,"offsetBeats":0,"source":{"kind":"library","id":"alfar"},"level":0.8,' +
+      '"muted":false,"pan":0,"reversed":false,"filter":0},{"frames":0,"lengthBeats":0,' +
+      '"offsetBeats":0,"source":null,"level":1,"muted":false,"pan":0,"reversed":false,' +
+      '"filter":0},{"frames":8000,"lengthBeats":2,"offsetBeats":0.25,' +
+      '"source":{"kind":"recording"},"level":1,"muted":false,"pan":-0.3,"reversed":true,' +
+      '"filter":0.4},{"frames":0,"lengthBeats":0,"offsetBeats":0,"source":null,"level":0.4,' +
+      '"muted":true,"pan":0,"reversed":false,"filter":0}]}',
+    tones: [
+      [5333, 220],
+      [8000, 330],
+    ],
+    sha256: 'b362e145570b823e88c60412ce67dc4df7d15901dc5d060977282c240fdd6aa7',
+  },
+  '1.2.1': {
+    header:
+      '{"app":"torno","sampleRate":8000,"bpm":90,"settings":{"takeBars":0,"countIn":true,' +
+      '"metronome":false,"fitTempo":true,"inputGain":1},"layers":[{"frames":5333,' +
+      '"lengthBeats":1,"offsetBeats":0,"source":{"kind":"library","id":"horno"},"level":1,' +
+      '"muted":false,"pan":0,"reversed":false,"filter":0},{"frames":10667,"lengthBeats":2,' +
+      '"offsetBeats":0,"source":{"kind":"library","id":"raiz"},"level":1,"muted":true,' +
+      '"pan":0.5,"reversed":false,"filter":0},{"frames":2400,"lengthBeats":1,' +
+      '"offsetBeats":0.5,"source":{"kind":"recording"},"level":0.55,"muted":false,"pan":0,' +
+      '"reversed":false,"filter":0},{"frames":0,"lengthBeats":0,"offsetBeats":0,' +
+      '"source":null,"level":1,"muted":false,"pan":0,"reversed":false,"filter":0}]}',
+    tones: [
+      [5333, 110],
+      [10_667, 165],
+      [2400, 440],
+    ],
+    sha256: 'c562e93208f5aecc652a10f9f0de014cfa5a7bcd68d894985a833d038bb05c59',
+  },
+} as const;
+
+/** El archivo de entonces, montado a mano según el formato (sin `writeTorno`). */
+function oldFile({ header, tones }: (typeof OLD_FILES)[keyof typeof OLD_FILES]): Uint8Array {
+  const start = (16 + header.length + 3) & ~3;
+  const samples = tones.reduce((sum, [frames]) => sum + frames, 0);
+  const bytes = new Uint8Array(start + 4 * samples);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x89, 0x54, 0x4f, 0x52, 0x4e, 0x4f, 0x0d, 0x0a]);
+  view.setUint16(8, 1, true);
+  view.setUint32(12, header.length, true);
+  bytes.set(new TextEncoder().encode(header), 16);
+  let at = start;
+  for (const [frames, hz] of tones) {
+    for (let i = 0; i < frames; i++, at += 4) {
+      const fade = 0.6 * Math.exp((-3 * i) / frames);
+      view.setFloat32(at, fade * Math.sin((2 * Math.PI * hz * i) / 8000), true);
+    }
+  }
+  return bytes;
+}
+
+describe('los archivos de versiones anteriores', () => {
+  const read = (version: keyof typeof OLD_FILES) => {
+    const bytes = oldFile(OLD_FILES[version]);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(OLD_FILES[version].sha256);
+    const file = readTorno(bytes);
+    if (isTornoError(file)) throw new Error(file);
+    return { bytes, file };
+  };
+  const lengths = ({ layers }: SessionState) => layers.map((layer) => layer.pcm?.length ?? 0);
+
+  it('se abren igual: su tempo, sus ajustes y sus capas, sin canción', () => {
+    const { session: first, settings, song } = read('1.1.1').file;
+    expect(song).toBeNull();
+    expect(settings).toEqual(SETTINGS);
+    expect(first.bpm).toBe(97.5);
+    expect(lengths(first)).toEqual([5333, 0, 8000, 0]);
+    expect(first.layers[0]).toMatchObject({ source: { kind: 'library', id: 'alfar' }, level: 0.8 });
+    expect(first.layers[2]).toMatchObject({
+      lengthBeats: 2,
+      offsetBeats: 0.25,
+      source: { kind: 'recording' },
+      pan: -0.3,
+      reversed: true,
+      filter: 0.4,
+    });
+    const second = read('1.2.1').file;
+    expect(second.song).toBeNull();
+    expect(second.settings).toEqual(DEFAULT_SETTINGS);
+    expect(second.session.bpm).toBe(90);
+    expect(lengths(second.session)).toEqual([5333, 10_667, 2400, 0]);
+  });
+
+  it('una sesión sin canción se sigue escribiendo como entonces, byte a byte', () => {
+    for (const version of ['1.1.1', '1.2.1'] as const) {
+      const { bytes, file } = read(version);
+      const again = writeTorno(file.session, file.settings, file.song);
+      expect(Buffer.from(again)).toEqual(Buffer.from(bytes));
+    }
   });
 });
 
@@ -256,6 +436,12 @@ const MUTATIONS: Record<string, Mutation> = {
             );
       return h;
     }),
+  canción: (_b, random) =>
+    withHeader((h) => {
+      const key = pick(Object.keys(SONG), random);
+      // Ninguno vale para ninguna clave.
+      return { ...h, song: { ...SONG, id: 'tema.mp3', [key]: pick([-1e7, 1e7, {}, []], random) } };
+    }),
   'muestras no finitas': (bytes, random) => {
     const out = bytes.slice();
     const view = new DataView(out.buffer);
@@ -306,7 +492,16 @@ describe('1000 archivos malformados', () => {
     expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(1000);
     expect(counts.size).toBe(kinds.length);
     // Cada tipo de defecto cae en su comprobación: hay errores de todas las familias.
-    for (const code of ['signature', 'version', 'header', 'size', 'settings', 'samples', 'mix']) {
+    for (const code of [
+      'signature',
+      'version',
+      'header',
+      'size',
+      'settings',
+      'song',
+      'samples',
+      'mix',
+    ]) {
       expect(errors).toContain(code);
     }
   });

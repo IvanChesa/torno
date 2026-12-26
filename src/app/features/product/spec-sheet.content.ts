@@ -1,10 +1,15 @@
+import despiece from '../../../images/despiece.webp' with { loader: 'file' };
+import { siteUrl } from '../../core/site-url';
+
 /**
  * La ficha técnica (PLAN fase 7): solo cifras **medidas**, cada una con cómo se midió y el informe
  * donde está el detalle (docs/ESTILO.md §5). Todas se han medido en el PC de desarrollo. Revisados
  * por Iván (05-11); en la fase 10 solo cambia la cifra del peso, medida otra vez. En la fase 11
  * («Marfil») llegan el titular, el enlace al repositorio y la imagen despiezada (pendientes de
  * revisar), y se miden otra vez, con el aparato, las fuentes y las imágenes nuevas, los FPS y el
- * peso de la primera visita (informe de la fase 11, §6).
+ * peso de la primera visita (informe de la fase 11, §6). En la fase 12, con las canciones, se miden
+ * otra vez el peso y la CPU, sin canción y con ella, y se aclara que la memoria de las capas va sin
+ * canción.
  */
 export interface SpecRow {
   readonly name: string;
@@ -24,7 +29,7 @@ const ROWS: readonly SpecRow[] = [
   {
     name: 'Capas',
     value: '4 · 3 deshacer',
-    how: 'Cuatro capas de hasta 60\u00a0s con tres estados de deshacer cada una. En el peor caso, 195,8\u00a0MB de memoria a 48\u00a0kHz, contados por el propio núcleo.',
+    how: 'Cuatro capas de hasta 60\u00a0s con tres estados de deshacer cada una. En el peor caso, y sin canción, 195,8\u00a0MB de memoria a 48\u00a0kHz, contados por el propio núcleo.',
     phase: 1,
   },
   {
@@ -59,10 +64,12 @@ const ROWS: readonly SpecRow[] = [
     phase: 2,
   },
   {
+    // Medida otra vez en la fase 12, con la pista de la canción en el núcleo (en la 7, 218–232× y 35×
+    // en el peor caso, que entonces no la llevaba).
     name: 'CPU del audio',
-    value: '218–232×',
-    how: 'El núcleo con 4\u00a0capas, filtros y limitador, frente al tiempo real: 60\u00a0s de audio a 48\u00a0kHz en 259–275\u00a0ms (cuatro ejecuciones), en el PC de desarrollo. A 240\u00a0BPM, con el filtro contra el solapamiento de frecuencias, 35× en el peor caso.',
-    phase: 7,
+    value: '204–233×',
+    how: 'El núcleo con 4\u00a0capas, filtros y limitador, frente al tiempo real: 60\u00a0s de audio a 48\u00a0kHz, en tres ejecuciones, en el PC de desarrollo. Con una canción encima, 168–182×. En el peor caso, a 240\u00a0BPM y con la canción a ocho veces su velocidad, 31–33×.',
+    phase: 12,
   },
   {
     name: 'Fotogramas por segundo',
@@ -71,12 +78,13 @@ const ROWS: readonly SpecRow[] = [
     phase: 11,
   },
   {
-    // Medida otra vez en la fase 11, con el aparato «Marfil», sus fuentes y sus imágenes (en la
-    // fase 10, 579 kB · 1,39 MB; antes, 565 kB · 1,37 MB).
+    // Medida otra vez en la fase 13, con las dos fases juntas: el motor de las canciones, la guía de
+    // la primera visita y lo que hace falta para instalarlo (en la fase 11, 536 kB · 1,36 MB; en la
+    // 10, 579 kB · 1,39 MB).
     name: 'Peso de la primera visita',
-    value: '536\u00a0kB · 1,36\u00a0MB',
+    value: '546\u00a0kB · 1,47\u00a0MB',
     how: 'Todo lo que se descarga para ver la portada, en bruto: sin el 3D y con él. El 3D se genera con código, sin modelos ni texturas que descargar.',
-    phase: 11,
+    phase: 13,
   },
 ];
 
@@ -91,7 +99,7 @@ export const SPEC_SHEET_CONTENT = {
   code: 'El código y los informes, en GitHub',
   /** La imagen: un render del motor despiezado, sobre el fondo de la banda (render-poster.mjs). */
   image: {
-    src: '/img/despiece.webp',
+    src: siteUrl(despiece),
     width: 1120,
     height: 895,
     alt: 'Torno despiezado en capas, de abajo arriba: el zócalo grafito, la placa verde, el cuerpo marfil y, separados en el aire, el disco con su plato, el brazo, los diales de aluminio y las tres teclas cobalto.',

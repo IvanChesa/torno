@@ -8,21 +8,26 @@ import {
   CONTROLS,
   controlCenter,
   DECK_HEIGHT,
+  ENGRAVING,
   isKey,
   KEY,
   KEYS,
+  SCREEN,
   type ControlId,
 } from '../instrument';
 import { shadowRing, shotPoints, silhouette } from './camera/shots';
 import {
+  fit,
   FOV,
   orbitPlacement,
   orbitSphere,
   place,
   SHOT_MARGIN,
   shotPlacement,
+  VIEW_ANGLES,
 } from './camera/views';
 import { createMaterials } from './materials/materials';
+import { firstRowFont, fitRow, SCREEN_LAYOUT, screenAspect, screenText } from './materials/screen';
 import { MM } from './model/geometry';
 import { buildInstrument } from './model/instrument';
 import type { ControlBox, Shot } from './options';
@@ -34,10 +39,101 @@ const shapes = controlShapes(model);
 const outline = [...silhouette(model), ...shadowRing()];
 const shots = shotPoints(model, shapes, outline);
 
-function boxes(shot: Shot, width: number, height: number): ControlBox[] {
+/**
+ * El lienzo cuadrado del móvil, que llega de lado a lado de la pantalla: de los 320 px de WCAG 1.4.10 a
+ * un móvil grande y una tableta.
+ */
+const PHONES = [320, 344, 360, 375, 390, 430, 600].map((size) => [size, size] as const);
+/**
+ * El cuadrado de una ventana estrecha y baja, con hueco a los lados: 568 × 320 px, 700 × 600 a pantalla
+ * completa y en la página, y 683 × 650 (media pantalla de un portátil).
+ */
+const LOOSE = [336, 340, 568, 618].map((size) => [size, size] as const);
+/**
+ * El lienzo ancho (5:4): con el móvil tumbado, del más pequeño (`--stage-min-width`) a uno grande; en
+ * el escritorio, a 1024, 1920 y 1440 px, y a pantalla completa, en una ventana mediana y en una de
+ * 1920 × 1080.
+ */
+const WIDE = [
+  [342, 274],
+  [368, 294],
+  [440, 352],
+  [448, 358],
+  [531, 425],
+  [615, 492],
+  [637, 509],
+  [900, 720],
+  [1171, 937],
+] as const;
+
+/** La cámara de un encuadre de «Tocar» en un lienzo; con `bleed`, el que llega de lado a lado. */
+function shotCamera(shot: Shot, width: number, height: number, bleed = false): PerspectiveCamera {
   const camera = new PerspectiveCamera(FOV, width / height, 0.01, 10);
-  shotPlacement(camera, shot, shots);
-  return projectControls(shapes, camera, width, height);
+  shotPlacement(camera, shot, shots, bleed);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
+function boxes(shot: Shot, width: number, height: number, bleed = false): ControlBox[] {
+  return projectControls(shapes, shotCamera(shot, width, height, bleed), width, height);
+}
+
+const meshes: Mesh[] = [];
+model.root.traverse((object) => {
+  if ((object as Mesh).isMesh) meshes.push(object as Mesh);
+});
+
+/** Hasta dónde llega el aparato, con todos sus vértices, en el lienzo (el borde, en 1). */
+function reach(camera: PerspectiveCamera): number {
+  const point = new Vector3();
+  let extent = 0;
+  for (const mesh of meshes) {
+    const position = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).project(camera);
+      extent = Math.max(extent, Math.abs(point.x), Math.abs(point.y));
+    }
+  }
+  return extent;
+}
+
+/** Hasta dónde llega la sombra de contacto, donde ya se ha desvanecido. */
+function shadowReach(camera: PerspectiveCamera): number {
+  const spread = shadowRing().map((point) => point.project(camera));
+  return Math.max(...spread.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]));
+}
+
+/**
+ * El alto de la letra del estado en la pantalla de cerca, en píxeles CSS, como lo mide el motor
+ * (`screenFontPx`): la fila que sale más pequeña, con lo que se oye a la primera. La fuente es de paso
+ * fijo: 0,6 em por letra, y 1 em entre los dos textos de una fila.
+ */
+function statusLetter(camera: PerspectiveCamera, width: number, height: number): number {
+  const edge = (k: number) =>
+    new Vector3(SCREEN.x, DECK_HEIGHT, SCREEN.z + k * SCREEN.depth)
+      .multiplyScalar(MM)
+      .project(camera);
+  const [top, bottom] = [edge(-0.5), edge(0.5)];
+  const tall = Math.hypot(((top.x - bottom.x) * width) / 2, ((top.y - bottom.y) * height) / 2);
+  const text = screenText(
+    {
+      mode: 'main',
+      title: '',
+      lines: ['90 BPM · EN MARCHA', 'CAPA 1 · BATERÍA · ALFAR'],
+      rows: [],
+      status: 'TOMA LIBRE',
+      pilots: [],
+      summary: '',
+      song: false,
+    },
+    true,
+  );
+  const across = screenAspect() * (1 - 2 * SCREEN_LAYOUT.padX);
+  const shrinks = text.rows.map(({ left, right }) => {
+    const needed = firstRowFont(text) * (0.6 * (left.length + right.length) + 1);
+    return fitRow(needed, across, text.narrowest).shrink;
+  });
+  return tall * firstRowFont(text) * Math.min(...shrinks);
 }
 
 /**
@@ -175,7 +271,7 @@ describe('los controles en la pantalla', () => {
       const framed: Record<Shot, readonly ControlId[]> = {
         completo: CONTROLS.map((spec) => spec.id),
         capas: ['layer-0', 'layer-1', 'layer-2', 'layer-3'],
-        controles: ['play', 'record', 'undo', 'disc', 'arm'],
+        controles: CONTROLS.map((spec) => spec.id),
       };
       for (const id of framed[shot]) {
         const box = list.find((item) => item.id === id)!;
@@ -188,34 +284,96 @@ describe('los controles en la pantalla', () => {
     });
   }
 
-  // De pie (el lienzo es cuadrado), de los 320 px de WCAG 1.4.10 a un móvil grande y una tableta;
-  // tumbado (5:4), del más pequeño (`--stage-min-width`) a uno grande; y en el escritorio, también
-  // 5:4, a 1024, a 1440 y a pantalla completa.
-  for (const [width, height] of [
-    [320, 320],
-    [344, 344],
-    [360, 360],
-    [375, 375],
-    [390, 390],
-    [430, 430],
-    [600, 600],
-    [342, 274],
-    [368, 294],
-    [448, 358],
-    [440, 352],
-    [531, 425],
-    [637, 509],
-    [900, 720],
+  it('«Controles» en el escritorio: el aparato y su sombra, enteros; el lienzo no corta la carcasa', () => {
+    for (const [width, height] of [...WIDE, ...LOOSE]) {
+      const camera = shotCamera('controles', width, height);
+      const where = `${width}×${height}`;
+      expect(reach(camera), where).toBeLessThan(1 - SHOT_MARGIN.tight + 0.005);
+      expect(shadowReach(camera), where).toBeLessThanOrEqual(1);
+    }
+  });
+
+  // En la 1.2.1, el estado medía 4,5 px en el de 637. La cámara de «Controles» mira desde más arriba
+  // que la de «Completo»: sin acercarse, las teclas y la pantalla salen más altas.
+  for (const [width, height, letter] of [
+    [531, 425, 9.5],
+    [637, 509, 11.4],
+    [1171, 937, 21],
   ] as const) {
-    it(`a ${width}×${height}, las doce zonas miden lo que pide el plan, sin pisarse ni salirse`, () => {
-      expectTargets(boxes('completo', width, height), width, height);
+    it(`«Controles» a ${width}×${height}: el estado se lee, y las teclas crecen a lo alto`, () => {
+      const key = (shot: Shot) => boxes(shot, width, height).find(({ id }) => id === 'play')!;
+      expect(key('controles').height).toBeGreaterThan(1.4 * key('completo').height);
+      const camera = shotCamera('controles', width, height);
+      expect(statusLetter(camera, width, height)).toBeGreaterThan(letter);
     });
+  }
+
+  it('«Controles» en el móvil: se acerca al panel, el estado se lee y el disco se agarra', () => {
+    const size = 375;
+    const wide = boxes('completo', size, size, true);
+    const near = boxes('controles', size, size, true);
+    const box = (list: ControlBox[], id: ControlId) => list.find((item) => item.id === id)!;
+    for (const id of ['main', 'play'] as const) {
+      expect(box(near, id).width, id).toBeGreaterThan(1.15 * box(wide, id).width);
+    }
+    // El disco se agarra por la mitad que se ve, y las primeras capas y el reposo se quedan para los
+    // otros encuadres.
+    const hidden = near.filter((item) => !item.visible).map((item) => item.id);
+    expect(hidden).toEqual(['layer-0', 'layer-1', 'standby']);
+    const camera = shotCamera('controles', size, size, true);
+    expect(statusLetter(camera, size, size)).toBeGreaterThan(9.5);
+    // «TORNO», fuera del todo: que no asome por la izquierda un trozo de la última letra.
+    const { x: from, z, size: letter, tracking } = ENGRAVING;
+    for (const dz of [-letter / 2, letter / 2]) {
+      const end = new Vector3(from + letter * (0.6 * 5 + tracking * 4), DECK_HEIGHT, z + dz);
+      expect(end.multiplyScalar(MM).project(camera).x).toBeLessThan(-1);
+    }
+  });
+
+  it('la vista de detalle (la imagen de la guía): el dial, la pantalla y las teclas, sin cortar', () => {
+    const [width, height] = [1152, 864];
+    const camera = new PerspectiveCamera(FOV, width / height, 0.01, 10);
+    fit(camera, VIEW_ANGLES.detalle, shots.detalle);
+    const list = projectControls(shapes, camera, width, height);
+    const framed = (['main', ...KEYS] as const).map((id) => list.find((box) => box.id === id)!);
+    const left = Math.min(...framed.map((box) => box.x - box.width / 2));
+    const right = Math.max(...framed.map((box) => box.x + box.width / 2));
+    expect(left).toBeGreaterThan(0.05 * width);
+    expect(right).toBeLessThan(0.95 * width);
+    expect(right - left).toBeGreaterThan(0.5 * width);
+    for (const { id, y, height: tall } of framed) {
+      expect(y - tall / 2, id).toBeGreaterThan(0);
+      expect(y + tall / 2, id).toBeLessThan(height);
+    }
+    for (const x of [-0.5, 0.5]) {
+      for (const z of [-0.5, 0.5]) {
+        const corner = new Vector3(
+          SCREEN.x + x * SCREEN.width,
+          DECK_HEIGHT,
+          SCREEN.z + z * SCREEN.depth,
+        )
+          .multiplyScalar(MM)
+          .project(camera);
+        expect(Math.max(Math.abs(corner.x), Math.abs(corner.y))).toBeLessThan(0.95);
+      }
+    }
+  });
+
+  // «Controles» también enseña las doce, menos en el móvil, que se acerca.
+  for (const [shot, sizes] of [
+    ['completo', [...PHONES, ...LOOSE, ...WIDE]],
+    ['controles', [...LOOSE, ...WIDE]],
+  ] as const) {
+    for (const [width, height] of sizes) {
+      it(`«${shot}» a ${width}×${height}: las doce zonas miden lo que pide el plan, sin pisarse ni salirse`, () => {
+        expectTargets(boxes(shot, width, height), width, height);
+      });
+    }
   }
 
   it('en el móvil, tocar una tecla en cualquier punto de su cara es tocar esa tecla y ninguna más', () => {
     for (const size of [320, 360, 390]) {
-      const camera = new PerspectiveCamera(FOV, 1, 0.01, 10);
-      shotPlacement(camera, 'completo', shots);
+      const camera = shotCamera('completo', size, size);
       const list = projectControls(shapes, camera, size, size);
       for (const id of KEYS) {
         for (const [x, z] of keyFace(id)) {
@@ -237,13 +395,7 @@ describe('los controles en la pantalla', () => {
     it(`en el móvil (${width}×${width}), la sombra de contacto se desvanece dentro del lienzo`, () => {
       // Revisión de la fase 10, #1: el borde de abajo la cortaba en recto con alfa 0,1, y sobre el
       // fondo claro se veía. La de detrás también cae dentro: el aparato la tapa.
-      const camera = new PerspectiveCamera(FOV, 1, 0.01, 10);
-      shotPlacement(camera, 'completo', shots);
-      camera.updateMatrixWorld();
-      for (const point of shadowRing()) {
-        const { x, y } = point.clone().project(camera);
-        expect(Math.max(Math.abs(x), Math.abs(y)), `${point.x}, ${point.z}`).toBeLessThanOrEqual(1);
-      }
+      expect(shadowReach(shotCamera('completo', width, width))).toBeLessThanOrEqual(1);
     });
   }
 
@@ -305,26 +457,10 @@ describe('los controles en la pantalla', () => {
   it('la silueta, de unos 8000 puntos, encuadra el aparato entero (fase 10)', () => {
     // Encuadrar proyecta cada punto ocho veces: con el modelo de la fase 10, uno de cada cinco
     // vértices eran 23 400 puntos en alta y 12 000 en baja.
-    const meshes: Mesh[] = [];
-    model.root.traverse((object) => {
-      if ((object as Mesh).isMesh) meshes.push(object as Mesh);
-    });
     // Más los cantos del cuerpo, arriba y abajo (64 puntos cada uno), que es lo que más sale.
     expect(silhouette(model).length).toBeLessThanOrEqual(8000 + meshes.length + 128);
     // Con la cámara puesta con la silueta, todos los vértices caben en el lienzo con su margen.
-    const camera = new PerspectiveCamera(FOV, 1.25, 0.01, 10);
-    shotPlacement(camera, 'completo', shots);
-    camera.updateMatrixWorld();
-    const point = new Vector3();
-    let extent = 0;
-    for (const mesh of meshes) {
-      const position = mesh.geometry.getAttribute('position');
-      for (let i = 0; i < position.count; i++) {
-        point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).project(camera);
-        extent = Math.max(extent, Math.abs(point.x), Math.abs(point.y));
-      }
-    }
-    expect(extent).toBeLessThan(1 - SHOT_MARGIN.wide + 0.005);
+    expect(reach(shotCamera('completo', 900, 720))).toBeLessThan(1 - SHOT_MARGIN.wide + 0.005);
   });
 });
 

@@ -103,8 +103,8 @@ import { ControlDirective } from '../instrument-common/control.directive';
       position: relative;
       inline-size: max(var(--target-min), calc(var(--length) * 100cqi));
       block-size: var(--target-min);
+      border-radius: var(--radius-pill);
       cursor: grab;
-      touch-action: none;
     }
 
     .track::before {
@@ -153,7 +153,6 @@ import { ControlDirective } from '../instrument-common/control.directive';
       background: radial-gradient(circle, #dfe1e4 0 40%, var(--instrument-aluminium) 70%);
       color: var(--instrument-recess);
       cursor: pointer;
-      touch-action: none;
     }
 
     .standby svg {
@@ -165,13 +164,19 @@ import { ControlDirective } from '../instrument-common/control.directive';
       box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.25);
     }
 
-    /* El foco: anillo cobalto con un halo crema por fuera (sobre el marfil y sobre el vinilo). */
-    [trnControl]:focus-visible {
-      outline: var(--instrument-focus-ring);
-      outline-offset: var(--focus-offset);
-      box-shadow: var(--instrument-focus-halo-shadow);
+    /* Contraste forzado: a línea, como el resto del plato (html-instrument.css). */
+    @media (forced-colors: active) {
+      .track::before {
+        border: 1px solid ButtonText;
+      }
+
+      .standby[aria-pressed='true'] {
+        background: SelectedItem;
+        color: SelectedItemText;
+      }
     }
   `,
+  styleUrl: './plate-controls.css',
 })
 export class InstrumentTracks {
   protected readonly plate = PLATE;

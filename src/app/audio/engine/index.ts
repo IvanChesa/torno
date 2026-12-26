@@ -18,14 +18,18 @@ export type {
   EngineErrorCode,
   EngineEvent,
   EngineState,
+  ExportMixOptions,
+  LoadedSession,
   MicState,
   RecordOptions,
 } from './engine';
 export type { LatencyMode, LatencySetting } from './latency';
+export type { SongErrorCode, SongLoading, SongOptions, SongPlace } from './song-deck';
 export type {
   CoreCommandBody,
   CoreStatus,
   LayerStatus,
+  SongStatus,
   Notice,
   NoticeCode,
   NoticeReason,
@@ -33,7 +37,7 @@ export type {
   TransportState,
 } from '../core/protocol';
 
-export type { TornoSettings } from '../files/torno-format';
+export type { SavedSong, TornoSettings } from '../files/torno-format';
 export type { AutosaveDates, AutosaveSlot } from './autosave';
 export type { EngineDiagnostics } from './diagnostics';
 

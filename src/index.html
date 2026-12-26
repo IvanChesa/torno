@@ -8,6 +8,19 @@
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#eee9dc" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg?v=1.2" />
+    <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <script>
+      // El sitio de la guía de la primera visita (first-loop-progress.ts), antes de pintar.
+      (function (query) {
+        try {
+          if (localStorage.getItem('torno.guia')) return;
+        } catch {}
+        if (query.get('captura') !== '1' || query.get('guia') === '1') {
+          document.documentElement.setAttribute('data-guia', '');
+        }
+      })(new URLSearchParams(location.search));
+    </script>
   </head>
   <body>
     <trn-root></trn-root>

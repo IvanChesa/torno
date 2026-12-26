@@ -33,6 +33,8 @@ import {
   type Waveform,
 } from '../../scene';
 import { SessionStore } from '../../state';
+import { FirstLoopGuide } from '../instrument-common/first-loop';
+import { FirstLoopProgress } from '../instrument-common/first-loop-progress';
 import { InstrumentScreen } from '../instrument-common/instrument-screen';
 import { InstrumentShell } from '../instrument-common/instrument-shell';
 import { focusControl, InstrumentSpotlight } from '../instrument-common/spotlight';
@@ -53,7 +55,10 @@ const ORBIT_KEY_STEP = { azimuth: 10, elevation: 5 } as const;
 const FRONT: Orbit = { azimuth: 0, elevation: 40 };
 /** Con `?captura=1&encuadre=inspeccionar`: tres cuartos desde la derecha, algo bajo. */
 const CAPTURE_ORBIT: Orbit = { azimuth: 35, elevation: 28 };
-/** Tras girar, otra mirada a qué controles tapa otra pieza (el motor la hace 10 veces por segundo). */
+/**
+ * Lo que tarda en darse la cámara por parada: entonces se sabe qué controles no se ven y, tras girar,
+ * se mira otra vez cuáles tapa otra pieza (el motor lo hace 10 veces por segundo).
+ */
 const SETTLE_MS = 120;
 /**
  * Lo que espera «Ver en el instrumento» a que su control asome mientras la cámara viaja (650 ms) o
@@ -81,6 +86,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
  * - La caja: 5:4 en el escritorio y 1:1, de borde a borde, en el móvil (su encuadre).
  * - Debajo, la lectura de su pantalla (`InstrumentScreen`), porque la del 3D no se lee a todos los
  *   tamaños: en su propia fila, sin tapar el aparato.
+ * - En la primera visita, la guía «Tu primer bucle» (`FirstLoopGuide`), en otra fila.
  * - Y la barra: los encuadres de «Tocar», «Inspeccionar», la pantalla completa, «Pausar movimiento»
  *   y los atajos.
  *
@@ -99,10 +105,19 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
  */
 @Component({
   selector: 'trn-instrument-stage',
-  imports: [InstrumentScreen, InstrumentShell, StageControls, StageDev, StageToolbar],
+  imports: [
+    FirstLoopGuide,
+    InstrumentScreen,
+    InstrumentShell,
+    StageControls,
+    StageDev,
+    StageToolbar,
+  ],
+  // Ya tiene sus datos: `@defer` lo inserta un tic antes (la reserva de la portada, HomePage).
+  host: { '[attr.data-llegado]': "''" },
   template: `
     <trn-instrument-shell>
-      <div class="frame" #frame>
+      <div class="frame" #frame [class.has-guide]="guide.open()">
         <div
           class="stage3d"
           #box
@@ -158,7 +173,8 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
           }
           <trn-stage-controls
             [orbit]="inspecting()"
-            (highlight)="onHighlight($event)"
+            [guided]="guide.control()"
+            (highlight)="highlight.set($event)"
             (focusLost)="onFocusLost()"
           />
           @if (lost()) {
@@ -166,6 +182,9 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
           }
         </div>
         <trn-instrument-screen [display]="store.display()" />
+        @if (guide.open()) {
+          <trn-first-loop [away]="guidedAway()" />
+        }
         <trn-stage-toolbar
           [camera]="camera()"
           [fullscreen]="fullscreen()"
@@ -232,16 +251,18 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     }
 
     /*
-     * En pantalla completa se ve todo a la vez: la caja deja sitio a la lectura y a la barra
-     * (revisión de la fase 8, #5), y en una pantalla de pie casi cuadrada (600 × 800) mide algo menos
-     * que en la página, donde la barra queda más abajo. Nunca menos de --stage-min-width: si no cabe
-     * todo (una pantalla muy baja), se desplaza.
+     * En pantalla completa se ve todo a la vez: la caja deja sitio a la lectura, a la guía si está
+     * abierta y a la barra (revisión de la fase 8, #5), y en una pantalla de pie casi cuadrada
+     * (600 × 800) mide algo menos que en la página, donde la barra queda más abajo. Nunca menos de
+     * --stage-min-width: si no cabe todo (una pantalla muy baja), se desplaza.
      */
     .frame:fullscreen {
       --stage-edge: var(--space-4);
       --stage-room: calc(
         100dvh - 2 * var(--space-4) - 2 *
-          var(--space-2) - var(--stage-reading-height) - var(--stage-toolbar-height)
+          var(--space-2) - var(--stage-reading-height) - var(--stage-guide-room, 0px) - var(
+            --stage-toolbar-height
+          )
       );
       --stage-width: min(100%, max(var(--stage-min-width), var(--stage-room) * 1.25));
       align-content: center;
@@ -249,6 +270,10 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
       overflow: hidden auto;
       padding: var(--space-4);
       background: var(--color-bg);
+    }
+
+    .frame.has-guide {
+      --stage-guide-room: calc(var(--stage-guide-height) + var(--space-2));
     }
 
     .stage3d__poster,
@@ -334,8 +359,17 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
       }
 
       trn-instrument-screen,
+      trn-first-loop,
       trn-stage-toolbar {
         grid-column: 2;
+      }
+
+      .frame.has-guide {
+        grid-template-rows: auto auto 1fr;
+      }
+
+      .has-guide .stage3d {
+        grid-row: 1 / span 3;
       }
 
       trn-stage-toolbar {
@@ -370,6 +404,8 @@ export class InstrumentStage {
   protected readonly fullscreenAvailable = globalThis.document?.fullscreenEnabled ?? false;
 
   protected readonly store = inject(SessionStore);
+  /** «Tu primer bucle»: si está abierta y el control que señala. */
+  protected readonly guide = inject(FirstLoopProgress);
   private readonly motion = inject(MotionPreference);
   private readonly spotlight = inject(InstrumentSpotlight);
   /** La última petición de la guía que se ha atendido. */
@@ -390,6 +426,15 @@ export class InstrumentStage {
   /** El lienzo se ve (y el póster se va) en cuanto hay un fotograma y mientras hay contexto. */
   protected readonly shown = computed(() => this.painted() && !this.lost());
   protected readonly fullscreen = signal(false);
+  /** El control del anillo de luz (lo dice `StageControls`). */
+  protected readonly highlight = signal<ControlId | null>(null);
+  /** Los controles que no se ven desde donde se ha parado la cámara: fuera del cuadro o tapados. */
+  private readonly unseen = signal<readonly ControlId[]>([]);
+  /** El que señala la guía es uno de ellos: lo dice ella. */
+  protected readonly guidedAway = computed(() => {
+    const id = this.guide.control();
+    return id !== null && this.unseen().includes(id);
+  });
 
   /** Lo que encuadra la cámara (la barra y el motor). */
   protected readonly camera = signal<CameraGoal>({ kind: 'shot', shot: 'completo' });
@@ -476,7 +521,8 @@ export class InstrumentStage {
     afterNextRender(() => {
       const canvas = this.canvas()?.nativeElement;
       const box = this.box()?.nativeElement;
-      if (!canvas || !box) return;
+      const frame = this.frameRef()?.nativeElement;
+      if (!canvas || !box || !frame) return;
       const params = new URLSearchParams(location.search);
       const capture = isCaptureMode(location.search);
       const view = capture ? pick<View>(params.get('vista'), VIEWS) : undefined;
@@ -525,14 +571,18 @@ export class InstrumentStage {
           }
           created = engine;
           this.quality.set(engine.quality);
-          observer = new ResizeObserver(([entry]) => {
-            if (entry) engine.setSize(entry.contentRect.width, entry.contentRect.height);
-          });
-          observer.observe(box);
-          // Medido como lo mide el `ResizeObserver` (con decimales): si no, su primer aviso
+          // Con decimales, y siempre medido igual: si no, el primer aviso del `ResizeObserver`
           // traería otro tamaño y otro fotograma.
-          const { width, height } = box.getBoundingClientRect();
-          engine.setSize(width, height);
+          const measure = () => {
+            const { width, height } = box.getBoundingClientRect();
+            engine.setSize(width, height, width > document.documentElement.clientWidth - 1);
+          };
+          // También el marco: la ventana puede ensancharse sin que la caja cambie, y entonces deja de
+          // llegar de lado a lado.
+          observer = new ResizeObserver(measure);
+          observer.observe(box);
+          observer.observe(frame);
+          measure();
           this.placeControls(engine);
           this.engine.set(engine);
           // Las formas de onda solo se calculan si alguien las pinta: desde ahora, el 3D.
@@ -614,6 +664,8 @@ export class InstrumentStage {
         this.toolbar()?.focusExplode();
       });
     });
+    // El anillo de luz (también el que se pidió antes de tener el motor: el de la guía).
+    effect(() => this.engine()?.setHighlight(this.highlight()));
     // Las formas de onda: solo cuando cambia el sonido de una capa (o su reverso).
     effect(() => {
       const waveforms = this.shownWaveforms();
@@ -796,9 +848,12 @@ export class InstrumentStage {
   private placeControls(engine: SceneEngine): void {
     this.controls()?.place(engine.project());
     this.focusSpotlight();
-    if (engine.camera.kind !== 'orbit') return;
     clearTimeout(this.settleTimer);
-    this.settleTimer = setTimeout(() => this.controls()?.place(engine.project()), SETTLE_MS);
+    this.settleTimer = setTimeout(() => {
+      const boxes = engine.project();
+      if (engine.camera.kind === 'orbit') this.controls()?.place(boxes);
+      this.unseen.set(boxes.filter((box) => !box.visible).map((box) => box.id));
+    }, SETTLE_MS);
   }
 
   /** El foco al control de «Ver en el instrumento», si lo espera y ya está a la vista. */
@@ -808,10 +863,6 @@ export class InstrumentStage {
     if (!id || !box || !focusControl(box, id)) return;
     this.spotlightFocus = null;
     clearTimeout(this.spotlightTimer);
-  }
-
-  protected onHighlight(id: Parameters<SceneEngine['setHighlight']>[0]): void {
-    this.engine()?.setHighlight(id);
   }
 
   // --- Sincronía --------------------------------------------------------------------------------

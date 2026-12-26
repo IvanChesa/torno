@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { settleReveal } from './support/reveal';
+import { expectTipBehaves } from './support/tips';
 
 // Accesibilidad de la fase 8 (PLAN, tarea 3), contra el build: axe en el móvil y con la chuleta
 // abierta, la web a 320 px sin desplazarse a lo ancho (WCAG 1.4.10), con el zum al 200 % (1.4.4) y
@@ -154,7 +155,8 @@ test.describe('accesibilidad (fase 8)', () => {
     for (const width of [320, 344, 360, 375, 560, 600, 800, 980, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       const where = `a ${width} px`;
-      // Nada va fijo sobre la página: solo la cabecera, que es `sticky`.
+      // Nada va fijo sobre la página: solo la cabecera, que es `sticky`. (La lista de canciones,
+      // cerrada, no se pinta.)
       const { fixed, clashes, size } = await page.evaluate(() => {
         const boxes = [...document.querySelectorAll('.site-header a, .site-header button')]
           .map((element) => ({
@@ -166,6 +168,7 @@ test.describe('accesibilidad (fase 8)', () => {
         return {
           fixed: [...document.querySelectorAll('body *')]
             .filter((element) => getComputedStyle(element).position === 'fixed')
+            .filter((element) => element.getClientRects().length > 0)
             .map((element) => element.className),
           clashes: boxes.flatMap((a, i) =>
             boxes
@@ -211,16 +214,45 @@ test.describe('accesibilidad (fase 8)', () => {
     }
   });
 
+  // Fase 13 (WCAG 1.4.13): lo que sale al pasar el puntero o con el foco se puede cerrar sin moverlos
+  // (Escape), aguanta el puntero encima y no se va solo. La de la cabecera, en sus cuatro sitios
+  // (debajo, a la derecha, debajo otra vez y a la izquierda); las de la barra del 3D, en stage.spec.ts.
+  test('la etiqueta de un icono aguanta el puntero encima y se cierra con Escape', async ({
+    page,
+  }) => {
+    await page.goto('/?sin3d=1');
+    const pause = page.locator('.site-header').getByRole('button', { name: 'Pausar movimiento' });
+    const tip = pause.locator('.toggle__tip');
+    for (const width of [340, 420, 800, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectTipBehaves(page, pause, tip, `a ${width} px`);
+    }
+    // Con el foco del teclado: Escape la cierra y el foco se queda donde estaba.
+    await page.mouse.move(2, 700);
+    await page.locator('.skip-link').focus();
+    while (!(await pause.evaluate((button) => button === document.activeElement))) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(tip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await expect(pause).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(tip).toBeVisible();
+  });
+
   // Segunda revisión de la fase 11, #12: hasta 61,24 rem la navegación baja a su propia fila y el
   // tabulador iba y venía entre las dos. Sigue las filas que se ven (`reading-flow`); donde no se
-  // admite, el orden del HTML, que sube una sola vez.
+  // admite, el orden del HTML, que sube una sola vez. Se carga a cada ancho, como quien entra: si la
+  // ventana cambia con la página abierta, Chrome 156 a veces deja de seguirlo y va por el HTML.
   test('en la cabecera, el tabulador sigue las filas que se ven', async ({ page }) => {
-    await page.goto('/sobre-el-proyecto');
     /** Cuántas veces se sube de fila, con la mitad del alto de cada control. */
     const climbs = (middles: number[]) =>
       middles.filter((middle, i) => i > 0 && middle < middles[i - 1]! - 12).length;
     for (const width of [320, 375, 560, 800, 980, 1440]) {
       await page.setViewportSize({ width, height: 800 });
+      await page.goto('/sobre-el-proyecto');
       const where = `a ${width} px`;
       const inHtml = await page.evaluate(() =>
         [...document.querySelectorAll('.site-header a, .site-header button')]
@@ -334,6 +366,41 @@ test.describe('accesibilidad (fase 8)', () => {
           )
           .toBeGreaterThanOrEqual(0);
       }
+    });
+  }
+
+  // Fase 13: los temas de contraste de Windows quitan fondos, degradados y sombras.
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`con los colores forzados del sistema (${colorScheme}), todo botón tiene contorno y lo pulsado se distingue`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme });
+      await page.goto('/?sin3d=1');
+      await scrollThrough(page);
+      const help = page.getByRole('button', { name: 'Atajos' });
+      const background = () => help.evaluate((button) => getComputedStyle(button).backgroundColor);
+      const before = await background();
+      await help.click();
+      await expect(page.getByRole('heading', { name: 'Atajos de teclado' })).toBeVisible();
+      await page.mouse.move(2, 2);
+      await expect.poll(background).not.toBe(before);
+      // El texto de lo pulsado, sin el recuadro que el navegador pinta detrás (lo tapaba).
+      await expect(help).toHaveCSS('forced-color-adjust', 'none');
+      const bare = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('button, a.button, kbd, [data-control]')]
+          .filter((element) => element.checkVisibility())
+          .filter((element) => {
+            const style = getComputedStyle(element);
+            const bordered =
+              style.borderTopStyle !== 'none' && parseFloat(style.borderTopWidth) > 0;
+            // El brazo y la rueda son una ranura con su borde (`::before`) dentro de su zona de toque.
+            const slot = getComputedStyle(element, '::before');
+            const slotted = slot.content !== 'none' && parseFloat(slot.borderTopWidth) > 0;
+            return !bordered && !slotted && !style.textDecorationLine.includes('underline');
+          })
+          .map((element) => element.getAttribute('aria-label') ?? element.textContent!.trim()),
+      );
+      expect(bare).toEqual([]);
     });
   }
 });

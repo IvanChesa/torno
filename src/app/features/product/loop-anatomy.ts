@@ -327,6 +327,21 @@ function beatLines(width: number): { readonly x: number; readonly bar: boolean }
       animation: sweep calc(8 * 60s / 90) linear backwards;
     }
 
+    /* En el modo de alto contraste, el SVG se queda con sus colores y el cabezal, sin el suyo. */
+    @media (forced-colors: active) {
+      .lane__beat {
+        stroke: GrayText;
+      }
+
+      .lane__peaks {
+        stroke: CanvasText;
+      }
+
+      .playhead {
+        background: Highlight;
+      }
+    }
+
     @keyframes sweep {
       to {
         translate: calc(100cqi - 2px) 0;

@@ -55,6 +55,28 @@ export function meterLevel(rms: number): number {
   return Math.min(1, Math.max(0, 1 + (20 * Math.log10(rms)) / -METER_FLOOR_DB));
 }
 
+/** Lo que se usa del estado del audio para la marca del disco agarrado. */
+export interface HeldDiscStatus {
+  readonly bpm: number;
+  readonly layers: readonly { readonly positionBeats: number }[];
+  readonly song: {
+    readonly discHeld: boolean;
+    readonly position: number;
+    readonly bpm: number;
+    readonly startBeat: number;
+  };
+}
+
+/**
+ * El pulso en el que está lo que lleva la mano con el disco agarrado: la canción (con su tempo, o
+ * con el del transporte si no se sabe) o la capa `layer`. El plato HTML lo marca en el disco.
+ */
+export function heldBeat(status: HeldDiscStatus, layer: number): number {
+  const { song } = status;
+  if (song.discHeld) return song.startBeat + (song.position * (song.bpm || status.bpm)) / 60;
+  return status.layers[layer]?.positionBeats ?? 0;
+}
+
 export class InstrumentMotion {
   #status: MotionStatus | null = null;
   /** Cuándo suena el estado (reloj de `performance.now()`); puede ser dentro de unos ms. */

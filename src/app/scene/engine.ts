@@ -48,6 +48,7 @@ import {
   shadowRing,
   shotPoints,
   silhouette,
+  type ShotPoints,
 } from './camera/shots';
 import {
   blend,
@@ -90,18 +91,19 @@ import {
   type ControlBox,
   type Orbit,
   type SceneMotion,
-  type Shot,
   type Waveform,
 } from './options';
+import { SceneOutput, type Drawn } from './output';
 import { controlShapes, projectControls, type ControlShape } from './projection';
 import {
-  antialiasFor,
+  canvasPlan,
   drawingBufferBytes,
   FrameMonitor,
   initialQuality,
-  pixelRatioFor,
+  lighterQuality,
   QUALITY,
   textureBytes,
+  type CanvasPlan,
   type DeviceHints,
   type QualityLevel,
 } from './quality';
@@ -133,7 +135,10 @@ export type SceneEvent =
 export interface SceneStats {
   readonly quality: QualityLevel;
   readonly pixelRatio: number;
-  readonly antialias: boolean;
+  /** Las muestras del MSAA, según la tarjeta. */
+  readonly samples: number;
+  /** En cuántas franjas se pinta (`SceneOutput`). */
+  readonly strips: number;
   readonly drawCalls: number;
   readonly triangles: number;
   readonly geometries: number;
@@ -152,8 +157,8 @@ export interface SceneStats {
   /** El control con el anillo de luz (el enfocado con el teclado o bajo el puntero), o `null`. */
   readonly highlight: ControlId | null;
   /**
-   * El cuerpo de la letra de la primera fila de la pantalla, en píxeles CSS (su alto en el centro
-   * de la pantalla, con esta cámara): si se lee (revisión del bloque C, hallazgo 1).
+   * El cuerpo de la letra más pequeña de la pantalla, en píxeles CSS (su alto en el centro de la
+   * pantalla, con esta cámara): si se lee (revisión del bloque C, hallazgo 1).
    */
   readonly screenFontPx: number;
 }
@@ -197,8 +202,8 @@ interface Build {
   readonly shadow: Mesh;
   /** Las piezas de los controles, para proyectarlas. */
   readonly shapes: readonly ControlShape[];
-  /** Los puntos que encuadra cada encuadre de «Tocar» (y el aparato sin sombra, para el móvil). */
-  readonly shots: Readonly<Record<Shot | 'aparato', readonly Vector3[]>>;
+  /** Los puntos que encuadra cada encuadre de «Tocar» (y los que cambian en el móvil). */
+  readonly shots: ShotPoints;
   /** La esfera que envuelve el aparato con su sombra (la órbita de «Inspeccionar»). */
   readonly sphere: Sphere;
   /** La silueta del aparato despiezado del todo (lo que encuadra su cámara). */
@@ -217,6 +222,9 @@ interface PmremInternals {
 /** Cede el hilo al navegador entre dos tramos del arranque. */
 const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+/** Los píxeles de la pantalla por píxel CSS. */
+const screenDensity = () => globalThis.devicePixelRatio || 1;
+
 /** Lo que se sabe del dispositivo antes de crear el contexto. */
 export function deviceHints(): DeviceHints {
   const nav = navigator as Navigator & {
@@ -224,7 +232,6 @@ export function deviceHints(): DeviceHints {
     connection?: { saveData?: boolean };
   };
   return {
-    pixelRatio: globalThis.devicePixelRatio || 1,
     coarsePointer: matchMedia('(pointer: coarse)').matches,
     cores: nav.hardwareConcurrency || 0,
     memoryGb: nav.deviceMemory ?? 0,
@@ -235,11 +242,11 @@ export function deviceHints(): DeviceHints {
 export class SceneEngine {
   readonly #canvas: HTMLCanvasElement;
   readonly #renderer: WebGLRenderer;
+  readonly #output: SceneOutput;
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(FOV, 1, 0.01, 10);
   readonly #onEvent: ((event: SceneEvent) => void) | undefined;
   readonly #capture: boolean;
-  readonly #antialias: boolean;
   readonly #monitor: FrameMonitor;
   #level: QualityLevel;
   #pose: InstrumentPose;
@@ -253,6 +260,8 @@ export class SceneEngine {
   #occluded: ReadonlySet<ControlId> = new Set();
   readonly #raycaster = new Raycaster();
   #highlight: Highlight | null = null;
+  /** El control del anillo de luz que se ha pedido (despiezado no se ve, y vuelve al montarlo). */
+  #highlighted: ControlId | null = null;
   #motion: SceneMotion | null = null;
   #motionTime = 0;
   /** De dónde sale el movimiento de cada fotograma mientras suena (o `null`: quieto). */
@@ -265,9 +274,12 @@ export class SceneEngine {
   #environment: { readonly target: WebGLRenderTarget; readonly size: number } | null = null;
   #width = 0;
   #height = 0;
+  /** El lienzo llega de lado a lado de la pantalla. */
+  #bleed = false;
   /** El `requestAnimationFrame` pedido, o 0. */
   #frame = 0;
   #frames = 0;
+  #drawn: Drawn = { calls: 0, triangles: 0 };
   #buildMs = 0;
   #ready = false;
   #lost = false;
@@ -304,18 +316,20 @@ export class SceneEngine {
     this.#pose = options.pose;
     this.#goal = options.camera ?? { kind: 'shot', shot: 'completo' };
     this.#explode = options.exploded ? 1 : 0;
-    const hints = deviceHints();
     // En las capturas, alta salvo que pidan otra (`?calidad=`), para medir cada nivel.
-    this.#level = options.quality ?? (options.capture ? 'high' : initialQuality(hints));
-    // El MSAA se decide al crear el contexto: con el nivel de partida.
-    this.#antialias = antialiasFor(this.#level, hints.pixelRatio);
-    this.#monitor = new FrameMonitor(this.#level);
+    this.#level = options.quality ?? (options.capture ? 'high' : initialQuality(deviceHints()));
+    this.#monitor = new FrameMonitor(this.#level, (level) =>
+      lighterQuality(level, screenDensity(), this.#size()),
+    );
     this.#renderer = new WebGLRenderer({
       canvas: this.#canvas,
-      antialias: this.#antialias,
+      // El MSAA y la profundidad los lleva el destino en el que se pinta.
+      antialias: false,
+      depth: false,
       alpha: true,
       powerPreference: 'high-performance',
     });
+    this.#output = new SceneOutput(this.#renderer);
     this.#renderer.setClearColor(0x000000, 0);
     this.#renderer.toneMapping = NeutralToneMapping;
 
@@ -357,8 +371,10 @@ export class SceneEngine {
    * `travel`, la cámara viaja hasta él (quien llama lo pide solo sin la pausa de movimiento).
    */
   setCamera(goal: CameraGoal, travel = false): void {
+    const close = this.#close;
     this.#goal = goal;
     const build = this.#build;
+    if (build && close !== this.#close) this.#paintScreen(build);
     if (!build || this.#width <= 0) return;
     const to = this.#goalPlacement(build);
     const from = this.#placement;
@@ -374,6 +390,11 @@ export class SceneEngine {
 
   get camera(): CameraGoal {
     return this.#goal;
+  }
+
+  /** La pantalla se ve de cerca: el estado, en grande (`screenText`). */
+  get #close(): boolean {
+    return this.#goal.kind === 'shot' && this.#goal.shot === 'controles';
   }
 
   /** Desde dónde mira la cámara ahora (para empezar la órbita donde está). */
@@ -451,15 +472,24 @@ export class SceneEngine {
     this.#explode = amount;
     const build = this.#build;
     if (build) applyExplode(build.model, amount);
-    // El aro de luz es de la cubierta montada: despiezado, ninguno (los controles se ocultan).
-    if (amount > 0) this.#highlight?.set(null);
+    this.#applyHighlight();
     this.#boxes = null;
     this.#onEvent?.({ type: 'camera' });
   }
 
-  /** El anillo de luz en el control enfocado o bajo el puntero (o ninguno). */
+  /** El anillo de luz en el control enfocado, bajo el puntero o que señala la guía (o ninguno). */
   setHighlight(id: ControlId | null): void {
-    if (this.#highlight?.set(id, this.#pose.arm)) this.#invalidate();
+    this.#highlighted = id;
+    if (this.#applyHighlight()) this.#invalidate();
+  }
+
+  /**
+   * El anillo de luz, donde se ha pedido; dice si cambia algo que se ve. Es de la cubierta montada:
+   * despiezado, ninguno (los controles se ocultan).
+   */
+  #applyHighlight(): boolean {
+    const id = this.#explode > 0 ? null : this.#highlighted;
+    return this.#highlight?.set(id, this.#pose.arm) ?? false;
   }
 
   /**
@@ -498,19 +528,25 @@ export class SceneEngine {
     return this.#changeQuality(level, false);
   }
 
-  /** El tamaño del lienzo en píxeles CSS (el motor no toca su CSS). */
-  setSize(width: number, height: number): void {
+  /**
+   * El tamaño del lienzo en píxeles CSS (el motor no toca su CSS), y si llega de lado a lado de la
+   * pantalla, como en el móvil (`shotPlacement`).
+   */
+  setSize(width: number, height: number, bleed = false): void {
     if (this.#disposed || width <= 0 || height <= 0) return;
     // El mismo tamaño otra vez (el `ResizeObserver` avisa siempre al empezar a observar), salvo
     // decimales de píxel: nada que pintar.
-    const ratio = pixelRatioFor(this.#level, globalThis.devicePixelRatio || 1);
+    const { pixelRatio, strips } = this.#canvasPlan();
     const same =
       Math.abs(width - this.#width) < 0.5 &&
       Math.abs(height - this.#height) < 0.5 &&
-      ratio === this.#renderer.getPixelRatio();
+      bleed === this.#bleed &&
+      pixelRatio === this.#renderer.getPixelRatio() &&
+      strips === this.#output.strips;
     if (same) return;
     this.#width = width;
     this.#height = height;
+    this.#bleed = bleed;
     this.#applySize();
     this.#invalidate();
   }
@@ -520,9 +556,10 @@ export class SceneEngine {
     return {
       quality: this.#level,
       pixelRatio: this.#renderer.getPixelRatio(),
-      antialias: this.#antialias,
-      drawCalls: info.render.calls,
-      triangles: info.render.triangles,
+      samples: this.#output.samples,
+      strips: this.#output.strips,
+      drawCalls: this.#drawn.calls,
+      triangles: this.#drawn.triangles,
       geometries: info.memory.geometries,
       textures: info.memory.textures,
       programs: info.programs?.length ?? 0,
@@ -585,6 +622,7 @@ export class SceneEngine {
     this.#highlight = null;
     this.#environment?.target.dispose();
     this.#environment = null;
+    this.#output.dispose();
     this.#renderer.dispose();
     // El contexto también, sin esperar al recolector: Chrome pierde el más antiguo pasados 16.
     this.#renderer.forceContextLoss();
@@ -691,8 +729,10 @@ export class SceneEngine {
     this.#build = build;
     this.#scene.add(model.root, shadow);
     if (!this.#highlight) {
+      // El que se haya pedido mientras se construía (el de la guía de la primera visita).
       this.#highlight = new Highlight(settings.smallSegments);
       this.#scene.add(this.#highlight.mesh);
+      this.#applyHighlight();
     }
     this.#environment = environment;
     this.#scene.environment = environment.target.texture;
@@ -726,7 +766,7 @@ export class SceneEngine {
       muted: layer.muted,
       selected: i === pose.selected,
     }));
-    const painted = build.screen.paint(pose.display, lanes);
+    const painted = build.screen.paint(pose.display, lanes, this.#close);
     build.overlay.setLanes(build.screen.lanes);
     build.overlay.setBanner(build.screen.banner);
     return painted;
@@ -804,6 +844,7 @@ export class SceneEngine {
       await this.#renderer.compileAsync(mesh, this.#camera, target);
       await yieldToMain();
     }
+    if (!this.#disposed) await this.#output.compile();
   }
 
   /**
@@ -885,11 +926,22 @@ export class SceneEngine {
 
   // --- Tamaño y encuadre --------------------------------------------------------------------------
 
+  /** Cómo se pinta el lienzo con el tamaño, el nivel y la pantalla de ahora. */
+  #canvasPlan(): CanvasPlan {
+    return canvasPlan(this.#level, screenDensity(), this.#size());
+  }
+
+  /** El tamaño del lienzo, en píxeles CSS. */
+  #size(): { width: number; height: number } {
+    return { width: this.#width, height: this.#height };
+  }
+
   #applySize(): void {
     if (this.#width <= 0 || this.#height <= 0) return;
-    const ratio = pixelRatioFor(this.#level, globalThis.devicePixelRatio || 1);
-    this.#renderer.setPixelRatio(ratio);
+    const { pixelRatio, strips } = this.#canvasPlan();
+    this.#renderer.setPixelRatio(pixelRatio);
     this.#renderer.setSize(this.#width, this.#height, false);
+    this.#output.setSize(this.#canvas.width, this.#canvas.height, strips);
     this.#camera.aspect = this.#width / this.#height;
     this.#camera.updateProjectionMatrix();
     const build = this.#build;
@@ -907,9 +959,13 @@ export class SceneEngine {
     const goal = this.#goal;
     switch (goal.kind) {
       case 'view':
-        return fit(scratch, VIEW_ANGLES[goal.view], build.shots.completo);
+        return fit(
+          scratch,
+          VIEW_ANGLES[goal.view],
+          build.shots[goal.view === 'detalle' ? 'detalle' : 'completo'],
+        );
       case 'shot':
-        return shotPlacement(scratch, goal.shot, build.shots);
+        return shotPlacement(scratch, goal.shot, build.shots, this.#bleed);
       case 'exploded':
         return fit(
           scratch,
@@ -945,7 +1001,7 @@ export class SceneEngine {
     this.#onEvent?.({ type: 'camera' });
   }
 
-  /** El cuerpo de la primera fila de la pantalla, en píxeles CSS, con la cámara de ahora. */
+  /** El cuerpo de la fila más pequeña de la pantalla, en píxeles CSS, con la cámara de ahora. */
   #screenFontPx(): number {
     const build = this.#build;
     if (!build || this.#height <= 0) return 0;
@@ -958,7 +1014,7 @@ export class SceneEngine {
       ((top.x - bottom.x) / 2) * this.#width,
       ((top.y - bottom.y) / 2) * this.#height,
     );
-    return pixels * build.screen.firstRowFont;
+    return pixels * build.screen.smallestFont;
   }
 
   // --- Bucle bajo demanda --------------------------------------------------------------------------
@@ -996,7 +1052,7 @@ export class SceneEngine {
       const disc = build.model.controls.get('disc');
       if (disc) disc.rotation.y = (time / 1000) * Math.PI;
     }
-    this.#renderer.render(this.#scene, this.#camera);
+    this.#drawn = this.#output.render(this.#scene, this.#camera);
     this.#frames++;
     if (!this.#ready) {
       this.#ready = true;
@@ -1079,12 +1135,11 @@ export class SceneEngine {
       }
       bytes += geometry.index?.array.byteLength ?? 0;
     }
-    // El entorno: RGBA de media precisión (8 bytes por texel), sin mipmaps.
+    // El entorno: RGBA de media precisión (8 bytes por texel), sin mipmaps, y la profundidad con la
+    // que lo pintó PMREM (4), que se queda reservada.
     const environment = this.#environment?.target;
-    if (environment) bytes += environment.width * environment.height * 8;
-    const gl = this.#renderer.getContext();
-    const samples = this.#antialias ? Number(gl.getParameter(gl.SAMPLES)) || 4 : 0;
-    bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, samples);
+    if (environment) bytes += environment.width * environment.height * 12;
+    bytes += drawingBufferBytes(this.#canvas.width, this.#canvas.height, this.#output.strips);
     return bytes;
   }
 }

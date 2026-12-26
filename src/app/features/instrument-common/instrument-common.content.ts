@@ -1,9 +1,10 @@
 /**
  * Textos comunes a los dos instrumentos, el 3D y el HTML: el grupo, la chuleta de atajos, el
- * autoguardado y el selector de archivos. Revisados por Iván (05-11).
+ * autoguardado y los selectores de archivos. Revisados por Iván (05-11), menos los de la canción
+ * (la tecla 0 y su selector), que son de la fase 12.
  */
 export const INSTRUMENT_COMMON_CONTENT = {
-  reviewed: true,
+  reviewed: false,
   label: 'Torno, instrumento de bucles',
   help: {
     title: 'Atajos de teclado',
@@ -14,6 +15,7 @@ export const INSTRUMENT_COMMON_CONTENT = {
       ['R', 'grabar'],
       ['Z', 'deshacer'],
       ['1–4', 'elegir capa'],
+      ['0', 'volver a la canción'],
       ['?', 'abrir y cerrar esta ayuda'],
     ],
     controls: [
@@ -29,6 +31,7 @@ export const INSTRUMENT_COMMON_CONTENT = {
     clear: 'Borrar autoguardado',
   },
   fileInputLabel: 'Abrir una sesión de Torno',
+  songInputLabel: 'Elegir un archivo de audio',
   tools: {
     pauseMotion: 'Pausar movimiento',
     reducedBySystem: 'Tu sistema ya pide menos movimiento: nada se mueve solo.',

@@ -26,8 +26,12 @@ import {
   type EngineErrorCode,
   type EngineEvent,
   type EngineState,
+  type LoadedSession,
   type MicState,
   type Notice,
+  type SavedSong,
+  type SongLoading,
+  type SongOptions,
   type TornoSettings,
 } from '../audio/engine';
 import {
@@ -43,13 +47,15 @@ import {
   type InstrumentState,
   type InstrumentStatus,
   type LayerControls,
+  type SongControls,
 } from '../instrument';
 import { SESSION_CONTENT, type MessageText } from './session.content';
 
 /** Como mucho 10 actualizaciones por segundo de los signals del estado del audio. */
 export const STATUS_INTERVAL_MS = 100;
-/** Lo que dura un aviso en pantalla. */
+/** Lo que dura un aviso en pantalla; si hay un párrafo que leer, como poco, a este ritmo por letra. */
 const MESSAGE_MS = 3000;
+const READING_MS = 60;
 /** Tras mover un control, el estado del audio no lo pisa durante este tiempo. */
 const LOCAL_GRACE_MS = 400;
 /** Antirrebote de lo que se lee en voz (región `aria-live`): sin ruido al girar un dial. */
@@ -127,6 +133,19 @@ const FIRST_SOUNDS_KEPT = 8;
  */
 const EVENT_CLOCK_SLACK_MS = 60_000;
 
+/**
+ * Lo que se abre con el selector de archivos: una sesión, un archivo de audio para ponerlo como
+ * canción o el de la canción que le falta a la sesión.
+ */
+export type PickedFile = 'session' | 'song' | 'missing-song';
+
+/** Un archivo de audio recién elegido. */
+interface PickedSong {
+  readonly file: File;
+  /** Es el que le faltaba a la sesión, se llame como se llame. */
+  readonly missing: boolean;
+}
+
 export interface StoreMessage extends MessageText {
   readonly id: number;
   readonly tone: 'info' | 'error';
@@ -147,6 +166,8 @@ const SILENT_STATUS: InstrumentStatus = {
     lengthBeats: 0,
     positionBeats: 0,
   })),
+  song: null,
+  songLoading: null,
 };
 
 const text = SESSION_CONTENT;
@@ -163,6 +184,7 @@ export class SessionStore {
   readonly #mic = signal<MicState>('off');
   readonly #message = signal<StoreMessage | null>(null);
   readonly #busy = signal<Busy>('idle');
+  readonly #missingSong = signal<SavedSong | null>(null);
   readonly #recovery = signal<Recovery | null>(null);
   readonly #confirmRecover = signal<AutosaveSlot | null>(null);
   /** Un toque llegó antes de que el JS pudiera activar el sonido (se lee al crear el store). */
@@ -181,6 +203,11 @@ export class SessionStore {
   readonly mic = this.#mic.asReadonly();
   readonly message = this.#message.asReadonly();
   readonly busy = this.#busy.asReadonly();
+  /**
+   * La canción de la sesión cuyo archivo hay que elegir (`null`: ninguna). Mientras se abre uno,
+   * tampoco: puede que ya no falte.
+   */
+  readonly missingSong = computed(() => (this.#audio().songLoading ? null : this.#missingSong()));
   /** Las sesiones autoguardadas que se pueden recuperar (o `null`). */
   readonly recovery = this.#recovery.asReadonly();
   /** «Recuperar» espera confirmación (hay sonido en la sesión actual que se perdería). */
@@ -188,6 +215,10 @@ export class SessionStore {
   /** Un toque llegó antes de poder activar el sonido: hay que pedir otro. */
   readonly needsGesture = computed(
     () => this.#needsGesture() || this.#engineState() === 'needs-gesture',
+  );
+  /** Se graba con el micrófono y suena una canción: sin auriculares, la toma la graba también. */
+  readonly headphones = computed(
+    () => this.#mic() === 'on' && this.#audio().recording !== 'idle' && this.#audio().song !== null,
   );
   /** Lo que se lee en voz, con antirrebote (para la región `aria-live`). */
   readonly announcement = this.#announcement.asReadonly();
@@ -206,6 +237,7 @@ export class SessionStore {
       mic: this.#mic(),
       autoLatencyMs: this.#autoLatencyMs(),
       message: this.#message()?.screen ?? '',
+      task: this.#busy() === 'exporting' ? text.messages.exporting.screen : '',
     });
   });
 
@@ -233,7 +265,12 @@ export class SessionStore {
   /** Cuándo se movió un control por última vez (`-Infinity`: nunca, o ya no cuenta). */
   #lastLocalChange = -Infinity;
   #nextMessageId = 1;
-  #filePicker: (() => void) | null = null;
+  #filePicker: ((kind: PickedFile) => void) | null = null;
+  /** El archivo que se acaba de elegir para ponerlo como canción. */
+  #pickedSong: PickedSong | null = null;
+  /** La canción que se prepara, y cuándo pasó por última vez a los signals. */
+  #songLoading: SongLoading | null = null;
+  #songLoadingAt = -Infinity;
   /**
    * La primera reproducción está esperando a que su sonido llegue a la capa. Mientras, otro
    * «reproducir» no hace nada (si no, el transporte arrancaría vacío y el sonido entraría en cola un
@@ -307,8 +344,35 @@ export class SessionStore {
   }
 
   /** Abre el selector de archivos (lo registra el instrumento: tiene que abrirse en el gesto). */
-  setFilePicker(open: (() => void) | null): void {
+  setFilePicker(open: ((kind: PickedFile) => void) | null): void {
     this.#filePicker = open;
+  }
+
+  /** Pone como canción un archivo de audio elegido en el selector. No sale del dispositivo. */
+  openSong(file: File): void {
+    this.#pickSong({ file, missing: false });
+  }
+
+  /** Pide el archivo de la canción que le falta a la sesión. Se llama dentro del gesto. */
+  askForMissingSong(): void {
+    this.#filePicker?.('missing-song');
+  }
+
+  /** … y ya se ha elegido: entra con su mezcla y en su sitio. */
+  findMissingSong(file: File): void {
+    this.#pickSong({ file, missing: true });
+  }
+
+  /** La sesión sigue sin la canción que le falta. */
+  forgetMissingSong(): void {
+    this.#engine?.forgetSong();
+    this.#autosave();
+  }
+
+  #pickSong(song: PickedSong): void {
+    this.#pickedSong = song;
+    this.input({ type: 'choose-song-file' });
+    this.#pickedSong = null;
   }
 
   // --- Diagnóstico (`?diagnostico=1`) -----------------------------------------------------------
@@ -390,16 +454,16 @@ export class SessionStore {
 
   // --- Archivos y autoguardado ------------------------------------------------------------------
 
-  /** Abre un `.torno` elegido en el selector de archivos. */
+  /** Abre un `.torno` elegido en el selector de archivos. Durante una toma, no. */
   async openFile(file: File): Promise<void> {
     const engine = await this.start();
-    if (!engine) return;
+    if (!engine || this.#lockedByTake()) return;
     this.#busy.set('opening');
     try {
       // «Cargada» solo si el motor la ha cargado; si no, ya ha avisado él.
-      const settings = await engine.openFile(file);
-      if (settings) {
-        this.#loaded(settings, text.messages.loaded);
+      const loaded = await engine.openFile(file);
+      if (loaded) {
+        this.#loaded(loaded, text.messages.loaded);
         // Si se recarga justo después, se ofrece recuperar la sesión cargada, no la de antes.
         this.#autosave();
       }
@@ -428,11 +492,11 @@ export class SessionStore {
    * gesto. Si la sesión actual ya tiene sonido, primero pide confirmación (`confirmRecover`).
    * Espera a que el audio esté listo (sale del reposo dentro del gesto, o reintenta la carga si el
    * audio no cargó a tiempo) y no suelta la sesión guardada hasta haberla cargado: mientras tanto, lo
-   * nuevo se autoguarda en el otro hueco. Si el audio no arranca, el panel sigue y se avisa. Al
-   * recuperar, queda un solo hueco: el de la sesión recuperada.
+   * nuevo se autoguarda en el otro hueco. Si el audio no arranca, o si se está grabando, el panel
+   * sigue y se avisa. Al recuperar, queda un solo hueco: el de la sesión recuperada.
    */
   async recover(slot: AutosaveSlot = 'main'): Promise<void> {
-    if (this.#busy() === 'recovering') return;
+    if (this.#busy() === 'recovering' || this.#lockedByTake()) return;
     if (this.#hasContent() && this.#confirmRecover() !== slot) {
       // Mientras se confirma, nada se autoguarda (tampoco lo que ya esperaba): pisaría la sesión
       // que se va a recuperar. Si se cancela, se guarda entonces.
@@ -454,19 +518,28 @@ export class SessionStore {
         return;
       }
       engine.cancelAutosave();
-      const settings = await engine.recoverAutosave(slot);
-      if (settings) {
+      const loaded = await engine.recoverAutosave(slot);
+      // Ha empezado una toma mientras se leía: la sesión guardada no ha entrado, y sigue ofrecida.
+      if (!loaded && engine.taking) return;
+      if (loaded) {
         if (slot === 'pending') await this.#api.promoteAutosave();
         else await this.#api.deleteAutosave('pending');
       }
       this.#recovery.set(null);
-      if (settings) {
-        this.#loaded(settings, text.messages.recovered);
+      if (loaded) {
+        this.#loaded(loaded, text.messages.recovered);
         this.#autosave();
       }
     } finally {
       this.#busy.set('idle');
     }
+  }
+
+  /** Durante una toma no se cambia de sesión: el núcleo no la dejaría entrar. Lo dice, si es así. */
+  #lockedByTake(): boolean {
+    if (!this.#engine?.taking) return false;
+    this.#show(text.problems['load-locked'], 'error');
+    return true;
   }
 
   /** Vuelve del paso de confirmar «Recuperar» al panel (y lo que esperaba se autoguarda). */
@@ -491,6 +564,25 @@ export class SessionStore {
     }
   }
 
+  /**
+   * Autoguarda ya, sin esperar, lo que haya en las capas: la página se va a recargar (hay una versión
+   * nueva, fase 13.c). Devuelve si se puede recargar sin perder nada; si no, avisa. Se llama desde un
+   * gesto y sin nada que contestar en el panel de recuperar.
+   */
+  async saveNow(): Promise<boolean> {
+    const engine = this.#engine;
+    if (!engine || !this.#hasContent()) return true;
+    // En reposo el núcleo no contesta: primero despierta.
+    if (engine.state === 'standby') engine.wake();
+    const since = Date.now();
+    if (await whenReady(engine, RECOVER_WAIT_MS)) {
+      await engine.autosaveNow(this.#tornoSettings(), 'main');
+    }
+    const saved = ((await this.#api.autosaveDates()).main ?? 0) >= since;
+    if (!saved) this.#show(text.problems['save-failed'], 'error');
+    return saved;
+  }
+
   /** Borrar el autoguardado (los dos huecos) desde la web o el menú. */
   async clearAutosave(): Promise<void> {
     this.#recovery.set(null);
@@ -500,9 +592,10 @@ export class SessionStore {
     if (await this.#api.deleteAutosave()) this.#show(text.messages.autosaveCleared);
   }
 
-  /** Si alguna capa de la sesión actual tiene sonido (lo que se perdería al recuperar otra). */
+  /** Si la sesión actual tiene una canción o alguna capa con sonido: se perdería al recuperar otra. */
   #hasContent(): boolean {
-    return (this.#latest?.layers ?? []).some((layer) => layer.hasContent);
+    const status = this.#latest;
+    return !!status && (status.song.present || status.layers.some((layer) => layer.hasContent));
   }
 
   // --- Intenciones ------------------------------------------------------------------------------
@@ -512,9 +605,13 @@ export class SessionStore {
       case 'locked':
         this.#show(text.messages.locked);
         return;
+      case 'no-song':
+        this.#show(text.messages.noSong);
+        return;
       case 'open':
+      case 'open-song':
         // El selector de archivos tiene que abrirse dentro del gesto.
-        this.#filePicker?.();
+        this.#filePicker?.(intent.type === 'open' ? 'session' : 'song');
         return;
       case 'wake':
         // Reanudar el contexto, también dentro del gesto.
@@ -525,8 +622,10 @@ export class SessionStore {
         return;
       case 'play':
       case 'start-with-sound':
+      case 'set-song':
+      case 'set-song-file':
         // Reproducir también saca del reposo, dentro del gesto: su botón va en la trasera del aparato
-        // y desde delante no se ve (revisión de la fase 11, #2).
+        // y desde delante no se ve (revisión de la fase 11, #2). Poner una canción es reproducirla.
         if (this.#engine?.state === 'standby') this.#engine.wake();
         break;
       case 'set-level':
@@ -535,14 +634,31 @@ export class SessionStore {
       case 'set-reverse':
       case 'set-filter':
       case 'set-tempo':
+      case 'set-song-repeat':
+      case 'set-song-tempo':
+      case 'remove-song':
         this.#lastLocalChange = performance.now();
         break;
     }
-    if (this.#engine) this.#run(this.#engine, intent);
-    else void this.start().then((engine) => engine && this.#run(engine, intent));
+    const picked = this.#pickedSong;
+    if (this.#engine) {
+      this.#run(this.#engine, intent, picked);
+      return;
+    }
+    // Mientras llega el motor (la primera vez), la pantalla ya dice qué canción se prepara.
+    if (intent.type === 'set-song') {
+      this.#showSongLoading({ source: 'library', id: intent.song, progress: 0 });
+    } else if (picked) {
+      this.#showSongLoading({ source: 'file', id: picked.file.name, progress: null });
+    }
+    void this.start().then((engine) => {
+      if (engine) this.#run(engine, intent, picked);
+      else this.#showSongLoading(null);
+    });
   }
 
-  #run(engine: AudioEngine, intent: InstrumentIntent): void {
+  /** `picked`: el archivo elegido, si la intención es ponerlo como canción. */
+  #run(engine: AudioEngine, intent: InstrumentIntent, picked: PickedSong | null): void {
     switch (intent.type) {
       case 'play':
         if (this.#startingWithSound) return;
@@ -593,8 +709,29 @@ export class SessionStore {
         this.#autosave();
         return;
       case 'set-tempo':
-        engine.send({ type: 'set-tempo', bpm: intent.bpm });
+      case 'set-song-tempo':
+        engine.send({ type: intent.type, bpm: intent.bpm });
         this.#autosave();
+        return;
+      case 'set-song':
+        engine.playSong(intent.song, this.#songOptions());
+        this.#showSongLoading(engine.songLoading);
+        return;
+      case 'set-song-file':
+        if (picked?.missing) engine.findSong(picked.file);
+        else if (picked) engine.playSongFile(picked.file, this.#songOptions());
+        this.#showSongLoading(engine.songLoading);
+        return;
+      case 'remove-song':
+        engine.send({ type: 'set-song', song: null });
+        this.#autosave();
+        return;
+      case 'set-song-repeat':
+        engine.send({ type: 'set-song-repeat', repeat: intent.repeat });
+        this.#autosave();
+        return;
+      case 'mark-bar':
+        this.#markBar(engine, intent.at);
         return;
       case 'set-volume':
         engine.send({ type: 'set-volume', volume: intent.volume });
@@ -630,12 +767,11 @@ export class SessionStore {
         return;
       case 'save':
         void this.#task('saving', async () => {
-          await engine.saveFile(this.#tornoSettings());
-          this.#show(text.messages.saved);
+          if (await engine.saveFile(this.#tornoSettings())) this.#show(text.messages.saved);
         });
         return;
       case 'export-mix':
-        void this.#task('exporting', () => engine.exportMix(intent.repeats, intent.fadeOut));
+        void this.#task('exporting', () => engine.exportMix(intent));
         return;
       case 'export-stems':
         void this.#task('exporting', () => engine.exportStems());
@@ -646,6 +782,21 @@ export class SessionStore {
       default:
         return;
     }
+  }
+
+  /** Una canción que se pone suena en cuanto está, con el volumen y el filtro que hay. */
+  #songOptions(): SongOptions {
+    return { ...this.#state().controls.song, play: true };
+  }
+
+  /** «Marcar el 1»: el pulso que salía por el altavoz en `at` es principio de compás. */
+  #markBar(engine: AudioEngine, at: number): void {
+    const status = this.#latest;
+    if (!status) return;
+    const elapsed = status.transport === 'playing' ? at - this.#latestAt : 0;
+    engine.send({ type: 'mark-bar', beat: status.beat + (elapsed * status.bpm) / 60_000 });
+    this.#show(text.messages.barMarked);
+    this.#autosave();
   }
 
   async #task(busy: Busy, run: () => Promise<void>): Promise<void> {
@@ -681,7 +832,7 @@ export class SessionStore {
   }
 
   /** Tras cargar un archivo o el autoguardado: sus ajustes, y los controles vuelven a escuchar. */
-  #loaded(settings: TornoSettings, message: MessageText): void {
+  #loaded({ settings, song }: LoadedSession, message: MessageText): void {
     this.#lastLocalChange = -Infinity;
     // Solo las cinco claves de un `.torno`, una a una (nada más del archivo entra en el modelo).
     const { takeBars, countIn, metronome, fitTempo, inputGain } = settings;
@@ -689,11 +840,13 @@ export class SessionStore {
       ...state,
       // Con una sesión cargada, reproducir ya no pone la batería de la primera vez.
       firstPlay: false,
+      // Si trae una canción, el disco y el brazo van con ella, como al ponerla.
+      onSong: song === 'coming',
       settings: { ...state.settings, takeBars, countIn, metronome, fitTempo, inputGain },
     }));
     this.#engine?.send({ type: 'set-metronome', enabled: settings.metronome });
     this.#engine?.send({ type: 'set-input-gain', gain: settings.inputGain });
-    this.#show(message);
+    this.#show(song === 'missing' ? text.messages.songMissing : message);
   }
 
   #tornoSettings(): TornoSettings {
@@ -734,6 +887,12 @@ export class SessionStore {
         for (let i = 0; i < event.status.noticeCount; i++) this.#onNotice(event.status.notices[i]!);
         this.#scheduleStatus();
         return;
+      case 'song':
+        this.#showSongLoading(event.loading);
+        return;
+      case 'missing-song':
+        this.#missingSong.set(event.song);
+        return;
       case 'mic':
         this.#mic.set(event.mic);
         return;
@@ -741,6 +900,20 @@ export class SessionStore {
         this.#show(text.problems[event.code], 'error');
         return;
     }
+  }
+
+  /** La canción que se prepara: su progreso llega a los signals como mucho 10 veces por segundo. */
+  #showSongLoading(loading: SongLoading | null): void {
+    const before = this.#songLoading;
+    this.#songLoading = loading;
+    const same = before?.id === loading?.id && before?.source === loading?.source;
+    const now = performance.now();
+    if (same && (!loading || now - this.#songLoadingAt < STATUS_INTERVAL_MS)) return;
+    this.#songLoadingAt = now;
+    // Al entrar la canción, el estado que la trae pasa a la vez: la pantalla no parpadea.
+    this.#flushStatus();
+    this.#audio.update((audio) => ({ ...audio, songLoading: loading }));
+    if (!same) this.#announce();
   }
 
   #syncEngineState(engine: AudioEngine): void {
@@ -766,8 +939,12 @@ export class SessionStore {
           if (notice.reason === 'too-long') this.#show(m.tooLong, 'error');
           else if (notice.reason === 'no-memory') this.#show(m.noMemory, 'error');
           else if (notice.reason === 'disc') this.#show(m.releaseDisc, 'error');
-        } else if (notice.reason === 'empty') {
-          this.#show(notice.command === 'redo' ? m.nothingToRedo : m.nothingToUndo);
+        } else if (notice.command === 'mark-bar') {
+          this.#show(m.barFailed, 'error');
+        } else if (notice.command === 'undo' && notice.reason === 'empty') {
+          this.#show(m.nothingToUndo);
+        } else if (notice.command === 'redo' && notice.reason === 'empty') {
+          this.#show(m.nothingToRedo);
         } else if (notice.command === 'calibrate') {
           this.#show(m.stopFirst, 'error');
         } else if (notice.command === 'load-session') {
@@ -783,7 +960,11 @@ export class SessionStore {
         return;
       case 'take-committed':
       case 'sound-applied':
+      case 'song-started':
         this.#autosave();
+        return;
+      case 'song-ended':
+        this.#announce();
         return;
       default:
         return;
@@ -813,6 +994,7 @@ export class SessionStore {
     if (before.transport !== status.transport || before.recording !== status.recording) {
       this.#announce();
     }
+    const { song } = status;
     this.#audio.set({
       transport: status.transport,
       recording: status.recording,
@@ -828,6 +1010,18 @@ export class SessionStore {
         lengthBeats: layer.lengthBeats,
         positionBeats: layer.positionBeats,
       })),
+      song: song.present
+        ? {
+            source: song.source,
+            id: song.id,
+            bpm: song.bpm,
+            position: song.position,
+            duration: song.duration,
+            pending: song.pending,
+            ended: song.ended,
+          }
+        : null,
+      songLoading: this.#songLoading,
     });
     const details = this.#details();
     if (
@@ -896,15 +1090,29 @@ export class SessionStore {
       const { level, muted, pan, reversed, filter } = layer;
       return { level, muted, pan, reversed, filter };
     });
+    let { song }: { song: SongControls } = state.controls;
+    const { level, filter, repeat } = status.song;
+    if (song.level !== level || song.filter !== filter || song.repeat !== repeat) {
+      changed = true;
+      song = { level, filter, repeat };
+    }
     if (changed) {
-      this.#state.set({ ...state, controls: { ...state.controls, layers, bpm: status.bpm } });
+      this.#state.set({ ...state, controls: { ...state.controls, layers, song, bpm: status.bpm } });
     }
   }
 
   #show(message: MessageText, tone: StoreMessage['tone'] = 'info'): void {
     clearTimeout(this.#messageTimer);
-    this.#message.set({ ...message, tone, id: this.#nextMessageId++ });
-    this.#messageTimer = setTimeout(() => this.#message.set(null), MESSAGE_MS);
+    const shown = { ...message, tone, id: this.#nextMessageId++ };
+    this.#message.set(shown);
+    const reading = tone === 'error' ? READING_MS * message.text.length : 0;
+    this.#messageTimer = setTimeout(() => {
+      if (reading <= MESSAGE_MS) return this.#message.set(null);
+      // El párrafo sigue lo que se tarde en leer, pero la pantalla del aparato hace falta para otras
+      // cosas: la cuenta previa y lo que lleva la toma.
+      this.#message.set({ ...shown, screen: '' });
+      this.#messageTimer = setTimeout(() => this.#message.set(null), reading - MESSAGE_MS);
+    }, MESSAGE_MS);
     this.#announce();
   }
 

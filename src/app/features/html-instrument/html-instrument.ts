@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import {
   BEATS_PER_TURN,
+  heldBeat,
   PLATE,
   type ControlId,
   type PlateLabel,
@@ -20,10 +21,13 @@ import { isCaptureMode } from '../../core/capture-mode';
 import { MotionPreference } from '../../core/motion';
 import { SessionStore } from '../../state';
 import { ControlDirective } from '../instrument-common/control.directive';
+import { FirstLoopGuide } from '../instrument-common/first-loop';
+import { FirstLoopProgress } from '../instrument-common/first-loop-progress';
 import { InstrumentScreen } from '../instrument-common/instrument-screen';
 import { controlHintId, InstrumentShell } from '../instrument-common/instrument-shell';
 import { focusControl, InstrumentSpotlight } from '../instrument-common/spotlight';
 import { InstrumentTools } from '../instrument-common/instrument-tools';
+import { SongPicker } from '../instrument-common/song-picker';
 import { HTML_INSTRUMENT_CONTENT } from './html-instrument.content';
 import { InstrumentFront } from './instrument-front';
 import { InstrumentTracks } from './instrument-tracks';
@@ -36,7 +40,8 @@ import { InstrumentTracks } from './instrument-tracks';
  *
  * Desde la fase 11 («Marfil») es un plato rectangular, la cubierta del aparato en 3D vista desde
  * arriba (`instrument/plate.ts`), con la lectura de su pantalla debajo (`InstrumentScreen`, como en
- * el 3D). La fila de delante (diales y teclas) es `InstrumentFront`, con sus rótulos bajo cada pieza;
+ * el 3D) y, en la primera visita, la guía «Tu primer bucle» (`FirstLoopGuide`). La fila de delante
+ * (diales y teclas) es `InstrumentFront`, con sus rótulos bajo cada pieza;
  * los de arriba van junto a la suya y, en el móvil, en una leyenda debajo.
  *
  * Los medidores y la marca del disco se pintan fuera de los signals, en `requestAnimationFrame`,
@@ -47,17 +52,22 @@ import { InstrumentTracks } from './instrument-tracks';
   selector: 'trn-html-instrument',
   imports: [
     ControlDirective,
+    FirstLoopGuide,
     InstrumentFront,
     InstrumentScreen,
     InstrumentShell,
     InstrumentTools,
     InstrumentTracks,
+    SongPicker,
   ],
+  // Ya tiene sus datos: `@defer` lo inserta un tic antes (la reserva de la portada, HomePage).
+  host: { '[attr.data-llegado]': "''" },
   templateUrl: './html-instrument.html',
-  styleUrl: './html-instrument.css',
+  styleUrls: ['./html-instrument.css', './plate-controls.css'],
 })
 export class HtmlInstrument {
   protected readonly store = inject(SessionStore);
+  protected readonly guide = inject(FirstLoopProgress);
   protected readonly text = HTML_INSTRUMENT_CONTENT;
   protected readonly plate = PLATE;
   protected readonly labels = (Object.entries(PLATE.labels) as [PlateLabelId, PlateLabel][]).map(
@@ -146,7 +156,7 @@ export class HtmlInstrument {
     if (!status) return;
     const state = this.store.state();
     if (still && !state.discHeld) return;
-    const beat = state.discHeld ? (status.layers[state.selected]?.positionBeats ?? 0) : status.beat;
+    const beat = state.discHeld ? heldBeat(status, state.selected) : status.beat;
     this.disc().nativeElement.style.setProperty('--turn', ((beat / BEATS_PER_TURN) % 1).toFixed(4));
   }
 }

@@ -15,10 +15,11 @@ import {
   LAYER_COUNT,
   MAX_BPM,
   MIN_BPM,
+  SONG_TARGET,
   TAKE_BARS,
   type TakeBars,
 } from './constants';
-import { listAt, type ActionId, type MenuItem, type SettingId } from './menu';
+import { listAt, SONG_LIST, type ActionId, type MenuItem, type SettingId } from './menu';
 import { FIRST_PLAY_SOUND } from './sounds';
 
 /** Tempo por pulsaciones: tras este tiempo sin pulsar, se empieza a contar de nuevo. */
@@ -39,8 +40,18 @@ export interface LayerControls {
   readonly filter: number;
 }
 
+/** La canción: el nivel y la repetición se quedan de una a otra; el filtro, hasta que se quita. */
+export interface SongControls {
+  /** 0–1. */
+  readonly level: number;
+  /** Brazo, como en las capas. */
+  readonly filter: number;
+  readonly repeat: boolean;
+}
+
 export interface InstrumentControls {
   readonly layers: readonly LayerControls[];
+  readonly song: SongControls;
   /** 0–1. */
   readonly volume: number;
   readonly bpm: number;
@@ -56,9 +67,10 @@ export interface InstrumentSettings {
   /** 0–2. */
   readonly inputGain: number;
   readonly latency: { readonly mode: LatencyMode; readonly ms: number };
-  /** Exportar la mezcla: vueltas (1–8) y fundido final. */
+  /** Exportar la mezcla: vueltas (1–8), fundido final y si va la canción. */
   readonly repeats: number;
   readonly fadeOut: boolean;
+  readonly exportSong: boolean;
 }
 
 /** Lo que pide confirmación (con «Cancelar» seleccionado primero). */
@@ -82,8 +94,10 @@ export interface MenuState {
 }
 
 export interface InstrumentState {
-  /** Capa elegida (0–3). */
+  /** Capa elegida (0–3): la que se graba y a la que se le ponen los sonidos. */
   readonly selected: number;
+  /** El disco y el brazo mueven la canción, si hay una, y no la capa elegida (`discTarget`). */
+  readonly onSong: boolean;
   readonly controls: InstrumentControls;
   readonly settings: InstrumentSettings;
   readonly menu: MenuState;
@@ -93,8 +107,9 @@ export interface InstrumentState {
   /** Chuleta de atajos abierta. */
   readonly help: boolean;
   /**
-   * Aún no se ha pulsado reproducir: la primera vez, con la sesión vacía, la capa 1 arranca con la
-   * batería y queda elegida la capa 2 (PLAN §0.1).
+   * Aún no se ha tocado con los bucles: la primera vez que se reproduce con la sesión vacía, la capa
+   * 1 arranca con la batería y queda elegida la capa 2 (PLAN §0.1). Una canción no cuenta: al
+   * quitarla, reproducir no se queda mudo.
    */
   readonly firstPlay: boolean;
   /** Cuándo se pulsó «MARCAR TEMPO» (ms, del reloj de la interfaz), los últimos 5. */
@@ -118,6 +133,8 @@ export const DEFAULT_LAYER: LayerControls = {
   filter: 0,
 };
 
+export const DEFAULT_SONG: SongControls = { level: 0.8, filter: 0, repeat: false };
+
 export const DEFAULT_SETTINGS: InstrumentSettings = {
   takeBars: 0,
   countIn: true,
@@ -127,13 +144,16 @@ export const DEFAULT_SETTINGS: InstrumentSettings = {
   latency: { mode: 'auto', ms: 0 },
   repeats: 4,
   fadeOut: true,
+  exportSong: false,
 };
 
 export function initialState(): InstrumentState {
   return {
     selected: 0,
+    onSong: false,
     controls: {
       layers: Array.from({ length: LAYER_COUNT }, () => DEFAULT_LAYER),
+      song: DEFAULT_SONG,
       volume: 1,
       bpm: DEFAULT_BPM,
     },
@@ -160,12 +180,72 @@ export interface InstrumentLayerStatus {
   readonly positionBeats: number;
 }
 
+/** De dónde sale una canción: una de las incluidas o un archivo de quien toca. */
+export type SongSource = 'library' | 'file';
+
+export interface InstrumentSongStatus {
+  readonly source: SongSource;
+  /** El id de la canción incluida o el nombre del archivo. */
+  readonly id: string;
+  /** Su tempo; 0 si no se sabe (un archivo al que no se le ha marcado). */
+  readonly bpm: number;
+  /** Por dónde va y lo que dura, en segundos de la canción a su velocidad. */
+  readonly position: number;
+  readonly duration: number;
+  /** Con bucles sonando, espera al compás en el que entra. */
+  readonly pending: boolean;
+  /** Ha llegado al final, y los bucles siguen. */
+  readonly ended: boolean;
+}
+
+/** La canción que se está preparando (la anterior sigue sonando hasta que entra). */
+export interface InstrumentSongLoading {
+  readonly source: SongSource;
+  readonly id: string;
+  /** De 0 a 1, o `null` si no se puede saber. */
+  readonly progress: number | null;
+}
+
 export interface InstrumentStatus {
   readonly transport: 'stopped' | 'playing' | 'pausing';
   readonly recording: 'idle' | 'count-in' | 'recording';
   readonly recordLayer: number;
   readonly standby: boolean;
   readonly layers: readonly InstrumentLayerStatus[];
+  readonly song: InstrumentSongStatus | null;
+  readonly songLoading: InstrumentSongLoading | null;
+}
+
+/** La canción que hay o, si se está preparando otra, esa: la última que se ha pedido. */
+export function songOn(
+  status: InstrumentStatus,
+): InstrumentSongStatus | InstrumentSongLoading | null {
+  return status.songLoading ?? status.song;
+}
+
+/** ¿Va la canción en la mezcla que se exporta? Si no hay ninguna puesta, no. */
+export function exportsSong({ settings }: InstrumentState, status: InstrumentStatus): boolean {
+  return settings.exportSong && songOn(status) !== null;
+}
+
+/** Las vueltas, si la mezcla lleva la canción: dura lo que ella, y no se pueden cambiar. */
+export function asLongAsSong(
+  setting: SettingId,
+  state: InstrumentState,
+  status: InstrumentStatus,
+): boolean {
+  return setting === 'repeats' && exportsSong(state, status);
+}
+
+/** Lo que mueven el disco y el brazo: la canción (`SONG_TARGET`) o la capa elegida. */
+export function discTarget(state: InstrumentState, status: InstrumentStatus): number {
+  return state.onSong && songOn(status) ? SONG_TARGET : state.selected;
+}
+
+/** Cómo está el brazo: el filtro de lo que mueve. */
+export function armFilter(state: InstrumentState, status: InstrumentStatus): number {
+  const { layers, song } = state.controls;
+  return (layers[discTarget(state, status)] ?? song).filter;
 }
 
 // --- Entradas e intenciones -----------------------------------------------------------------------
@@ -184,6 +264,15 @@ export type InstrumentInput =
   | { readonly type: 'drop' }
   | { readonly type: 'escape' }
   | { readonly type: 'select'; readonly layer: number }
+  /** El disco y el brazo, a la canción. */
+  | { readonly type: 'select-song' }
+  /** Poner una canción incluida desde la lista de «Poner una canción». */
+  | { readonly type: 'choose-song'; readonly song: string }
+  /** Elegir un archivo del equipo para ponerlo como canción… */
+  | { readonly type: 'open-song' }
+  /** … y ya se ha elegido. */
+  | { readonly type: 'choose-song-file' }
+  | { readonly type: 'remove-song' }
   | { readonly type: 'toggle-help' };
 
 export type InstrumentIntent =
@@ -200,6 +289,7 @@ export type InstrumentIntent =
   | { readonly type: 'cancel-recording' }
   | { readonly type: 'undo'; readonly layer: number }
   | { readonly type: 'redo'; readonly layer: number }
+  /** El nivel, el filtro y el disco son de una capa o de la canción (`SONG_TARGET`). */
   | { readonly type: 'set-level'; readonly layer: number; readonly level: number }
   | { readonly type: 'set-mute'; readonly layer: number; readonly muted: boolean }
   | { readonly type: 'set-pan'; readonly layer: number; readonly pan: number }
@@ -219,15 +309,35 @@ export type InstrumentIntent =
   | { readonly type: 'calibrate' }
   | { readonly type: 'save' }
   | { readonly type: 'open' }
-  | { readonly type: 'export-mix'; readonly repeats: number; readonly fadeOut: boolean }
+  | {
+      readonly type: 'export-mix';
+      readonly repeats: number;
+      readonly fadeOut: boolean;
+      /** La canción entera, con los bucles encima, y no unas vueltas de los bucles. */
+      readonly withSong: boolean;
+    }
   | { readonly type: 'export-stems' }
   | { readonly type: 'clear-layer'; readonly layer: number }
   | { readonly type: 'reset' }
   | { readonly type: 'clear-autosave' }
   | { readonly type: 'standby' }
   | { readonly type: 'wake' }
+  /** Poner una canción incluida: suena en cuanto está. Si es la que hay, otra vez desde el principio. */
+  | { readonly type: 'set-song'; readonly song: string }
+  /** Abrir el selector para poner un archivo del equipo… */
+  | { readonly type: 'open-song' }
+  /** … y poner el que se ha elegido. */
+  | { readonly type: 'set-song-file' }
+  | { readonly type: 'remove-song' }
+  | { readonly type: 'set-song-repeat'; readonly repeat: boolean }
+  /** El tempo marcado sobre un archivo propio: lo toman él y el transporte. */
+  | { readonly type: 'set-song-tempo'; readonly bpm: number }
+  /** «Marcar el 1»: lo que sonaba en `at` (ms, reloj de la interfaz) es principio de compás. */
+  | { readonly type: 'mark-bar'; readonly at: number }
   /** Algo no se puede hacer ahora (durante una toma). */
-  | { readonly type: 'locked' };
+  | { readonly type: 'locked' }
+  /** Hace falta una canción, y no hay ninguna. */
+  | { readonly type: 'no-song' };
 
 export interface Reduction {
   readonly state: InstrumentState;
@@ -254,9 +364,7 @@ export function reduce(
   const result = reduceInput(state, input, status);
   // Poner un sonido o grabar también cuenta como empezar: la primera reproducción ya no pone la
   // batería (aunque el estado del audio, que llega con retraso, aún diga que todo está vacío).
-  const started = result.intents.some(
-    (intent) => intent.type === 'set-sound' || intent.type === 'record',
-  );
+  const started = result.intents.some(({ type }) => type === 'set-sound' || type === 'record');
   return started && result.state.firstPlay
     ? { state: { ...result.state, firstPlay: false }, intents: result.intents }
     : result;
@@ -273,15 +381,28 @@ function reduceInput(
       return done({ ...state, help: !state.help });
     case 'select':
       return select(state, input.layer, taking);
+    case 'select-song':
+      return songOn(status) ? done({ ...state, onSong: true }) : done(state, { type: 'no-song' });
+    case 'choose-song':
+      return chooseSong(state, input.song, status);
+    case 'open-song':
+      return done(state, { type: taking ? 'locked' : 'open-song' });
+    case 'choose-song-file':
+      return taking
+        ? done(state, { type: 'locked' })
+        : done({ ...state, onSong: true }, { type: 'set-song-file' });
+    case 'remove-song':
+      return removeSong(state, status);
     case 'escape':
       if (state.help) return done({ ...state, help: false });
       return menuBack(state);
-    case 'grab':
+    case 'grab': {
       if (taking) return done(state, { type: 'locked' });
-      return done(
-        { ...state, discHeld: true, discTurns: 0 },
-        { type: 'disc-hold', layer: state.selected },
-      );
+      const layer = discTarget(state, status);
+      // La canción no se puede agarrar hasta que entra.
+      if (layer === SONG_TARGET && (status.song?.pending ?? true)) return done(state);
+      return done({ ...state, discHeld: true, discTurns: 0 }, { type: 'disc-hold', layer });
+    }
     case 'drag':
       if (!state.discHeld) return done(state);
       return done({ ...state, discTurns: input.turns }, { type: 'disc-move', turns: input.turns });
@@ -301,9 +422,24 @@ function reduceInput(
 
 function select(state: InstrumentState, layer: number, taking: boolean): Reduction {
   if (!Number.isInteger(layer) || layer < 0 || layer >= LAYER_COUNT) return done(state);
-  if (layer === state.selected) return done(state);
+  if (layer === state.selected) return done(state.onSong ? { ...state, onSong: false } : state);
   if (taking) return done(state, { type: 'locked' });
-  return done({ ...state, selected: layer });
+  return done({ ...state, selected: layer, onSong: false });
+}
+
+/** Poner una canción. La que ya está puesta vuelve a empezar; la que se está preparando, sigue. */
+function chooseSong(state: InstrumentState, song: string, status: InstrumentStatus): Reduction {
+  if (status.recording !== 'idle') return done(state, { type: 'locked' });
+  const next = { ...state, onSong: true };
+  const loading = status.songLoading;
+  if (loading?.source === 'library' && loading.id === song) return done(next);
+  return done(next, { type: 'set-song', song });
+}
+
+function removeSong(state: InstrumentState, status: InstrumentStatus): Reduction {
+  if (!songOn(status)) return done(state, { type: 'no-song' });
+  if (status.recording !== 'idle') return done(state, { type: 'locked' });
+  return done(withSong({ ...state, onSong: false }, { filter: 0 }), { type: 'remove-song' });
 }
 
 function press(
@@ -318,8 +454,10 @@ function press(
   switch (control) {
     case 'play': {
       if (status.transport === 'playing') return done(state, { type: 'pause' });
-      const started = state.firstPlay ? { ...state, firstPlay: false } : state;
       const empty = status.layers.every((layer) => !layer.hasContent);
+      // Solo hay una canción, puesta o preparándose: suena ella.
+      if (empty && songOn(status)) return done(state, { type: 'play' });
+      const started = state.firstPlay ? { ...state, firstPlay: false } : state;
       if (state.firstPlay && empty && status.recording === 'idle') {
         return done(
           { ...started, selected: 1 },
@@ -328,15 +466,19 @@ function press(
       }
       return done(started, { type: 'play' });
     }
-    case 'record':
-      return done(state, {
+    case 'record': {
+      const taking = status.recording !== 'idle';
+      // Se graba en una capa: al empezar, la pantalla dice en cuál, y el disco y el brazo van con ella.
+      const next = taking || !state.onSong ? state : { ...state, onSong: false };
+      return done(next, {
         type: 'record',
         // Con una toma en marcha, grabar la cierra (en su capa).
-        layer: status.recording !== 'idle' ? status.recordLayer : state.selected,
+        layer: taking ? status.recordLayer : state.selected,
         bars: settings.takeBars,
         countIn: settings.countIn,
         fitTempo: settings.fitTempo,
       });
+    }
     case 'undo':
       if (status.recording !== 'idle') return done(state, { type: 'locked' });
       return done(state, { type: 'undo', layer: state.selected });
@@ -385,7 +527,7 @@ function turn(
       if (state.menu.open) return menuTurn(state, steps, status);
       return set(state, 'main', controls.bpm + steps, status);
     case 'arm':
-      return set(state, 'arm', controls.layers[state.selected]!.filter * 100 + steps, status);
+      return set(state, 'arm', armFilter(state, status) * 100 + steps, status);
     case 'volume':
       return set(state, 'volume', controls.volume * 100 + steps, status);
     case 'disc':
@@ -424,13 +566,13 @@ function set(
     }
     case 'arm': {
       const amount = hundredths(clamp(value, 0, 100) / 100);
-      const target = state.selected;
-      if (amount === state.controls.layers[target]!.filter) return done(state);
-      return done(withLayer(state, target, { filter: amount }), {
-        type: 'set-filter',
-        layer: target,
-        amount,
-      });
+      if (amount === armFilter(state, status)) return done(state);
+      const layer = discTarget(state, status);
+      const change = { filter: amount };
+      return done(
+        layer === SONG_TARGET ? withSong(state, change) : withLayer(state, layer, change),
+        { type: 'set-filter', layer, amount },
+      );
     }
     case 'volume': {
       const volume = hundredths(clamp(value, 0, 100) / 100);
@@ -456,6 +598,11 @@ function withLayer(
   return { ...state, controls: { ...state.controls, layers } };
 }
 
+function withSong(state: InstrumentState, change: Partial<SongControls>): InstrumentState {
+  const { controls } = state;
+  return { ...state, controls: { ...controls, song: { ...controls.song, ...change } } };
+}
+
 // --- Menú ----------------------------------------------------------------------------------------
 
 /** El elemento bajo el cursor. */
@@ -478,28 +625,53 @@ function menuPress(state: InstrumentState, status: InstrumentStatus, at: number)
   const item = menuItem(menu);
   if (!item) return done(state);
   switch (item.kind) {
-    case 'list':
-      return done({ ...state, menu: { ...menu, path: [...menu.path, menu.cursor], cursor: 0 } });
+    case 'list': {
+      const songs = item === SONG_LIST;
+      return done({
+        ...state,
+        // Con una canción puesta, entrar en CANCIÓN también le lleva el disco y el brazo.
+        onSong: state.onSong || (songs && songOn(status) !== null),
+        menu: {
+          ...menu,
+          path: [...menu.path, menu.cursor],
+          cursor: songs ? songRow(status) : 0,
+        },
+      });
+    }
     case 'text':
       return done({ ...state, menu: { ...menu, reading: true } });
     case 'choice':
     case 'number': {
+      if (asLongAsSong(item.setting, state, status)) return done(state);
       const value = settingValue(state, item.setting);
       return done({ ...state, menu: { ...menu, edit: { value, original: value } } });
     }
     case 'sound':
       return chooseSound(state, item.sound, status);
+    case 'song':
+      return chooseSong(state, item.song, status);
     case 'action':
-      return item.action === 'tapTempo'
-        ? tapTempo(state, status, at)
-        : menuAction(state, item.action, status);
+      return menuAction(state, item.action, status, at);
   }
+}
+
+/** La fila de CANCIÓN en la que está la canción puesta (o la primera): la lista se abre por ella. */
+function songRow(status: InstrumentStatus): number {
+  const current = songOn(status);
+  if (!current) return 0;
+  const row = SONG_LIST.items.findIndex((item) =>
+    current.source === 'file'
+      ? item.kind === 'action' && item.action === 'openSong'
+      : item.kind === 'song' && item.song === current.id,
+  );
+  return Math.max(0, row);
 }
 
 /**
  * Tempo por pulsaciones (PLAN fase 3, tarea 6): cada pulsación del dial sobre «MARCAR TEMPO» marca
  * un pulso; con dos o más, el tempo es la media de los últimos intervalos (hasta 4). Tras 2 s sin
- * pulsar, se empieza de nuevo.
+ * pulsar, se empieza de nuevo. Con un archivo propio puesto, se marca el suyo: los bucles pasan a ir
+ * con él.
  */
 function tapTempo(state: InstrumentState, status: InstrumentStatus, at: number): Reduction {
   if (!Number.isFinite(at)) return done(state);
@@ -511,8 +683,13 @@ function tapTempo(state: InstrumentState, status: InstrumentStatus, at: number):
   if (taps.length < 2) return done(tapped);
   const interval = (taps[taps.length - 1]! - taps[0]!) / (taps.length - 1);
   const bpm = clamp(Math.round(60_000 / interval), MIN_BPM, MAX_BPM);
-  if (bpm === state.controls.bpm) return done(tapped);
-  return done({ ...tapped, controls: { ...tapped.controls, bpm } }, { type: 'set-tempo', bpm });
+  const song = status.song?.source === 'file' ? status.song : null;
+  // Un archivo sin tempo lo recibe aunque sea el que ya llevaba el transporte.
+  if (bpm === state.controls.bpm && song?.bpm !== 0) return done(tapped);
+  return done(
+    { ...tapped, controls: { ...tapped.controls, bpm } },
+    { type: song ? 'set-song-tempo' : 'set-tempo', bpm },
+  );
 }
 
 function menuBack(state: InstrumentState): Reduction {
@@ -579,6 +756,8 @@ export function settingValue(state: InstrumentState, setting: SettingId): number
       return Number(settings.fitTempo);
     case 'fadeOut':
       return Number(settings.fadeOut);
+    case 'exportSong':
+      return Number(settings.exportSong);
     case 'reverse':
       return Number(controls.layers[selected]!.reversed);
     case 'pan':
@@ -589,6 +768,10 @@ export function settingValue(state: InstrumentState, setting: SettingId): number
       return Math.round(settings.latency.ms);
     case 'repeats':
       return settings.repeats;
+    case 'songLevel':
+      return Math.round(controls.song.level * 100);
+    case 'songRepeat':
+      return Number(controls.song.repeat);
   }
 }
 
@@ -608,6 +791,8 @@ function applySetting(state: InstrumentState, setting: SettingId, value: number)
       return done(withSettings({ fitTempo: value === 1 }));
     case 'fadeOut':
       return done(withSettings({ fadeOut: value === 1 }));
+    case 'exportSong':
+      return done(withSettings({ exportSong: value === 1 }));
     case 'repeats':
       return done(withSettings({ repeats: value }));
     case 'metronome':
@@ -638,6 +823,17 @@ function applySetting(state: InstrumentState, setting: SettingId, value: number)
         layer,
         pan: value / 100,
       });
+    case 'songLevel':
+      return done(withSong(state, { level: value / 100 }), {
+        type: 'set-level',
+        layer: SONG_TARGET,
+        level: value / 100,
+      });
+    case 'songRepeat':
+      return done(withSong(state, { repeat: value === 1 }), {
+        type: 'set-song-repeat',
+        repeat: value === 1,
+      });
   }
 }
 
@@ -658,14 +854,19 @@ function chooseSound(
   return done(state, { type: 'set-sound', layer, sound });
 }
 
-function menuAction(state: InstrumentState, action: ActionId, status: InstrumentStatus): Reduction {
+/** `at`: cuándo se ha pulsado (ms), para las que marcan el ritmo. */
+function menuAction(
+  state: InstrumentState,
+  action: ActionId,
+  status: InstrumentStatus,
+  at: number,
+): Reduction {
   const taking = status.recording !== 'idle';
   const ask = (confirm: ConfirmAction) =>
     done({ ...state, menu: { ...state.menu, confirm: { action: confirm, yes: false } } });
   switch (action) {
     case 'tapTempo':
-      // Lo lleva `tapTempo` (necesita el momento de la pulsación).
-      return done(state);
+      return tapTempo(state, status, at);
     case 'latencyAuto':
       return done(
         { ...state, settings: { ...state.settings, latency: { mode: 'auto', ms: 0 } } },
@@ -684,6 +885,7 @@ function menuAction(state: InstrumentState, action: ActionId, status: Instrument
             type: 'export-mix',
             repeats: state.settings.repeats,
             fadeOut: state.settings.fadeOut,
+            withSong: exportsSong(state, status),
           });
     case 'exportStems':
       return taking ? done(state, { type: 'locked' }) : done(state, { type: 'export-stems' });
@@ -695,6 +897,13 @@ function menuAction(state: InstrumentState, action: ActionId, status: Instrument
       return taking ? done(state, { type: 'locked' }) : ask({ type: 'new-session' });
     case 'clearAutosave':
       return ask({ type: 'clear-autosave' });
+    case 'openSong':
+      return reduceInput(state, { type: 'open-song' }, status);
+    case 'markBar':
+      if (!status.song) return done(state, { type: 'no-song' });
+      return done(state, taking ? { type: 'locked' } : { type: 'mark-bar', at });
+    case 'removeSong':
+      return removeSong(state, status);
   }
 }
 
@@ -714,6 +923,7 @@ function confirmed(
         {
           ...state,
           selected: 0,
+          onSong: false,
           controls: { ...initialState().controls, volume: state.controls.volume },
         },
         { type: 'reset' },

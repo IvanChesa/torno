@@ -3,8 +3,9 @@
 // de §5. El SEO no es criterio (la vista previa lleva `noindex`). Los informes quedan en
 // lighthouse/ (en el CI, como artefacto).
 //
-// Uso: npm run lighthouse   (después de `npm run build`)
-const PORT = 4319;
+// Uso: npm run lighthouse   (después de `npm run build`; con LIGHTHOUSE_PORT, en otro puerto: dos
+// copias del repositorio a la vez no pueden compartirlo)
+const PORT = Number(process.env.LIGHTHOUSE_PORT || 4319);
 const BASE = `http://127.0.0.1:${PORT}`;
 
 /** La mediana de las tres pasadas, no la mejor (lo que hace @lhci/cli si no se dice). */

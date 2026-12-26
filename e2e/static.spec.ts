@@ -110,18 +110,26 @@ test.describe('build estático', () => {
   test('cada página lleva sus etiquetas para compartir, con la imagen absoluta', async ({
     request,
   }) => {
+    // La imagen lleva el hash de su contenido en el nombre: al cambiarla, las redes piden la nueva.
+    const IMAGE =
+      /property="og:image" content="https:\/\/torno\.ivanchesa\.com(\/media\/og-[A-Z0-9]{8}\.jpg)"/;
+    let imagePath = '';
     for (const path of ['/', '/sobre-el-proyecto']) {
       const html = await (await request.get(path)).text();
-      expect(html).toContain(
-        'property="og:image" content="https://torno.ivanchesa.com/img/og.jpg?v=1.2"',
-      );
+      imagePath = IMAGE.exec(html)?.[1] ?? '';
+      expect(imagePath, path).not.toBe('');
       expect(html).toContain('name="twitter:card" content="summary_large_image"');
       expect(html).toContain(`property="og:url" content="https://torno.ivanchesa.com${path}"`);
     }
-    const image = await request.get('/img/og.jpg?v=1.2');
+    const image = await request.get(imagePath);
     expect(image.status()).toBe(200);
     expect(image.headers()['content-type']).toBe('image/jpeg');
     expect(image.headers()['cross-origin-resource-policy']).toBeUndefined();
+    // La de hasta la 1.2.1 lleva a ella: la piden las vistas previas que ya se compartieron.
+    const old = await request.get('/img/og.jpg?v=1.2', { maxRedirects: 0 });
+    expect(old.status()).toBe(302);
+    expect(old.headers()['location']).toBe(`${imagePath}?v=1.2`);
+    expect(old.headers()['cross-origin-resource-policy']).toBeUndefined();
   });
 
   test('una URL desconocida devuelve la página 404', async ({ page }) => {

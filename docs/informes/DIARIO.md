@@ -21,6 +21,8 @@ Lo escribe Claude Code (CLAUDE.md, «Ciclo de cada fase» y «Paradas»):
 | 9 · Lanzamiento, parte sin el dominio (`fase-9-lanzamiento`, fusión `c6326f9`) | 2026-11-05 | CAMBIOS NECESARIOS: 0 Bloqueantes; el Importante («probado en seco» sin run), los 7 Menores y las 2 Sugerencias, corregidos ([revisión](../revisiones/fase-9.md), [informe](fase-9.md)) | `production.yml` en seco en verde (run 42099608489: encuentra el CI de `main` 42098128498, descarga su build, prepara wrangler y pregunta por el proyecto; publicar y comprobar, saltados) y, en real sin etiqueta, rechazado (42099761316) · Lighthouse móvil contra staging: 98/100/100 (una pasada) · JS inicial de `/` 320,2 kB (Angular 22.2.4) · 580 tests en Node + 90 en Angular · CI de `main` (42098128498) en verde entero y despliegue (42099433718), 64 de 64 · Dependabot: #7, #8 y #9 fusionados en verde |
 | 10 · Tono claro y modelo nuevo (`fase-10-tono-claro`, fusión `e2d9778`) | 2026-12-03 | CAMBIOS NECESARIOS: 0 Bloqueantes; el Importante (en el móvil, el borde del lienzo cortaba en recto la sombra de contacto) y los 6 Menores, corregidos; 2 de las 4 Sugerencias aplicadas y 2 al backlog ([revisión](../revisiones/fase-10.md), [informe](fase-10.md)) | Tono «Yeso» (de tres prototipos) y modelo «Torno» (de dos) · 39 pares de contraste AA medidos · 596 tests en Node + 91 en Angular · 194 e2e en verde (tras la revisión, por partes, por la carga de la máquina) · JS inicial de `/` 320,2 kB · chunk 3D 663,3 kB (659,3 en `main`) · primera visita 579,2 kB sin el 3D y 1,39 MB con él · las 14 referencias visuales de Linux, escritas por el CI de la rama (run 47197710723) y revisadas · publicada como v1.1.0 por orden de Iván («Cuando acabe la sesión de diseño aplica los cambios») |
 | 11 · Rediseño «Marfil» (`fase-11-marfil`, fusión `44081ae`) | 2026-12-22 | CAMBIOS NECESARIOS: 0 Bloqueantes; los 3 Importantes (la lectura tapaba el aparato; el reposo no se veía desde delante y era la única salida que se anunciaba; el foco de «Pausar movimiento», invisible sobre el cobalto), los 6 Menores y la Sugerencia, corregidos. Segunda revisión, solo de los cambios del 22-12: APROBADA CON CAMBIOS MENORES, y sus 3 Menores, corregidos ([revisión](../revisiones/fase-11.md), [informe](fase-11.md)) | Dirección «Marfil» (la maqueta aprobada) y aparato 3D rectangular · 72 pares de contraste AA medidos · 660 tests en Node + 98 en Angular · 221 e2e en verde (10 saltados a propósito) · JS inicial de `/` 328,6 kB (el aviso salta en 330) · chunk 3D 669,1 kB · fuentes 74,3 kB (144,1 en la v1.1) · primera visita 536,4 kB sin el 3D y 1,36 MB con él (579,2 kB y 1,39 MB) · VRAM 44,5 MB en alto (59,5) · 144 fps en el escritorio · Lighthouse móvil en el CI (mediana de tres): `/` 98 · 100 · 100 con LCP de 2,03 s y `/sobre-el-proyecto` 99 · 100 · 100 con LCP de 1,68 s · las 14 referencias visuales de Linux, escritas por el CI de la rama (run 51155400582) y revisadas · publicada como v1.2.0 por orden de Iván («Publícalo») |
+| 12 · Canciones (`fase-12-canciones`, dentro de la fusión de la 13) | 2026-12-26 | CAMBIOS NECESARIOS: 0 Bloqueantes; los 5 Importantes de los dos revisores y los 2 del tercero, corregidos, con todos los Menores y las Sugerencias. Veredicto final: APROBADA CON CAMBIOS MENORES, hechos ([revisión](../revisiones/fase-12.md), [informe](fase-12.md)) | Seis canciones propias y «Tu archivo» · una incluida se oye a los 0,32 s del toque · núcleo con cuatro capas y canción, 168–182× · canciones 89,1 kB (límite 100) · las demás cifras, con la 13 |
+| 13 · Mejoras (`fase-13-mejoras`, con la 12 dentro) | 2026-12-26 | CAMBIOS NECESARIOS: 0 Bloqueantes; el Importante (la portada saltaba al llegar el 3D en la primera visita) y los demás hallazgos de las cuatro rondas, corregidos. Las dos fases juntas, revisadas por la sesión de estrategia: sin hallazgos ([revisión](../revisiones/fase-13.md), [informe](fase-13.md)) | Las dos juntas: 1240 tests en Node (seis, canciones enteras) + 186 en Angular · 342 e2e en verde (19 saltados a propósito) · JS inicial de `/` 329,1 kB (el aviso salta en 330) · chunk 3D 674,7 kB · primera visita 545,6 kB sin el 3D y 1,47 MB con él (límite, 1,5) · VRAM 49,9 MB en alto · 144 fps en el escritorio · Lighthouse móvil en el CI (mediana de tres): `/` 99 · 100 · 100 con LCP de 1,86 s y `/sobre-el-proyecto` 99 · 100 · 100 con LCP de 1,83 s · nueve referencias visuales de Linux, escritas por el CI de la rama (runs 51986499650 y 51989164483) y revisadas · versión 1.3.0 en la vista previa por orden de Iván («Sí, súbela a pruebas»); la etiqueta espera a la prueba 30 |
 
 ## Bloques
 
@@ -581,6 +583,85 @@ Encargo de la sesión de estrategia: «Haz el BLOQUE G (fase 11, rediseño «Mar
 - Para la sesión de estrategia: **la ficha de Torno en ivanchesa.com** sigue con el aparato y la paleta de antes.
 
 - 22-12-2026 · Publicada con el OK de Iván («Publícalo»): la versión 1.2.0 con su entrada del CHANGELOG (`f0ff483`), las 14 referencias visuales de Linux del CI de la rama (`a7a6c5d`), la fusión con `--no-ff` (`44081ae`) y la etiqueta `v1.2.0`. El primer CI de la rama, el primero de «Marfil» en Linux, destapó dos sitios sin margen para una letra algo más ancha, corregidos antes de fusionar (`d71e18d`; informe, D-11.28). Antes de etiquetar, el póster, la imagen para compartir y el favicon pasaron a llevar la versión en la dirección (`55e8b76`, D-11.29): si no, la caché de Cloudflare del dominio podía servir un día más los del aparato anterior. El LCP de `/` en el CI, 2,03 s (2,32 en la primera vuelta), con 2,5 de límite. Al backlog, un fallo pequeño que ya estaba en la 1.1.1: «Grabar» se pierde si se pulsa nada más salir del reposo (informe, §10). Siguen para Iván: la frase de los créditos, los textos nuevos, la ficha técnica y las pruebas 15 y 17 en su móvil.
-
 - 22-12-2026 · Arreglados con el OK de Iván («Arréglalos») los dos fallos pequeños que salieron al publicar la 1.2.0, y fusionados en `main` con su OK («Publícala») para la **1.2.1** (`ba553cd`, fusión `319a2ca`): «Grabar» nada más salir del reposo espera al audio en vez de perderse (`bff5511`), y la comprobación del despliegue se repite mientras termina de llegar, en vez de dar la alarma (`c1ec356`). La revisión independiente encontró otro, desde la 1.0.0: con el audio aún cargando, el micrófono podía abrirse con la pestaña oculta (`5ba1e67`). `npm run check` en verde (665 tests en Node, 98 en Angular, los mismos pesos). Detalle en el informe de la fase 11, «Arreglos tras publicar». El CI de la rama, en verde (run 51177973849: 230 e2e y 10 comparaciones visuales). Las fases 12 y 13 tocan los mismos archivos (`engine.ts` y `verify-pages.mjs`): conviene que traigan `main` a su rama cuanto antes.
 - 23-12-2026 · Publicada la **1.2.1** en torno.ivanchesa.com (etiqueta `v1.2.1` sobre `319a2ca`), con el CI de `main` (run 51180754427), staging (run 51182529687) y producción (run 51285557354) en verde. La publicación se quedó a medias la noche del 22, al cerrarse la app, y se retomó por la mañana. En la web de verdad, «Grabar» ya no se pierde al salir del reposo (30 intentos), y la comprobación nueva del despliegue hizo falta en los dos: faltaban archivos por llegar en la primera vuelta y la segunda salió entera. Detalle en el informe de la fase 11, «Arreglos tras publicar».
+
+### Fase 12, canciones: entrega 12.a (bloque H) · 2026-12-23 · parada prevista: Iván escucha las canciones
+
+Encargo de la sesión de estrategia: «Haz la entrega 12.a del BLOQUE H (fase 12, canciones) en modo autónomo […] Para al terminarla: Iván tiene que escuchar las canciones.» Rama `fase-12-canciones`, solo en local: sin fusionar, sin push y sin etiqueta. Informe: `docs/informes/fase-12.md`.
+
+**Hecho.**
+- **Seis canciones** de 1:39 a 2:12, por síntesis propia y deterministas (`src/app/audio/synth/songs/`): CANDIL, RONDA y RIBERA, originales; y el Preludio en do mayor de Bach, «Para Elisa» de Beethoven y la «Gymnopédie n.º 1» de Satie, con arreglo propio y las ediciones consultadas en `docs/FUENTES.md`.
+- **El motor que las toca:** partitura en texto, interpretación, 22 instrumentos nuevos, batería, ambientes, sala, mesa de mezclas y acabado con la sonoridad y el pico medidos.
+- **Los WAV,** con `npm run export:songs`, en `torno-canciones\`, fuera del repo, con un `LEEME.md`.
+- En la web no cambia nada todavía: conectarlas al instrumento es la 12.b.
+
+**Métricas:** de −15,3 a −18,0 LUFS y −1,2 dBTP de pico como mucho · 880 tests de Node, las seis canciones enteras y 98 tests de Angular, con el 98,68 % de sentencias y el 95,09 % de ramas cubiertas · la misma huella en Windows, Linux, Chromium y WebKit · 85,3 kB de código, fuera de la web por ahora (JS inicial, sin cambios) · un render a 48 kHz, de 5,0 a 12,6 s de procesador
+
+**Desviaciones** (informe, §4): el render en `synth.worker` y el aviso de carga pasan a la 12.b, con los mensajes nuevos del protocolo; el Preludio dura 2:12, doce segundos más de los dos minutos, porque va entero; a «Para Elisa» le falta el segundo episodio y la Gymnopédie no repite; y `npm test` tiene una parte nueva, `test:songs`, sin cobertura.
+
+**Segunda opinión sobre la música** (otro subagente, como si fuera un productor): de sus dos primeras rondas salen los arreglos nuevos de RONDA, RIBERA, «Para Elisa» y la Gymnopédie. En la tercera da por resueltos sus ocho puntos y dice que sí a las seis. Trabaja con medidas, como yo: oírlas de verdad le toca a Iván.
+
+**Revisión del subagente** (`docs/revisiones/fase-12.md`): CAMBIOS NECESARIOS, sin Bloqueantes. El Importante (el vibrato de la ocarina y la flauta se aceleraba según avanzaba la canción), los ocho Menores y las tres Sugerencias, corregidos (informe, «Respuesta a la revisión»). Segunda pasada: APROBADA CON CAMBIOS MENORES, con un Menor (el volumen no seguía los finales estirados) y una Sugerencia, también corregidos.
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 12»):
+- **Escuchar las seis** y decir cuáles se quedan y qué cambiarías.
+- **El Preludio:** ¿entero o recortado?
+
+**Para la sesión de estrategia, antes de la 12.b:** en un móvil, una canción tardaría entre 19 y 46 s en estar lista (medido con la CPU frenada ×4). La propuesta es que empiece a sonar en cuanto estén los primeros segundos (informe, §10). Y traer `main` a la rama, que ya va por la 1.2.1 y cambia `audio/engine/engine.ts`.
+
+### Bloque H, fase 12 (canciones): entregas 12.b a 12.h · 2026-12-24 · terminado, parada antes de fusionar
+
+Encargo de la sesión de estrategia: «Sigue con el resto del bloque H y para antes de fusionar.» Iván aprobó las canciones dos veces: el 23-12, la primera versión («Se quedan todas»), y el 24-12, la que lleva la rama («Todas las nuevas», sobre los WAV exportados el 23-12 a las 13:21). Rama `fase-12-canciones`, solo en local: sin fusionar, sin push y sin etiqueta. Lleva dentro la 1.2.1 (`548cf0a`). Informe: `docs/informes/fase-12.md`; cómo funciona por dentro, `docs/AUDIO.md` §9.
+
+**Hecho.**
+- **«Poner una canción»,** junto a la barra de vistas, y el menú CANCIÓN, el primero: las seis incluidas y «Tu archivo». Con dos toques suena; el disco la arrastra, el brazo la filtra y el dial del tempo la mueve con los bucles. También con el teclado, en el plato HTML y sin WebGL.
+- **El motor:** una pista aparte de las capas, sin reloj propio (en diez minutos girando el tempo no se separa de los bucles ni una muestra). Las incluidas se renderizan por orden y suenan mientras tanto.
+- **El archivo propio:** MP3, WAV, M4A u OGG de hasta seis minutos, leído en el equipo, sin una petición de red y decodificado por partes para no agotar la memoria. El tempo se marca con pulsaciones, y «MARCAR EL 1» lo cuadra y lo afina.
+- **Las sesiones:** la canción va en el `.torno` (de un archivo, solo sus datos), en el autoguardado y, si se pide, en la mezcla exportada, que ahora sale por trozos. Los `.torno` de la 1.1 y la 1.2 se abren igual.
+- **Los textos,** la guía, las preguntas, la ficha técnica y el README, con `reviewed: false`.
+
+**Métricas:** una incluida se oye a los 0,32 s del toque · un archivo de seis minutos, abierto en 1,0–2,4 s con 126–188 MB más en la página en el peor momento · CPU del núcleo con cuatro capas y canción, 168–182× (sin ella, 204–233×) · JS inicial de `/`, 329,1 kB (avisa en 330) · primera visita, 540 kB sin el 3D y 1,43 MB con él (límite, 1,5) · 1170 tests en Node (seis, con las canciones enteras) + 166 en Angular · los 295 e2e en verde (11 saltados a propósito)
+
+**Desviaciones** (informe, §4): el archivo se decodifica por partes, no entero; «MARCAR TEMPO» sale también en CANCIÓN; la mezcla con canción, 8 minutos como mucho; y un caso extremo, abrir un archivo de seis minutos con las cuatro capas y su deshacer llenos, pasa un momento del pico de memoria de PLAN §5 (hasta +362 MB, medidos; autoguardar esas mismas capas ya llegaba a +436 en la 1.2.1). No se ha subido ningún presupuesto.
+
+**Revisión independiente** (`docs/revisiones/fase-12.md`): dos revisores, cada uno con su parte. 0 Bloqueantes, 5 Importantes, 16 Menores y 11 Sugerencias: todos resueltos; el de la licencia de la música, con la decisión de Iván del 24-12: con la MIT («Déjalos libres»). Un tercero ha mirado los arreglos en dos vueltas y ha encontrado otros 2 Importantes, 4 Menores y 8 Sugerencias, también resueltos. Veredicto final: APROBADA CON CAMBIOS MENORES, y los cambios, hechos.
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 12»):
+- **El OK para fusionar.** Sale junto con la fase 13, como 1.3.0 (lo decidió Iván el 23-12).
+- **Probarla en un iPhone o un Mac con Safari y en un Android:** es lo único que aquí no se puede comprobar.
+- **Los textos nuevos,** y si los créditos de las tres originales, «de Torno», le valen.
+
+**Para la sesión de estrategia:** las propuestas del informe (§10). Y el primer CI de la rama fallará a propósito: las ocho referencias visuales que cambian las tiene que escribir él.
+
+### Fase 13, mejoras (bloque I) · 2026-12-24 · en la 1.3.0, junto con la fase 12
+
+Encargo de la sesión de estrategia: «Haz el BLOQUE I (fase 13, mejoras) en modo autónomo […] Para antes de fusionar y avísame.» Rama `fase-13-mejoras`, solo en local y en su propio worktree (`../torno-fase-13`): sin fusionar, sin push y sin etiqueta. Informe: `docs/informes/fase-13.md`. Al fusionar, su fila en «Fases».
+
+**Hecho.**
+- **«Tu primer bucle»** (13.a): una guía de cinco pasos para la primera visita, en su propia fila debajo del aparato. Avanza sola con el gesto (ratón, dedo o teclado), señala el control, se salta, se cierra y no vuelve; se relanza en «Atajos». Nunca suena nada por su cuenta.
+- **El aparato, más nítido** (13.b): cantos lisos a cualquier densidad y también a pantalla completa, hasta en un 5K, donde se pinta por franjas para no pasar de la memoria de §5; el vinilo, igual de negro en el móvil; el estado, legible en la pantalla del aparato con «Controles»; las imágenes de detalle, renderizadas de cerca.
+- **Instalable y sin conexión** (13.c). La condición de parada del plan no se ha dado: el HTML sale siempre de la red y todo lo demás lleva el hash en el nombre, así que una publicación llega a la primera. Probado con cuatro publicaciones seguidas de builds de verdad, incluida la vuelta a la 1.2.
+- **Accesibilidad** (13.d): las etiquetas de los iconos se cierran con Escape y aguantan el puntero; los temas de contraste de Windows, con todo a la vista.
+- **Cabos sueltos** (13.e): puertos del e2e por variable de entorno, imágenes con hash en el nombre, `verify-pages` comparándolas con el build, y §9 al día.
+- De paso, un fallo que ya estaba publicado: en el plato HTML, con el dedo, los diales de las capas se soltaban solos a los 22 px.
+
+**Métricas:** 732 tests en Node + 118 en Angular · 276 e2e en verde (18 saltados a propósito) · JS inicial de `/` 328,7 kB (328,6 en `main`; el aviso salta en 330) · chunk 3D 674 kB (669,1) · primera visita 541,6 kB sin el 3D (536,4) y 1,39 MB con él · VRAM en alto 49,9 MB a 1× (47,5), 68,5 a 1,5× y 94,5 a 2× (≤ 96), con 3 MB del entorno que el panel no contaba y que van sumados en las dos versiones; a pantalla completa, 95,9 como mucho · 144 fps en los nueve casos de densidad y nivel, y de 139 a 144 a pantalla completa · sin conexión, 39 archivos y 1,63 MB, que se bajan al tocar · Lighthouse móvil en este equipo, `/`: 95 · 100 · 100 con LCP de 2,50 s (`main`, en el mismo rato, 2,50); por HTTP/2, como en producción, 1,95 s (1,98).
+
+**Desviaciones** (informe, §4): en el móvil, «Controles» ya no enseña el aparato entero; a pantalla completa, en una pantalla grande, el aparato se pinta por franjas (solo se pasa de la memoria un 4K al 100 % en el nivel bajo: 50,6 MB, para 48); el diagrama de las capas no necesitaba cambios con «Marfil»; `session.store.ts` tiene un método más.
+
+**Revisión independiente** (`docs/revisiones/fase-13.md`), en cuatro rondas y sin Bloqueantes en ninguna:
+- **La primera:** CAMBIOS NECESARIOS. El Importante (en la primera visita, la página saltaba al llegar el 3D), los 3 Menores y las 3 Sugerencias, corregidos.
+- **La segunda,** de los arreglos: APROBADA CON CAMBIOS MENORES. Sus 3 Menores, corregidos: de ahí salen las franjas, en lugar de un filtro que emborronaba, y que la prueba en el iPhone sea condición.
+- **La tercera,** de las franjas: APROBADA CON CAMBIOS MENORES. Sus 3 Menores y la Sugerencia, corregidos: en un 4K, bajar de nivel ya no va peor, y la memoria cuenta esos 3 MB.
+- **La cuarta,** solo de «Controles»: APROBADA CON CAMBIOS MENORES. Sus 2 Menores y la Sugerencia, corregidos.
+
+**La sesión de estrategia probó el build en el navegador** el 24-12: bien, salvo «Controles» en el escritorio, donde el lienzo cortaba la carcasa al lado del titular. Corregido: el aparato sale entero y la letra del estado, más alta que con el corte (11,7 px a 1440; 4,5 en la 1.2.1).
+
+**Las dos fases, juntas** (24-12). La rama de la 12 está traída a esta, con nueve conflictos resueltos. Las seis canciones salen idénticas a las que aprobó Iván. Al juntarlas se han corregido dos cosas: la guía no contaba con una canción puesta, y la etiqueta de «Pantalla completa» tapaba dos botones en ventanas estrechas. Primera visita, 546 kB sin el 3D y 1,47 MB con él (el límite, 1,5). `npm run check` en verde; el e2e entero, 342 pasan y 19 se saltan a propósito.
+
+**Para Iván** (`docs/PENDIENTES.md`, «Fase 13»):
+- **El OK para publicar la 1.3.0,** con las dos fases. El de fusionar y subirla a la vista previa lo dio el 26-12 («Sí, súbela a pruebas»); el de la etiqueta va después de la prueba 30 (informe, §9).
+- **Los textos nuevos** (`reviewed: false`): la guía, el aviso de versión nueva y dos preguntas de la portada.
+- **En tus móviles**, las pruebas 27 a 30, y otra vez la 20. La 30, en el iPhone y en la vista previa, es condición para la etiqueta, con los fps: el 3D llega a la pantalla de otra forma.
+- Aparte, y ya pasaba: a pantalla completa no se ven la chuleta de «Atajos» ni los avisos.
