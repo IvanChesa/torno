@@ -14,8 +14,11 @@ import { UPDATE_CONTENT } from './update.content';
  * `role="alert"` que siempre está), recuperar el autoguardado, elegir el archivo de la canción que
  * le falta a la sesión, la chuleta de atajos (con el botón que relanza la guía «Tu primer bucle»),
  * la versión nueva que se ha publicado con la página abierta (`OfflineApp`) y el aviso de que la
- * sesión se autoguarda en este
- * navegador.
+ * sesión se autoguarda en este navegador.
+ *
+ * Con el 3D a pantalla completa (`InstrumentStage`) salen en una hoja, encima de lo demás, que nunca
+ * pisa el aparato ni lo mueve. Son los mismos elementos: ni se copian ni se vuelven a crear, y un
+ * lector de pantalla no repite nada. El del autoguardado, que está siempre, ahí no se ve.
  */
 @Component({
   selector: 'trn-instrument-notices',
@@ -28,7 +31,7 @@ import { UPDATE_CONTENT } from './update.content';
             type="button"
             class="button button--secondary"
             data-audio-unlock
-            (click)="store.retry()"
+            (click)="store.retry(); keepFocus()"
           >
             {{ engineText.retry }}
           </button>
@@ -56,11 +59,16 @@ import { UPDATE_CONTENT } from './update.content';
               #cancelRecover
               type="button"
               class="button button--secondary"
-              (click)="store.cancelRecover()"
+              (click)="store.cancelRecover(); keepFocus()"
             >
               {{ recoveryText.cancel }}
             </button>
-            <button type="button" class="button" data-audio-unlock (click)="store.recover(slot)">
+            <button
+              type="button"
+              class="button"
+              data-audio-unlock
+              (click)="store.recover(slot); keepFocus()"
+            >
               {{ recoveryText.confirmRecover }}
             </button>
           </div>
@@ -71,7 +79,12 @@ import { UPDATE_CONTENT } from './update.content';
             <p>{{ recoveryText.waitNote }}</p>
           }
           <div class="actions">
-            <button type="button" class="button" data-audio-unlock (click)="store.recover()">
+            <button
+              type="button"
+              class="button"
+              data-audio-unlock
+              (click)="store.recover(); keepFocus()"
+            >
               {{ recoveryText.recover }}
             </button>
             @if (dates.pending) {
@@ -79,7 +92,7 @@ import { UPDATE_CONTENT } from './update.content';
                 type="button"
                 class="button"
                 data-audio-unlock
-                (click)="store.recover('pending')"
+                (click)="store.recover('pending'); keepFocus()"
               >
                 {{ recoveryText.recoverPending }}
               </button>
@@ -87,7 +100,7 @@ import { UPDATE_CONTENT } from './update.content';
             <button
               type="button"
               class="button button--secondary"
-              (click)="store.discardAutosave()"
+              (click)="store.discardAutosave(); keepFocus()"
             >
               {{ recoveryText.discard }}
             </button>
@@ -276,6 +289,131 @@ import { UPDATE_CONTENT } from './update.content';
       text-underline-offset: 0.2em;
       cursor: pointer;
     }
+
+    /*
+     * A pantalla completa, una hoja como la de las canciones, pegada abajo: si no hay nada que decir,
+     * ni se ve ni ocupa. Va en lo que queda libre debajo de la barra y, si no cabe, la tapa; se
+     * destapa al desplazarse o al llegar a ella con el foco (base.css). Lo que puede subir lo dice
+     * InstrumentStage.
+     */
+    :host-context(:fullscreen) {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 3;
+      flex: none;
+      margin-block-start: auto;
+      font-size: var(--text-s);
+      line-height: 1.4;
+    }
+
+    :host-context(:fullscreen):has(.panel, .notice:not(:empty)) {
+      max-block-size: var(--notices-room);
+      padding: var(--notices-pad, var(--space-2)) var(--space-4);
+      overflow: hidden auto;
+      background: var(--color-cream);
+      box-shadow: var(--shadow-float);
+    }
+
+    :host-context(:fullscreen) .notice:empty {
+      inset-block-end: 0;
+    }
+
+    :host-context(:fullscreen) .autosave {
+      display: none;
+    }
+
+    /* Los textos y los botones, en la misma fila si caben. */
+    :host-context(:fullscreen) :is(.panel, .notice:has(button)) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
+    }
+
+    :host-context(:fullscreen) .panel {
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    :host-context(:fullscreen) :is(.panel, .notice:not(:empty)) ~ .panel {
+      padding-block-start: var(--space-3);
+      border-block-start: 1px solid var(--color-line);
+    }
+
+    :host-context(:fullscreen) .panel > p {
+      flex: 1 1 20rem;
+    }
+
+    :host-context(:fullscreen) .button {
+      padding-inline: var(--space-3);
+    }
+
+    /* La chuleta, en las columnas que quepan. Es larga: sus botones, antes, siempre a la vista. */
+    :host-context(:fullscreen) dl {
+      order: 1;
+      flex: 1 0 100%;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    }
+
+    :host-context(:fullscreen) dl div {
+      display: block;
+    }
+
+    :host-context(:fullscreen) dt {
+      display: inline-block;
+    }
+
+    :host-context(:fullscreen) dd {
+      display: inline;
+      margin-inline-start: var(--space-2);
+    }
+
+    /* Una tableta tumbada: lo que no lleva panel cabe en la esquina, al lado de la lectura. */
+    @media (min-width: 64rem) and (orientation: landscape) and (max-aspect-ratio: 19/12) {
+      :host-context(:fullscreen):not(:has(.panel)) {
+        --notices-room: calc(100dvh - var(--stage-top) - var(--stage-height) - var(--space-5));
+        --notices-pad: var(--space-3);
+        position: fixed;
+        inset: auto var(--space-4) var(--space-4)
+          calc(50vw + var(--stage-reading-width) / 2 + var(--space-4));
+      }
+    }
+
+    /* Una pantalla ancha: en el hueco de la derecha, sin tapar nada. */
+    @media (min-width: 64rem) and (min-height: 32.01rem) and (min-aspect-ratio: 19/12) {
+      :host-context(:fullscreen) {
+        --notices-room: calc(100dvh - 2 * var(--space-4));
+        --notices-pad: var(--space-3);
+        position: fixed;
+        inset: auto var(--space-4) var(--space-4)
+          calc(50vw + max(var(--stage-width), var(--stage-reading-width)) / 2 + var(--space-4));
+        max-inline-size: 24rem;
+      }
+
+      /* Aquí la chuleta cabe entera, menos en una ventana muy baja. */
+      @media (min-height: 38rem) {
+        :host-context(:fullscreen) dl {
+          order: 0;
+        }
+      }
+    }
+
+    /* El móvil tumbado: en la columna de la barra, al lado del aparato. */
+    @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
+      :host-context(:fullscreen) {
+        margin-inline-start: calc(
+          min(var(--stage-edge) + var(--stage-width), var(--stage-beside)) + var(--space-4)
+        );
+      }
+    }
+
+    /* En el modo de alto contraste no hay ni fondo ni sombra: la hoja, con su filo. */
+    @media (forced-colors: active) {
+      :host-context(:fullscreen):has(.panel, .notice:not(:empty)) {
+        border: 1px solid;
+      }
+    }
   `,
 })
 export class InstrumentNotices {
@@ -347,6 +485,12 @@ export class InstrumentNotices {
 
   constructor() {
     effect(() => this.cancelRecoverButton()?.nativeElement.focus());
+    // La hoja de la pantalla completa se desplaza: un aviso nuevo, que va arriba, la lleva allí.
+    effect(() => {
+      if (this.fatalError() || this.statusNotice() || this.store.message()?.tone === 'error') {
+        this.host.nativeElement.scrollTop = 0;
+      }
+    });
   }
 
   protected skipSong(): void {
@@ -355,7 +499,17 @@ export class InstrumentNotices {
   }
 
   protected closeHelp(): void {
-    this.store.input({ type: 'toggle-help' });
+    this.toggleHelp();
+    this.keepFocus();
+  }
+
+  /**
+   * A pantalla completa, el botón pulsado se va con su aviso, y el foco no se pierde: pasa a la tecla
+   * de reproducir, que está a la vista. Así valen también los atajos que se acaban de leer. Si antes
+   * de recuperar hay que confirmarlo, no: es de «Cancelar».
+   */
+  protected keepFocus(): void {
+    if (document.fullscreenElement && !this.store.confirmRecover()) this.focusPlay();
   }
 
   /** «Recargar», con lo que haya en las capas ya autoguardado. Si no se puede guardar, no recarga. */
@@ -366,13 +520,21 @@ export class InstrumentNotices {
   /** «Ahora no»: el aviso se va y el foco pasa a la tecla de reproducir, para no perderse. */
   protected postponeUpdate(): void {
     this.offline.postpone();
-    const instrument = this.host.nativeElement.parentElement;
-    if (instrument) focusControl(instrument, 'play');
+    this.focusPlay();
   }
 
   /** La guía, otra vez: la chuleta se cierra y el foco pasa a ella. */
   protected openGuide(): void {
-    this.closeHelp();
+    this.toggleHelp();
     this.guide.restart();
+  }
+
+  private toggleHelp(): void {
+    this.store.input({ type: 'toggle-help' });
+  }
+
+  private focusPlay(): void {
+    const instrument = this.host.nativeElement.parentElement;
+    if (instrument) focusControl(instrument, 'play');
   }
 }

@@ -75,14 +75,15 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--color-accent` #2544db | `--color-bg` #eee9dc | ✅ 5,92:1 | 3,00:1 | Botón principal frente al fondo (WCAG 1.4.11) |
 | `--color-accent` #2544db | `--color-surface-soft` #eae5d9 | ✅ 5,71:1 | 3,00:1 | Botón principal frente a los controles |
 | `--color-accent` #2544db | `--color-surface` #e4dfd1 | ✅ 5,39:1 | 3,00:1 | Botón principal frente a la ficha |
+| `--color-accent` #2544db | `--color-cream` #f4f0e6 | ✅ 6,30:1 | 3,00:1 | Botón principal de los avisos a pantalla completa |
 | `--color-cream` #f4f0e6 | `--color-accent` #2544db | ✅ 6,30:1 | 3,00:1 | Botón crema del cierre frente al cobalto |
-| `--color-ink` #20201e | `--color-cream` #f4f0e6 | ✅ 14,34:1 | 7,00:1 | Texto del botón crema del cierre y de la lista de canciones |
-| `--color-ink-muted` #5c5a52 | `--color-cream` #f4f0e6 | ✅ 6,07:1 | 4,50:1 | Texto secundario de la lista de canciones |
+| `--color-ink` #20201e | `--color-cream` #f4f0e6 | ✅ 14,34:1 | 7,00:1 | Texto del botón crema del cierre, de la lista de canciones y de los avisos a pantalla completa |
+| `--color-ink-muted` #5c5a52 | `--color-cream` #f4f0e6 | ✅ 6,07:1 | 4,50:1 | Texto secundario de la lista de canciones y de los avisos a pantalla completa |
 | `--color-focus` #2544db | `--color-bg` #eee9dc | ✅ 5,92:1 | 3,00:1 | Anillo de foco |
 | `--color-focus` #2544db | `--color-surface-soft` #eae5d9 | ✅ 5,71:1 | 3,00:1 | Anillo de foco en los controles |
 | `--color-focus` #2544db | `--color-surface` #e4dfd1 | ✅ 5,39:1 | 3,00:1 | Anillo de foco en la ficha |
 | `--color-focus` #2544db | `--color-surface-2` #dad4c4 | ✅ 4,85:1 | 3,00:1 | Anillo de foco en los detalles |
-| `--color-focus` #2544db | `--color-cream` #f4f0e6 | ✅ 6,30:1 | 3,00:1 | Anillo de foco en la lista de canciones |
+| `--color-focus` #2544db | `--color-cream` #f4f0e6 | ✅ 6,30:1 | 3,00:1 | Anillo de foco en la lista de canciones y en los avisos a pantalla completa |
 | `--color-focus-on-dark` #f4f0e6 | `--color-accent` #2544db | ✅ 6,30:1 | 3,00:1 | Anillo de foco sobre el cobalto (el cierre) |
 | `--color-focus-on-dark` #f4f0e6 | `--color-deep` #093670 | ✅ 10,41:1 | 3,00:1 | Anillo de foco sobre la banda azul |
 | `--color-focus-on-dark` #f4f0e6 | `--color-night` #130e09 | ✅ 16,86:1 | 3,00:1 | Anillo de foco sobre la noche |
@@ -95,6 +96,7 @@ Generada con `node scripts/contrast.mjs` a partir de `tokens.css`; `scripts/cont
 | `--color-ink-faint` #77716a | `--color-surface-2` #dad4c4 | ✅ 3,26:1 | 3,00:1 | Borde de los controles en los detalles |
 | `--color-error` #a3271d | `--color-bg` #eee9dc | ✅ 6,05:1 | 4,50:1 | Mensajes de error |
 | `--color-error` #a3271d | `--color-surface` #e4dfd1 | ✅ 5,51:1 | 4,50:1 | Mensajes de error en paneles |
+| `--color-error` #a3271d | `--color-cream` #f4f0e6 | ✅ 6,44:1 | 4,50:1 | Mensajes de error a pantalla completa |
 | `--color-warning` #765300 | `--color-bg` #eee9dc | ✅ 5,76:1 | 4,50:1 | Avisos |
 | `--color-warning` #765300 | `--color-surface` #e4dfd1 | ✅ 5,24:1 | 4,50:1 | Avisos en paneles |
 | `--color-on-deep` #f4f0e6 | `--color-deep` #093670 | ✅ 10,41:1 | 7,00:1 | Texto de la banda azul |
@@ -186,7 +188,7 @@ Base de 4 px (`--space-1` 4 px … `--space-10` 128 px). Una sola retícula: `.w
 |---|---|---|
 | `--radius-pill` | `999px` | Fichas, conmutadores y los botones de escuchar |
 | `--radius-panel` | `0` | Botones rectangulares, paneles y bandas: esquinas rectas, como la maqueta |
-| `--shadow-float` | `0 0.5rem 3rem`, tinta al 35 % | Lo que flota de verdad sobre la página: la lista de canciones. Nada en reposo lleva sombra |
+| `--shadow-float` | `0 0.5rem 3rem`, tinta al 35 % | Lo que flota de verdad sobre lo demás: la lista de canciones y, a pantalla completa, los avisos. Nada en reposo lleva sombra |
 | `--focus-width` / `--focus-offset` | `3px` / `3px` | Foco visible con teclado (`:focus-visible`): cobalto sobre lo claro, crema sobre lo oscuro |
 | `--target-min` | `2.75rem` (44 px) | Altura mínima de todo lo que se pulsa |
 | `--duration-fast` / `--duration` / `--duration-slow` | 150 / 200 / 400 ms | Respuesta de los controles y transiciones |
@@ -203,7 +205,7 @@ Base de 4 px (`--space-1` 4 px … `--space-10` 128 px). Una sola retícula: `.w
 
 **Contraste forzado** (`forced-colors`, los temas de contraste de Windows; fase 13). El modo pone sus colores y quita fondos, degradados y sombras, así que nada puede depender solo de ellos:
 
-- Lo que no tiene filo propio lleva uno de 1 px: los botones, las teclas (`kbd`), la barra de encuadres y las etiquetas de los iconos.
+- Lo que no tiene filo propio lleva uno de 1 px: los botones, las teclas (`kbd`), la barra de encuadres, las etiquetas de los iconos y, a pantalla completa, la hoja de los avisos.
 - Lo pulsado o elegido va en `SelectedItem`, y el foco y el control de la guía, en `Highlight`. Donde el fondo es del sistema, `forced-color-adjust: none`: si no, Chromium pinta un recuadro detrás del texto y puede taparlo.
 - El plato HTML se dibuja a línea (§7.1), y las ondas de la anatomía y el sello, con el color del texto. El 3D y las imágenes no cambian: son imágenes.
 
@@ -230,7 +232,8 @@ Los compartidos, en `src/styles/base.css`; el armazón (cabecera y pie), en `src
 | **Saltar al contenido** (`.skip-link`) | Píldora de tinta. Su `href` lleva la ruta actual (`/ruta#contenido`). |
 | **Tecla** (`kbd`) | Plex Mono sobre `--color-surface-2`. |
 | **Etiqueta de un icono** (`.toggle__tip`) | El nombre de un botón de icono, en crema sobre tinta, al pasar el puntero o con el foco del teclado. Aguanta que el puntero pase a ella y se cierra con Escape sin mover nada (WCAG 1.4.13; `core/icon-tips.ts`). No tapa ningún otro botón: sale por encima, y por debajo donde encima hay más botones (la cabecera y la barra del instrumento en tres filas). |
-| **Avisos del instrumento** (`InstrumentNotices`) | Debajo de la barra, nunca encima de un control. Los errores, en una línea; recuperar la sesión, la chuleta de atajos y «Hay una versión nueva» (fase 13, con «Recargar» y «Ahora no»), en un panel sobre `--color-surface`. El de la versión no sale mientras se graba o se guarda, y espera a que se responda al de la sesión anterior. |
+| **Avisos del instrumento** (`InstrumentNotices`) | En la página, debajo de la barra y nunca encima de un control. Los errores, en una línea; recuperar la sesión, la chuleta de atajos y «Hay una versión nueva» (fase 13, con «Recargar» y «Ahora no»), en un panel sobre `--color-surface`. El de la versión no sale mientras se graba o se guarda, y espera a que se responda al de la sesión anterior. |
+| **Los mismos avisos, a pantalla completa** | En una hoja crema con sombra, como la lista de canciones, que nunca pisa el aparato ni mueve nada. En una pantalla ancha, a la derecha del aparato, sin tapar ningún botón; en una tableta tumbada, lo corto, en la esquina; en un móvil tumbado, en la columna de la barra; y en lo demás, abajo y a todo lo ancho. Si no cabe debajo de la barra, la tapa: se destapa al desplazarse y al llegar a ella con el foco. Al contestar, el foco pasa a «Reproducir». El aviso de que la sesión se autoguarda, que está siempre, ahí no sale. |
 
 ---
 

@@ -186,7 +186,10 @@
   --radius-panel: 0;
   --radius-s: 0.5rem;
   --radius-xs: 0.1875rem;
-  /* Lo que flota sobre la página (la lista de canciones): lo único con sombra. */
+  /*
+   * Lo que flota sobre lo demás (la lista de canciones y, a pantalla completa, los avisos): lo único
+   * con sombra.
+   */
   --shadow-float: 0 0.5rem 3rem rgb(32 32 30 / 0.35);
   --focus-width: 3px;
   --focus-ring: var(--focus-width) solid var(--color-focus);

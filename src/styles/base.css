@@ -223,6 +223,14 @@ kbd {
   outline: none;
 }
 
+/*
+ * A pantalla completa, los avisos (InstrumentNotices) pueden tapar la guía y la barra del 3D: al
+ * llegar el foco a uno de sus botones, se desplaza hasta que se ve entero.
+ */
+:fullscreen :is(trn-first-loop, trn-stage-toolbar) button {
+  scroll-margin-block-end: var(--notices-room);
+}
+
 /* --- Saltar al contenido --- */
 .skip-link {
   position: absolute;

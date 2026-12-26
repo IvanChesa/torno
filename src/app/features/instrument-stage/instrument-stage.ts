@@ -116,8 +116,8 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
   // Ya tiene sus datos: `@defer` lo inserta un tic antes (la reserva de la portada, HomePage).
   host: { '[attr.data-llegado]': "''" },
   template: `
-    <trn-instrument-shell>
-      <div class="frame" #frame [class.has-guide]="guide.open()">
+    <trn-instrument-shell [class.has-guide]="guide.open()">
+      <div class="frame" #frame>
         <div
           class="stage3d"
           #box
@@ -224,9 +224,10 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
      * La caja del póster, del lienzo y de los controles: la misma que la del marcador de la
      * portada. En el escritorio, 5:4 y nunca más alta que la pantalla (con la lectura y la barra
      * debajo), pero no más pequeña que --stage-min-width; en el móvil, cuadrada, de borde a borde
-     * (su encuadre, con las zonas de 44 px) y tampoco más alta que la pantalla.
+     * (su encuadre, con las zonas de 44 px) y tampoco más alta que la pantalla. Las medidas van en el
+     * bloque entero, y no en el marco: a pantalla completa, los avisos se colocan con ellas.
      */
-    .frame {
+    trn-instrument-shell {
       --stage-width: min(100%, max(var(--stage-min-width), (100svh - 16rem) * 1.25));
       /* Lo que la caja se puede salir por los lados, hasta el borde, y el alto que tiene. */
       --stage-edge: var(--page-margin);
@@ -251,28 +252,51 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
     }
 
     /*
-     * En pantalla completa se ve todo a la vez: la caja deja sitio a la lectura, a la guía si está
-     * abierta y a la barra (revisión de la fase 8, #5), y en una pantalla de pie casi cuadrada
-     * (600 × 800) mide algo menos que en la página, donde la barra queda más abajo. Nunca menos de
-     * --stage-min-width: si no cabe todo (una pantalla muy baja), se desplaza.
+     * A pantalla completa va el bloque entero, con sus avisos (InstrumentNotices): con solo el marco,
+     * como hasta la 1.3.0, se quedaban tapados en la página. Se ve todo a la vez, centrado: la caja
+     * deja sitio a la lectura, a la guía si está abierta y a la barra (revisión de la fase 8, #5), y en
+     * una pantalla de pie casi cuadrada (600 × 800) mide algo menos que en la página, donde la barra
+     * queda más abajo. Nunca menos de --stage-min-width: si no cabe todo (una pantalla muy baja), se
+     * desplaza.
+     *
+     * Los avisos van detrás, en lo que queda libre, y no mueven nada: el sitio de lo demás sale de
+     * estas medidas (--stage-top), no de lo que ocupen ellos. Si no caben, suben y tapan la barra, pero
+     * nunca la caja (--notices-room).
      */
-    .frame:fullscreen {
+    trn-instrument-shell:fullscreen {
       --stage-edge: var(--space-4);
-      --stage-room: calc(
-        100dvh - 2 * var(--space-4) - 2 *
-          var(--space-2) - var(--stage-reading-height) - var(--stage-guide-room, 0px) - var(
-            --stage-toolbar-height
-          )
+      --stage-under: calc(
+        2 * var(--space-2) + var(--stage-reading-height) + var(--stage-guide-room, 0px) +
+          var(--stage-toolbar-height)
       );
-      --stage-width: min(100%, max(var(--stage-min-width), var(--stage-room) * 1.25));
-      align-content: center;
-      align-content: safe center;
+      --stage-room: calc(100dvh - 2 * var(--space-4) - var(--stage-under));
+      --stage-width: min(
+        100vw - 2 * var(--stage-edge),
+        max(var(--stage-min-width), var(--stage-room) * 1.25)
+      );
+      --stage-height: calc(var(--stage-width) * 0.8);
+      --stage-top: max(var(--space-4), (100dvh - var(--stage-height) - var(--stage-under)) / 2);
+      --notices-room: max(9rem, 100dvh - var(--stage-top) - var(--stage-height) - var(--space-2));
+      display: flex;
+      flex-direction: column;
+      gap: 0;
       overflow: hidden auto;
-      padding: var(--space-4);
       background: var(--color-bg);
     }
 
-    .frame.has-guide {
+    /* Tan ancho como la pantalla: si sale una barra de desplazamiento, va encima y no mueve nada. */
+    trn-instrument-shell:fullscreen .frame {
+      inline-size: 100vw;
+      padding: var(--stage-top) var(--space-4) var(--space-2);
+    }
+
+    @media (max-width: 47.99rem) {
+      trn-instrument-shell:fullscreen {
+        --stage-height: min(100vw, max(var(--stage-min-width), var(--stage-room)));
+      }
+    }
+
+    .has-guide {
       --stage-guide-room: calc(var(--stage-guide-height) + var(--space-2));
     }
 
@@ -337,12 +361,15 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
      * izquierda; y con menos de 40 rem no caben las dos cosas: como el móvil de pie.
      */
     @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
-      .frame,
-      .frame:fullscreen {
+      trn-instrument-shell,
+      trn-instrument-shell:fullscreen {
         --stage-width: min(
           var(--stage-beside),
           max(var(--stage-min-width), var(--stage-room) * 1.25)
         );
+      }
+
+      .frame {
         grid-template-columns: auto minmax(0, 1fr);
         grid-template-rows: auto 1fr;
         justify-items: start;
@@ -364,7 +391,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
         grid-column: 2;
       }
 
-      .frame.has-guide {
+      .has-guide .frame {
         grid-template-rows: auto auto 1fr;
       }
 
@@ -376,11 +403,22 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
         justify-items: start;
       }
 
-      /* En pantalla completa, el mismo reparto, sin los márgenes de la página y centrado. */
-      .frame:fullscreen {
+      /*
+       * En pantalla completa, el mismo reparto, sin los márgenes de la página y centrado. Los avisos
+       * van en la columna de la barra, debajo de ella y como mucho hasta la lectura.
+       */
+      trn-instrument-shell:fullscreen {
         --stage-beside: calc(100vw - var(--stage-edge) - var(--stage-side-width) - var(--space-4));
         --stage-room: calc(100dvh - 2 * var(--space-4));
-        padding-block-start: max(var(--space-4), 50dvh - var(--stage-width) * 0.4);
+        --stage-height: calc(var(--stage-width) * 0.8);
+        --stage-top: max(var(--space-4), 50dvh - var(--stage-height) / 2);
+        --notices-room: calc(
+          100dvh - var(--stage-top) - var(--stage-reading-height) - var(--space-2)
+        );
+      }
+
+      trn-instrument-shell:fullscreen .frame {
+        margin-block-end: min(0px, var(--stage-under) - var(--stage-height) - var(--space-2));
       }
     }
 
@@ -412,6 +450,10 @@ export class InstrumentStage {
   private spotlightSerial = 0;
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
   private readonly frameRef = viewChild<ElementRef<HTMLElement>>('frame');
+  /** Lo que va a pantalla completa: el instrumento con sus avisos. */
+  private readonly shell = viewChild<InstrumentShell, ElementRef<HTMLElement>>(InstrumentShell, {
+    read: ElementRef,
+  });
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly controls = viewChild(StageControls);
   private readonly toolbar = viewChild(StageToolbar);
@@ -595,7 +637,7 @@ export class InstrumentStage {
         },
       );
       const onFullscreen = () =>
-        this.fullscreen.set(document.fullscreenElement === this.frameRef()?.nativeElement);
+        this.fullscreen.set(document.fullscreenElement === this.shell()?.nativeElement);
       document.addEventListener('fullscreenchange', onFullscreen);
       destroyRef.onDestroy(() => document.removeEventListener('fullscreenchange', onFullscreen));
       // El plazo del contexto perdido solo corre con la página a la vista (revisión, #4).
@@ -833,10 +875,10 @@ export class InstrumentStage {
   }
 
   protected toggleFullscreen(): void {
-    const frame = this.frameRef()?.nativeElement;
-    if (!frame) return;
+    const shell = this.shell()?.nativeElement;
+    if (!shell) return;
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void frame.requestFullscreen().catch(() => undefined);
+    else void shell.requestFullscreen().catch(() => undefined);
   }
 
   // --- Controles y anillo ----------------------------------------------------------------------
