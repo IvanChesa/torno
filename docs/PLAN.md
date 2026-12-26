@@ -748,6 +748,7 @@ Reglas:
 4. Más colecciones de sonidos y edición de patrones.
 5. Ficha del proyecto en ivanchesa.com (en su propio repo).
 6. Los tramos de los perfiles y de los biseles del modelo, escalados con la calidad, como ya se hace con los radiales, si la prueba 15 en móviles sale justa (revisión de la fase 10, #9).
+7. Entre 900 y 1023 px de ancho y con un equipo lento, la portada se mueve un poco en algunas cargas (CLS de más de 0,05 en 5 de 72 con la CPU frenada ×4; en la 1.2.1, 7 de 72). La fase 12 propone alinear arriba las dos columnas a esos anchos.
 
 Hechas y fuera de la lista, con el número que tenían: en la fase 11, la 9 (el espejo de la pantalla en el móvil), la 10 (el foco del plato HTML) y la 12 (las capturas, en JPEG); en la fase 13, la 5 (instalable y sin conexión), la 7 (`forced-colors`) y la 8 (el diagrama de las capas, que con «Marfil» ya no depende del color). La 6 de antes es ahora la 5, y la 11, la 6.
 

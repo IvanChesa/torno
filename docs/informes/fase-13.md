@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
 - **Fecha:** del 2026-12-22 al 2026-12-24
-- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). Sin fusionar en `main`: falta el OK de Iván (§9)
+- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). Se fusionan en `main` el 26-12 como 1.3.0, con el OK de Iván para la vista previa; la etiqueta espera a la prueba 30 (§9)
 
 ## 0. Plan de la fase
 
@@ -360,7 +360,14 @@ La fase 12 terminó el 24-12 (`fase-12-canciones`, `9d7b019`, y dos commits más
 
 **Tres cifras van justas:** el JS inicial de `/` (avisa en 330 kB), la primera visita con el 3D y el *worker* de exportación (0,1 kB). Lo próximo que se añada ahí tendrá que quitar algo antes.
 
-El salto de la portada a unos 950 px que la revisión encontró en la 12 (0,09–0,13 en once de doce cargas) no sale con las dos juntas: 0 en las doce de 940×900 y 960×900. **No se ha repetido con la CPU frenada ×4,** que es donde la 12 vio otro, que ya estaba en la 1.2.1: 0,09 en 9 de 70 cargas, entre 900 y 1023 px (su informe). Lighthouse tampoco se ha repetido: lo dirá el primer CI.
+El salto de la portada a unos 950 px que la revisión encontró en la 12 (0,09–0,13 en once de doce cargas) no sale con las dos juntas: 0 en las doce de 940×900 y 960×900. Con la CPU frenada ×4 hay otro, que ya estaba en la 1.2.1, entre 900 y 1023 px. Lo ha medido la sesión de estrategia, en frío y alternando los dos builds: pasan de 0,05 siete de 72 cargas en la 1.2.1 y cinco de 72 aquí. No empeora; va al backlog (PLAN §9).
+
+**La revisión de las dos juntas** (sesión de estrategia, sobre `35e8049`): sin hallazgos que corregir. Lint, las 1234 + 6 + 186 pruebas y los presupuestos, en verde. Del e2e pasan las 342; en su primera tanda fallaron nueve por tiempo, con el equipo ocupado por otra sesión, y pasaron al repetirlas. En el navegador: una canción, la guía hasta el quinto paso, «Controles», el móvil y recuperar la sesión con su canción.
+
+**El CI de la rama** (runs 51986499650 y 51989164483, 26-12). Lighthouse móvil en el CI (mediana de tres): `/` 99 · 100 · 100 con LCP de 1,86 s y `/sobre-el-proyecto` 99 · 100 · 100 con LCP de 1,83 s. En el primero fallaron tres cosas, y ninguna era de la web:
+- **Las referencias visuales.** Faltaban las ocho borradas a propósito, y cambia una más, «Detalles» en el móvil: es la misma sección, corrida una fracción de píxel, porque la guía de encima tiene ahora diez entradas. Las nueve las ha escrito el CI y están miradas.
+- **La prueba sin conexión** pasaba de su tope de tres minutos con el 3D por software. Ahora son dos: en una llega el 3D, se recupera la sesión y suena; en la otra se graba, en el plato.
+- **«Controles» a pantalla completa:** una sola captura pasaba de los 5 s de espera. La espera es ahora de 30, con la misma comprobación.
 
 Con la guía, la lista de canciones y una canción puesta, nada se pisa ni se sale en siete ventanas, de 320×568 a 1440×900.
 
@@ -392,8 +399,9 @@ En `docs/informes/img/fase-13/`:
 También en `docs/PENDIENTES.md`.
 - **Decidido por Iván (23-12): sale junto con la fase 12, en una sola versión.** A «¿Publicamos ya la fase 13 como 1.3.0?» respondió «Con la 12». El orden:
   1. ~~Juntar las dos ramas y probarlas enteras.~~ Hecho el 24-12 (§6).
-  2. **TODO(ivan): el OK para fusionar y publicar las dos.**
-  3. Con él: subir la rama y su primer CI, con las referencias visuales; `main`; la vista previa, con la prueba 30, los fps y las canciones en el iPhone; y la etiqueta `v1.3.0`.
+  2. ~~El OK para fusionar y subirlas a la vista previa.~~ «Sí, súbela a pruebas» (Iván, 26-12).
+  3. **TODO(ivan): en la vista previa,** la prueba 30, los fps y las canciones en un iPhone.
+  4. **TODO(ivan): el OK para publicar.** Con él, la etiqueta `v1.3.0`, en el mismo commit que se haya probado.
 - **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`, también la frase del brazo con una canción puesta), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
 - **TODO(ivan): en tus móviles**, las pruebas 27 a 30 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno, abrirlo en modo avión y que el aparato se vea siempre), y otra vez la 20 (el vinilo, negro). **La 30, en el iPhone y en la vista previa, es condición para poner la etiqueta,** y con ella los FPS (la 15).
 - **El primer CI**, al subir la rama, fallará a propósito: hay ocho referencias visuales borradas porque cambian entre las dos fases (la guía y la ficha de la portada y el 3D, en escritorio y en móvil, el plato y «Sobre el proyecto»). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera lo mismo o, como mucho, una décima más (§6).
