@@ -1,8 +1,8 @@
 # Informe: Fase 12 (canciones)
 
-- **Rama:** `fase-12-canciones` (desde `de6804e`; lleva dentro el `main` de la 1.2.1, `548cf0a`), solo en local: **sin fusionar, sin push y sin etiqueta**
-- **Fecha:** del 22 al 24-12-2026
-- **Estado:** terminada, revisada y con la revisión corregida. Parada prevista: espera el OK de Iván para fusionar
+- **Rama:** `fase-12-canciones` (desde `de6804e`; lleva dentro el `main` de la 1.2.1, `548cf0a`). Llegó a `main` dentro de `fase-13-mejoras`, en la fusión `36f43ed`
+- **Fecha:** del 22 al 24-12-2026; publicada el 26-12-2026
+- **Estado:** terminada, revisada y con la revisión corregida. **Publicada el 26-12 en la 1.3.0,** junto con la fase 13 ([su informe](fase-13.md), §6, «La publicación»)
 
 ## 0. Plan de la fase
 
@@ -295,11 +295,11 @@ Ninguna.
 
 También en `docs/PENDIENTES.md`, «Fase 12».
 
-- **El OK para fusionar.** Sale junto con la fase 13, en una sola versión, la 1.3.0: lo decidió Iván el 23-12 y está apuntado en la rama de aquella, que es la que las junta.
+- ~~El OK para fusionar.~~ Publicada el 26-12. Sale junto con la fase 13, en una sola versión, la 1.3.0: lo decidió Iván el 23-12 y está apuntado en la rama de aquella, que es la que las junta.
 - **Probarlo en un iPhone o un Mac con Safari y en un Android:** poner una incluida, poner un MP3 y un M4A, arrastrar el disco y grabar encima con auriculares. Es lo único de la fase que no he podido comprobar.
 - **Los textos nuevos** (`reviewed: false`): la lista y los avisos, el menú CANCIÓN, la guía, las preguntas, los créditos y la ficha técnica.
 - **Los créditos de las tres originales** dicen «de Torno», sin nombre de compositor. Si Iván prefiere otra fórmula, es una frase en `about.content.ts`, otra en `faq.content.ts` y otra en el README.
-- **El primer CI de la rama fallará a propósito.** He borrado las ocho referencias visuales que cambian (`instrumento3d-*`, `portada-plato-escritorio`, `seccion-guia-*`, `seccion-ficha-*` y `sobre-el-proyecto-escritorio`), porque solo valen las que escribe el CI en Linux. Las deja en el artefacto «referencias-visuales»: se miran y se suben.
+- ~~El primer CI de la rama fallará a propósito.~~ Hecho el 26-12, con las dos fases juntas (informe de la 13, §6). He borrado las ocho referencias visuales que cambian (`instrumento3d-*`, `portada-plato-escritorio`, `seccion-guia-*`, `seccion-ficha-*` y `sobre-el-proyecto-escritorio`), porque solo valen las que escribe el CI en Linux. Las deja en el artefacto «referencias-visuales»: se miran y se suben.
 - **Juntar las dos fases.** La sesión de la fase 13 ya lo probó en una copia con esta rama a medias (su informe, §6): ocho conflictos y seis retoques en pruebas. Repetido el 24-12 con esta rama terminada: chocan los mismos y uno más, `instrument-stage.ts` (la lista de `imports`; vale la de la fase 13, que ya los lleva todos). Los retoques son los mismos, y con ellos pasan los tipos, las 481 pruebas de Node del instrumento, la escena y los scripts y las 185 de Angular. El navegador y los presupuestos, con las dos juntas, los vuelve a pasar ella.
 
 ## 10. Propuestas de cambio al plan

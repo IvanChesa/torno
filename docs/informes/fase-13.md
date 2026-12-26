@@ -1,8 +1,8 @@
 # Informe: Fase 13 (mejoras)
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
-- **Fecha:** del 2026-12-22 al 2026-12-24
-- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). Se fusionan en `main` el 26-12 como 1.3.0, con el OK de Iván para la vista previa; la etiqueta espera a la prueba 30 (§9)
+- **Fecha:** del 2026-12-22 al 2026-12-24; publicada el 2026-12-26
+- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). **Publicadas las dos el 26-12 como 1.3.0,** con el OK de Iván: fusión y etiqueta `v1.3.0` en `36f43ed` (§6, «La publicación»)
 
 ## 0. Plan de la fase
 
@@ -371,6 +371,16 @@ El salto de la portada a unos 950 px que la revisión encontró en la 12 (0,09�
 
 Con la guía, la lista de canciones y una canción puesta, nada se pisa ni se sale en siete ventanas, de 320×568 a 1440×900.
 
+### La publicación de la 1.3.0 (26-12)
+
+Dos OK de Iván, los dos del 26-12: «Sí, súbela a pruebas», para `main` y la vista previa; y «Bien, publícala», a la pregunta «¿Cómo ha ido la prueba en el iPhone?», para la etiqueta.
+
+- **`main`:** la fusión de `fase-13-mejoras`, con `--no-ff`, en `36f43ed`. La etiqueta `v1.3.0` está en ese mismo commit, el que Iván tenía en la vista previa.
+- **En verde:** el CI de `main` ([run 51990929477](https://github.com/IvanChesa/torno/actions/runs/51990929477)), staging ([run 51992821448](https://github.com/IvanChesa/torno/actions/runs/51992821448)) y producción ([run 51998918451](https://github.com/IvanChesa/torno/actions/runs/51998918451)).
+- **Lo que se sirve es lo que probó el CI:** con `verify-pages` y el build del CI de `main`, 85 comprobaciones de 85 en la vista previa y 84 de 84 en torno.ivanchesa.com.
+- **En Chrome:** en la vista previa, en escritorio y con un móvil simulado, llega el 3D, sale la guía, Candil suena y no hay errores. En producción lo ha mirado la sesión de estrategia: llega el 3D, sale la guía, está «Poner una canción» y no hay errores.
+- **En el iPhone,** la respuesta de Iván es la de arriba, sin más datos: ni fps, ni modelo, ni versión de iOS. De las pruebas 27 a 29 y de Android no ha dicho nada (§9).
+
 ## 7. Capturas
 
 En `docs/informes/img/fase-13/`:
@@ -400,21 +410,21 @@ También en `docs/PENDIENTES.md`.
 - **Decidido por Iván (23-12): sale junto con la fase 12, en una sola versión.** A «¿Publicamos ya la fase 13 como 1.3.0?» respondió «Con la 12». El orden:
   1. ~~Juntar las dos ramas y probarlas enteras.~~ Hecho el 24-12 (§6).
   2. ~~El OK para fusionar y subirlas a la vista previa.~~ «Sí, súbela a pruebas» (Iván, 26-12).
-  3. **TODO(ivan): en la vista previa,** la prueba 30, los fps y las canciones en un iPhone.
-  4. **TODO(ivan): el OK para publicar.** Con él, la etiqueta `v1.3.0`, en el mismo commit que se haya probado.
+  3. ~~En la vista previa, la prueba 30 en un iPhone.~~ «Bien, publícala» (Iván, 26-12). Los fps, sin dato, y de las canciones no ha dicho nada aparte.
+  4. ~~El OK para publicar.~~ La misma respuesta. Etiqueta `v1.3.0` en `36f43ed`, el commit de la vista previa.
 - **TODO(ivan): los textos nuevos**, con `reviewed: false`: la guía (`first-loop.content.ts`, también la frase del brazo con una canción puesta), el aviso de versión nueva (`update.content.ts`) y dos preguntas de la portada (`faq.content.ts`).
-- **TODO(ivan): en tus móviles**, las pruebas 27 a 30 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno, abrirlo en modo avión y que el aparato se vea siempre), y otra vez la 20 (el vinilo, negro). **La 30, en el iPhone y en la vista previa, es condición para poner la etiqueta,** y con ella los FPS (la 15).
-- **El primer CI**, al subir la rama, fallará a propósito: hay ocho referencias visuales borradas porque cambian entre las dos fases (la guía y la ficha de la portada y el 3D, en escritorio y en móvil, el plato y «Sobre el proyecto»). El CI las escribe, se miran y se suben. Y el LCP de `/`: 2,03 s en `main`, y con la rama se espera lo mismo o, como mucho, una décima más (§6).
-- **Safari de verdad, sin comprobar.** El 3D se pinta ahora en un lienzo sin `antialias` en todos los dispositivos. **En el iPhone es nuevo:** va en el nivel bajo, a 1,25×, y ahí la 1.2.1 usaba el `antialias` del lienzo, así que las pruebas de noviembre no valen para esto (revisión, #8).
+- **TODO(ivan): en tus móviles**, las pruebas 27 a 29 de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno y abrirlo en modo avión), la 30 en un Android, y otra vez la 20 (el vinilo, negro). Los FPS (la 15), sin dato en ningún móvil. Ya valen en la web publicada.
+- ~~El primer CI.~~ Hecho el 26-12 (§6): nueve referencias visuales, no ocho, y el LCP de `/`, 1,86 s (2,03 en la 1.2.1).
+- **Safari de verdad:** Iván lo ha probado en su iPhone el 26-12 y ha dicho «Bien», sin cifras. Aquí no se puede comprobar. El 3D se pinta ahora en un lienzo sin `antialias` en todos los dispositivos. **En el iPhone es nuevo:** va en el nivel bajo, a 1,25×, y ahí la 1.2.1 usaba el `antialias` del lienzo, así que las pruebas de noviembre no valen para esto (revisión, #8).
   - El WebKit de Playwright para Windows enseña esos lienzos con un fotograma de retraso: el aparato sale en blanco hasta que algo se mueve. Le pasa a una página mínima sin `three`, y a la 1.2.1 a 2×. Lo que se pinta en el lienzo es lo mismo que en Chrome (error medio de 0,5 sobre 255).
   - Según el código de WebKit, el fallo es de la parte que usan Windows y Linux, y se corrigió el 1 de octubre. Safari usa otra que no lo tiene. Pero eso es leerlo, no verlo: por eso la prueba 30.
-  - Si en el iPhone saliera en blanco, hay un arreglo de una línea: `preserveDrawingBuffer: true` al crear el contexto (`scene/engine.ts`). En ese WebKit lo arregla, y en este equipo no cuesta FPS.
+  - Si en algún iPhone saliera en blanco, hay un arreglo de una línea: `preserveDrawingBuffer: true` al crear el contexto (`scene/engine.ts`). En ese WebKit lo arregla, y en este equipo no cuesta FPS.
 - **A pantalla completa no se ven la chuleta de «Atajos» ni los avisos.** Ya pasaba en la versión publicada. No se ha tocado: §10.
 - **«Capas», en el escritorio, sigue siendo un primer plano que el lienzo corta** por la izquierda, por la derecha y por abajo. El encuadre es el de la 1.2.1, sin ningún cambio. Se vio al arreglar «Controles» y no se ha tocado: si también ahí parece un fallo, es otra decisión.
 
 ## 10. Propuestas de cambio al plan
 
-- **La versión: 1.3.0, una sola para las dos fases** (Iván, 23-12). El plan guardaba la 1.4.0 para la segunda (§6, «En paralelo»). El `CHANGELOG` ya tiene una sola entrada para las dos, «[Sin publicar]»: al publicar se le pone el número y la fecha.
+- **La versión: 1.3.0, una sola para las dos fases** (Iván, 23-12). El plan guardaba la 1.4.0 para la segunda (§6, «En paralelo»). El `CHANGELOG` tiene una sola entrada para las dos.
 - **La chuleta y los avisos a pantalla completa:** una tarea corta, aparte. Hoy van fuera del bloque que se pone a pantalla completa. No toca el audio, pero sí archivos que también lleva la fase 12: mejor después de fusionar las dos.
 - **Un matiz en §5:** donde dice «0 peticiones de red al grabar, guardar o exportar (e2e)», añadir «con la web ya guardada». En la primera visita, la copia para tocar sin red puede bajarse durante una toma (§4).
 
