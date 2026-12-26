@@ -116,7 +116,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
   // Ya tiene sus datos: `@defer` lo inserta un tic antes (la reserva de la portada, HomePage).
   host: { '[attr.data-llegado]': "''" },
   template: `
-    <trn-instrument-shell [class.has-guide]="guide.open()">
+    <trn-instrument-shell [class.has-guide]="guide.open()" (focusLost)="onFocusLost()">
       <div class="frame" #frame>
         <div
           class="stage3d"
@@ -261,7 +261,8 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
      *
      * Los avisos van detrás, en lo que queda libre, y no mueven nada: el sitio de lo demás sale de
      * estas medidas (--stage-top), no de lo que ocupen ellos. Si no caben, suben y tapan la barra, pero
-     * nunca la caja (--notices-room).
+     * no la caja (--notices-room). Solo la pisan en una pantalla tan baja que ella sola ya no cabe: ahí
+     * se quedan con 9 rem.
      */
     trn-instrument-shell:fullscreen {
       --stage-edge: var(--space-4);
@@ -848,8 +849,8 @@ export class InstrumentStage {
 
   /**
    * El control enfocado ha dejado de verse (tapado al girar, o fuera del encuadre al cambiar de
-   * tamaño): el foco no se pierde en la página. En la órbita, a la superficie de girar; si no, al
-   * botón del encuadre de la barra.
+   * tamaño), o un aviso se ha ido con el foco y «Reproducir» no se ve: el foco no se pierde en la
+   * página. En la órbita, a la superficie de girar; si no, al botón del encuadre de la barra.
    */
   protected onFocusLost(): void {
     const orbit = this.orbitSurface()?.nativeElement;

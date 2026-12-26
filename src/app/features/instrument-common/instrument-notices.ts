@@ -1,4 +1,13 @@
-import { Component, computed, effect, ElementRef, inject, output, viewChild } from '@angular/core';
+import {
+  afterEveryRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  output,
+  viewChild,
+} from '@angular/core';
 import { OfflineApp } from '../../core/offline-app';
 import { songLength, songName } from '../../instrument';
 import { SESSION_CONTENT, SessionStore } from '../../state';
@@ -16,12 +25,13 @@ import { UPDATE_CONTENT } from './update.content';
  * la versión nueva que se ha publicado con la página abierta (`OfflineApp`) y el aviso de que la
  * sesión se autoguarda en este navegador.
  *
- * Con el 3D a pantalla completa (`InstrumentStage`) salen en una hoja, encima de lo demás, que nunca
- * pisa el aparato ni lo mueve. Son los mismos elementos: ni se copian ni se vuelven a crear, y un
- * lector de pantalla no repite nada. El del autoguardado, que está siempre, ahí no se ve.
+ * Con el 3D a pantalla completa (`InstrumentStage`) salen en una hoja, encima de lo demás, que no pisa
+ * el aparato ni lo mueve. Son los mismos elementos: ni se copian ni se vuelven a crear, y un lector de
+ * pantalla no repite nada. El del autoguardado, que está siempre, ahí no se ve.
  */
 @Component({
   selector: 'trn-instrument-notices',
+  host: { '(focusin)': 'onFocus($event)', '(focusout)': 'onBlur()' },
   template: `
     @if (fatalError(); as error) {
       <p class="notice notice--error">
@@ -31,7 +41,7 @@ import { UPDATE_CONTENT } from './update.content';
             type="button"
             class="button button--secondary"
             data-audio-unlock
-            (click)="store.retry(); keepFocus()"
+            (click)="store.retry()"
           >
             {{ engineText.retry }}
           </button>
@@ -59,16 +69,11 @@ import { UPDATE_CONTENT } from './update.content';
               #cancelRecover
               type="button"
               class="button button--secondary"
-              (click)="store.cancelRecover(); keepFocus()"
+              (click)="store.cancelRecover()"
             >
               {{ recoveryText.cancel }}
             </button>
-            <button
-              type="button"
-              class="button"
-              data-audio-unlock
-              (click)="store.recover(slot); keepFocus()"
-            >
+            <button type="button" class="button" data-audio-unlock (click)="store.recover(slot)">
               {{ recoveryText.confirmRecover }}
             </button>
           </div>
@@ -79,12 +84,7 @@ import { UPDATE_CONTENT } from './update.content';
             <p>{{ recoveryText.waitNote }}</p>
           }
           <div class="actions">
-            <button
-              type="button"
-              class="button"
-              data-audio-unlock
-              (click)="store.recover(); keepFocus()"
-            >
+            <button type="button" class="button" data-audio-unlock (click)="store.recover()">
               {{ recoveryText.recover }}
             </button>
             @if (dates.pending) {
@@ -92,7 +92,7 @@ import { UPDATE_CONTENT } from './update.content';
                 type="button"
                 class="button"
                 data-audio-unlock
-                (click)="store.recover('pending'); keepFocus()"
+                (click)="store.recover('pending')"
               >
                 {{ recoveryText.recoverPending }}
               </button>
@@ -100,7 +100,7 @@ import { UPDATE_CONTENT } from './update.content';
             <button
               type="button"
               class="button button--secondary"
-              (click)="store.discardAutosave(); keepFocus()"
+              (click)="store.discardAutosave()"
             >
               {{ recoveryText.discard }}
             </button>
@@ -362,11 +362,11 @@ import { UPDATE_CONTENT } from './update.content';
 
     :host-context(:fullscreen) dt {
       display: inline-block;
+      margin-inline-end: var(--space-2);
     }
 
     :host-context(:fullscreen) dd {
       display: inline;
-      margin-inline-start: var(--space-2);
     }
 
     /* Una tableta tumbada: lo que no lleva panel cabe en la esquina, al lado de la lectura. */
@@ -419,6 +419,8 @@ import { UPDATE_CONTENT } from './update.content';
 export class InstrumentNotices {
   /** Se ha ido el panel de la canción que falta, y con él, el botón que tenía el foco. */
   readonly songSkipped = output<void>();
+  /** A pantalla completa, un aviso se ha ido con el botón que tenía el foco. */
+  readonly focusLost = output<void>();
 
   protected readonly store = inject(SessionStore);
   protected readonly text = INSTRUMENT_COMMON_CONTENT;
@@ -482,15 +484,52 @@ export class InstrumentNotices {
   private readonly guide = inject(FirstLoopProgress);
   /** «Cancelar», el primero al pedir confirmación: el foco pasa a él (el botón pulsado se ha ido). */
   private readonly cancelRecoverButton = viewChild<ElementRef<HTMLButtonElement>>('cancelRecover');
+  /** El botón que tiene el foco, y su panel. */
+  private focused: { readonly button: Element; readonly panel: Element | null } | null = null;
 
   constructor() {
     effect(() => this.cancelRecoverButton()?.nativeElement.focus());
-    // La hoja de la pantalla completa se desplaza: un aviso nuevo, que va arriba, la lleva allí.
-    effect(() => {
-      if (this.fatalError() || this.statusNotice() || this.store.message()?.tone === 'error') {
-        this.host.nativeElement.scrollTop = 0;
-      }
+    // La hoja de la pantalla completa se desplaza: un aviso nuevo, que va arriba, la lleva allí. Uno
+    // que ya estaba no: el mismo mensaje se vuelve a poner a los 3 s, sin su rótulo de la pantalla.
+    const errorId = computed(() => {
+      const message = this.store.message();
+      return message?.tone === 'error' ? message.id : null;
     });
+    for (const notice of [this.fatalError, this.statusNotice, errorId]) {
+      effect(() => {
+        if (notice() !== null) this.host.nativeElement.scrollTop = 0;
+      });
+    }
+    afterEveryRender(() => this.keepFocus());
+  }
+
+  protected onFocus({ target }: FocusEvent): void {
+    const button = target as Element;
+    this.focused = { button, panel: button.closest('.panel') };
+  }
+
+  /** Si el foco se va a otro sitio, se olvida. Si lo que se va es el botón, no: es de `keepFocus`. */
+  protected onBlur(): void {
+    // Chromium avisa también al quitar el botón, y antes de quitarlo: se mira después.
+    queueMicrotask(() => {
+      const button = this.focused?.button;
+      if (button?.isConnected && button !== document.activeElement) this.focused = null;
+    });
+  }
+
+  /**
+   * A pantalla completa, si un aviso se va con el botón que tenía el foco, el foco no se pierde: pasa
+   * a lo que pregunta ahora su panel (tras «Cancelar») o, si no queda nada, al aparato. Se mira al
+   * acabar de pintar y no al pulsar, porque recuperar tarda y puede no salir.
+   */
+  private keepFocus(): void {
+    if (!this.focused || this.focused.button.isConnected) return;
+    const { panel } = this.focused;
+    this.focused = null;
+    if (!document.fullscreenElement || document.activeElement !== document.body) return;
+    const next = panel?.isConnected ? panel.querySelector('button') : null;
+    if (next) next.focus();
+    else this.focusLost.emit();
   }
 
   protected skipSong(): void {
@@ -499,17 +538,7 @@ export class InstrumentNotices {
   }
 
   protected closeHelp(): void {
-    this.toggleHelp();
-    this.keepFocus();
-  }
-
-  /**
-   * A pantalla completa, el botón pulsado se va con su aviso, y el foco no se pierde: pasa a la tecla
-   * de reproducir, que está a la vista. Así valen también los atajos que se acaban de leer. Si antes
-   * de recuperar hay que confirmarlo, no: es de «Cancelar».
-   */
-  protected keepFocus(): void {
-    if (document.fullscreenElement && !this.store.confirmRecover()) this.focusPlay();
+    this.store.input({ type: 'toggle-help' });
   }
 
   /** «Recargar», con lo que haya en las capas ya autoguardado. Si no se puede guardar, no recarga. */
@@ -520,21 +549,13 @@ export class InstrumentNotices {
   /** «Ahora no»: el aviso se va y el foco pasa a la tecla de reproducir, para no perderse. */
   protected postponeUpdate(): void {
     this.offline.postpone();
-    this.focusPlay();
+    const instrument = this.host.nativeElement.parentElement;
+    if (instrument) focusControl(instrument, 'play');
   }
 
   /** La guía, otra vez: la chuleta se cierra y el foco pasa a ella. */
   protected openGuide(): void {
-    this.toggleHelp();
+    this.closeHelp();
     this.guide.restart();
-  }
-
-  private toggleHelp(): void {
-    this.store.input({ type: 'toggle-help' });
-  }
-
-  private focusPlay(): void {
-    const instrument = this.host.nativeElement.parentElement;
-    if (instrument) focusControl(instrument, 'play');
   }
 }

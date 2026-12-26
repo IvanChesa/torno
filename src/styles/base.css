@@ -224,11 +224,23 @@ kbd {
 }
 
 /*
- * A pantalla completa, los avisos (InstrumentNotices) pueden tapar la guía y la barra del 3D: al
- * llegar el foco a uno de sus botones, se desplaza hasta que se ve entero.
+ * A pantalla completa, los avisos (InstrumentNotices) pueden tapar la guía y la barra del 3D y, si la
+ * pantalla es tan baja que no cabe, el aparato. Mientras haya alguno, al llegar ahí el foco se desplaza
+ * hasta que se ve. La lista de canciones no lo necesita: va por encima de ellos.
  */
-:fullscreen :is(trn-first-loop, trn-stage-toolbar) button {
-  scroll-margin-block-end: var(--notices-room);
+:fullscreen:has(trn-instrument-notices :is(.panel, .notice:not(:empty))) {
+  --notices-cover: var(--notices-room);
+}
+
+:fullscreen :is(trn-first-loop :is(section, button), trn-stage-toolbar button:not([popover] *)) {
+  scroll-margin-block-end: var(--notices-cover, 0px);
+}
+
+/* En el móvil tumbado van al lado del aparato: no lo tapan nunca. */
+@media not ((orientation: landscape) and (max-height: 32rem) and (min-width: 40rem)) {
+  :fullscreen [data-control] {
+    scroll-margin-block-end: var(--notices-cover, 0px);
+  }
 }
 
 /* --- Saltar al contenido --- */

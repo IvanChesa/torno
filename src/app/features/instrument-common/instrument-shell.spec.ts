@@ -11,14 +11,16 @@ import { InstrumentShell } from './instrument-shell';
 @Component({
   imports: [InstrumentShell],
   template: `
-    <trn-instrument-shell>
+    <trn-instrument-shell (focusLost)="lost = lost + 1">
       <button type="button" data-control="main">Tempo y menú</button>
       <button type="button" data-control="play">Reproducir</button>
       <button type="button" data-sin-atajos class="fuera">Pantalla completa</button>
     </trn-instrument-shell>
   `,
 })
-class Host {}
+class Host {
+  lost = 0;
+}
 
 class FakeStore {
   readonly inputs: InstrumentInput[] = [];
@@ -231,5 +233,37 @@ describe('lo común a los dos instrumentos', () => {
     expect(await note(null)).not.toContain(SESSION_CONTENT.autosaveSong);
     expect(await note('library')).not.toContain(SESSION_CONTENT.autosaveSong);
     expect(await note('file')).toContain(SESSION_CONTENT.autosaveSong);
+  });
+});
+
+describe('a pantalla completa, el foco de un aviso que se va', () => {
+  beforeEach(() =>
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      value: document.body,
+    }),
+  );
+  afterEach(() => Reflect.deleteProperty(document, 'fullscreenElement'));
+
+  it('pasa a «Reproducir» y, si no se ve, avisa a quien sepa dónde ponerlo', async () => {
+    const { fixture, root, store } = await setup();
+    const play = root.querySelector<HTMLButtonElement>('[data-control="play"]')!;
+    const closeHelp = async () => {
+      store.state.set({ ...initialState(), help: true });
+      await fixture.whenStable();
+      [...root.querySelectorAll<HTMLElement>('trn-instrument-notices section button')]
+        .at(-1)!
+        .focus();
+      store.state.set(initialState());
+      await fixture.whenStable();
+    };
+    await closeHelp();
+    expect(document.activeElement).toBe(play);
+    expect(fixture.componentInstance.lost).toBe(0);
+    // Como despiezado, sin poder recibir el foco.
+    play.disabled = true;
+    await closeHelp();
+    expect(fixture.componentInstance.lost).toBe(1);
+    root.remove();
   });
 });
