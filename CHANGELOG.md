@@ -2,7 +2,7 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
-## [Sin publicar]
+## [1.3.0] - 2026-12-26
 
 Canciones: se pone un disco, suena entero y se tocan los bucles encima. Y una guía para la primera visita, el aparato más nítido, y Torno instalable y sin conexión.
 
@@ -143,6 +143,7 @@ La primera versión: todas las funciones del instrumento que lo inspira (TAPE) y
 - Flujo de producción: una etiqueta `v*` publica en producción el build del CI de `main`, con prueba en seco.
 - README de portfolio, este registro de cambios y la ficha técnica con el primer toque por red.
 
+[1.3.0]: https://github.com/IvanChesa/torno/releases/tag/v1.3.0
 [1.2.1]: https://github.com/IvanChesa/torno/releases/tag/v1.2.1
 [1.2.0]: https://github.com/IvanChesa/torno/releases/tag/v1.2.0
 [1.1.1]: https://github.com/IvanChesa/torno/releases/tag/v1.1.1
