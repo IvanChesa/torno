@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { OfflineApp } from '../../core/offline-app';
 import { initialState } from '../../instrument';
-import { SessionStore } from '../../state';
+import { SESSION_CONTENT, SessionStore } from '../../state';
+import { INSTRUMENT_COMMON_CONTENT } from './instrument-common.content';
 import { InstrumentNotices } from './instrument-notices';
 import { UPDATE_CONTENT } from './update.content';
 
@@ -124,5 +125,101 @@ describe('el aviso de versión nueva', () => {
     expect(button(fixture, UPDATE_CONTENT.reload)).toBeUndefined();
     expect(document.activeElement).toBe(play);
     play.remove();
+  });
+});
+
+// Que a pantalla completa los avisos se vean, y dónde salen, en `e2e/stage.spec.ts`.
+describe('el foco al contestar un aviso', () => {
+  const { recovery: text } = SESSION_CONTENT;
+  const state = signal(initialState());
+  const recovery = signal<{ main: number; pending: null } | null>(null);
+  const confirmRecover = signal<'main' | null>(null);
+  let fullscreen: Element | null = null;
+  let play: HTMLButtonElement;
+  let fixture: ComponentFixture<InstrumentNotices>;
+
+  beforeEach(async () => {
+    state.set({ ...initialState(), help: true });
+    recovery.set({ main: 1_700_000_000_000, pending: null });
+    confirmRecover.set(null);
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => fullscreen,
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OfflineApp, useValue: { updateReady: signal(false) } },
+        {
+          provide: SessionStore,
+          useValue: {
+            state,
+            audio: () => ({ transport: 'stopped', recording: 'idle', layers: [], song: null }),
+            engineState: signal('ready'),
+            engineError: signal(null),
+            needsGesture: signal(false),
+            message: signal(null),
+            headphones: signal(false),
+            missingSong: signal(null),
+            busy: signal('idle'),
+            confirmRecover,
+            recovery,
+            input: () => state.set(initialState()),
+            // Con algo ya tocado: antes de recuperar, pregunta.
+            recover: () => confirmRecover.set('main'),
+            cancelRecover: () => confirmRecover.set(null),
+            discardAutosave: () => recovery.set(null),
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(InstrumentNotices);
+    play = document.createElement('button');
+    play.dataset['control'] = 'play';
+    (fixture.nativeElement as HTMLElement).before(play);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    play.remove();
+    Reflect.deleteProperty(document, 'fullscreenElement');
+  });
+
+  /** Pulsa un botón con el foco puesto, como con el teclado, y dice si sigue ahí. */
+  const press = async (name: string) => {
+    const button = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ].find((each) => each.textContent?.trim() === name)!;
+    button.focus();
+    button.click();
+    await fixture.whenStable();
+    return button.isConnected;
+  };
+
+  it('a pantalla completa, pasa a la tecla de reproducir: el botón pulsado ya no está', async () => {
+    fullscreen = document.body;
+    for (const name of [INSTRUMENT_COMMON_CONTENT.help.close, text.discard]) {
+      play.blur();
+      expect(await press(name)).toBe(false);
+      expect(document.activeElement, name).toBe(play);
+    }
+  });
+
+  it('a pantalla completa, si pide confirmación, pasa a «Cancelar» sin parar antes en otro sitio', async () => {
+    fullscreen = document.body;
+    const focused = vi.fn();
+    play.addEventListener('focus', focused);
+    await press(text.recover);
+    expect(document.activeElement?.textContent?.trim()).toBe(text.cancel);
+    expect(focused).not.toHaveBeenCalled();
+    await press(text.cancel);
+    expect(document.activeElement).toBe(play);
+  });
+
+  it('en la página, ningún aviso se lleva el foco al instrumento', async () => {
+    fullscreen = null;
+    for (const name of [INSTRUMENT_COMMON_CONTENT.help.close, text.discard]) {
+      expect(await press(name)).toBe(false);
+      expect(document.activeElement, name).not.toBe(play);
+    }
   });
 });

@@ -4,10 +4,12 @@ import {
   FIRST_LOOP_AWAY,
   FIRST_LOOP_CUES,
 } from '../src/app/features/instrument-common/first-loop.content';
+import { DEFAULT_SETTINGS, writeTorno } from '../src/app/audio/files/torno-format';
 import { audioCalls, instrumentAudio, streamCount } from './support/audio';
 import { InstrumentDriver, MENU } from './support/instrument';
+import { expectSeen, heard, look } from './support/seen';
 import { expectTipBehaves } from './support/tips';
-import { FIRST_VISIT } from './support/torno';
+import { autosavedAt, FIRST_VISIT, openFile } from './support/torno';
 
 // El escenario 3D de la portada (PLAN fases 5.b y 6): llega en `@defer` con su póster y se funde al
 // primer fotograma; con `?sin3d=1` no se carga; sin WebGL, la portada pone el instrumento HTML. En el
@@ -1481,6 +1483,247 @@ test.describe('el instrumento 3D: ratón y teclado', () => {
   }
 });
 
+// --- A pantalla completa: los avisos, los paneles y «Atajos» ----------------------------------------
+//
+// Hasta la 1.3.0, a pantalla completa iba solo el marco del aparato, y todo esto, que va detrás, se
+// quedaba en la página: tapado, sin poder recibir el foco y fuera del árbol de accesibilidad.
+
+const notices = (page: Page) => page.locator('trn-instrument-notices');
+const help = (page: Page) => page.getByRole('region', { name: 'Atajos de teclado' });
+const closeHelp = (page: Page) => help(page).getByRole('button', { name: 'Cerrar', exact: true });
+const errorNotice = (page: Page) => page.locator('trn-instrument-shell').getByRole('alert');
+const isFullscreen = (page: Page) => page.evaluate(() => document.fullscreenElement !== null);
+
+async function goFullscreen(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Pantalla completa' }).click();
+  await page.waitForFunction(() => document.fullscreenElement !== null);
+  await page.waitForTimeout(300);
+}
+
+/** El sitio del aparato, de la lectura y de la barra: ningún aviso los mueve. */
+const places = (page: Page) =>
+  page.evaluate(() =>
+    ['.stage3d', 'trn-instrument-screen', 'trn-stage-toolbar .bar'].map((selector) => {
+      const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+      return [selector, ...[x, y, width, height].map(Math.round)].join(' ');
+    }),
+  );
+
+/** La hoja de los avisos: si está entera en la pantalla y si pisa la caja del aparato. */
+const sheet = (page: Page) =>
+  page.evaluate(() => {
+    const box = document.querySelector('trn-instrument-notices')!.getBoundingClientRect();
+    const device = document.querySelector('.stage3d')!.getBoundingClientRect();
+    const across = Math.min(box.right, device.right) - Math.max(box.left, device.left);
+    const down = Math.min(box.bottom, device.bottom) - Math.max(box.top, device.top);
+    const inside =
+      box.left > -1 && box.top > -1 && box.right < innerWidth + 1 && box.bottom < innerHeight + 1;
+    return { inside, overDevice: across > 1 && down > 1 };
+  });
+const APART = { inside: true, overDevice: false };
+
+/** Los botones de la barra: sin los de la lista de canciones, que está cerrada. */
+const tools = (page: Page) => page.locator('trn-stage-toolbar button:visible');
+
+/** Los botones de la barra que no se ven enteros. */
+async function coveredTools(page: Page): Promise<string[]> {
+  // Sin el puntero encima de ninguno: su etiqueta también tapa.
+  await page.mouse.move(2, 2);
+  const covered: string[] = [];
+  for (const button of await tools(page).all()) {
+    if ((await look(button)) !== 'se ve') covered.push((await button.innerText()).trim());
+  }
+  return covered;
+}
+
+/** Una sesión vacía a la que le falta el archivo de su canción. */
+const WITHOUT_ITS_SONG = writeTorno(
+  {
+    sampleRate: 48_000,
+    bpm: 90,
+    layers: Array.from({ length: 4 }, () => ({
+      pcm: null,
+      lengthBeats: 0,
+      offsetBeats: 0,
+      source: null,
+      level: 1,
+      muted: false,
+      pan: 0,
+      reversed: false,
+      filter: 0,
+    })),
+  },
+  DEFAULT_SETTINGS,
+  {
+    source: 'file',
+    id: 'Mi maqueta.wav',
+    seconds: 20,
+    level: 1,
+    filter: 0,
+    repeat: false,
+    startBeat: null,
+    bpm: 0,
+    barSeconds: 0,
+  },
+);
+
+test.describe('los avisos y «Atajos», a pantalla completa', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test.beforeEach(() => {
+    test.skip(test.info().project.name === 'escena-dev', 'Con el build publicado basta');
+    test.setTimeout(120_000);
+  });
+
+  test('la chuleta se ve al abrirla con su botón y con «?», y se cierra con el suyo', async ({
+    page,
+  }) => {
+    await openInstrument(page);
+    await goFullscreen(page);
+    const before = await places(page);
+    // Con el ratón.
+    await page.getByRole('button', { name: 'Atajos' }).click();
+    await expectSeen(help(page).getByRole('heading'), 'el título de la chuleta');
+    await expectSeen(closeHelp(page), '«Cerrar»');
+    expect(await heard(page, 'Con el foco dentro del instrumento')).toBe(true);
+    expect(await sheet(page)).toEqual(APART);
+    expect(await places(page)).toEqual(before);
+    expect(await coveredTools(page)).toEqual([]);
+    await closeHelp(page).click();
+    await expect(help(page)).toHaveCount(0);
+
+    // Con el teclado: va detrás de la barra, y se ve dónde está el foco.
+    await zone(page, 'play').focus();
+    await page.keyboard.press('?');
+    await expectSeen(closeHelp(page), '«Cerrar», con «?»');
+    await page.getByRole('button', { name: 'Despiezar', exact: true }).focus();
+    for (const name of ['Ver la guía «Tu primer bucle»', 'Cerrar']) {
+      await page.keyboard.press('Tab');
+      const button = help(page).getByRole('button', { name, exact: true });
+      await expect(button).toBeFocused();
+      await expectSeen(button, name);
+    }
+    await expect(closeHelp(page)).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    await expect(help(page)).toHaveCount(0);
+    // Sigue a pantalla completa, y el foco no se pierde: vuelve a una tecla, donde valen los atajos.
+    expect(await isFullscreen(page)).toBe(true);
+    await expect(zone(page, 'play')).toBeFocused();
+    await page.keyboard.press('?');
+    await expectSeen(closeHelp(page), '«Cerrar», otra vez con «?»');
+  });
+
+  test('un error del micrófono se ve, sin mover el aparato ni tapar un botón', async ({ page }) => {
+    await instrumentAudio(page, { micDenied: true });
+    await openInstrument(page);
+    await goFullscreen(page);
+    const before = await places(page);
+    await zone(page, 'record').click();
+    await expect(errorNotice(page)).toContainText('El navegador no deja usar el micrófono.');
+    await expectSeen(errorNotice(page), 'el error');
+    expect(await sheet(page)).toEqual(APART);
+    expect(await places(page)).toEqual(before);
+    expect(await coveredTools(page)).toEqual([]);
+    // Al irse, no queda nada encima.
+    await expect(errorNotice(page)).toBeEmpty({ timeout: 15_000 });
+    await expect(notices(page)).toHaveCSS('block-size', '0px');
+  });
+
+  test('pasa axe con un error y con la chuleta abierta', async ({ page }) => {
+    // El motor que no carga: su error se queda. El del micrófono se va solo antes de que axe acabe en
+    // un equipo lento.
+    await instrumentAudio(page, { moduleDelayMs: 90_000 });
+    await openInstrument(page);
+    await goFullscreen(page);
+    // Solo lo que está a pantalla completa, y con el aviso dentro: axe no sabe qué tapa a qué, y daba
+    // por bueno lo que se quedaba detrás.
+    const shown = page.locator(':fullscreen');
+    const audit = async () => {
+      const { violations } = await new AxeBuilder({ page })
+        .include(':fullscreen')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'])
+        .analyze();
+      return violations.map(({ id, impact }) => `${id} (${impact})`);
+    };
+    await zone(page, 'play').click();
+    await expect(shown.getByRole('button', { name: 'Reintentar' })).toBeVisible({
+      timeout: 15_000,
+    });
+    expect(await audit()).toEqual([]);
+    await page.getByRole('button', { name: 'Atajos' }).click();
+    await expect(shown.getByRole('heading', { name: 'Atajos de teclado' })).toBeVisible();
+    expect(await audit()).toEqual([]);
+  });
+
+  test('las regiones vivas son las mismas al entrar y al salir; si el motor no carga, se dice y se reintenta', async ({
+    page,
+  }) => {
+    await instrumentAudio(page, { moduleDelayMs: 7000, moduleDelayOnce: true });
+    await openInstrument(page);
+    // Con una marca en cada una: una copia, o una que se volviera a crear, no la llevaría.
+    const regions = page
+      .locator('trn-instrument-shell')
+      .locator('[role="status"], [role="alert"], [aria-live]');
+    const marks = () => regions.evaluateAll((all) => all.map((region) => region.dataset['marca']));
+    await regions.evaluateAll((all) =>
+      all.forEach((region, i) => (region.dataset['marca'] = `${i}`)),
+    );
+    const before = await marks();
+    expect(before).toEqual(['0', '1', '2', '3']);
+    await goFullscreen(page);
+    expect(await marks()).toEqual(before);
+
+    await zone(page, 'play').click();
+    await expectSeen(notices(page).getByText('Preparando el audio…'), 'el estado del audio');
+    const retry = page.getByRole('button', { name: 'Reintentar' });
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    await expectSeen(retry, '«Reintentar»');
+    expect(await heard(page, 'El audio no ha cargado')).toBe(true);
+    expect(await sheet(page)).toEqual(APART);
+    await retry.click();
+    await expect(retry).toHaveCount(0, { timeout: 15_000 });
+    await expect(zone(page, 'play')).toBeFocused();
+
+    await page.evaluate(() => document.exitFullscreen());
+    await page.waitForFunction(() => document.fullscreenElement === null);
+    expect(await marks()).toEqual(before);
+  });
+
+  test('lo que ya esperaba respuesta al entrar se ve y se contesta: la canción que falta y la sesión anterior', async ({
+    page,
+  }) => {
+    await openInstrument(page);
+    const driver = new InstrumentDriver(page);
+    await openFile(driver, 'sesion.torno', WITHOUT_ITS_SONG);
+    const skip = page.getByRole('button', { name: 'Seguir sin ella' });
+    await expect(skip).toBeVisible();
+    await goFullscreen(page);
+    const before = await places(page);
+    await expectSeen(page.getByRole('button', { name: 'Elegir el archivo' }), 'elegir el archivo');
+    await expectSeen(skip, 'seguir sin la canción');
+    expect(await sheet(page)).toEqual(APART);
+    expect(await coveredTools(page)).toEqual([]);
+    await skip.click();
+    await expect(skip).toHaveCount(0);
+    await expect(zone(page, 'play')).toBeFocused();
+    expect(await places(page)).toEqual(before);
+    await driver.chooseSound();
+    await expect.poll(() => autosavedAt(page)).not.toBeNull();
+
+    await openInstrument(page);
+    await goFullscreen(page);
+    const recover = page.getByRole('button', { name: 'Recuperar la sesión anterior' });
+    await expectSeen(recover, 'recuperar la sesión');
+    await expectSeen(page.getByRole('button', { name: 'Empezar de cero' }), 'empezar de cero');
+    expect(await sheet(page)).toEqual(APART);
+    expect(await places(page)).toEqual(before);
+    expect(await coveredTools(page)).toEqual([]);
+    await recover.click();
+    await driver.expectScreen('SESIÓN RECUPERADA');
+    await expect(recover).toHaveCount(0);
+    await expect(zone(page, 'play')).toBeFocused();
+  });
+});
+
 test.describe('el instrumento 3D en el móvil', () => {
   test.use({
     viewport: { width: 360, height: 740 },
@@ -1640,6 +1883,57 @@ test.describe('el instrumento 3D en el móvil', () => {
     }
     await page.evaluate(() => document.exitFullscreen());
   });
+
+  // Ahí no hay sitio libre para todo: los avisos salen por abajo, y lo que tapan de la barra se destapa
+  // al desplazarse y al llegar con el foco.
+  for (const [orientation, width, height] of [
+    ['vertical', 360, 740],
+    ['horizontal', 844, 390],
+  ] as const) {
+    test(`en pantalla completa, en ${orientation}, los avisos y «Atajos» se ven sin pisar el aparato`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name === 'escena-dev', 'Con el build publicado basta');
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height });
+      await instrumentAudio(page, { micDenied: true });
+      await openInstrument(page);
+      await goFullscreen(page);
+      const before = await places(page);
+      // Como un dedo: `tap()` desplaza antes la pantalla, y aquí se mira que nada se mueva.
+      const touch = async (target: Locator) => {
+        const box = (await target.boundingBox())!;
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      };
+      await touch(zone(page, 'record'));
+      await expect(errorNotice(page)).toContainText('El navegador no deja usar el micrófono.');
+      await expectSeen(errorNotice(page), 'el error');
+      expect(await sheet(page)).toEqual(APART);
+      expect(await places(page)).toEqual(before);
+
+      await touch(page.getByRole('button', { name: 'Atajos' }));
+      await expectSeen(closeHelp(page), '«Cerrar»');
+      expect(await sheet(page)).toEqual(APART);
+      expect(await places(page)).toEqual(before);
+      // Leída la chuleta hasta el final, otro error también se ve: la hoja vuelve arriba.
+      await expect(errorNotice(page)).toBeEmpty({ timeout: 15_000 });
+      await notices(page).evaluate((node) => node.scrollTo(0, node.scrollHeight));
+      await touch(zone(page, 'record'));
+      await expect(errorNotice(page)).not.toBeEmpty();
+      await expectSeen(errorNotice(page), 'otro error, con la chuleta abierta');
+      expect(await places(page)).toEqual(before);
+      for (const button of await tools(page).all()) {
+        await button.focus();
+        await expectSeen(button, `«${(await button.innerText()).trim()}», con el foco`);
+      }
+      // Sin nada que decir, lo que el foco haya desplazado vuelve a su sitio.
+      await touch(closeHelp(page));
+      await expect(help(page)).toHaveCount(0);
+      await expect(errorNotice(page)).toBeEmpty({ timeout: 15_000 });
+      await expect.poll(() => places(page)).toEqual(before);
+      expect(await isFullscreen(page)).toBe(true);
+    });
+  }
 
   test('en el móvil, ningún encuadre ensancha la página', async ({ page }) => {
     test.setTimeout(90_000);
