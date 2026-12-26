@@ -127,7 +127,10 @@ test.describe('instalable y sin conexión', () => {
     expect(site.requests.filter((url) => !checks.includes(url))).toEqual([]);
   });
 
-  test('sin red: la portada, el 3D, tocar, grabar y la otra página', async ({ page, context }) => {
+  test('sin red: la portada, el 3D, recuperar la sesión, tocar y la otra página', async ({
+    page,
+    context,
+  }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const finished = await record(await playPlate(page, site), 2);
@@ -153,14 +156,13 @@ test.describe('instalable y sin conexión', () => {
             .every((image) => (image as HTMLImageElement).naturalWidth > 0),
         ),
     ).toBe(true);
-    // Lo de antes sigue autoguardado, suena, y se graba otra toma encima de la capa siguiente.
+    // Lo de antes sigue autoguardado, y suena.
     await page.getByRole('button', { name: 'Recuperar la sesión anterior' }).click();
     const driver = new InstrumentDriver(page);
     await driver.key('main', '2');
     await driver.expectScreen('CAPA 2 · GRABACIÓN');
     await driver.key('play', 'Enter');
     await driver.expectScreen('EN MARCHA');
-    await record(driver, 3);
 
     // Cualquier otra dirección, también: la pinta el navegador.
     await page.goto(`${site.url}/sobre-el-proyecto`);
@@ -170,6 +172,21 @@ test.describe('instalable y sin conexión', () => {
     await expect(page.locator('h1')).toHaveText('Página no encontrada');
     expect(errors).toEqual([]);
     expect(await context.cookies()).toEqual([]);
+  });
+
+  // Con el plato: con el 3D por software, en el CI, no cabía en la prueba anterior.
+  test('sin red: se recupera la sesión y se graba otra toma', async ({ page }) => {
+    const finished = await record(await playPlate(page, site), 2);
+    await expect.poll(async () => (await autosavedAt(page)) ?? 0).toBeGreaterThan(finished);
+    await site.disconnect();
+    await page.goto(`${site.url}/?sin3d=1`);
+    await page.getByRole('button', { name: 'Recuperar la sesión anterior' }).click();
+    const driver = new InstrumentDriver(page);
+    await driver.key('main', '2');
+    await driver.expectScreen('CAPA 2 · GRABACIÓN');
+    await driver.key('play', 'Enter');
+    await driver.expectScreen('EN MARCHA');
+    await record(driver, 3);
   });
 
   test('sin red: una canción que no se había puesto nunca', async ({ page }) => {

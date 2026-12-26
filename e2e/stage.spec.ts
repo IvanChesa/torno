@@ -426,7 +426,9 @@ test.describe('escenario 3D', () => {
     await page.getByRole('button', { name: 'Controles', exact: true }).click();
     await expect(stage(page)).toHaveAttribute('data-camara', 'controles');
     const contrast = async () => edgeContrast(page, await stage(page).screenshot());
-    const whole = (message: string) => expect.poll(contrast, { message }).toBeLessThanOrEqual(3);
+    // A pantalla completa y con el 3D por software, en el CI, una sola captura pasa de los 5 s.
+    const whole = (message: string) =>
+      expect.poll(contrast, { message, timeout: 30_000 }).toBeLessThanOrEqual(3);
     // El primer plano, donde el lienzo llega de lado a lado, como en el móvil. Al ensanchar la
     // ventana, la caja mide lo mismo (la limita el alto), pero ya no llega.
     await page.setViewportSize({ width: 568, height: 600 });
