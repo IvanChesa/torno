@@ -584,7 +584,7 @@ Al medir otra vez salieron dos fallos de esos arreglos, corregidos antes del com
 - **Sin probar:** un Android y un iPad de verdad, Firefox y un lector de pantalla de verdad (se ha mirado el árbol de accesibilidad de Chromium). Para el Android, la prueba 31 de `PRUEBAS-MOVIL.md`. En el iPhone no cambia nada: Safari no deja poner un elemento a pantalla completa, y ahí el botón no sale.
 - **Al elegir un archivo,** un navegador normal puede salir de la pantalla completa para enseñar su ventana. No se ha podido mirar aquí, porque el de las pruebas no la abre (está en la prueba 31). Si pasa, los avisos siguen en la página, como siempre.
 - **En una ventana muy baja** (568×320, un escritorio con la página al 400 % o una tableta con la letra al doble) la hoja sí pisa el aparato. Ahí ya no cabía entero él solo.
-- **No es de este arreglo y no se ha tocado:** en la página, al contestar un aviso («Recuperar», «Empezar de cero», «Reintentar», «Cerrar» la chuleta), el foco se pierde y el tabulador vuelve a empezar por arriba. Propuesta para el backlog.
+- **No es de este arreglo y no se ha tocado:** en la página, al contestar un aviso («Recuperar», «Empezar de cero», «Reintentar», «Cerrar» la chuleta), el foco se pierde y el tabulador vuelve a empezar por arriba. Arreglado en la 1.3.2 (27-12).
 
 ### Skills
 
