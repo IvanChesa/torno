@@ -273,10 +273,11 @@ test.describe('instalable y sin conexión', () => {
     expect(violations).toEqual([]);
     // Un cambio de última hora, que el autoguardado aún no ha escrito (espera 1,5 s).
     const level = driver.control('layer-0');
-    const before = await level.getAttribute('aria-valuetext');
+    const before = parseInt((await level.getAttribute('aria-valuetext')) ?? '', 10);
     await driver.key('layer-0', 'ArrowDown', 3);
-    const changed = (await level.getAttribute('aria-valuetext')) ?? '';
-    expect(changed).not.toBe(before);
+    // Los tres pasos, ya pintados: leído antes, el valor es el de un paso menos que el que se guarda.
+    const changed = `${before - 3} %`;
+    await expect(level).toHaveAttribute('aria-valuetext', changed);
     await page.getByRole('button', { name: 'Recargar' }).click();
     await expect(lead(page)).toContainText(NEXT_LEAD);
     await page.getByRole('button', { name: 'Recuperar la sesión anterior' }).click();
