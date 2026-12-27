@@ -140,4 +140,5 @@ La hizo Claude Code del 22 al 24-12, por encargo de la sesión de estrategia (bl
 - [ ] TODO(ivan): en tus móviles, las **pruebas 27 a 29** de `docs/PRUEBAS-MOVIL.md` (la guía con el dedo, instalar Torno y abrirlo en modo avión), la 30 en un Android, los fps (la 15) y otra vez la 20 (el vinilo, negro). Hacen falta HTTPS y un móvil de verdad: valen la vista previa o la web publicada.
 - [x] **Primer CI** (el de la rama, 26-12): las nueve referencias visuales de Linux que cambian, escritas por él, miradas y subidas. Lighthouse móvil en el CI (mediana de tres): `/` 99 · 100 · 100 con LCP de 1,86 s y `/sobre-el-proyecto` 99 · 100 · 100 con LCP de 1,83 s.
 - [x] **A pantalla completa no se veían la chuleta de «Atajos» ni los avisos** (los errores del micrófono, por ejemplo), desde la fase 8. Arreglado el 27-12, con el OK de Iván del 26-12 («Sí, arréglalo»), en la rama `fix/avisos-pantalla-completa`. Detalle en `docs/informes/fase-13.md`, «Arreglo tras publicar».
-- [ ] TODO(ivan): **el OK para fusionar y publicar ese arreglo,** como 1.3.1. Y en un Android, la prueba 31 de `docs/PRUEBAS-MOVIL.md`.
+- [x] **El OK para fusionar y publicar ese arreglo,** como 1.3.1: «Si pasan las pruebas, publica la 1.3.1» (Iván, 27-12).
+- [ ] TODO(ivan): en un Android, la prueba 31 de `docs/PRUEBAS-MOVIL.md`.
