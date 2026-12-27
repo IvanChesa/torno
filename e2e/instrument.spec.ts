@@ -256,6 +256,16 @@ test.describe('instrumento HTML', () => {
     await expect(driver.control('play')).toBeFocused();
     await expect(driver.control('play')).toBeInViewport();
     await expect(driver.control('play')).toHaveAttribute('aria-pressed', 'false');
+    // Con el ratón también, pero si el aparato ya no se veía, sin llevar la página hasta allí.
+    await page.keyboard.press('?');
+    const close = page.getByRole('button', { name: 'Cerrar' });
+    await close.evaluate((button) =>
+      button.scrollIntoView({ block: 'start', behavior: 'instant' }),
+    );
+    await expect(driver.control('play')).not.toBeInViewport();
+    await close.click();
+    await expect(driver.control('play')).toBeFocused();
+    await expect(driver.control('play')).not.toBeInViewport();
     // El tempo con el dial principal (menú cerrado).
     const main = driver.control('main');
     await main.focus();

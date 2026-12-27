@@ -262,13 +262,8 @@ test.describe('archivos', () => {
     // Empezar de cero borra el autoguardado: al recargar ya no se ofrece.
     await driver.open();
     expect(await autosavedAt(page)).not.toBeNull();
-    const discard = page.getByRole('button', { name: 'Empezar de cero' });
-    await discard.scrollIntoViewIfNeeded();
-    const scrolled = await page.evaluate(() => scrollY);
-    await discard.click();
-    // Con el ratón, el foco también pasa a «Reproducir», pero la página no se mueve.
+    await page.getByRole('button', { name: 'Empezar de cero' }).click();
     await expect(driver.control('play')).toBeFocused();
-    expect(await page.evaluate(() => scrollY)).toBe(scrolled);
     // Borrar en IndexedDB es asíncrono: si se recarga al momento, la página puede irse antes de
     // borrar (pasaba en el CI). Se espera a que termine.
     await expect.poll(() => autosavedAt(page)).toBeNull();
