@@ -1721,7 +1721,11 @@ test.describe('los avisos y «Atajos», a pantalla completa', () => {
     await expect(zone(page, 'play')).toBeFocused();
     expect(await places(page)).toEqual(before);
     await driver.chooseSound();
-    await expect.poll(() => autosavedAt(page)).not.toBeNull();
+    await expect(driver.screen).not.toContainText('VACÍA');
+    // En un equipo lento, lo de antes del sonido ya está autoguardado: hace falta una copia posterior.
+    const chosen = await page.evaluate(() => Date.now());
+    await driver.key('layer-0', 'ArrowDown');
+    await expect.poll(async () => (await autosavedAt(page)) ?? 0).toBeGreaterThan(chosen);
 
     await openInstrument(page);
     await goFullscreen(page);
