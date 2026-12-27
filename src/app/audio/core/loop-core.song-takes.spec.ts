@@ -259,6 +259,26 @@ describe('grabar sobre un archivo sin tempo', () => {
     expect(h.status().song).toMatchObject({ position: 0 });
     expect(h.core.beat).toBeCloseTo(-6, 6);
   });
+
+  it('y si se vuelve a reproducir antes de que entre, la canción sigue por donde va, sin clic', () => {
+    const h = new Harness({ sampleRate: RATE });
+    const song = songData(100 * RATE, tone(220, 0.3), { source: 'file' });
+    h.send({ type: 'set-latency', frames: 14_400 });
+    h.send({ type: 'set-song', song }).send({ type: 'play' });
+    h.render(3 * RATE);
+    h.send(record);
+    h.render(4 * RATE);
+    h.send({ type: 'stop' });
+    h.render(4800);
+    h.send({ type: 'play' });
+    const { left } = h.render(RATE);
+    expect(h.noticesOf('take-committed')).toHaveLength(1);
+    expect(h.core.bpm).toBeCloseTo(120, 9);
+    // Un segundo desde el principio, con la toma ya dentro: 6 pulsos antes del 0, más los 2 que van.
+    expect(h.status().song.position).toBeCloseTo(1, 6);
+    expect(h.core.beat).toBeCloseTo(-4, 6);
+    expect(maxJump(left)).toBeLessThan(CLICK_TOLERANCE);
+  });
 });
 
 describe('durante una toma', () => {

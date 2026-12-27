@@ -142,3 +142,4 @@ La hizo Claude Code del 22 al 24-12, por encargo de la sesión de estrategia (bl
 - [x] **A pantalla completa no se veían la chuleta de «Atajos» ni los avisos** (los errores del micrófono, por ejemplo), desde la fase 8. Arreglado el 27-12, con el OK de Iván del 26-12 («Sí, arréglalo»), en la rama `fix/avisos-pantalla-completa`. Detalle en `docs/informes/fase-13.md`, «Arreglo tras publicar».
 - [x] **El OK para fusionar y publicar ese arreglo,** como 1.3.1: «Si pasan las pruebas, publica la 1.3.1» (Iván, 27-12).
 - [ ] TODO(ivan): en un Android, la prueba 31 de `docs/PRUEBAS-MOVIL.md`.
+- [x] **Los fallos conocidos que quedaban** (los tres del informe de la fase 12, §10, 7, y el foco en la página, del informe de la fase 13): arreglados en la 1.3.2, a petición de Iván (27-12: «arregla tu los fallos estos los subes y dejamos una version final acabada y estable»). Detalle en `docs/informes/DIARIO.md`.

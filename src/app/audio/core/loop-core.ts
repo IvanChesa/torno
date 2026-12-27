@@ -1127,8 +1127,7 @@ export class LoopCore {
       } else if (takeBeats <= content.lengthBeats) {
         // La capa conserva su duración y su fase: la toma se suma a una copia.
         if (!this.#ensureMemory(content.frames * 4)) return 'no-memory';
-        const data = new Float32Array(content.frames);
-        data.set(content.data.subarray(0, content.frames));
+        const data = content.data.slice(0, content.frames);
         target = recordingOf(data, content.frames, content.lengthBeats, content.offsetBeats);
       } else {
         // La toma es más larga que la capa: la capa crece hasta la duración de la toma y su vuelta
@@ -1137,15 +1136,24 @@ export class LoopCore {
         const framesPerBeat = content.frames / content.lengthBeats;
         const total = Math.round(takeBeats * framesPerBeat);
         if (total > this.#maxLayerFrames) return 'too-long';
-        if (!this.#ensureMemory(total * 4)) return 'no-memory';
+        const { junction } = this.#recorder;
+        const copied = total + junction.length;
+        if (!this.#ensureMemory(copied * 4)) return 'no-memory';
         const head =
           Math.round(wrap(startBeat - content.offsetBeats, content.lengthBeats) * framesPerBeat) %
           content.frames;
         // En reverso, la cabeza de la capa nueva baja desde su final: una copia hacia delante que
         // empiece en −cabeza − total (módulo la capa) suena al revés igual que la capa original.
         const from = channel.reversed ? wrap(-head - total, content.frames) : head;
-        const data = new Float32Array(total);
-        copyLooped(content.data, content.frames, from, data, total);
+        // Si no son vueltas enteras, donde se corta se cruza con lo que venía detrás: sin clic.
+        const data = new Float32Array(copied);
+        for (let at = -from; at < copied; at += content.frames) {
+          const end = Math.min(content.frames, copied - at);
+          data.set(content.data.subarray(Math.max(0, -at), end), Math.max(0, at));
+        }
+        for (let i = 0; i < junction.length; i++) {
+          data[i]! += (data[total + i]! - data[i]!) * (1 - junction[i]!);
+        }
         target = recordingOf(data, total, takeBeats, wrap(startBeat, takeBeats));
       }
     }
@@ -1269,6 +1277,7 @@ export class LoopCore {
       target.frames = frames;
       const song = this.#song;
       const songPosition = song.positionAt(recorder.startBeat);
+      const songNow = song.positionAt(transport.beat);
       let bpm = transport.bpm;
       let beats = frames * transport.beatsPerFrame;
       if (recorder.fitTempo) {
@@ -1294,7 +1303,11 @@ export class LoopCore {
         song.anchor(0, songPosition);
         song.content.barFrame = wrap(songPosition, BEATS_PER_BAR * song.framesPerBeat);
         song.content.markFrame = songPosition;
-        if (this.#takeGeneration !== this.#generation) transport.locate(song.startBeat);
+        // Si se paró, la línea de tiempo va a donde está la canción: al principio o, si ya vuelve a
+        // sonar, por donde vaya.
+        if (this.#takeGeneration !== this.#generation) {
+          transport.locate(song.startBeat + songNow / song.framesPerBeat);
+        }
       }
       this.#timelineMoved();
       for (let i = 0; i < LAYER_COUNT; i++) {
@@ -1883,22 +1896,4 @@ function createStatus(): CoreStatus {
 /** El menor de los dos, si a `frames` le queda algo: lo que ya ha pasado no parte ningún tramo. */
 function sooner(n: number, frames: number): number {
   return frames > 0 && frames < n ? frames : n;
-}
-
-/** Copia `frames` muestras de un bucle de `loop` muestras desde la muestra `from`, dando vueltas. */
-function copyLooped(
-  source: Float32Array,
-  loop: number,
-  from: number,
-  target: Float32Array,
-  frames: number,
-): void {
-  let at = 0;
-  let start = from;
-  while (at < frames) {
-    const n = Math.min(loop - start, frames - at);
-    target.set(source.subarray(start, start + n), at);
-    at += n;
-    start = 0;
-  }
 }

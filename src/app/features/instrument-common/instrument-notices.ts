@@ -419,8 +419,8 @@ import { UPDATE_CONTENT } from './update.content';
 export class InstrumentNotices {
   /** Se ha ido el panel de la canción que falta, y con él, el botón que tenía el foco. */
   readonly songSkipped = output<void>();
-  /** A pantalla completa, un aviso se ha ido con el botón que tenía el foco. */
-  readonly focusLost = output<void>();
+  /** Un aviso se ha ido con el botón que tenía el foco: cómo hay que ponerlo en otro sitio. */
+  readonly focusLost = output<FocusOptions>();
 
   protected readonly store = inject(SessionStore);
   protected readonly text = INSTRUMENT_COMMON_CONTENT;
@@ -484,8 +484,12 @@ export class InstrumentNotices {
   private readonly guide = inject(FirstLoopProgress);
   /** «Cancelar», el primero al pedir confirmación: el foco pasa a él (el botón pulsado se ha ido). */
   private readonly cancelRecoverButton = viewChild<ElementRef<HTMLButtonElement>>('cancelRecover');
-  /** El botón que tiene el foco, y su panel. */
-  private focused: { readonly button: Element; readonly panel: Element | null } | null = null;
+  /** El botón que tiene el foco, su panel y si se ve el foco (con el teclado, y no con un toque). */
+  private focused: {
+    readonly button: Element;
+    readonly panel: Element | null;
+    readonly visible: boolean;
+  } | null = null;
 
   constructor() {
     effect(() => this.cancelRecoverButton()?.nativeElement.focus());
@@ -505,7 +509,11 @@ export class InstrumentNotices {
 
   protected onFocus({ target }: FocusEvent): void {
     const button = target as Element;
-    this.focused = { button, panel: button.closest('.panel') };
+    this.focused = {
+      button,
+      panel: button.closest('.panel'),
+      visible: button.matches(':focus-visible'),
+    };
   }
 
   /** Si el foco se va a otro sitio, se olvida. Si lo que se va es el botón, no: es de `keepFocus`. */
@@ -518,18 +526,20 @@ export class InstrumentNotices {
   }
 
   /**
-   * A pantalla completa, si un aviso se va con el botón que tenía el foco, el foco no se pierde: pasa
-   * a lo que pregunta ahora su panel (tras «Cancelar») o, si no queda nada, al aparato. Se mira al
-   * acabar de pintar y no al pulsar, porque recuperar tarda y puede no salir.
+   * Si un aviso se va con el botón que tenía el foco, el foco no se pierde: pasa a lo que pregunta
+   * ahora su panel (tras «Cancelar») o, si no queda nada, al aparato. Se mira al acabar de pintar y no
+   * al pulsar, porque recuperar tarda y puede no salir. En la página, con el ratón o con el dedo, sin
+   * desplazarla: quien cierra la chuleta no pide volver arriba.
    */
   private keepFocus(): void {
     if (!this.focused || this.focused.button.isConnected) return;
-    const { panel } = this.focused;
+    const { panel, visible } = this.focused;
     this.focused = null;
-    if (!document.fullscreenElement || document.activeElement !== document.body) return;
+    if (document.activeElement !== document.body) return;
+    const options = { preventScroll: !visible && !document.fullscreenElement };
     const next = panel?.isConnected ? panel.querySelector('button') : null;
-    if (next) next.focus();
-    else this.focusLost.emit();
+    if (next) next.focus(options);
+    else this.focusLost.emit(options);
   }
 
   protected skipSong(): void {

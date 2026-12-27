@@ -476,6 +476,17 @@ import { HOME_CONTENT } from './home.content';
     }
 
     /*
+     * Con las columnas justas, el navegador puede pintar antes de leer entera la del aparato y, al
+     * llegar lo que falta, volvía a centrar las dos: la portada saltaba (CLS de 0,09 entre 900 y
+     * 1023 px en un equipo lento). Arriba, lo que ya se ve no se mueve.
+     */
+    @media (max-width: 63.99rem) {
+      .hero {
+        align-items: start;
+      }
+    }
+
+    /*
      * La portada, en una columna. También en una ventana baja y apaisada, como un móvil grande
      * tumbado: ahí el escenario lleva la lectura y la barra a su lado (InstrumentStage) y necesita
      * todo el ancho. En dos columnas, a 932 × 430 la página se salía 249 px.

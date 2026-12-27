@@ -2,6 +2,14 @@
 
 Lo que trae cada versión de Torno. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones según [SemVer](https://semver.org/lang/es/). El detalle de cada fase, con sus cifras, está en [`docs/informes/`](docs/informes/).
 
+## [1.3.2] - 2026-12-27
+
+### Arreglado
+- Un chasquido en cada vuelta al grabar encima de una capa más corta que la toma, cuando la toma no era un número entero de sus vueltas (con «Ajustar tempo» en NO). La capa se repite ahora con un fundido donde se corta.
+- Con un archivo sin tempo, parar y volver a reproducir antes de que llegara la primera toma hacía saltar la canción al principio. Ahora sigue por donde va.
+- Al contestar un aviso o cerrar la chuleta de «Atajos» en la página, el foco del teclado se perdía. Ahora pasa a «Reproducir», como a pantalla completa. Con el ratón o con el dedo, la página no se desplaza.
+- En ventanas de 860 a 1023 px y con un equipo lento, la portada daba un salto al cargar.
+
 ## [1.3.1] - 2026-12-27
 
 ### Arreglado
@@ -148,6 +156,7 @@ La primera versión: todas las funciones del instrumento que lo inspira (TAPE) y
 - Flujo de producción: una etiqueta `v*` publica en producción el build del CI de `main`, con prueba en seco.
 - README de portfolio, este registro de cambios y la ficha técnica con el primer toque por red.
 
+[1.3.2]: https://github.com/IvanChesa/torno/releases/tag/v1.3.2
 [1.3.1]: https://github.com/IvanChesa/torno/releases/tag/v1.3.1
 [1.3.0]: https://github.com/IvanChesa/torno/releases/tag/v1.3.0
 [1.2.1]: https://github.com/IvanChesa/torno/releases/tag/v1.2.1

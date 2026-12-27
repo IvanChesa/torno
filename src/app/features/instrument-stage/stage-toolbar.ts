@@ -243,8 +243,10 @@ export class StageToolbar {
   }
 
   /** El foco, al botón del encuadre que está puesto (cuando el control enfocado deja de verse). */
-  focusCurrent(): void {
-    this.host.nativeElement.querySelector<HTMLElement>('.segmented [aria-pressed="true"]')?.focus();
+  focusCurrent(options?: FocusOptions): void {
+    this.host.nativeElement
+      .querySelector<HTMLElement>('.segmented [aria-pressed="true"]')
+      ?.focus(options);
   }
 
   protected isShot(shot: Shot): boolean {

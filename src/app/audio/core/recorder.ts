@@ -58,7 +58,8 @@ export class Recorder {
   /** Contenido que se está grabando (se publica al confirmar). */
   target: MutableLayerContent | null = null;
   #k = 0;
-  readonly #junction: Float32Array;
+  /** El fundido de las juntas de un bucle. */
+  readonly junction: Float32Array;
   #junctionFrames: number;
 
   // Escritura.
@@ -79,7 +80,7 @@ export class Recorder {
 
   constructor(sampleRate: number, junction: Float32Array) {
     this.#sampleRate = sampleRate;
-    this.#junction = junction;
+    this.junction = junction;
     this.#junctionFrames = junction.length;
     this.#alias1 = new LowpassSvf(sampleRate);
     this.#alias2 = new LowpassSvf(sampleRate);
@@ -176,7 +177,7 @@ export class Recorder {
     const fadeFrames = this.#junctionFrames;
     for (let k = end; k < this.#k; k++) {
       const tail = k - end;
-      const x = tail < fadeFrames ? data[k]! * (1 - this.#junction[tail]!) : 0;
+      const x = tail < fadeFrames ? data[k]! * (1 - this.junction[tail]!) : 0;
       data[k] = 0;
       if (tail < fadeFrames) data[k % frames] = data[k % frames]! + x;
       else if (k >= frames) break;
@@ -223,7 +224,7 @@ export class Recorder {
     const target = this.target;
     if (this.state !== 'recording' || !target) return;
     const data = target.data;
-    const junction = this.#junction;
+    const junction = this.junction;
     const fadeFrames = this.#junctionFrames;
     const closed = this.closedFrames;
     for (let i = 0; i < frames; i++) {

@@ -263,6 +263,7 @@ test.describe('archivos', () => {
     await driver.open();
     expect(await autosavedAt(page)).not.toBeNull();
     await page.getByRole('button', { name: 'Empezar de cero' }).click();
+    await expect(driver.control('play')).toBeFocused();
     // Borrar en IndexedDB es asíncrono: si se recarga al momento, la página puede irse antes de
     // borrar (pasaba en el CI). Se espera a que termine.
     await expect.poll(() => autosavedAt(page)).toBeNull();

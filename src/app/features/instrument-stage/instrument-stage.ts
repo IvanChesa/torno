@@ -116,7 +116,7 @@ const clamp = (value: number, { min, max }: { min: number; max: number }) =>
   // Ya tiene sus datos: `@defer` lo inserta un tic antes (la reserva de la portada, HomePage).
   host: { '[attr.data-llegado]': "''" },
   template: `
-    <trn-instrument-shell [class.has-guide]="guide.open()" (focusLost)="onFocusLost()">
+    <trn-instrument-shell [class.has-guide]="guide.open()" (focusLost)="onFocusLost($event)">
       <div class="frame" #frame>
         <div
           class="stage3d"
@@ -852,10 +852,10 @@ export class InstrumentStage {
    * tamaño), o un aviso se ha ido con el foco y «Reproducir» no se ve: el foco no se pierde en la
    * página. En la órbita, a la superficie de girar; si no, al botón del encuadre de la barra.
    */
-  protected onFocusLost(): void {
+  protected onFocusLost(options?: FocusOptions): void {
     const orbit = this.orbitSurface()?.nativeElement;
-    if (orbit) orbit.focus();
-    else this.toolbar()?.focusCurrent();
+    if (orbit) orbit.focus(options);
+    else this.toolbar()?.focusCurrent(options);
   }
 
   /**
