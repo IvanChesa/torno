@@ -2,7 +2,7 @@
 
 - **Rama:** `fase-13-mejoras` (desde el `main` local, `de6804e`), en su propio worktree (`../torno-fase-13`)
 - **Fecha:** del 2026-12-22 al 2026-12-24; publicada el 2026-12-26
-- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). **Publicadas las dos el 26-12 como 1.3.0,** con el OK de Iván: fusión y etiqueta `v1.3.0` en `36f43ed` (§6, «La publicación»). Después, un arreglo aparte, a la espera de su OK: «Arreglo tras publicar», al final
+- **Estado:** revisada y corregida, y junta con la fase 12 en esta misma rama desde el 24-12 (§6, «Las dos fases juntas»). **Publicadas las dos el 26-12 como 1.3.0,** con el OK de Iván: fusión y etiqueta `v1.3.0` en `36f43ed` (§6, «La publicación»). Después, un arreglo aparte, publicado el 27-12 como 1.3.1: «Arreglo tras publicar», al final
 
 ## 0. Plan de la fase
 
@@ -498,7 +498,7 @@ Después de estos arreglos se han repetido `npm run check` y las pruebas del esc
 
 ## Arreglo tras publicar: los avisos a pantalla completa (26 y 27-12)
 
-Iván pidió arreglarlo («Sí, arréglalo»). Está en la rama `fix/avisos-pantalla-completa`, **sin fusionar ni publicar**: falta su OK. La versión prevista es la 1.3.1, y no está puesta.
+Iván pidió arreglarlo («Sí, arréglalo»). Se hizo en la rama `fix/avisos-pantalla-completa` y se **publicó el 27-12 como 1.3.1,** con su OK («Si pasan las pruebas, publica la 1.3.1»): fusión y etiqueta `v1.3.1` en `da84a92`.
 
 **Qué pasaba.** El botón ponía a pantalla completa solo el marco del aparato. Los avisos y la chuleta van detrás de él, así que se quedaban en la página: tapados, sin poder recibir el foco y fuera del árbol de accesibilidad. Reproducido en la 1.3.0, en un escritorio de 1280×800 y en un móvil tumbado de 844×390:
 
