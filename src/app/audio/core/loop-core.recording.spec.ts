@@ -66,7 +66,7 @@ describe('tomas fijas', () => {
 
   it('desplaza la toma la latencia de ida y vuelta que se le diga (N muestras)', () => {
     const h = playing();
-    const input = tone(150);
+    const input = tone(157.3);
     h.send({ type: 'set-latency', frames: 1000 });
     h.renderUntil(60_000, input);
     h.send({ type: 'record', layer: 1, bars: 1, countIn: false, fitTempo: false });
@@ -369,6 +369,30 @@ describe('sobregrabación', () => {
     }
     expect(worst).toBeLessThan(1e-4);
   });
+
+  it.each([false, true])(
+    'la capa que crece hasta la toma da la vuelta sin clic (reverso: %s)',
+    (reversed) => {
+      const h = new Harness({ sampleRate: RATE });
+      const input = tone(157.3);
+      // Una primera toma de 1,55 pulsos sin ajustar el tempo: un compás no son vueltas enteras.
+      h.send({ type: 'record', layer: 0, bars: 0, countIn: false, fitTempo: false });
+      h.render(Math.round(1.55 * BEAT), input);
+      h.send({ type: 'record', layer: 0, bars: 0, countIn: false, fitTempo: false });
+      h.render(BEAT, input);
+      h.send({ type: 'set-reverse', layer: 0, reversed });
+      h.render(BEAT);
+      h.send({ type: 'record', layer: 0, bars: 1, countIn: false, fitTempo: false });
+      h.render(3 * BAR);
+      expect(h.noticesOf('take-committed')).toHaveLength(2);
+      const { data, frames, lengthBeats } = h.core.layerContent(0)!;
+      expect(lengthBeats).toBe(4);
+      expect(frames).toBe(BAR);
+      const jump = Math.abs(data[0]! - data[frames - 1]!);
+      expect(jump).toBeLessThan(0.01);
+      expect(maxJump(h.render(2 * BAR).left)).toBeLessThan(0.01);
+    },
+  );
 
   it.each([120, 60])('a %i BPM sobre una capa de 90 BPM, remuestrea la toma donde suena', (bpm) => {
     const h = new Harness({ sampleRate: RATE });
