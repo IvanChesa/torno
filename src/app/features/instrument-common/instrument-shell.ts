@@ -5,6 +5,7 @@ import {
   effect,
   ElementRef,
   inject,
+  output,
   viewChild,
 } from '@angular/core';
 import { OfflineApp } from '../../core/offline-app';
@@ -59,7 +60,7 @@ export function controlHintId(id: ControlId): string {
       }
     </div>
 
-    <trn-instrument-notices (songSkipped)="focusPlay()" />
+    <trn-instrument-notices (songSkipped)="focusPlay()" (focusLost)="onFocusLost()" />
 
     <p class="visually-hidden" aria-live="polite">{{ store.announcement() }}</p>
     <input
@@ -114,6 +115,9 @@ export function controlHintId(id: ControlId): string {
   `,
 })
 export class InstrumentShell {
+  /** El foco de un aviso se queda sin sitio: «Reproducir» no se ve (el 3D, despiezado o girado). */
+  readonly focusLost = output<void>();
+
   protected readonly store = inject(SessionStore);
   protected readonly guide = inject(FirstLoopProgress);
   protected readonly guideTextId = FIRST_LOOP_TEXT_ID;
@@ -196,6 +200,11 @@ export class InstrumentShell {
    */
   focusPlay(): void {
     this.host.nativeElement.querySelector<HTMLElement>('[data-control="play"]')?.focus();
+  }
+
+  protected onFocusLost(): void {
+    this.focusPlay();
+    if (document.activeElement === document.body) this.focusLost.emit();
   }
 
   /**

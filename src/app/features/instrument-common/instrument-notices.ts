@@ -1,4 +1,13 @@
-import { Component, computed, effect, ElementRef, inject, output, viewChild } from '@angular/core';
+import {
+  afterEveryRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  output,
+  viewChild,
+} from '@angular/core';
 import { OfflineApp } from '../../core/offline-app';
 import { songLength, songName } from '../../instrument';
 import { SESSION_CONTENT, SessionStore } from '../../state';
@@ -14,11 +23,15 @@ import { UPDATE_CONTENT } from './update.content';
  * `role="alert"` que siempre está), recuperar el autoguardado, elegir el archivo de la canción que
  * le falta a la sesión, la chuleta de atajos (con el botón que relanza la guía «Tu primer bucle»),
  * la versión nueva que se ha publicado con la página abierta (`OfflineApp`) y el aviso de que la
- * sesión se autoguarda en este
- * navegador.
+ * sesión se autoguarda en este navegador.
+ *
+ * Con el 3D a pantalla completa (`InstrumentStage`) salen en una hoja, encima de lo demás, que no pisa
+ * el aparato ni lo mueve. Son los mismos elementos: ni se copian ni se vuelven a crear, y un lector de
+ * pantalla no repite nada. El del autoguardado, que está siempre, ahí no se ve.
  */
 @Component({
   selector: 'trn-instrument-notices',
+  host: { '(focusin)': 'onFocus($event)', '(focusout)': 'onBlur()' },
   template: `
     @if (fatalError(); as error) {
       <p class="notice notice--error">
@@ -276,11 +289,138 @@ import { UPDATE_CONTENT } from './update.content';
       text-underline-offset: 0.2em;
       cursor: pointer;
     }
+
+    /*
+     * A pantalla completa, una hoja como la de las canciones, pegada abajo: si no hay nada que decir,
+     * ni se ve ni ocupa. Va en lo que queda libre debajo de la barra y, si no cabe, la tapa; se
+     * destapa al desplazarse o al llegar a ella con el foco (base.css). Lo que puede subir lo dice
+     * InstrumentStage.
+     */
+    :host-context(:fullscreen) {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 3;
+      flex: none;
+      margin-block-start: auto;
+      font-size: var(--text-s);
+      line-height: 1.4;
+    }
+
+    :host-context(:fullscreen):has(.panel, .notice:not(:empty)) {
+      max-block-size: var(--notices-room);
+      padding: var(--notices-pad, var(--space-2)) var(--space-4);
+      overflow: hidden auto;
+      background: var(--color-cream);
+      box-shadow: var(--shadow-float);
+    }
+
+    :host-context(:fullscreen) .notice:empty {
+      inset-block-end: 0;
+    }
+
+    :host-context(:fullscreen) .autosave {
+      display: none;
+    }
+
+    /* Los textos y los botones, en la misma fila si caben. */
+    :host-context(:fullscreen) :is(.panel, .notice:has(button)) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
+    }
+
+    :host-context(:fullscreen) .panel {
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    :host-context(:fullscreen) :is(.panel, .notice:not(:empty)) ~ .panel {
+      padding-block-start: var(--space-3);
+      border-block-start: 1px solid var(--color-line);
+    }
+
+    :host-context(:fullscreen) .panel > p {
+      flex: 1 1 20rem;
+    }
+
+    :host-context(:fullscreen) .button {
+      padding-inline: var(--space-3);
+    }
+
+    /* La chuleta, en las columnas que quepan. Es larga: sus botones, antes, siempre a la vista. */
+    :host-context(:fullscreen) dl {
+      order: 1;
+      flex: 1 0 100%;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    }
+
+    :host-context(:fullscreen) dl div {
+      display: block;
+    }
+
+    :host-context(:fullscreen) dt {
+      display: inline-block;
+      margin-inline-end: var(--space-2);
+    }
+
+    :host-context(:fullscreen) dd {
+      display: inline;
+    }
+
+    /* Una tableta tumbada: lo que no lleva panel cabe en la esquina, al lado de la lectura. */
+    @media (min-width: 64rem) and (orientation: landscape) and (max-aspect-ratio: 19/12) {
+      :host-context(:fullscreen):not(:has(.panel)) {
+        --notices-room: calc(100dvh - var(--stage-top) - var(--stage-height) - var(--space-5));
+        --notices-pad: var(--space-3);
+        position: fixed;
+        inset: auto var(--space-4) var(--space-4)
+          calc(50vw + var(--stage-reading-width) / 2 + var(--space-4));
+      }
+    }
+
+    /* Una pantalla ancha: en el hueco de la derecha, sin tapar nada. */
+    @media (min-width: 64rem) and (min-height: 32.01rem) and (min-aspect-ratio: 19/12) {
+      :host-context(:fullscreen) {
+        --notices-room: calc(100dvh - 2 * var(--space-4));
+        --notices-pad: var(--space-3);
+        position: fixed;
+        inset: auto var(--space-4) var(--space-4)
+          calc(50vw + max(var(--stage-width), var(--stage-reading-width)) / 2 + var(--space-4));
+        max-inline-size: 24rem;
+      }
+
+      /* Aquí la chuleta cabe entera, menos en una ventana muy baja. */
+      @media (min-height: 38rem) {
+        :host-context(:fullscreen) dl {
+          order: 0;
+        }
+      }
+    }
+
+    /* El móvil tumbado: en la columna de la barra, al lado del aparato. */
+    @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
+      :host-context(:fullscreen) {
+        margin-inline-start: calc(
+          min(var(--stage-edge) + var(--stage-width), var(--stage-beside)) + var(--space-4)
+        );
+      }
+    }
+
+    /* En el modo de alto contraste no hay ni fondo ni sombra: la hoja, con su filo. */
+    @media (forced-colors: active) {
+      :host-context(:fullscreen):has(.panel, .notice:not(:empty)) {
+        border: 1px solid;
+      }
+    }
   `,
 })
 export class InstrumentNotices {
   /** Se ha ido el panel de la canción que falta, y con él, el botón que tenía el foco. */
   readonly songSkipped = output<void>();
+  /** A pantalla completa, un aviso se ha ido con el botón que tenía el foco. */
+  readonly focusLost = output<void>();
 
   protected readonly store = inject(SessionStore);
   protected readonly text = INSTRUMENT_COMMON_CONTENT;
@@ -344,9 +484,52 @@ export class InstrumentNotices {
   private readonly guide = inject(FirstLoopProgress);
   /** «Cancelar», el primero al pedir confirmación: el foco pasa a él (el botón pulsado se ha ido). */
   private readonly cancelRecoverButton = viewChild<ElementRef<HTMLButtonElement>>('cancelRecover');
+  /** El botón que tiene el foco, y su panel. */
+  private focused: { readonly button: Element; readonly panel: Element | null } | null = null;
 
   constructor() {
     effect(() => this.cancelRecoverButton()?.nativeElement.focus());
+    // La hoja de la pantalla completa se desplaza: un aviso nuevo, que va arriba, la lleva allí. Uno
+    // que ya estaba no: el mismo mensaje se vuelve a poner a los 3 s, sin su rótulo de la pantalla.
+    const errorId = computed(() => {
+      const message = this.store.message();
+      return message?.tone === 'error' ? message.id : null;
+    });
+    for (const notice of [this.fatalError, this.statusNotice, errorId]) {
+      effect(() => {
+        if (notice() !== null) this.host.nativeElement.scrollTop = 0;
+      });
+    }
+    afterEveryRender(() => this.keepFocus());
+  }
+
+  protected onFocus({ target }: FocusEvent): void {
+    const button = target as Element;
+    this.focused = { button, panel: button.closest('.panel') };
+  }
+
+  /** Si el foco se va a otro sitio, se olvida. Si lo que se va es el botón, no: es de `keepFocus`. */
+  protected onBlur(): void {
+    // Chromium avisa también al quitar el botón, y antes de quitarlo: se mira después.
+    queueMicrotask(() => {
+      const button = this.focused?.button;
+      if (button?.isConnected && button !== document.activeElement) this.focused = null;
+    });
+  }
+
+  /**
+   * A pantalla completa, si un aviso se va con el botón que tenía el foco, el foco no se pierde: pasa
+   * a lo que pregunta ahora su panel (tras «Cancelar») o, si no queda nada, al aparato. Se mira al
+   * acabar de pintar y no al pulsar, porque recuperar tarda y puede no salir.
+   */
+  private keepFocus(): void {
+    if (!this.focused || this.focused.button.isConnected) return;
+    const { panel } = this.focused;
+    this.focused = null;
+    if (!document.fullscreenElement || document.activeElement !== document.body) return;
+    const next = panel?.isConnected ? panel.querySelector('button') : null;
+    if (next) next.focus();
+    else this.focusLost.emit();
   }
 
   protected skipSong(): void {
