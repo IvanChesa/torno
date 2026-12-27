@@ -236,15 +236,7 @@ describe('lo común a los dos instrumentos', () => {
   });
 });
 
-describe('a pantalla completa, el foco de un aviso que se va', () => {
-  beforeEach(() =>
-    Object.defineProperty(document, 'fullscreenElement', {
-      configurable: true,
-      value: document.body,
-    }),
-  );
-  afterEach(() => Reflect.deleteProperty(document, 'fullscreenElement'));
-
+describe('el foco de un aviso que se va', () => {
   it('pasa a «Reproducir» y, si no se ve, avisa a quien sepa dónde ponerlo', async () => {
     const { fixture, root, store } = await setup();
     const play = root.querySelector<HTMLButtonElement>('[data-control="play"]')!;

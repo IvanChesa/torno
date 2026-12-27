@@ -60,7 +60,7 @@ export function controlHintId(id: ControlId): string {
       }
     </div>
 
-    <trn-instrument-notices (songSkipped)="focusPlay()" (focusLost)="onFocusLost()" />
+    <trn-instrument-notices (songSkipped)="focusPlay()" (focusLost)="onFocusLost($event)" />
 
     <p class="visually-hidden" aria-live="polite">{{ store.announcement() }}</p>
     <input
@@ -116,7 +116,7 @@ export function controlHintId(id: ControlId): string {
 })
 export class InstrumentShell {
   /** El foco de un aviso se queda sin sitio: «Reproducir» no se ve (el 3D, despiezado o girado). */
-  readonly focusLost = output<void>();
+  readonly focusLost = output<FocusOptions>();
 
   protected readonly store = inject(SessionStore);
   protected readonly guide = inject(FirstLoopProgress);
@@ -198,13 +198,13 @@ export class InstrumentShell {
    * El foco, a «Reproducir», que es lo que toca ahora: al irse un aviso con el botón que lo tenía, o
    * con una canción recién puesta (desde ahí valen los atajos, y Espacio la pausa).
    */
-  focusPlay(): void {
-    this.host.nativeElement.querySelector<HTMLElement>('[data-control="play"]')?.focus();
+  focusPlay(options?: FocusOptions): void {
+    this.host.nativeElement.querySelector<HTMLElement>('[data-control="play"]')?.focus(options);
   }
 
-  protected onFocusLost(): void {
-    this.focusPlay();
-    if (document.activeElement === document.body) this.focusLost.emit();
+  protected onFocusLost(options: FocusOptions): void {
+    this.focusPlay(options);
+    if (document.activeElement === document.body) this.focusLost.emit(options);
   }
 
   /**

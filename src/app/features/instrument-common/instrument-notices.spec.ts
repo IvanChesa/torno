@@ -129,7 +129,7 @@ describe('el aviso de versión nueva', () => {
 });
 
 // Que a pantalla completa los avisos se vean, y dónde salen, en `e2e/stage.spec.ts`.
-describe('los avisos, a pantalla completa', () => {
+describe('los avisos: el foco y la hoja de la pantalla completa', () => {
   const { recovery: text } = SESSION_CONTENT;
   const { close } = INSTRUMENT_COMMON_CONTENT.help;
   const state = signal(initialState());
@@ -138,7 +138,7 @@ describe('los avisos, a pantalla completa', () => {
   const recovery = signal<{ main: number; pending: null } | null>(null);
   const confirmRecover = signal<'main' | null>(null);
   const recover = vi.fn<() => void>();
-  const lost = vi.fn<() => void>();
+  const lost = vi.fn<(options: FocusOptions) => void>();
   let fullscreen: Element | null;
   let fixture: ComponentFixture<InstrumentNotices>;
   let host: HTMLElement;
@@ -248,12 +248,22 @@ describe('los avisos, a pantalla completa', () => {
     expect(lost).not.toHaveBeenCalled();
   });
 
-  it('en la página, el foco va como siempre: ningún aviso lo lleva a otro sitio', async () => {
+  it('en la página tampoco se pierde; con un toque, sin desplazarla', async () => {
     fullscreen = null;
     recover.mockImplementation(() => confirmRecover.set('main'));
-    for (const name of [close, text.recover, text.cancel, text.discard]) await press(name);
-    expect(document.activeElement).toBe(document.body);
+    await press(text.recover);
+    await press(text.cancel);
+    expect(document.activeElement).toBe(button(text.recover));
     expect(lost).not.toHaveBeenCalled();
+    for (const [name, visible] of [
+      [close, true],
+      [text.discard, false],
+    ] as const) {
+      vi.spyOn(button(name), 'matches').mockReturnValue(visible);
+      await press(name);
+      expect(lost, name).toHaveBeenLastCalledWith({ preventScroll: !visible });
+    }
+    expect(lost).toHaveBeenCalledTimes(2);
   });
 
   it('un aviso nuevo sube la hoja hasta él, aunque ya hubiera otro; uno que ya estaba, no', async () => {

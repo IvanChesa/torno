@@ -252,6 +252,9 @@ test.describe('instrumento HTML', () => {
     await page.getByRole('button', { name: 'Cerrar' }).focus();
     await page.keyboard.press('Space');
     await expect(page.getByRole('heading', { name: 'Atajos de teclado' })).toBeHidden();
+    // El foco no se pierde con el botón: pasa a «Reproducir», a la vista y sin que suene.
+    await expect(driver.control('play')).toBeFocused();
+    await expect(driver.control('play')).toBeInViewport();
     await expect(driver.control('play')).toHaveAttribute('aria-pressed', 'false');
     // El tempo con el dial principal (menú cerrado).
     const main = driver.control('main');
