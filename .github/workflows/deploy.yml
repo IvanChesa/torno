@@ -95,7 +95,7 @@ jobs:
           github-token: ${{ github.token }}
 
       # wrangler 4 pide Node 22 o más: el de .nvmrc, como en el CI.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.secrets.outputs.ready == 'true'
         with:
           node-version-file: repo/.nvmrc
